@@ -185,6 +185,7 @@ export function CinemetaEpisodes({
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
   const userPickedRef = useRef(false);
+  const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
 
   useEffect(() => {
     userPickedRef.current = false;
@@ -206,6 +207,28 @@ export function CinemetaEpisodes({
   );
 
   const activeEps = grouped.find((g) => g.seasonNumber === active)?.episodes ?? [];
+
+  useEffect(() => {
+    const onHeatmapScroll = (event: Event) => {
+      const detail = (event as CustomEvent<{ season?: number; episode?: number }>).detail;
+      if (!Number.isInteger(detail?.season) || !Number.isInteger(detail?.episode)) return;
+      pendingHeatmapScroll.current = { season: detail.season!, episode: detail.episode! };
+      selectSeason(detail.season!);
+    };
+    window.addEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
+    return () => window.removeEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
+  }, []);
+
+  useEffect(() => {
+    const pending = pendingHeatmapScroll.current;
+    if (!pending || active !== pending.season || activeEps.length === 0) return;
+    const target = document.querySelector<HTMLElement>(
+      `[data-heatmap-season="${pending.season}"][data-ep="${pending.episode}"]`,
+    );
+    if (!target) return;
+    pendingHeatmapScroll.current = null;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [active, activeEps]);
 
   const watchedAt = (season: number, number: number): boolean => {
     const st = manualWatchedState(meta.id, season, number);
@@ -515,6 +538,7 @@ export function CinemetaEpisodeRow({
   return (
     <div
       data-ep={epNumber}
+      data-heatmap-season={season}
       data-no-card-ring
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"

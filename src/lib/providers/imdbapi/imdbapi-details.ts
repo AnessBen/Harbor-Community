@@ -43,6 +43,21 @@ interface ImdbEpisodeEntry {
   rating?: { aggregateRating: number; voteCount: number };
 }
 
+/** Episode runtimes from IMDb, keyed by the heatmap's `season:episode` coordinate. */
+export async function imdbapiEpisodeRuntimes(metaId: string): Promise<Map<string, number>> {
+  if (addonOnlyMetadata() || !metaId.startsWith("tt")) return new Map();
+  const response = await fetchJson<{ episodes: ImdbEpisodeEntry[] }>(`${BASE}/${metaId}/episodes`);
+  const runtimes = new Map<string, number>();
+  for (const episode of response?.episodes ?? []) {
+    const season = Number(episode.season);
+    const runtime = episode.runtimeSeconds ? Math.round(episode.runtimeSeconds / 60) : 0;
+    if (Number.isInteger(season) && season >= 0 && episode.episodeNumber > 0 && runtime > 0) {
+      runtimes.set(`${season}:${episode.episodeNumber}`, runtime);
+    }
+  }
+  return runtimes;
+}
+
 interface ImdbCreditsEntry {
   name: {
     id: string;

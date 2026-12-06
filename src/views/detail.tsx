@@ -215,6 +215,8 @@ import { SeriesEpisodes } from "./detail/series-episodes";
 import { nextEpisodeAfter } from "@/lib/series-episodes";
 import { CinemetaEpisodes } from "./detail/cinemeta-episodes";
 import { AnimeEpisodes } from "./detail/anime-episodes";
+import { EpisodeHeatmap, type EpisodeHeatmapEpisodeInfo } from "./detail/episode-heatmap";
+import { useHarborEpisodeRatings } from "./detail/use-episode-imdb-ratings";
 import type { SeasonArt, SeasonArtSelection } from "./detail/anime-episodes/anime-season-art";
 import { EpisodeGridSkeleton } from "./detail/episode-grid-skeleton";
 import { MovieEntrySkeleton } from "./detail/movie-entry-skeleton";
@@ -1880,6 +1882,14 @@ function DetailContent({
       : capstanMeta
         ? capstanMeta.kind === "series"
         : meta.type === "series";
+  const heatmapImdbId =
+    detail?.imdbId ??
+    animeEpisodes.find((episode) => episode.imdbId)?.imdbId ??
+    (meta.id.startsWith("tt") ? meta.id : null);
+  const episodeHeatmapRatings = useHarborEpisodeRatings(heatmapImdbId);
+  const heatmapWatchedComplete =
+    episodeHeatmapRatings.size > 0 &&
+    [...episodeHeatmapRatings.keys()].every((coordinate) => stremioWatched.has(coordinate));
   // A plugin's own episodes are the ones that actually stream, so a resolved record may describe
   // the title but must not take the list away from the player. It only supplies the list when the
   // provider offered none.
@@ -1893,6 +1903,34 @@ function DetailContent({
   const episodeListTvId = episodeListDetail?.id ?? 0;
   const episodeVideos =
     episodeSource?.kind === "addon" ? episodeSource.videos : cinemetaFull?.videos;
+  const heatmapEpisodeInfo = useMemo(() => {
+    const info = new Map<string, EpisodeHeatmapEpisodeInfo>();
+    for (const episode of animeEpisodes) {
+      const season = episode.imdbSeason ?? episode.seasonNumber;
+      const number = episode.imdbEpisode ?? episode.number;
+      if (season == null || number == null) continue;
+      info.set(`${season}:${number}`, {
+        title: episode.title,
+        thumbnail: episode.thumbnail,
+        fallbackThumbnail: episode.thumbnailFallback,
+        released: episode.airdate,
+        runtime: episode.length,
+      });
+    }
+    for (const episode of episodeVideos ?? []) {
+      if (episode.season == null || episode.episode == null) continue;
+      const key = `${episode.season}:${episode.episode}`;
+      const existing = info.get(key);
+      info.set(key, {
+        title: existing?.title ?? episode.title ?? episode.name,
+        thumbnail: existing?.thumbnail ?? episode.thumbnail,
+        fallbackThumbnail: existing?.fallbackThumbnail ?? episode.thumbnail,
+        released: existing?.released ?? episode.released ?? episode.firstAired,
+        runtime: existing?.runtime ?? episode.runtime,
+      });
+    }
+    return info;
+  }, [animeEpisodes, episodeVideos]);
   // An addon's own videos are the episode source for its native anime entries.
   // Without this, type "anime" has no Kitsu identity and the page shows no list.
   const addonEpisodeList = addonNative && (episodeVideos?.length ?? 0) > 0;
@@ -3690,6 +3728,37 @@ function DetailContent({
                 <LetterboxdReviews
                   meta={meta}
                   imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
+                />
+              ),
+            });
+          }
+          if (isSeries || isAnime) {
+            railSections.push({
+              key: "episodeHeatmap",
+              label: t("Episode Heatmap"),
+              minHeight: 180,
+              node: (
+                <EpisodeHeatmap
+                  ratings={episodeHeatmapRatings}
+                  imdbId={heatmapImdbId}
+                  showTitle={title || meta.name}
+                  episodeInfo={heatmapEpisodeInfo}
+                  watchedComplete={heatmapWatchedComplete}
+                  tmdbKey={isAnime ? undefined : settings.tmdbKey}
+                  tvId={isAnime ? undefined : episodeListTvId}
+                  defaultRuntime={runtime}
+                  onScrollToEpisode={(season, episode) => {
+                    window.dispatchEvent(
+                      new CustomEvent("harbor:heatmap-scroll-episode", { detail: { season, episode } }),
+                    );
+                    window.setTimeout(() => {
+                      document
+                        .querySelector<HTMLElement>(
+                          `[data-heatmap-season="${season}"][data-ep="${episode}"]`,
+                        )
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, 250);
+                  }}
                 />
               ),
             });

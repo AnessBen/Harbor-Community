@@ -152,6 +152,7 @@ export function SeriesEpisodes({
   );
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
+  const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
   const { traktWatched, simklWatched, pmdbWatched } = useWatchedSets({
     traktConnected,
     simklConnected,
@@ -205,6 +206,26 @@ export function SeriesEpisodes({
     seasons,
   ]);
   const cache = useRef<Map<string, Episode[]>>(new Map());
+
+  useEffect(() => {
+    const onHeatmapScroll = (event: Event) => {
+      const detail = (event as CustomEvent<{ season?: number; episode?: number }>).detail;
+      if (!Number.isInteger(detail?.season) || !Number.isInteger(detail?.episode)) return;
+      pendingHeatmapScroll.current = { season: detail.season!, episode: detail.episode! };
+      setActive(detail.season!);
+    };
+    window.addEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
+    return () => window.removeEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
+  }, []);
+
+  useEffect(() => {
+    const pending = pendingHeatmapScroll.current;
+    if (!pending || loading || active !== pending.season) return;
+    const target = document.querySelector<HTMLElement>(`[data-ep="${pending.episode}"]`);
+    if (!target) return;
+    pendingHeatmapScroll.current = null;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [active, episodes, loading]);
 
   const traktKey = imdbId ?? meta.id;
 
