@@ -7,6 +7,7 @@ import { searchWyzie } from "../src/lib/subtitles/providers/wyzie.ts";
 test("Wyzie uses a known display language instead of inventing English", async () => {
   const results = await searchWyzie(
     { imdbId: "tt1234567" },
+    "test-api-key",
     async () =>
       new Response(
         JSON.stringify([
