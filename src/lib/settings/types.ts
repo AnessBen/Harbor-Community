@@ -601,6 +601,7 @@ export type Settings = {
   bigPictureOverscan: number | null;
   playerHdrStage: "auto" | "off" | "always";
   opensubtitlesApiKey: string;
+  wyzieApiKey: string;
   theIntroDbKey: string;
   jimakuToken: string;
   subdlApiKey: string;

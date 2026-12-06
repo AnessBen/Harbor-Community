@@ -480,6 +480,7 @@ export const DEFAULT: Settings = {
   bigPictureOverscan: null,
   playerHdrStage: "auto",
   opensubtitlesApiKey: "",
+  wyzieApiKey: "",
   theIntroDbKey: "",
   jimakuToken: "",
   subdlApiKey: "",
