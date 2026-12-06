@@ -71,6 +71,39 @@ export type Episode = {
   absoluteNumber?: number;
 };
 
+// Episode views and the heatmap can ask for the same TMDB season independently.
+// Keep only verified per-episode runtimes in memory so either view can reuse data
+// the other one has already loaded, without changing either view's UI.
+const episodeRuntimeCache = new Map<string, number>();
+const episodeRuntimeListeners = new Set<() => void>();
+
+function episodeRuntimeKey(tvId: number, season: number, episode: number): string {
+  return `${tvId}:${season}:${episode}`;
+}
+
+function rememberEpisodeRuntimes(tvId: number, episodes: readonly Episode[]): void {
+  let changed = false;
+  for (const episode of episodes) {
+    if (!episode.runtime || episode.runtime <= 0) continue;
+    const key = episodeRuntimeKey(tvId, episode.seasonNumber, episode.episodeNumber);
+    if (episodeRuntimeCache.get(key) === episode.runtime) continue;
+    episodeRuntimeCache.set(key, episode.runtime);
+    changed = true;
+  }
+  if (changed) episodeRuntimeListeners.forEach((listener) => listener());
+}
+
+/** A verified runtime previously loaded for this exact TMDB episode, if any. */
+export function cachedTmdbEpisodeRuntime(tvId: number, season: number, episode: number): number | null {
+  return episodeRuntimeCache.get(episodeRuntimeKey(tvId, season, episode)) ?? null;
+}
+
+/** Subscribe to per-episode runtime data loaded by any episode view. */
+export function subscribeTmdbEpisodeRuntimes(listener: () => void): () => void {
+  episodeRuntimeListeners.add(listener);
+  return () => episodeRuntimeListeners.delete(listener);
+}
+
 export type ExtraVideo = {
   ytId: string;
   name: string;
@@ -679,6 +712,7 @@ export async function tmdbSeasonEpisodes(
       voteAverage: e.vote_average ?? null,
     }));
   const episodes = toEpisodes(data);
+  rememberEpisodeRuntimes(tvId, episodes);
   const base = requested.split("-")[0]?.toLowerCase() ?? "";
   const wantsEnglishFallback = base !== "" && base !== "en" && base !== "ja";
   const japanese = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/;

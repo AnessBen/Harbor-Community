@@ -59,6 +59,7 @@ import { SeasonExplorer } from "./season-explorer";
 import { useSeasonExplorerView } from "./use-season-explorer";
 import { SeasonStepper, pickerStepKeys } from "./season-stepper";
 import { useEpisodeAutoScroll, type AutoScrollTarget } from "./use-episode-auto-scroll";
+import { rememberRenderedEpisodeRuntimes } from "./episode-runtime-registry";
 
 export function SeriesEpisodes({
   meta,
@@ -221,7 +222,9 @@ export function SeriesEpisodes({
   useEffect(() => {
     const pending = pendingHeatmapScroll.current;
     if (!pending || loading || active !== pending.season) return;
-    const target = document.querySelector<HTMLElement>(`[data-ep="${pending.episode}"]`);
+    const target = document.querySelector<HTMLElement>(
+      `[data-heatmap-season="${pending.season}"][data-ep="${pending.episode}"]`,
+    );
     if (!target) return;
     pendingHeatmapScroll.current = null;
     target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -600,6 +603,16 @@ export function SeriesEpisodes({
         : orderedEps,
     [orderedEps, hideActive, hiddenSet],
   );
+
+  useEffect(() => {
+    // The heatmap reads this shared in-memory data only when its coordinates
+    // match the rendered list. Alternate orders therefore never borrow a
+    // duration for a different episode.
+    rememberRenderedEpisodeRuntimes(
+      meta.id,
+      altActive ? visibleOrderedEps : visibleEpisodes,
+    );
+  }, [altActive, meta.id, visibleEpisodes, visibleOrderedEps]);
   const showOrderedSeason = useMemo(
     () => new Set(visibleOrderedEps.map((e) => e.orderSeason ?? e.seasonNumber)).size > 1,
     [visibleOrderedEps],
