@@ -18,8 +18,8 @@ const audit: Record<string, string> = {
     "Pengganda luma klasik berbasis jaringan saraf yang diarahkan oleh tepi. Kualitas sangat tinggi, tetapi membebani GPU. Lebih banyak neuron berarti lebih tajam dan lebih lambat.",
   "A dead source is dropped and the next one starts.":
     "Sumber yang tidak aktif dilewati dan sumber berikutnya dimulai.",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Indeks subtitle komunitas yang cepat. Nonaktif secara default; aktifkan untuk cakupan tambahan pada rilisan yang lebih baru atau kurang populer.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Cari di indeks subtitle komunitas Wyzie. Memerlukan kunci API.",
   "A full screen, couch friendly Harbor for TVs, handhelds and big monitors.":
     "Pengalaman Harbor layar penuh yang nyaman digunakan dari sofa untuk TV, perangkat genggam, dan monitor besar.",
   "A good correction only has to be found once. Harbor can share verified fixes so the next person with the same file and subtitle gets an instant result. Records are keyed by salted fingerprints, never your files or anything personal.":
