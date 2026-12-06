@@ -20,6 +20,7 @@ const OPEN_MODE_KEY = "harbor.episodeHeatmap.openMode";
 const SCROLL_TO_EPISODE_KEY = "harbor.episodeHeatmap.scrollToEpisode";
 const SORT_KEY = "harbor.episodeHeatmap.sort";
 const TMDB_RUNTIME_CONCURRENCY = 3;
+const MAX_RUNTIME_CACHE_TITLES = 100;
 
 type TmdbRuntimeCache = { runtimes: Map<string, number>; loadedSeasons: Set<number> };
 const tmdbRuntimeCache = new Map<string, TmdbRuntimeCache>();
@@ -27,13 +28,20 @@ const tmdbRuntimeRequests = new Map<string, Promise<void>>();
 const imdbRuntimeCache = new Map<string, ReadonlyMap<string, number>>();
 const imdbRuntimeRequests = new Map<string, Promise<ReadonlyMap<string, number>>>();
 
+function touchRuntimeCache<T>(cache: Map<string, T>, key: string, value: T): T {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_RUNTIME_CACHE_TITLES) cache.delete(cache.keys().next().value!);
+  return value;
+}
+
 function cachedTmdbRuntimes(key: string): TmdbRuntimeCache {
-  let cached = tmdbRuntimeCache.get(key);
-  if (!cached) {
-    cached = { runtimes: new Map(), loadedSeasons: new Set() };
-    tmdbRuntimeCache.set(key, cached);
-  }
-  return cached;
+  const existing = tmdbRuntimeCache.get(key);
+  if (existing) return touchRuntimeCache(tmdbRuntimeCache, key, existing);
+  return touchRuntimeCache(tmdbRuntimeCache, key, {
+    runtimes: new Map(),
+    loadedSeasons: new Set(),
+  });
 }
 
 async function loadTmdbRuntimes(
@@ -74,13 +82,13 @@ async function loadTmdbRuntimes(
 
 function loadImdbRuntimes(imdbId: string): Promise<ReadonlyMap<string, number>> {
   const cached = imdbRuntimeCache.get(imdbId);
-  if (cached) return Promise.resolve(cached);
+  if (cached) return Promise.resolve(touchRuntimeCache(imdbRuntimeCache, imdbId, cached));
   const existing = imdbRuntimeRequests.get(imdbId);
   if (existing) return existing;
   const request = imdbapiEpisodeRuntimes(imdbId)
     .then((runtimes) => {
       const cachedRuntimes = new Map(runtimes);
-      imdbRuntimeCache.set(imdbId, cachedRuntimes);
+      touchRuntimeCache(imdbRuntimeCache, imdbId, cachedRuntimes);
       return cachedRuntimes;
     })
     .catch(() => new Map<string, number>())
@@ -552,11 +560,9 @@ export function EpisodeHeatmap({
               {displayedSeasons.map(({ season, episodes, average }) => (
                 <div key={season} className="flex items-start gap-3">
                   <span className="w-14 shrink-0 pt-1 text-center tabular-nums">
-                    {sort === "episode" && (
-                      <span className="block text-[13px] font-bold text-ink-muted">
-                        {season === 0 ? t("Specials") : t("Season {n}", { n: season })}
-                      </span>
-                    )}
+                    <span className="block text-[13px] font-bold text-ink-muted">
+                      {season === 0 ? t("Specials") : t("Season {n}", { n: season })}
+                    </span>
                     <span dir="ltr" className="mt-1 block text-[13px] font-semibold text-ink-subtle">
                       {average == null ? "—" : formatRating(average)}
                     </span>
