@@ -74,23 +74,30 @@ const ICONS: Record<ActionIcon, LucideIcon> = {
 // Same anchors as the volume card, centred by transform because this card grows with its label.
 const POSITION_CLASS: Record<VolumeHudPosition, string> = {
   center: "left-1/2 top-[calc(50%-2.25rem)] -translate-x-1/2",
-  top: "left-1/2 top-[4.5rem] -translate-x-1/2",
+  top: "left-1/2 top-9 -translate-x-1/2",
   "top-left": "left-6 top-9",
   "top-right": "right-6 top-9",
 };
 
+function positionClass(position: VolumeHudPosition, avoidTopLock: boolean): string {
+  if (avoidTopLock && position === "top") return "left-1/2 top-[4.5rem] -translate-x-1/2";
+  return POSITION_CLASS[position];
+}
+
 export function ActionIndicator({
   state,
   position,
+  avoidTopLock = false,
 }: {
   state: ActionIndicatorState;
   position: VolumeHudPosition;
+  avoidTopLock?: boolean;
 }) {
   const feedback = state.feedback;
   const Icon = feedback ? ICONS[feedback.icon] : Play;
   return (
     <div
-      className={`pointer-events-none absolute z-30 w-max min-w-64 max-w-[min(30rem,calc(100%-3rem))] ${POSITION_CLASS[position]}`}
+      className={`pointer-events-none absolute z-30 w-max min-w-64 max-w-[min(30rem,calc(100%-3rem))] ${positionClass(position, avoidTopLock)}`}
     >
       <ThreeLiquidGlassSurface
         radius="20px"

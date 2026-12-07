@@ -1918,6 +1918,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     syncApi: textSync,
     syncToast,
     onSyncPlayPause: playPauseToggle,
+    avoidTopLock:
+      !docked &&
+      !hdrStageActive &&
+      screenLockEnabled &&
+      !(screenLocked && !!streamPillVariant && !switcherOpen) &&
+      (screenLocked
+        ? screenLockControlsVisible
+        : showChrome && !streamPillVariant && !switcherOpen),
   };
   const prefetchAddonId = liveStreamRef?.addonId ?? src.streamRef?.addonId ?? null;
   const prefetchNextEpisode =

@@ -220,6 +220,8 @@ export type PlayerOverlayLayersProps = {
   syncToast: ToastInfo | null;
   onSyncPlayPause: () => void;
   homeServerQualityControl?: Shell["homeServerQualityControl"];
+  // Push top-centered HUD cards below the lock control only when that control is showing.
+  avoidTopLock?: boolean;
 };
 
 export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
@@ -264,6 +266,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         }}
         onEnterSync={p.onEnterSync}
         chromeVisible={p.showChrome}
+        avoidTopLock={p.avoidTopLock}
       />
       <CastLayer
         chromeVisible={p.showChrome}
