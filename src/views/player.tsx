@@ -2056,11 +2056,13 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           onDismiss={endScreen.dismiss}
         />
       )}
-      {!docked && !hdrStageActive && (
+      {!docked && !hdrStageActive && ((!streamPillVariant && !switcherOpen) || screenLocked) && (
         <PlayerInteractionLockControls
           enabled={screenLockEnabled}
           locked={screenLocked}
           visible={screenLocked ? screenLockControlsVisible : showChrome}
+          belowStreamPill={screenLocked && !!streamPillVariant && !switcherOpen}
+          compactStreamPill={mpvEmbedWindowsActive}
           binding={screenLockBinding}
           onLock={lockScreen}
           onUnlock={unlockScreen}
