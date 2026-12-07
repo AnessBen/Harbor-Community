@@ -7,6 +7,7 @@ import { Minus, SquarePen, Settings2, X } from "lucide-react";
 import harborMarkUrl from "@/assets/harbor-logo-test.svg";
 import { useT } from "@/lib/i18n";
 import { subscribeAuthor } from "@/lib/theme-auth";
+import { isAmbientVideo } from "@/lib/ambient-video";
 import { openDmConversation } from "@/lib/social/dm-store";
 import {
   refreshDm,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/social/dm-preferences";
 import { currentStatus } from "@/lib/social/presence";
 import { playDmChime } from "@/lib/social/dm-chime";
+import { clearDmDrafts } from "@/lib/social/dm-drafts";
 import { dmPreview } from "@/lib/social/dm-format";
 import { DmAvatar } from "./dm-avatar";
 import { DmInbox } from "./dm-inbox";
@@ -112,14 +114,20 @@ const TOAST_MS = 6_500;
  * Detect actual media playback so the launcher can get out of the player's way.
  * Listening in the capture phase catches every <video> the app mounts, including
  * ones created after this component. The poll is a fallback for players that
- * swap sources without firing play/pause on the document.
+ * swap sources without firing play/pause on the document. Background video, such
+ * as a banner's trailer, is not a player and is left out.
  */
 function usePlaybackActive(): boolean {
   const [active, setActive] = useState(false);
   useEffect(() => {
     const sync = () => {
       const videos = Array.from(document.querySelectorAll("video"));
-      setActive(videos.some((video) => !video.paused && !video.ended && video.readyState >= 2));
+      setActive(
+        videos.some(
+          (video) =>
+            !isAmbientVideo(video) && !video.paused && !video.ended && video.readyState >= 2,
+        ),
+      );
     };
     sync();
     document.addEventListener("play", sync, true);
@@ -261,6 +269,7 @@ export function DmLauncher({ playing: playerPlaying = false }: { playing?: boole
       setSelected(null);
       setComposing(false);
       setToast(null);
+      clearDmDrafts();
       void hydrateDmPrefsFromServer();
     });
   }, []);

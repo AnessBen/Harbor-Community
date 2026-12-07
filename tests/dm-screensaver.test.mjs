@@ -61,6 +61,7 @@ test("idle screensaver hides the DM dialog, disables thread reads and retains th
     "@/assets/harbor-logo-test.svg": { default: "" },
     "@/lib/i18n": { useT: () => (text) => text },
     "@/lib/theme-auth": { subscribeAuthor: noop },
+    "@/lib/ambient-video": { isAmbientVideo: () => false },
     "@/lib/social/dm-store": {
       useDmState: () => ({ authed: true, conversations: [] }),
       startDmPolling: noop,
@@ -79,6 +80,7 @@ test("idle screensaver hides the DM dialog, disables thread reads and retains th
     },
     "@/lib/social/presence": { currentStatus: () => "online" },
     "@/lib/social/dm-chime": {},
+    "@/lib/social/dm-drafts": { clearDmDrafts: () => {} },
     "@/lib/social/dm-format": {},
     "./dm-avatar": {},
     "./dm-inbox": { DmInbox: () => null },

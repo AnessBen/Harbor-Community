@@ -50,6 +50,7 @@ import {
   rememberDmConversation,
 } from "@/lib/social/dm-store";
 import { useDmAppearance } from "@/lib/social/dm-appearance";
+import { dmDraft, rememberDmDraft } from "@/lib/social/dm-drafts";
 import { dmClock, dmDay } from "@/lib/social/dm-format";
 import { PRESENCE_META, presenceStatusLabel, verifiedProfilePresence } from "@/lib/social/presence";
 import { useProfileCardSummary } from "@/lib/social/profile-card-summary";
@@ -146,7 +147,8 @@ export function DmThread({
   const [loading, setLoading] = useState(true);
   const [olderLoading, setOlderLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => dmDraft(conversationId));
+  useEffect(() => rememberDmDraft(conversationId, draft), [conversationId, draft]);
   const [imageDraft, setImageDraft] = useState<{ file: File; preview: string } | null>(null);
   const imageDraftRef = useRef(imageDraft);
   const fileRef = useRef<HTMLInputElement>(null);
