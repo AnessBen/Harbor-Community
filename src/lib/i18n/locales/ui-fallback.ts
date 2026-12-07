@@ -3680,6 +3680,8 @@ const uiFallback: Record<string, string> = {
   "Your avatar, banner, and how the whole profile is styled.":
     "Your avatar, banner, and how the whole profile is styled.",
   Remove: "Remove",
+  "Hide shortcut in tooltip": "Hide shortcut in tooltip",
+  "Show shortcut in tooltip": "Show shortcut in tooltip",
   "Customize profile": "Customize profile",
   "Custom font, page background, and a freeform HTML/CSS canvas":
     "Custom font, page background, and a freeform HTML/CSS canvas",

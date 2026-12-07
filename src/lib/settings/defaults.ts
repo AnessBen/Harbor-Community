@@ -624,6 +624,7 @@ export const DEFAULT: Settings = {
   navCustomization: { order: [], hidden: [], renamed: {} },
   animeRows: { order: [], hidden: [], renamed: {} },
   hotkeys: {},
+  playerHotkeyTooltipHidden: [],
   animeFavoriteGenres: [],
   animeExcludeOrigins: ["CN"],
   animeHideWatchedPicks: true,

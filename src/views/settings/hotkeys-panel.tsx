@@ -1,5 +1,5 @@
 import { useSubTabs } from "./sub-tabs";
-import { Keyboard, RotateCcw, X } from "./icons";
+import { Eye, EyeOff, Keyboard, RotateCcw, X } from "./icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   HOTKEYS,
@@ -215,6 +215,7 @@ export function HotkeysPanel() {
                         def={def}
                         binding={effectiveBinding(def.id, overrides)}
                         isCustom={def.id in overrides}
+                        isTooltipHidden={settings.playerHotkeyTooltipHidden.includes(def.id)}
                         isCapturing={capturing === def.id}
                         conflict={
                           conflict?.target === def.id
@@ -229,6 +230,14 @@ export function HotkeysPanel() {
                           setCapturing(def.id);
                         }}
                         onRemove={() => setBinding(def.id, HOTKEY_OFF)}
+                        onToggleTooltip={() => {
+                          const hidden = settings.playerHotkeyTooltipHidden;
+                          update({
+                            playerHotkeyTooltipHidden: hidden.includes(def.id)
+                              ? hidden.filter((id) => id !== def.id)
+                              : [...hidden, def.id],
+                          });
+                        }}
                         onReset={() => setBinding(def.id, null)}
                         onCancel={() => {
                           setCapturing(null);
@@ -570,20 +579,24 @@ function HotkeyRow({
   def,
   binding,
   isCustom,
+  isTooltipHidden,
   isCapturing,
   conflict,
   onStartCapture,
   onRemove,
+  onToggleTooltip,
   onReset,
   onCancel,
 }: {
   def: HotkeyDef;
   binding: string;
   isCustom: boolean;
+  isTooltipHidden: boolean;
   isCapturing: boolean;
   conflict?: string;
   onStartCapture: () => void;
   onRemove: () => void;
+  onToggleTooltip: () => void;
   onReset: () => void;
   onCancel: () => void;
 }) {
@@ -634,6 +647,21 @@ function HotkeyRow({
           formatHotkeyBinding(def.id, binding)
         )}
       </button>
+      {def.scope === "Player" && binding && binding !== HOTKEY_OFF && (
+        <button
+          type="button"
+          onClick={onToggleTooltip}
+          aria-label={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+          title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {isTooltipHidden ? (
+            <EyeOff size={18} strokeWidth={2.2} />
+          ) : (
+            <Eye size={18} strokeWidth={2.2} />
+          )}
+        </button>
+      )}
       {!isCapturing && binding !== HOTKEY_OFF && (
         <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
           <X size={17} strokeWidth={2.2} />
