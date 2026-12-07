@@ -19,7 +19,7 @@ export type VolumeHudPosition = "center" | "top" | "top-left" | "top-right";
 
 export const HUD_POSITION_CLASS: Record<VolumeHudPosition, string> = {
   center: "left-[calc(50%-8rem)] top-[calc(50%-2.25rem)]",
-  top: "left-[calc(50%-8rem)] top-9",
+  top: "left-[calc(50%-8rem)] top-[4.5rem]",
   "top-left": "left-6 top-9",
   "top-right": "right-6 top-9",
 };

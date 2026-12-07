@@ -74,7 +74,7 @@ const ICONS: Record<ActionIcon, LucideIcon> = {
 // Same anchors as the volume card, centred by transform because this card grows with its label.
 const POSITION_CLASS: Record<VolumeHudPosition, string> = {
   center: "left-1/2 top-[calc(50%-2.25rem)] -translate-x-1/2",
-  top: "left-1/2 top-9 -translate-x-1/2",
+  top: "left-1/2 top-[4.5rem] -translate-x-1/2",
   "top-left": "left-6 top-9",
   "top-right": "right-6 top-9",
 };
