@@ -22,7 +22,7 @@ import { isGeneratedLangLabel, splitTracksByPreferredLanguage } from "@/lib/subt
 import { SearchSection } from "./search-section";
 import { VariantRow } from "./variant-row";
 import { MenuHeader } from "./menu-header";
-import { pickBestMatch, rankByRelease } from "./best-match";
+import { isSyncedTrack, pickBestMatch, rankByRelease } from "./best-match";
 import { useSubtitleSearch } from "./subtitle-search-store";
 import {
   Count,
@@ -52,6 +52,8 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       track.imported != null ? track.imported : importedTitles.has(track.title ?? ""),
     [importedTitles],
   );
+  const search = useSubtitleSearch();
+  const streamHints = search?.hints ?? null;
   // Harbor can't see which subtitles the user's own mpv has, so this panel never lists them.
   const externalMpv = externalMpvEnabled(useSettings().settings);
   // Lasts while the panel is open: the language setting itself is changed in Settings.
@@ -71,7 +73,25 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       }),
     [tracks, preferredLanguages, showOtherLanguages, props.selectedId, isImportedTrack],
   );
-  const groups = useMemo(() => groupByLang(languageTracks), [languageTracks]);
+  const sortedLanguageTracks = useMemo(() => {
+    const grouped = groupByLang(languageTracks);
+    const ranks = new Map<string, number>();
+    for (const group of grouped) {
+      const eligible = group.variants.filter(
+        (track) => track.external === true && !isImportedTrack(track) && !isSyncedTrack(track),
+      );
+      rankByRelease(eligible, streamHints).forEach((match, index) =>
+        ranks.set(match.track.id, index),
+      );
+      const ordered = [...eligible].sort((a, b) => (ranks.get(a.id) ?? 0) - (ranks.get(b.id) ?? 0));
+      let index = 0;
+      group.variants = group.variants.map((track) =>
+        eligible.includes(track) ? ordered[index++] : track,
+      );
+    }
+    return grouped.flatMap((group) => group.variants);
+  }, [languageTracks, streamHints]);
+  const groups = useMemo(() => groupByLang(sortedLanguageTracks), [sortedLanguageTracks]);
   const [searchSettled, setSearchSettled] = useState(false);
   const [activeLang, setActiveLang] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -107,7 +127,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
     [groups, activeLang],
   );
   const visibleVariants = useMemo(() => {
-    const list = allLangs ? languageTracks : (activeGroup?.variants ?? []);
+    const list = allLangs ? sortedLanguageTracks : (activeGroup?.variants ?? []);
     return list.filter((t) => {
       if (sourceFilter === "embedded" && t.external) return false;
       if (sourceFilter === "external" && !t.external) return false;
@@ -115,7 +135,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       if (forcedOnly && !t.forced) return false;
       return true;
     });
-  }, [allLangs, languageTracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
+  }, [allLangs, sortedLanguageTracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
 
   const totalEmbedded = languageTracks.filter((t) => !t.external).length;
   const totalExternal = languageTracks.filter((t) => t.external).length;
@@ -129,13 +149,11 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   );
   const secondaryTrack = useMemo(() => tracks.find((t) => t.secondary) ?? null, [tracks]);
   const pickSecondary = props.onSelectSecondary ?? setSecondarySub;
-  const search = useSubtitleSearch();
   // Done searching, and not showing the "Added {count} more subtitles." line.
   const searchIdle = search?.status === "idle" && search.lastAdded == null;
   const generatedOptions = search?.generated ?? [];
 
-  const bestPool = allLangs ? languageTracks : (activeGroup?.variants ?? []);
-  const streamHints = search?.hints ?? null;
+  const bestPool = allLangs ? sortedLanguageTracks : (activeGroup?.variants ?? []);
   const rankedMatches = useMemo(
     () => rankByRelease(bestPool, streamHints),
     [bestPool, streamHints],
