@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Minus, SquarePen, Settings2, X } from "lucide-react";
 import harborMarkUrl from "@/assets/harbor-logo-test.svg";
 import { useT } from "@/lib/i18n";
-import { subscribeAuthor } from "@/lib/theme-auth";
+import { captureSessionScope, subscribeAuthor } from "@/lib/theme-auth";
 import { isAmbientVideo } from "@/lib/ambient-video";
 import { openDmConversation } from "@/lib/social/dm-store";
 import {
@@ -264,7 +264,12 @@ export function DmLauncher({ playing: playerPlaying = false }: { playing?: boole
 
   useEffect(() => {
     void hydrateDmPrefsFromServer();
+    // subscribeAuthor also fires when the token is renewed or the profile is edited, with the
+    // same account signed in. Only another account closes the panel and drops the drafts.
+    let isSessionCurrent = captureSessionScope();
     return subscribeAuthor(() => {
+      if (isSessionCurrent()) return;
+      isSessionCurrent = captureSessionScope();
       setOpen(false);
       setSelected(null);
       setComposing(false);

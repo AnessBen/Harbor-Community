@@ -42,9 +42,38 @@ function setup() {
   return { dom, root: createRoot(document.getElementById("root")) };
 }
 
+// The session as theme-auth hands it out: every change tells the subscribers, a renewed token
+// included, and only a login, logout or profile switch ends the captured scope.
+function fakeAuth() {
+  const subs = new Set();
+  let generation = 0;
+  const tell = () => {
+    for (const fn of subs) fn();
+  };
+  return {
+    module: {
+      subscribeAuthor: (fn) => {
+        subs.add(fn);
+        return () => subs.delete(fn);
+      },
+      captureSessionScope: () => {
+        const captured = generation;
+        return () => captured === generation;
+      },
+    },
+    renewToken: tell,
+    switchAccount: () => {
+      generation += 1;
+      tell();
+    },
+  };
+}
+
 function mountLauncher() {
   const f = setup();
   const ambient = load("../src/lib/ambient-video.ts", {});
+  const drafts = load("../src/lib/social/dm-drafts.ts", {});
+  const auth = fakeAuth();
   let open;
   const noop = () => () => {};
   const { DmLauncher } = load("../src/components/dm/dm-launcher.tsx", {
@@ -63,7 +92,7 @@ function mountLauncher() {
     "@/components/dm/dm-unread-badge": { DmUnreadBadge: () => null },
     "@/assets/harbor-logo-test.svg": { default: "" },
     "@/lib/i18n": { useT: () => (text) => text },
-    "@/lib/theme-auth": { subscribeAuthor: noop },
+    "@/lib/theme-auth": auth.module,
     "@/lib/social/dm-store": {
       useDmState: () => ({ authed: true, conversations: [] }),
       startDmPolling: noop,
@@ -82,7 +111,7 @@ function mountLauncher() {
     },
     "@/lib/social/presence": { currentStatus: () => "online" },
     "@/lib/social/dm-chime": {},
-    "@/lib/social/dm-drafts": { clearDmDrafts: () => {} },
+    "@/lib/social/dm-drafts": drafts,
     "@/lib/social/dm-format": {},
     "./dm-avatar": {},
     "./dm-inbox": { DmInbox: () => null },
@@ -91,7 +120,7 @@ function mountLauncher() {
     "./dm-settings": {},
     "@/lib/social/dm-appearance": { useDmAppearance: () => ({ width: 420, height: 560 }) },
   });
-  return { ...f, ambient, DmLauncher, openThread: (id) => open(id) };
+  return { ...f, ambient, drafts, auth, DmLauncher, openThread: (id) => open(id) };
 }
 
 // jsdom has no media pipeline, so a video is made to look as a playing one does to the launcher.
@@ -153,6 +182,58 @@ test("the shared trailer video of the banners is marked as background video", ()
     assert.equal(ambient.isAmbientVideo(video), true);
     assert.equal(ambient.isAmbientVideo(document.createElement("video")), false);
   } finally {
+    f.dom.window.close();
+  }
+});
+
+test("a renewed sign-in leaves the open Messages panel and the typed text alone", async () => {
+  const f = mountLauncher();
+  try {
+    await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
+    await React.act(() => f.openThread("thread"));
+    f.drafts.rememberDmDraft("thread", "half a message");
+
+    await React.act(() => f.auth.renewToken());
+
+    assert.ok(dialog(), "the same account is still signed in, so the panel stays");
+    assert.equal(f.drafts.dmDraft("thread"), "half a message");
+  } finally {
+    await React.act(() => f.root.unmount());
+    f.dom.window.close();
+  }
+});
+
+test("another account closes the Messages panel and drops the typed text", async () => {
+  const f = mountLauncher();
+  try {
+    await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
+    await React.act(() => f.openThread("thread"));
+    f.drafts.rememberDmDraft("thread", "half a message");
+
+    await React.act(() => f.auth.switchAccount());
+
+    assert.equal(dialog(), null);
+    assert.equal(f.drafts.dmDraft("thread"), "");
+  } finally {
+    await React.act(() => f.root.unmount());
+    f.dom.window.close();
+  }
+});
+
+test("a renewed sign-in of the account switched to leaves its panel and text alone", async () => {
+  const f = mountLauncher();
+  try {
+    await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
+    await React.act(() => f.auth.switchAccount());
+    await React.act(() => f.openThread("thread"));
+    f.drafts.rememberDmDraft("thread", "half a message");
+
+    await React.act(() => f.auth.renewToken());
+
+    assert.ok(dialog(), "the scope is taken anew after a switch");
+    assert.equal(f.drafts.dmDraft("thread"), "half a message");
+  } finally {
+    await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
 });
