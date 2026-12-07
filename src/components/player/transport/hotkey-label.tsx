@@ -5,7 +5,10 @@ import { useSettings } from "@/lib/settings";
 function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
-    if (omitHiddenTooltips && settings.playerHotkeyTooltipHidden?.includes(id)) {
+    if (
+      omitHiddenTooltips &&
+      (!settings.playerHotkeyTooltipsEnabled || settings.playerHotkeyTooltipHidden?.includes(id))
+    ) {
       return [];
     }
     const binding = effectiveBinding(id, settings.hotkeys ?? {});

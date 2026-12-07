@@ -625,6 +625,7 @@ export const DEFAULT: Settings = {
   animeRows: { order: [], hidden: [], renamed: {} },
   hotkeys: {},
   playerHotkeyTooltipHidden: [],
+  playerHotkeyTooltipsEnabled: true,
   animeFavoriteGenres: [],
   animeExcludeOrigins: ["CN"],
   animeHideWatchedPicks: true,

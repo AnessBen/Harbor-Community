@@ -207,6 +207,14 @@ export function HotkeysPanel() {
                       : t("Anywhere in Harbor.")
                 }
               >
+                {scope === "Player" && (
+                  <ToggleRow
+                    label={t("Show player shortcuts in tooltips")}
+                    sub={t("Display player shortcuts in tooltips throughout the player.")}
+                    value={settings.playerHotkeyTooltipsEnabled}
+                    onChange={(value) => update({ playerHotkeyTooltipsEnabled: value })}
+                  />
+                )}
                 {Array.from(subgroups.entries()).map(([groupName, items]) => (
                   <SSection key={groupName} label={t(groupName)}>
                     {items.map((def) => (
@@ -216,6 +224,7 @@ export function HotkeysPanel() {
                         binding={effectiveBinding(def.id, overrides)}
                         isCustom={def.id in overrides}
                         isTooltipHidden={settings.playerHotkeyTooltipHidden.includes(def.id)}
+                        playerTooltipsEnabled={settings.playerHotkeyTooltipsEnabled}
                         isCapturing={capturing === def.id}
                         conflict={
                           conflict?.target === def.id
@@ -580,6 +589,7 @@ function HotkeyRow({
   binding,
   isCustom,
   isTooltipHidden,
+  playerTooltipsEnabled,
   isCapturing,
   conflict,
   onStartCapture,
@@ -592,6 +602,7 @@ function HotkeyRow({
   binding: string;
   isCustom: boolean;
   isTooltipHidden: boolean;
+  playerTooltipsEnabled: boolean;
   isCapturing: boolean;
   conflict?: string;
   onStartCapture: () => void;
@@ -647,7 +658,7 @@ function HotkeyRow({
           formatHotkeyBinding(def.id, binding)
         )}
       </button>
-      {def.scope === "Player" && binding && binding !== HOTKEY_OFF && (
+      {def.scope === "Player" && playerTooltipsEnabled && binding && binding !== HOTKEY_OFF && (
         <button
           type="button"
           onClick={onToggleTooltip}
