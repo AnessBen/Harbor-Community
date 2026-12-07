@@ -45,7 +45,12 @@ import { malMangaAuthed } from "@/lib/manga/tracking-mal";
 import type { MangaTracker } from "@/lib/manga/sync";
 import { activeMangaSourceId, listMangaSources } from "@/lib/manga/sources";
 import { useProfiles } from "@/lib/profiles";
-import { effectiveBinding, findHotkeyMatch, formatBindingForDisplay } from "@/lib/hotkeys";
+import {
+  effectiveBinding,
+  findHotkeyMatch,
+  formatBindingForDisplay,
+  isBindingSet,
+} from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 import {
   toggleWindowFullscreen,
@@ -2167,7 +2172,7 @@ export function MangaReader({
           title={matchQueue[0].title}
           pid={pid}
           trackers={matchQueue.map((r) => r.tracker)}
-          shortcut={formatBindingForDisplay(matchBinding)}
+          shortcut={isBindingSet(matchBinding) ? formatBindingForDisplay(matchBinding) : undefined}
           onClose={() => setMatchQueue([])}
         />
       )}

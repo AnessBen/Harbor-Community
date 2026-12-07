@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  DIGIT_GROUP_OFF,
+  HOTKEY_OFF,
   effectiveBinding,
   formatHotkeyBinding,
   type HotkeyId,
@@ -11,7 +11,7 @@ function useHotkeyCombos(ids: HotkeyId[]): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
     const binding = effectiveBinding(id, settings.hotkeys ?? {});
-    return binding && binding !== DIGIT_GROUP_OFF ? [formatHotkeyBinding(id, binding)] : [];
+    return binding && binding !== HOTKEY_OFF ? [formatHotkeyBinding(id, binding)] : [];
   });
 }
 

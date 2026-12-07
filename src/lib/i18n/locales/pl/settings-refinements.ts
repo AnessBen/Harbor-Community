@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Zablokuj sterowanie",
+  "Change these in Settings.": "Możesz to zmienić w Ustawieniach.",
   "Prefer IMDb IDs for anime": "Preferuj identyfikatory IMDb dla anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Używaj identyfikatorów IMDb przy wyszukiwaniu źródeł anime, jeśli dostępne jest zweryfikowane powiązanie. W przeciwnym razie używaj dotychczasowych identyfikatorów anime.",

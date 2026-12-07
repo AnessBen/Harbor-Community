@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "锁定控件",
+  "Change these in Settings.": "可在设置中更改。",
   "Prefer IMDb IDs for anime": "动漫优先使用 IMDb ID",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "有经过验证的映射时，使用 IMDb ID 搜索动漫播放源。否则使用常规动漫 ID。",

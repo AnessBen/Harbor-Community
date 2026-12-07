@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Khóa điều khiển",
+  "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
   "Prefer IMDb IDs for anime": "Ưu tiên ID IMDb cho anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Sử dụng ID IMDb để tìm luồng anime khi có ánh xạ đã xác minh. Nếu không, sử dụng ID anime thông thường.",

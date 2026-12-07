@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "컨트롤 잠금",
+  "Change these in Settings.": "설정에서 변경할 수 있습니다.",
   "Prefer IMDb IDs for anime": "애니메이션에 IMDb ID 우선 사용",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "검증된 매핑이 있으면 애니메이션 스트림 검색에 IMDb ID를 사용합니다. 없으면 기존 애니메이션 ID를 사용합니다.",

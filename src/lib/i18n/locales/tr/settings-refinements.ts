@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Kontrolleri kilitle",
+  "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
   "Prefer IMDb IDs for anime": "Anime için IMDb kimliklerini tercih et",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Doğrulanmış bir eşleme mevcutsa anime yayın aramalarında IMDb kimliklerini kullan. Aksi takdirde normal anime kimliklerini kullan.",

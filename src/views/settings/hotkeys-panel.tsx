@@ -1,10 +1,10 @@
 import { useSubTabs } from "./sub-tabs";
-import { Keyboard, RotateCcw } from "./icons";
+import { Keyboard, RotateCcw, X } from "./icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   HOTKEYS,
   HOTKEY_MAP,
-  DIGIT_GROUP_OFF,
+  HOTKEY_OFF,
   bindingsOverlap,
   digitGroup,
   digitModifier,
@@ -228,6 +228,7 @@ export function HotkeysPanel() {
                           setConflict(null);
                           setCapturing(def.id);
                         }}
+                        onRemove={() => setBinding(def.id, HOTKEY_OFF)}
                         onReset={() => setBinding(def.id, null)}
                         onCancel={() => {
                           setCapturing(null);
@@ -572,6 +573,7 @@ function HotkeyRow({
   isCapturing,
   conflict,
   onStartCapture,
+  onRemove,
   onReset,
   onCancel,
 }: {
@@ -581,6 +583,7 @@ function HotkeyRow({
   isCapturing: boolean;
   conflict?: string;
   onStartCapture: () => void;
+  onRemove: () => void;
   onReset: () => void;
   onCancel: () => void;
 }) {
@@ -625,12 +628,17 @@ function HotkeyRow({
             <Keyboard size={18} strokeWidth={2.2} />
             {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
           </>
-        ) : digitGroup(def.id) && binding === DIGIT_GROUP_OFF ? (
+        ) : binding === HOTKEY_OFF ? (
           t("Off")
         ) : (
           formatHotkeyBinding(def.id, binding)
         )}
       </button>
+      {!isCapturing && binding !== HOTKEY_OFF && (
+        <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
+          <X size={17} strokeWidth={2.2} />
+        </button>
+      )}
     </SettingRow>
   );
 }
