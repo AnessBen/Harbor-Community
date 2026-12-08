@@ -50,6 +50,7 @@ export function MangaPageSurface({
   const bigLabel = spreadLabel || String(Math.min(displayPage + 1, total));
   const atStart = displayPage <= 0 && !gestures.canPrev;
   const atEnd = displayPage >= pageCount - 1 && !gestures.canNext;
+  const hintRight = (visual.hintDir === "next") !== (gestures.axis !== "y" && gestures.rtl);
 
   if ((layout === "strip" || layout === "strip-h") && pageUrls.length > 0) {
     return (
@@ -117,10 +118,10 @@ export function MangaPageSurface({
 
       {visual.hintDir && !gestures.reduce && (
         <div
-          className={`pointer-events-none absolute inset-y-0 flex items-center ${visual.hintDir === "next" ? "end-5" : "start-5"}`}
+          className={`pointer-events-none absolute inset-y-0 flex items-center ${hintRight ? "right-5" : "left-5"}`}
         >
           <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent">
-            {visual.hintDir === "next" ? (
+            {hintRight ? (
               <ChevronRight size={26} strokeWidth={2.6} />
             ) : (
               <ChevronLeft size={26} strokeWidth={2.6} />
@@ -131,10 +132,10 @@ export function MangaPageSurface({
 
       {layout === "tap" && (
         <>
-          <div className="pointer-events-none absolute inset-y-0 start-0 flex w-14 items-center justify-start ps-2.5 opacity-30">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex w-14 items-center justify-start pl-2.5 opacity-30">
             <ChevronLeft size={22} strokeWidth={2.4} className="text-ink-subtle" />
           </div>
-          <div className="pointer-events-none absolute inset-y-0 end-0 flex w-14 items-center justify-end pe-2.5 opacity-30">
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end pr-2.5 opacity-30">
             <ChevronRight size={22} strokeWidth={2.4} className="text-ink-subtle" />
           </div>
         </>
