@@ -12,6 +12,11 @@ export class ModelJobQueue {
   private pending: Job[] = [];
   private paused = false;
 
+  /** Visible work can interrupt a speculative color tile between GPU dispatches. */
+  get hasForeground() {
+    return this.pending.some((job) => job.valid() && !job.background());
+  }
+
   get snapshot() {
     return {
       running: this.running,

@@ -1070,13 +1070,14 @@ export function MangaReader({
   const warmedChapter = useRef<string | null>(null);
   useEffect(() => {
     if (!settings.mangaUpscaleEnabled || pages.length === 0) return;
-    const chapterKey = `${manga.id}:${chapter.id}:${bookResume}`;
+    const chapterKey = `${manga.id}:${chapter.id}:${bookResume}:${settings.mangaUpscaleQuality}`;
     if (warmedChapter.current === chapterKey) return;
-    const index = Math.min(bookResume, pages.length - 1);
+    const index = Math.min(displayPage, pages.length - 1);
     const page = pages[index];
     if (!page?.url) return;
     warmedChapter.current = chapterKey;
     const key = pageCacheKey(index);
+    let cancelled = false;
     if (settings.mangaUpscaleQuality === "best") {
       void prefetchBestMangaPage(
         page.url,
@@ -1084,11 +1085,22 @@ export function MangaReader({
         key,
         settings.mangaUpscaleAutoDownload,
         false,
-        false,
+        () => pageRef.current !== index,
+        () => !cancelled && pageRef.current === index,
       );
     } else {
-      void prefetchMangaPage(page.url, page.headers, key, false);
+      void prefetchMangaPage(
+        page.url,
+        page.headers,
+        key,
+        () => pageRef.current !== index,
+        () => !cancelled && pageRef.current === index,
+      );
     }
+    return () => {
+      cancelled = true;
+      gpuJobs.wake();
+    };
   }, [
     pages,
     bookResume,

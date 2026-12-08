@@ -3,13 +3,12 @@ import { RefreshCw } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useContextTarget } from "@/lib/context-menu";
 import { useSettings } from "@/lib/settings";
-import { MAX_GPU_PAGE_PIXELS, shouldUpscale } from "@/lib/manga/upscale/eligibility";
 import {
-  cachedMangaPage,
-  mangaUpscaleProvider,
-  upscaleMangaPage,
-  warmMangaUpscaler,
-} from "@/lib/manga/upscale";
+  MAX_GPU_PAGE_PIXELS,
+  canRestoreColorPage,
+  shouldUpscale,
+} from "@/lib/manga/upscale/eligibility";
+import { cachedMangaPage, mangaUpscaleProvider, upscaleMangaPage } from "@/lib/manga/upscale";
 import {
   bestModelInstalled,
   cachedBestPage,
@@ -22,7 +21,7 @@ import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
 import { cachedChapterImage } from "./chapter-image-cache";
 import { isBatcaveImageUrl } from "./image-request-headers";
-import { gpuJobs } from "@/lib/manga/upscale/gpu-scheduler";
+import { gpuJobs, registerVisibleUpscaleDemand } from "@/lib/manga/upscale/gpu-scheduler";
 import {
   cropPixels,
   croppedPageBlob,
@@ -157,10 +156,6 @@ export function PageImage({
   }, [deferNativeFetch, fillHeight, url]);
 
   useEffect(() => {
-    if (wantUpscaleBytes) warmMangaUpscaler();
-  }, [wantUpscaleBytes]);
-
-  useEffect(() => {
     enhanceToken.current += 1;
     enhancedRef.current?.close();
     enhancedRef.current = null;
@@ -169,6 +164,8 @@ export function PageImage({
     if (img) {
       delete img.dataset.mangaFast;
       delete img.dataset.mangaBest;
+      delete img.dataset.mangaPageType;
+      delete img.dataset.mangaModel;
     }
   }, [wantUpscaleBytes, settings.mangaUpscaleQuality]);
 
@@ -297,13 +294,35 @@ export function PageImage({
     let timer = 0;
     let near = false;
     let disposed = false;
+    let running = false;
+    let pending = false;
+    let pendingFull = false;
+    let retries = 0;
+    let retryTimer = 0;
+    let finalFallback = false;
+    const root = img.closest("[data-reader-scroll]");
     const background = () => {
       const r = img.getBoundingClientRect();
+      const viewport = root?.getBoundingClientRect();
       return (
-        r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth
+        r.bottom <= (viewport?.top ?? 0) ||
+        r.top >= (viewport?.bottom ?? window.innerHeight) ||
+        r.right <= (viewport?.left ?? 0) ||
+        r.left >= (viewport?.right ?? window.innerWidth)
       );
     };
     const valid = () => !disposed && near;
+    const terminal = () =>
+      finalFallback ||
+      img.dataset.mangaBest === "1" ||
+      (img.dataset.mangaFast === "1" &&
+        (img.dataset.mangaPageType === "color" ||
+          img.dataset.mangaPageType === "smooth" ||
+          (img.dataset.mangaPageType === "mono" && settings.mangaUpscaleQuality !== "best")));
+    const unregisterVisible = registerVisibleUpscaleDemand(
+      () =>
+        !disposed && near && !background() && !terminal() && (running || !!timer || !!retryTimer),
+    );
 
     const eligible = () => {
       const rendered =
@@ -331,9 +350,24 @@ export function PageImage({
 
     const run = (cacheOnly = false) => {
       timer = 0;
+      if (disposed) return;
+      if (running) {
+        pending = true;
+        pendingFull ||= !cacheOnly;
+        return;
+      }
       const wantsBest = settings.mangaUpscaleQuality === "best";
-      if (wantsBest ? img.dataset.mangaBest === "1" : img.dataset.mangaFast === "1") return;
-
+      const pageType = img.dataset.mangaPageType;
+      if (
+        img.dataset.mangaBest === "1" ||
+        (img.dataset.mangaFast === "1" &&
+          (finalFallback ||
+            pageType === "color" ||
+            pageType === "smooth" ||
+            (pageType === "mono" && !wantsBest)))
+      )
+        return;
+      running = true;
       const token = ++enhanceToken.current;
       const show = async (blob: Blob, quality: "fast" | "best") => {
         const result = await createImageBitmap(blob);
@@ -341,115 +375,139 @@ export function PageImage({
           result.close();
           return;
         }
+        delete img.dataset.mangaFast;
+        delete img.dataset.mangaBest;
         if (quality === "fast") img.dataset.mangaFast = "1";
         else img.dataset.mangaBest = "1";
+        img.dataset.mangaModel = quality;
         enhancedRef.current?.close();
         enhancedRef.current = result;
         setEnhanced(result);
         if (import.meta.env.DEV)
-          console.info(`[manga-upscale] ${quality} overlay`, result.width, result.height);
+          console.info(
+            "[manga-upscale]",
+            cacheId,
+            img.dataset.mangaModel,
+            "overlay",
+            result.width,
+            result.height,
+          );
       };
-
+      const retry = () => {
+        if (!disposed && near && retries < 4 && !retryTimer) {
+          retryTimer = window.setTimeout(
+            () => {
+              retryTimer = 0;
+              if (near && !disposed) {
+                retries++;
+                run(false);
+              }
+            },
+            350 * 2 ** retries,
+          );
+        }
+      };
       void (async () => {
-        let bitmap: ImageBitmap | null = null;
         try {
-          if (wantsBest) {
-            const best = await cachedBestPage(cacheId);
-            if (best) {
-              noteMangaPageHeight(activeCrop?.info.sourceHeight ?? img.naturalHeight);
-              await show(best, "best");
-              return;
-            }
-            // A cached fast result is a placeholder until the best pass runs.
-            const fast = await cachedMangaPage(cacheId);
-            if (fast) await show(fast, "fast");
-            if (cacheOnly) return;
-            if (!eligible()) return;
-
-            const source = await readableBlob(activeCrop ? null : img, url, headersRef.current);
-            if (!source || !near) return;
-            if ((await classifyMangaPage(source)) !== "mono") {
-              if (import.meta.env.DEV)
-                console.info("[manga-upscale] page requires Fast restoration");
-              if (fast) {
-                await show(fast, "fast");
-                return;
-              }
-              bitmap = await createImageBitmap(source);
-              const blob = await upscaleMangaPage(cacheId, bitmap, background, valid);
-              bitmap = null;
-              await show(blob, "fast");
-              return;
-            }
-
-            // Only a B&W page can use MangaJaNai; color pages must not skew the
-            // height suggestion in Settings.
-            noteMangaPageHeight(activeCrop?.info.sourceHeight ?? img.naturalHeight);
-            const height = chapterBestHeight(
-              activeCrop?.info.sourceHeight ?? img.naturalHeight,
-              cacheId,
-            );
-            if (!(await bestModelInstalled(height))) {
-              if (settings.mangaUpscaleAutoDownload) {
-                if (import.meta.env.DEV)
-                  console.info("[manga-upscale] downloading missing model", height);
-                // Keep the fast page on screen while the taller model fetches.
-                if (!fast) {
-                  bitmap = await createImageBitmap(source);
-                  const blob = await upscaleMangaPage(cacheId, bitmap, background, valid);
-                  bitmap = null;
-                  await show(blob, "fast");
-                }
-                try {
-                  await downloadBestModel(height);
-                } catch (error) {
-                  if (import.meta.env.DEV)
-                    console.warn("[manga-upscale] model download failed", error);
-                  return;
-                }
-                if (token !== enhanceToken.current) return;
-                const bestBlob = await upscaleBestPage(cacheId, source, height, background, valid);
-                await show(bestBlob, "best");
-                return;
-              }
-              if (import.meta.env.DEV)
-                console.info(
-                  "[manga-upscale] no high-quality model for",
-                  height,
-                  "- using the fast model",
-                );
-              if (!fast) {
-                bitmap = await createImageBitmap(source);
-                const blob = await upscaleMangaPage(cacheId, bitmap, background, valid);
-                bitmap = null;
-                await show(blob, "fast");
-              }
-              return;
-            }
-            if (token !== enhanceToken.current) return;
-            const bestBlob = await upscaleBestPage(cacheId, source, height, background, valid);
-            await show(bestBlob, "best");
+          // Only the versioned, color-checked monochrome cache is eligible.
+          const bestHit = wantsBest ? await cachedBestPage(cacheId) : null;
+          if (bestHit) {
+            img.dataset.mangaPageType = "mono";
+            await show(bestHit, "best");
             return;
           }
-
           const fast = await cachedMangaPage(cacheId);
-          if (fast) {
-            await show(fast, "fast");
+          if (fast && !img.dataset.mangaFast) await show(fast, "fast");
+          if (cacheOnly || !valid() || background()) return;
+          const sizeOK = canRestoreColorPage(
+            activeCrop?.info.sourceWidth ?? img.naturalWidth,
+            activeCrop?.info.sourceHeight ?? img.naturalHeight,
+          );
+          if (!sizeOK || !eligible()) return;
+          const source = await readableBlob(activeCrop ? null : img, url, headersRef.current);
+          if (!source || !valid()) return;
+          const pageType = await classifyMangaPage(source);
+          img.dataset.mangaPageType = pageType;
+          if (import.meta.env.DEV)
+            console.info("[manga-upscale]", cacheId, "page type", img.dataset.mangaPageType);
+          const fallback = async () => {
+            if (!fast && valid()) {
+              const result = await upscaleMangaPage(
+                cacheId,
+                await createImageBitmap(source),
+                background,
+                valid,
+              );
+              await show(result, "fast");
+            }
+          };
+          if (pageType !== "mono") {
+            await fallback();
+            finalFallback = true;
             return;
           }
-          if (cacheOnly) return;
           if (!eligible()) return;
-
-          const source = await readableBlob(activeCrop ? null : img, url, headersRef.current);
-          if (!source || !near) return;
-          bitmap = await createImageBitmap(source);
-          const blob = await upscaleMangaPage(cacheId, bitmap, background, valid);
-          bitmap = null;
-          await show(blob, "fast");
+          if (!wantsBest) {
+            await fallback();
+            finalFallback = true;
+            return;
+          }
+          const height = chapterBestHeight(
+            activeCrop?.info.sourceHeight ?? img.naturalHeight,
+            cacheId,
+          );
+          noteMangaPageHeight(activeCrop?.info.sourceHeight ?? img.naturalHeight);
+          if (!(await bestModelInstalled(height))) {
+            if (!settings.mangaUpscaleAutoDownload) {
+              await fallback();
+              finalFallback = true;
+              return;
+            }
+            await fallback();
+            await downloadBestModel(height);
+          }
+          if (valid())
+            await show(await upscaleBestPage(cacheId, source, height, background, valid), "best");
         } catch (error) {
-          // Best effort: the original page stays on screen.
-          if (import.meta.env.DEV) console.warn("[manga-upscale] upscale failed", error);
-          bitmap?.close();
+          if (error instanceof Error && error.message === "Manga preload cancelled") {
+            retry();
+          } else {
+            if (import.meta.env.DEV)
+              console.warn("[manga-upscale]", cacheId, "upscale failed", error);
+            if (valid()) {
+              try {
+                if (!img.dataset.mangaFast) {
+                  const source = await readableBlob(
+                    activeCrop ? null : img,
+                    url,
+                    headersRef.current,
+                  );
+                  if (source && valid())
+                    await show(
+                      await upscaleMangaPage(
+                        cacheId,
+                        await createImageBitmap(source),
+                        background,
+                        valid,
+                      ),
+                      "fast",
+                    );
+                }
+              } catch {
+                /* retain original */
+              }
+            }
+            retry();
+          }
+        } finally {
+          running = false;
+          if (pending && !disposed) {
+            const full = pendingFull;
+            pending = false;
+            pendingFull = false;
+            if (full && near) run(false);
+            else run(true);
+          }
         }
       })();
     };
@@ -458,22 +516,35 @@ export function PageImage({
       (entries) => {
         near = entries.some((entry) => entry.isIntersecting);
         if (near) {
-          if (!timer) timer = window.setTimeout(() => run(false), 300);
+          retries = 0;
+          if (!background() && !timer) timer = window.setTimeout(() => run(false), 100);
         } else if (timer) {
           window.clearTimeout(timer);
           timer = 0;
         }
       },
-      { rootMargin: "100%", threshold: 0 },
+      { root: root ?? null, rootMargin: "100%", threshold: 0 },
     );
     observer.observe(img);
+    // A job dropped while speculative must be retried when it becomes visible,
+    // even if it never left the larger near-viewport observer.
+    const visibleObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          retries = 0;
+          gpuJobs.wake();
+          if (!timer) timer = window.setTimeout(() => run(false), 0);
+        }
+      },
+      { root: root ?? null },
+    );
+    visibleObserver.observe(img);
 
     // Zooming or resizing can make an already-loaded page worth upscaling.
     const resizeObserver = new ResizeObserver(() => {
-      if (near && !timer) timer = window.setTimeout(() => run(false), 300);
+      if (near && !background() && !timer) timer = window.setTimeout(() => run(false), 100);
     });
     resizeObserver.observe(img);
-
     // Apply an already cached result immediately, even off screen, so pages are
     // sharp before they scroll into view. Only uncached pages wait for visibility.
     void run(true);
@@ -487,8 +558,11 @@ export function PageImage({
     return () => {
       disposed = true;
       enhanceToken.current += 1;
+      unregisterVisible();
       gpuJobs.wake();
       observer.disconnect();
+      visibleObserver.disconnect();
+      window.clearTimeout(retryTimer);
       resizeObserver.disconnect();
       window.removeEventListener(MANGA_PAGE_CACHED_EVENT, onCached);
       if (timer) window.clearTimeout(timer);
