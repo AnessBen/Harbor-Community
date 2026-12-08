@@ -98,6 +98,7 @@ export function PageImage({
   const enhancedRef = useRef<ImageBitmap | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loadedTick, setLoadedTick] = useState(0);
+  const dimensions = useRef<{ url: string; width: number; height: number } | null>(null);
   const enhanceToken = useRef(0);
   const autoRetried = useRef(false);
   const prevUrl = useRef(url);
@@ -277,6 +278,8 @@ export function PageImage({
     setStatus("loaded");
     const img = event.currentTarget;
     imgRef.current = img;
+    if (img.naturalWidth && img.naturalHeight)
+      dimensions.current = { url, width: img.naturalWidth, height: img.naturalHeight };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     noteRenderedPageWidth(
       (img.getBoundingClientRect().width * dpr) /
@@ -594,7 +597,13 @@ export function PageImage({
           : fillHeight
             ? { minWidth: "36vw" }
             : {
-                minHeight: "60vh",
+                minHeight: dimensions.current?.url === url ? undefined : "60vh",
+                ...(dimensions.current?.url === url
+                  ? {
+                      width: `min(${dimensions.current.width}px, 100%)`,
+                      aspectRatio: `${dimensions.current.width} / ${dimensions.current.height}`,
+                    }
+                  : {}),
                 ...(inline ? { minWidth: spreadSide ? "min(28vw, 100%)" : "28vw" } : {}),
               }
       }
@@ -630,7 +639,7 @@ export function PageImage({
           width={enhancedRect?.width ?? enhanced.width}
           height={enhancedRect?.height ?? enhanced.height}
           aria-hidden
-          className={`${className ?? ""} pointer-events-none absolute ${spreadSide ? "inset-0" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
+          className={`${className ?? ""} pointer-events-none absolute [overflow-anchor:none] ${spreadSide ? "inset-0" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
           style={
             spreadSide
               ? { width: "100%", height: "100%", visibility: loaded ? undefined : "hidden" }

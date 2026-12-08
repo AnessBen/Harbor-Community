@@ -1306,6 +1306,24 @@ export function MangaReader({
     const root = scrollRef.current;
     if (!root) return;
     let timer: number | undefined;
+    let localAnchor: { page: number; fraction: number; centerOffset: number } | null = null;
+    let contentExtent = horizontal ? root.scrollWidth : root.scrollHeight;
+    let resizeWriting = false;
+    const remember = () => {
+      const pos = viewportReadingPosition(root, pageEls.current, horizontal, rtl);
+      const el = pos && pageEls.current[pos.page];
+      if (!pos || !el) {
+        localAnchor = null;
+        return;
+      }
+      const a = root.getBoundingClientRect(),
+        b = el.getBoundingClientRect();
+      const center = horizontal ? a.left + root.clientWidth / 2 : a.top + root.clientHeight / 2;
+      const start = horizontal ? b.left : b.top;
+      const size = horizontal ? b.width : b.height;
+      const fraction = Math.max(0, Math.min(1, (center - start) / Math.max(1, size)));
+      localAnchor = { page: pos.page, fraction, centerOffset: start + size * fraction - center };
+    };
     const measure = () => {
       timer = undefined;
       const pos = viewportReadingPosition(root, pageEls.current, horizontal, rtl);
@@ -1316,6 +1334,11 @@ export function MangaReader({
     const schedule = () => {
       if (timer === undefined) timer = window.setTimeout(measure, 100);
     };
+    const onScroll = () => {
+      const extent = horizontal ? root.scrollWidth : root.scrollHeight;
+      if (!resizeWriting && extent === contentExtent) remember();
+      schedule();
+    };
     const clearFollow = () => {
       followAnchor.current = null;
       if (remoteSeekRaf.current) cancelAnimationFrame(remoteSeekRaf.current);
@@ -1324,8 +1347,12 @@ export function MangaReader({
       pendingRemoteSeek.current = null;
       followRaf.current = 0;
       followTarget.current = null;
+      remember();
     };
     const observer = new ResizeObserver(() => {
+      const extentNow = horizontal ? root.scrollWidth : root.scrollHeight;
+      const layoutChanged = extentNow !== contentExtent;
+      contentExtent = extentNow;
       const anchor = followAnchor.current;
       const el = anchor && pageEls.current[anchor.page];
       if (anchor && el && performance.now() <= anchor.expires) {
@@ -1364,20 +1391,38 @@ export function MangaReader({
         root.scrollTo(
           horizontal ? { left: offset, behavior: "auto" } : { top: offset, behavior: "auto" },
         );
+      } else if (layoutChanged && localAnchor && settled.current) {
+        const el = pageEls.current[localAnchor.page];
+        if (el) {
+          const a = root.getBoundingClientRect(),
+            b = el.getBoundingClientRect();
+          const size = horizontal ? b.width : b.height;
+          const start = horizontal ? b.left : b.top;
+          const center = horizontal ? a.left + root.clientWidth / 2 : a.top + root.clientHeight / 2;
+          const delta = start + size * localAnchor.fraction - center - localAnchor.centerOffset;
+          if (Math.abs(delta) > 1) {
+            resizeWriting = true;
+            if (horizontal) root.scrollLeft += delta;
+            else root.scrollTop += delta;
+            resizeWriting = false;
+          }
+        }
       }
+      remember();
       schedule();
     });
     observer.observe(root);
     const content = root.firstElementChild;
     if (content) observer.observe(content);
-    root.addEventListener("scroll", schedule, { passive: true });
+    root.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointerdown", clearFollow, true);
     window.addEventListener("wheel", clearFollow, true);
     window.addEventListener("keydown", clearFollow, true);
+    remember();
     measure();
     return () => {
       if (timer !== undefined) window.clearTimeout(timer);
-      root.removeEventListener("scroll", schedule);
+      root.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointerdown", clearFollow, true);
       window.removeEventListener("wheel", clearFollow, true);
       window.removeEventListener("keydown", clearFollow, true);
@@ -1776,6 +1821,7 @@ export function MangaReader({
       <div
         ref={scrollRef}
         data-reader-scroll
+        style={!paged ? { overflowAnchor: "none" } : undefined}
         dir={horizontal ? (rtl ? "rtl" : "ltr") : undefined}
         className={`absolute inset-0 overscroll-contain ${
           book ? "overflow-hidden" : horizontal ? "overflow-auto" : "overflow-y-auto"
