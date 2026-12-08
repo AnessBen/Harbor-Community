@@ -1,5 +1,6 @@
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
+import episodeHeatmap from "./hi/episode-heatmap";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
@@ -113,6 +114,7 @@ const hi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "प्लेबैक शुरू होने पर उम्र की रेटिंग और कॉन्टेंट की जानकारी।",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "गेम",
   "games.explore": "खोजें",

@@ -1,5 +1,6 @@
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
+import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
@@ -148,6 +149,7 @@ const ar: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
