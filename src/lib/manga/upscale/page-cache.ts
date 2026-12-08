@@ -110,7 +110,10 @@ export async function upscaleCacheUsage(): Promise<{ bytes: number; fast: number
     await scan();
     let fast = 0,
       best = 0;
-    for (const e of entries.values()) e.tier === PAGE_CACHE ? fast++ : best++;
+    for (const e of entries.values()) {
+      if (e.tier === PAGE_CACHE) fast++;
+      else best++;
+    }
     return { bytes: bytesUsed(), fast, best };
   }).catch(() => ({ bytes: 0, fast: 0, best: 0 }));
 }
@@ -165,6 +168,26 @@ export async function clearUpscaledPages(tier?: Tier): Promise<void> {
     if (typeof caches === "undefined") return;
     for (const name of tier ? [tier] : tiers) await caches.delete(name);
     for (const [key, entry] of entries) if (!tier || entry.tier === tier) entries.delete(key);
+    saveAccess();
+  });
+}
+
+/** Remove retired IllustrationJaNai results only; retain other models and their cache metadata. */
+export async function removeRetiredColorPages(): Promise<void> {
+  if (typeof caches === "undefined") return;
+  await serial(async () => {
+    await scan();
+    const cache = await caches.open(BEST_PAGE_CACHE);
+    for (const req of await cache.keys()) {
+      if (
+        !/^https:\/\/harbor\.local\/manga-upscale\/illustration-v3-detail-fp32\/(span|fdat)\?/.test(
+          req.url,
+        )
+      )
+        continue;
+      await cache.delete(req);
+      entries.delete(id(BEST_PAGE_CACHE, req.url));
+    }
     saveAccess();
   });
 }

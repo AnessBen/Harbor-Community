@@ -13,6 +13,7 @@ import {
   setUpscaleCacheLimit,
   upscaleCacheUsage,
   clearUpscaledPages,
+  removeRetiredColorPages,
 } from "../src/lib/manga/upscale/page-cache.ts";
 
 test("persistent page cache applies a shared LRU budget without evicting models", async () => {
@@ -43,7 +44,8 @@ test("persistent page cache applies a shared LRU budget without evicting models"
         put: async (key: string, response: Response) => {
           bucket(name).set(key, response.clone());
         },
-        delete: async (key: string) => bucket(name).delete(key),
+        delete: async (key: string | Request) =>
+          bucket(name).delete(typeof key === "string" ? key : key.url),
       }),
       delete: async (name: string) => buckets.delete(name),
     },
@@ -78,6 +80,20 @@ test("persistent page cache applies a shared LRU budget without evicting models"
     await storeUpscaledPage(BEST_PAGE_CACHE, key, blob);
     assert.equal(await (await readUpscaledPage(BEST_PAGE_CACHE, key))?.text(), "enhanced");
     assert.equal(await readUpscaledPage(PAGE_CACHE, key), null);
+    const span = "https://harbor.local/manga-upscale/illustration-v3-detail-fp32/span?page=fixture";
+    const retired =
+      "https://harbor.local/manga-upscale/illustration-v3-detail-fp32/fdat?page=fixture";
+    await storeUpscaledPage(BEST_PAGE_CACHE, span, blob);
+    await storeUpscaledPage(BEST_PAGE_CACHE, retired, blob);
+    await removeRetiredColorPages();
+    assert.equal(await readUpscaledPage(BEST_PAGE_CACHE, retired), null);
+    assert.equal(await readUpscaledPage(BEST_PAGE_CACHE, span), null);
+    assert.equal(await (await readUpscaledPage(BEST_PAGE_CACHE, key))?.text(), "enhanced");
+    assert.deepEqual(await upscaleCacheUsage(), {
+      bytes: 300 * mb + blob.size,
+      fast: 1,
+      best: 2,
+    });
     await clearUpscaledPages();
     assert.deepEqual(await upscaleCacheUsage(), { bytes: 0, fast: 0, best: 0 });
     assert.equal(bucket(MODEL_CACHE).size, 1);

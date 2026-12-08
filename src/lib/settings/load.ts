@@ -436,6 +436,7 @@ export function parseStoredSettings(raw: string | null): {
       };
     }
     const posterCards = normalizePosterCardSettings(parsed);
+    delete (parsed as Record<string, unknown>).mangaColorUpscaleQuality;
     if (parsed.mangaBestEnabled === true) parsed.mangaUpscaleQuality = "best";
     delete parsed.mangaBestEnabled;
     const legacySyncIndicator =

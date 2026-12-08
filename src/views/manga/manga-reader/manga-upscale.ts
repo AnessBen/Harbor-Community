@@ -1,5 +1,6 @@
+import { classifyMangaBitmap } from "@/lib/manga/upscale/page-color";
 import { cachedMangaPage, isMangaUpscalerActive, upscaleMangaPage } from "@/lib/manga/upscale";
-import { MAX_GPU_PAGE_PIXELS, MIN_STRETCH } from "@/lib/manga/upscale/eligibility";
+import { MIN_STRETCH, canRestoreColorPage } from "@/lib/manga/upscale/eligibility";
 import {
   bestModelInstalled,
   cachedBestPage,
@@ -146,36 +147,7 @@ export async function readableBlob(
   return readBlob(url, headers);
 }
 
-/** A page is color only when a meaningful share of its mid-tones carry
- *  chroma. Paper tint and JPEG chroma noise on B&W scans stay below this. */
-export function isColorBitmap(bitmap: ImageBitmap): boolean {
-  const size = 64;
-  const canvas = new OffscreenCanvas(size, size);
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return false;
-  context.drawImage(bitmap, 0, 0, size, size);
-  const data = context.getImageData(0, 0, size, size).data;
-  const total = size * size;
-  let colored = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const max = Math.max(data[i], data[i + 1], data[i + 2]);
-    const min = Math.min(data[i], data[i + 1], data[i + 2]);
-    if (max < 28 || min > 232) continue;
-    const chroma = max - min;
-    const saturation = max === 0 ? 0 : chroma / max;
-    if (chroma > 45 && saturation > 0.25) colored++;
-  }
-  return colored > total * 0.02;
-}
-
-export async function isColorPage(blob: Blob): Promise<boolean> {
-  const bitmap = await createImageBitmap(blob);
-  try {
-    return isColorBitmap(bitmap);
-  } finally {
-    bitmap.close();
-  }
-}
+export { isColorBitmap, isColorPage } from "@/lib/manga/upscale/page-color";
 
 /** Warms the next page with the high-quality model, when it is worth doing. */
 export async function prefetchBestMangaPage(
@@ -196,13 +168,13 @@ export async function prefetchBestMangaPage(
     const bitmap = await createImageBitmap(blob);
     let height = 0;
     try {
-      if (!remote && lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
-      if (bitmap.width * bitmap.height > MAX_GPU_PAGE_PIXELS) return;
-      if (isColorBitmap(bitmap)) {
-        // MangaJaNai is for black and white; color pages use the fast model.
+      if (!canRestoreColorPage(bitmap.width, bitmap.height)) return;
+      if (classifyMangaBitmap(bitmap) !== "mono") {
+        // Color restoration keeps the same coverage as legacy Fast prefetch.
         await prefetchMangaPage(url, headers, key, background, valid);
         return;
       }
+      if (!remote && lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
       height = chapterBestHeight(bitmap.height, key);
     } finally {
       bitmap.close();

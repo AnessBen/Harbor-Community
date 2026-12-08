@@ -14,7 +14,8 @@ import {
   upscaleBestPage,
 } from "./best";
 import { MAX_GPU_PAGE_PIXELS } from "./eligibility";
-import { isColorBitmap, readBlob } from "@/views/manga/manga-reader/manga-upscale";
+import { classifyMangaBitmap } from "./page-color";
+import { readBlob } from "@/views/manga/manga-reader/manga-upscale";
 import { chapterImageBlob } from "@/views/manga/manga-reader/chapter-image-cache";
 import type { WorkPriority } from "./gpu-scheduler";
 
@@ -78,7 +79,7 @@ export async function enhancePageForExport(options: {
     bitmap = await createImageBitmap(source);
     if (bitmap.width * bitmap.height > MAX_GPU_PAGE_PIXELS)
       throw new Error("Page is too large to upscale");
-    if (quality !== "fast" && !isColorBitmap(bitmap)) {
+    if (quality !== "fast" && classifyMangaBitmap(bitmap) === "mono") {
       const height = chapterBestHeight(bitmap.height, key);
       const installed = await bestModelInstalled(height);
       // Adaptive chooses MangaJaNai for monochrome when its model is ready,

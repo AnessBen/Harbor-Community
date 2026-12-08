@@ -29,7 +29,8 @@ import {
   pageBorderCrop,
   type PageBorderCrop,
 } from "@/lib/manga/border-crop";
-import { isColorPage, noteRenderedPageWidth, readBlob, readableBlob } from "./manga-upscale";
+import { classifyMangaPage } from "@/lib/manga/upscale/page-color";
+import { noteRenderedPageWidth, readBlob, readableBlob } from "./manga-upscale";
 
 type Status = "loading" | "loaded" | "error";
 
@@ -367,9 +368,9 @@ export function PageImage({
 
             const source = await readableBlob(activeCrop ? null : img, url, headersRef.current);
             if (!source || !near) return;
-            if (await isColorPage(source)) {
+            if ((await classifyMangaPage(source)) !== "mono") {
               if (import.meta.env.DEV)
-                console.info("[manga-upscale] color page, using the fast model");
+                console.info("[manga-upscale] page requires Fast restoration");
               if (fast) {
                 await show(fast, "fast");
                 return;

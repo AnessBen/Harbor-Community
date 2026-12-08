@@ -31,7 +31,6 @@ function fixture({
         calls.push(["read", url, headers]);
         return url;
       },
-      isColorBitmap: (bitmap) => bitmap.color,
     },
     "./index": {
       cachedMangaPage: async () => cached,
@@ -60,6 +59,7 @@ function fixture({
       },
     },
     "./eligibility": { MAX_GPU_PAGE_PIXELS: 9_000_000 },
+    "./page-color": { classifyMangaBitmap: (bitmap) => bitmap.pageType },
   };
   const load = (source) => {
     const exports = {};
@@ -76,7 +76,7 @@ function fixture({
         createImageBitmap: async (blob) => ({
           width: 800,
           height: 1200,
-          color: blob === "color",
+          pageType: blob === "color" ? "color" : blob === "smooth" ? "smooth" : "mono",
           close() {},
         }),
       },
@@ -168,6 +168,7 @@ test("explicit export waits for the selected enhancement, including the color fa
   const base = { key: "manga:chapter:0", quality: "best", autoDownload: false };
   assert.equal((await f.enhance({ ...base, url: "mono" })).quality, "best");
   assert.equal((await f.enhance({ ...base, url: "color" })).quality, "fast");
+  assert.equal((await f.enhance({ ...base, url: "smooth" })).quality, "fast");
   const g = fixture({ installed: false });
   await assert.rejects(g.enhance({ ...base, url: "mono" }), /Install the manga upscale model/);
   assert.equal(
@@ -176,7 +177,7 @@ test("explicit export waits for the selected enhancement, including the color fa
   );
 });
 
-test("adaptive picks Fast for color and missing Best models, Best for monochrome when installed", async () => {
+test("adaptive picks Fast for color and missing Best models, Best for suitable monochrome when installed", async () => {
   const ready = fixture({ quality: "adaptive" });
   const progress = [];
   const selected = [];
@@ -194,4 +195,13 @@ test("adaptive picks Fast for color and missing Best models, Best for monochrome
   await missing.run({ autoDownload: true });
   assert.equal(missing.calls.filter((c) => c[0] === "fast").length, 2);
   assert(!missing.calls.some((c) => c[0] === "download-best"));
+});
+
+test("download preparation uses Fast for smooth monochrome without downloading MangaJaNai", async () => {
+  const f = fixture({ quality: "best", local: ["smooth"], bestInstalled: false });
+  await f.run({ autoDownload: true });
+  assert.deepEqual(
+    f.calls.filter(([kind]) => ["fast", "best", "download-best"].includes(kind)),
+    [["fast", "manga:chapter:0"]],
+  );
 });

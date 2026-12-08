@@ -13,7 +13,7 @@ import {
 } from "@/lib/manga/upscale/best";
 import { planChapterBestHeight, type ChapterSample } from "@/lib/manga/upscale/chapter-model-plan";
 import { shouldUpscale, MAX_GPU_PAGE_PIXELS } from "@/lib/manga/upscale/eligibility";
-import { isColorBitmap } from "./manga-upscale";
+import { classifyMangaBitmap } from "@/lib/manga/upscale/page-color";
 import { PreparedChapters } from "@/lib/manga/prepared-chapters";
 import { detectWebtoon, measureSpreadAspects } from "./reader-utils";
 import type { MangaPage } from "@/lib/manga/plugins/adapter";
@@ -125,9 +125,8 @@ export async function preloadReaderChapter(options: PreloadOptions) {
   try {
     if (!valid()) return;
     let height: number | null = null;
-    let color = false;
+    const color = classifyMangaBitmap(bitmap) !== "mono";
     if (options.quality === "best") {
-      color = isColorBitmap(bitmap);
       const samples: ChapterSample[] = [{ height: bitmap.height, color }];
       for (const url of first.slice(1, 3)) {
         if (!valid()) return;
@@ -136,7 +135,7 @@ export async function preloadReaderChapter(options: PreloadOptions) {
         try {
           const sample = await createImageBitmap(blob);
           try {
-            samples.push({ height: sample.height, color: isColorBitmap(sample) });
+            samples.push({ height: sample.height, color: classifyMangaBitmap(sample) !== "mono" });
           } finally {
             sample.close();
           }

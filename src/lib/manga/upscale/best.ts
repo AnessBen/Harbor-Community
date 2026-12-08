@@ -1,3 +1,4 @@
+import { classifyMangaBitmap } from "./page-color";
 import {
   BEST_MODEL_BYTES,
   BEST_HEIGHTS,
@@ -101,7 +102,7 @@ function storage(): CacheStorage | null {
 }
 
 function bestPageKey(key: string): string {
-  return `https://harbor.local/manga-upscale/best?page=${encodeURIComponent(key)}`;
+  return `https://harbor.local/manga-upscale/best-mono-v3?page=${encodeURIComponent(key)}`;
 }
 
 export function bestPageKeyFor(key: string): string {
@@ -210,9 +211,16 @@ export async function upscaleBestPage(
     const blob = await gpuJobs.run(
       async () => {
         if (!demand.valid()) throw new Error("Manga preload cancelled");
-        await ensureBest(height);
-        if (!demand.valid()) throw new Error("Manga preload cancelled");
         const bitmap = await createImageBitmap(source);
+        try {
+          if (classifyMangaBitmap(bitmap) !== "mono")
+            throw new Error("Page requires Fast restoration");
+          await ensureBest(height);
+          if (!demand.valid()) throw new Error("Manga preload cancelled");
+        } catch (error) {
+          bitmap.close();
+          throw error;
+        }
         return worker.upscale(bitmap);
       },
       demand.background,
