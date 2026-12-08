@@ -3722,6 +3722,8 @@ const uiFallback: Record<string, string> = {
   "Off by default. Let visitors see what you have been watching":
     "Off by default. Let visitors see what you have been watching",
   "Share live watching status": "Share live watching status",
+  "Needs Share watch activity on and a public profile.":
+    "Needs Share watch activity on and a public profile.",
   "Show your Simkl card": "Show your Simkl card",
   "Show your Letterboxd card": "Show your Letterboxd card",
   "A–Z": "A–Z",

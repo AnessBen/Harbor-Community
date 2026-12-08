@@ -1138,6 +1138,8 @@ const audit: Record<string, string> = {
     "Mengatur ketersediaan stream dan rentang waktu rilis Sedang Diputar. Pilih negara dan Harbor akan menawarkan untuk menyesuaikan bahasa antarmuka, metadata, subtitle, dan audio dengan negara tersebut.",
   "Settings, Harbor Relay, then": "Pengaturan, Harbor Relay, lalu",
   "Settings, Harbor Relay, then {kbd}.": "Pengaturan, Harbor Relay, lalu {kbd}.",
+  "Needs Share watch activity on and a public profile.":
+    "Memerlukan Bagikan aktivitas tontonan aktif dan profil publik.",
   "Share live watching status": "Bagikan status menonton secara real-time",
   "Shared collections from across Harbor will show up here soon.":
     "Koleksi yang dibagikan dari seluruh Harbor akan segera muncul di sini.",
