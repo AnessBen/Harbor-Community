@@ -1,4 +1,5 @@
 import seekSteps from "./ko/seek-steps";
+import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
@@ -115,6 +116,7 @@ const ko: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "재생이 시작될 때 연령 등급과 콘텐츠 안내를 표시합니다.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",

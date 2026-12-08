@@ -80,6 +80,7 @@ function harness(layout: "list" | "grid" | "strip", videos: NonNullable<Meta["vi
     "@/components/drag-strip": { DragStrip: "DragStrip" },
     "./episode-grid": { EpisodeGrid: "EpisodeGrid" },
     "./episode-grid-card": { EpisodeGridCard: "EpisodeGridCard" },
+    "./episode-heatmap-jump": { scrollToHeatmapEpisode: () => false },
     "./episode-layout-toggle": { EpisodeLayoutToggle: "EpisodeLayoutToggle" },
     "./season-explorer": { SeasonExplorer: "SeasonExplorer" },
     "./use-season-explorer": {

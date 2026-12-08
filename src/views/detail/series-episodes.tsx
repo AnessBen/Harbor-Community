@@ -1,3 +1,4 @@
+import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { EpisodeJumper } from "@/components/episode-jumper";
@@ -74,6 +75,7 @@ export function SeriesEpisodes({
   resumeSeason,
   resumeEpisode,
   orderProviderOverride,
+  heatmapJump,
   seasonOverviewsBySource,
   synopsisOrder,
 }: {
@@ -89,6 +91,8 @@ export function SeriesEpisodes({
   resumeSeason?: number;
   resumeEpisode?: number;
   orderProviderOverride?: "tmdb" | "tvdb";
+  /** A request from the episode heatmap to bring one episode into view. */
+  heatmapJump?: HeatmapJump | null;
   seasonOverviewsBySource?: Record<
     string,
     { sourceName?: string; overviews: Record<number, string> }
@@ -153,6 +157,8 @@ export function SeriesEpisodes({
   );
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
   const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
   const [heatmapJumpVersion, setHeatmapJumpVersion] = useState(0);
   const { traktWatched, simklWatched, pmdbWatched } = useWatchedSets({
@@ -212,12 +218,8 @@ export function SeriesEpisodes({
   useEffect(() => {
     const pending = pendingHeatmapScroll.current;
     if (!pending || loading || active !== pending.season) return;
-    const target = document.querySelector<HTMLElement>(
-      `[data-heatmap-season="${pending.season}"][data-ep="${pending.episode}"]`,
-    );
-    if (!target) return;
+    if (!scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode)) return;
     pendingHeatmapScroll.current = null;
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [active, episodes, heatmapJumpVersion, loading]);
 
   const traktKey = imdbId ?? meta.id;
@@ -598,10 +600,7 @@ export function SeriesEpisodes({
     // The heatmap reads this shared in-memory data only when its coordinates
     // match the rendered list. Alternate orders therefore never borrow a
     // duration for a different episode.
-    rememberRenderedEpisodeRuntimes(
-      meta.id,
-      altActive ? visibleOrderedEps : visibleEpisodes,
-    );
+    rememberRenderedEpisodeRuntimes(meta.id, altActive ? visibleOrderedEps : visibleEpisodes);
   }, [altActive, meta.id, visibleEpisodes, visibleOrderedEps]);
   const showOrderedSeason = useMemo(
     () => new Set(visibleOrderedEps.map((e) => e.orderSeason ?? e.seasonNumber)).size > 1,
@@ -685,30 +684,31 @@ export function SeriesEpisodes({
       ? !orderedLoading && visibleOrderedEps.length > 0
       : !loading && visibleEpisodes.length > 0,
   });
-  const selectSeason = useCallback((key: string) => {
-    markPicked();
-    picker.onSelect(key);
-  }, [markPicked, picker]);
+  const selectSeason = useCallback(
+    (key: string) => {
+      markPicked();
+      picker.onSelect(key);
+    },
+    [markPicked, picker],
+  );
   useEffect(() => {
-    const onHeatmapScroll = (event: Event) => {
-      const detail = (event as CustomEvent<{ season?: number; episode?: number }>).detail;
-      if (!Number.isInteger(detail?.season) || !Number.isInteger(detail?.episode)) return;
-      pendingHeatmapScroll.current = { season: detail.season!, episode: detail.episode! };
-      setHeatmapJumpVersion((version) => version + 1);
-      const season = detail.season!;
-      const target = picker.items.find((item) => item.seasonNumber === season || item.key === String(season));
-      if (target) {
-        selectSeason(target.key);
-      } else {
-        // This is still an explicit heatmap navigation. Pin it like a picker
-        // choice so the automatic resume/default-season effect cannot undo it.
-        markPicked();
-        setActive(season);
-      }
-    };
-    window.addEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-    return () => window.removeEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-  }, [markPicked, picker.items, selectSeason]);
+    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
+    handledHeatmapJump.current = heatmapJump.nonce;
+    const { season, episode } = heatmapJump;
+    pendingHeatmapScroll.current = { season, episode };
+    setHeatmapJumpVersion((version) => version + 1);
+    const target = picker.items.find(
+      (item) => item.seasonNumber === season || item.key === String(season),
+    );
+    if (target) {
+      selectSeason(target.key);
+    } else {
+      // This is still an explicit heatmap navigation. Pin it like a picker
+      // choice so the automatic resume/default-season effect cannot undo it.
+      markPicked();
+      setActive(season);
+    }
+  }, [heatmapJump, markPicked, picker.items, selectSeason]);
   const markSeason = useMarkSeason({ meta, active, enrichedEpisodes, simklConnected });
   const downloadEpisodes = useMemo(
     () =>
@@ -749,7 +749,7 @@ export function SeriesEpisodes({
   });
 
   return (
-    <div data-episodes className="flex scroll-mt-24 flex-col gap-6">
+    <div ref={rootRef} data-episodes className="flex scroll-mt-24 flex-col gap-6">
       {showExplorer && (
         <SeasonExplorer
           key={`${meta.id}:${source}:${settings.tvdbSeasonType}`}

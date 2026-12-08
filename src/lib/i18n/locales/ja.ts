@@ -1,4 +1,5 @@
 import seekSteps from "./ja/seek-steps";
+import episodeHeatmap from "./ja/episode-heatmap";
 import reviews from "./ja/reviews";
 import playOrders from "./ja/play-orders";
 import pickerModern from "./ja/picker-modern";
@@ -134,6 +135,7 @@ const ja: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "再生開始時に年齢区分と内容に関する注意を表示します。",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "ゲーム",

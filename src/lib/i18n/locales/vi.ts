@@ -1,4 +1,5 @@
 import seekSteps from "./vi/seek-steps";
+import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
@@ -135,6 +136,7 @@ const vi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",

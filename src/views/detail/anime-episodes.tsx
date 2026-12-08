@@ -1,3 +1,4 @@
+import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
 import { lastPlayedEpisode } from "@/lib/resume";
 import { getAnimeCwId } from "@/lib/anime-cw-ids";
 import {
@@ -152,6 +153,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   onSeasonArt,
   onCanonicalEntry,
   onHeatmapRatings,
+  heatmapJump,
 }: {
   meta: Meta;
   episodes: KitsuEpisode[];
@@ -170,6 +172,8 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   onCanonicalEntry?: (entryId: string | null, requiresSeasonOwner: boolean) => void;
   /** Share already-resolved Harbor IMDb ratings with the detail heatmap. */
   onHeatmapRatings?: (ratings: ReadonlyMap<string, number>) => void;
+  /** A request from the episode heatmap to bring one episode into view. */
+  heatmapJump?: HeatmapJump | null;
 }) {
   const t = useT();
   const { isConnected: traktConnected } = useTrakt();
@@ -308,6 +312,8 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   const { settings, update } = useSettings();
   const routing = useAnimeWatchedRouting(meta, franchise, trackId);
   const { openMeta } = useView();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
   const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
   const pendingHeatmapScrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [heatmapJumpVersion, setHeatmapJumpVersion] = useState(0);
@@ -1020,30 +1026,27 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   );
 
   useEffect(() => {
-    const onHeatmapScroll = (event: Event) => {
-      const detail = (event as CustomEvent<{ season?: number; episode?: number }>).detail;
-      if (!Number.isInteger(detail?.season) || !Number.isInteger(detail?.episode)) return;
+    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
+    handledHeatmapJump.current = heatmapJump.nonce;
+    if (pendingHeatmapScrollTimeout.current != null)
+      clearTimeout(pendingHeatmapScrollTimeout.current);
+    pendingHeatmapScroll.current = { season: heatmapJump.season, episode: heatmapJump.episode };
+    // Do not let a target that cannot be resolved later surprise the user
+    // after they have navigated to a different anime part themselves.
+    pendingHeatmapScrollTimeout.current = setTimeout(() => {
+      pendingHeatmapScroll.current = null;
+      pendingHeatmapScrollTimeout.current = null;
+    }, 2500);
+    setHeatmapJumpVersion((version) => version + 1);
+  }, [heatmapJump]);
 
-      const season = detail.season!;
-      const episode = detail.episode!;
+  useEffect(
+    () => () => {
       if (pendingHeatmapScrollTimeout.current != null)
         clearTimeout(pendingHeatmapScrollTimeout.current);
-      pendingHeatmapScroll.current = { season, episode };
-      // Do not let a target that cannot be resolved later surprise the user
-      // after they have navigated to a different anime part themselves.
-      pendingHeatmapScrollTimeout.current = setTimeout(() => {
-        pendingHeatmapScroll.current = null;
-        pendingHeatmapScrollTimeout.current = null;
-      }, 2500);
-      setHeatmapJumpVersion((version) => version + 1);
-    };
-    window.addEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-    return () => {
-      window.removeEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-      if (pendingHeatmapScrollTimeout.current != null)
-        clearTimeout(pendingHeatmapScrollTimeout.current);
-    };
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     const pending = pendingHeatmapScroll.current;
@@ -1118,16 +1121,12 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     if (!episode) return;
 
     reveal(episode.number, episode.id);
-    const target = document.querySelector<HTMLElement>(
-      `[data-heatmap-season="${pending.season}"][data-heatmap-episode="${pending.episode}"]`,
-    );
-    if (!target) return;
+    if (!scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode)) return;
     pendingHeatmapScroll.current = null;
     if (pendingHeatmapScrollTimeout.current != null) {
       clearTimeout(pendingHeatmapScrollTimeout.current);
       pendingHeatmapScrollTimeout.current = null;
     }
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [displayEpisodes, heatmapJumpVersion, reveal, renderCount, settings.episodeLayout]);
   const franchiseStepKeys = useMemo(
     () => pickerFranchise.filter((f) => !isFranchiseExtra(f)).map((f) => f.meta.id),
@@ -1217,7 +1216,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   });
 
   return (
-    <div data-anime-episodes className="flex flex-col gap-6 scroll-mt-24">
+    <div ref={rootRef} data-anime-episodes className="flex flex-col gap-6 scroll-mt-24">
       {showExplorer && explorerPicker && (
         <SeasonExplorer
           key={`${meta.id}:${explorerType}`}

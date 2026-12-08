@@ -1,4 +1,5 @@
 import seekSteps from "./id/seek-steps";
+import episodeHeatmap from "./id/episode-heatmap";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
 import pickerModern from "./id/picker-modern";
@@ -116,6 +117,7 @@ const id: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",

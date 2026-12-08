@@ -1,4 +1,5 @@
 import seekSteps from "./es/seek-steps";
+import episodeHeatmap from "./es/episode-heatmap";
 import reviews from "./es/reviews";
 import playOrders from "./es/play-orders";
 import pickerModern from "./es/picker-modern";
@@ -130,6 +131,7 @@ const es: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Clasificaciones por edad y avisos de contenido al iniciar la reproducción.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Juegos",

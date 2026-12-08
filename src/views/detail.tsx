@@ -215,7 +215,14 @@ import { SeriesEpisodes } from "./detail/series-episodes";
 import { nextEpisodeAfter } from "@/lib/series-episodes";
 import { CinemetaEpisodes } from "./detail/cinemeta-episodes";
 import { AnimeEpisodes } from "./detail/anime-episodes";
+import { animeSeasonKey } from "./detail/anime-episodes/anime-season-key";
 import { EpisodeHeatmap, type EpisodeHeatmapEpisodeInfo } from "./detail/episode-heatmap";
+import {
+  animeWatchedImdbKeys,
+  type AnimeWatchedRow,
+  type ManualWatchedKeys,
+} from "./detail/episode-heatmap-utils";
+import type { HeatmapJump } from "./detail/episode-heatmap-jump";
 import { useHarborEpisodeRatings } from "./detail/use-episode-imdb-ratings";
 import type { SeasonArt, SeasonArtSelection } from "./detail/anime-episodes/anime-season-art";
 import { EpisodeGridSkeleton } from "./detail/episode-grid-skeleton";
@@ -341,18 +348,22 @@ function DetailContent({
     requiresOwner: boolean;
   }>({ id: null, requiresOwner: false });
   const seasonCanonicalId = seasonTrackerSelection.id;
-  const onAnimeHeatmapRatings = useCallback((resolved: ReadonlyMap<string, number>) => {
-    setAnimeHeatmapRatingState((previous) => {
-      let changed = false;
-      const next = previous.scope === meta.id ? new Map(previous.ratings) : new Map<string, number>();
-      for (const [coordinate, rating] of resolved) {
-        if (next.get(coordinate) === rating) continue;
-        next.set(coordinate, rating);
-        changed = true;
-      }
-      return changed || previous.scope !== meta.id ? { scope: meta.id, ratings: next } : previous;
-    });
-  }, [meta.id]);
+  const onAnimeHeatmapRatings = useCallback(
+    (resolved: ReadonlyMap<string, number>) => {
+      setAnimeHeatmapRatingState((previous) => {
+        let changed = false;
+        const next =
+          previous.scope === meta.id ? new Map(previous.ratings) : new Map<string, number>();
+        for (const [coordinate, rating] of resolved) {
+          if (next.get(coordinate) === rating) continue;
+          next.set(coordinate, rating);
+          changed = true;
+        }
+        return changed || previous.scope !== meta.id ? { scope: meta.id, ratings: next } : previous;
+      });
+    },
+    [meta.id],
+  );
   const onSeasonCanonicalEntry = useCallback((id: string | null, requiresOwner: boolean) => {
     setSeasonTrackerSelection((prev) =>
       prev.id === id && prev.requiresOwner === requiresOwner ? prev : { id, requiresOwner },
@@ -1946,29 +1957,39 @@ function DetailContent({
         : episodeHeatmapRatings,
     [isAnime, episodeHeatmapRatings, embeddedAnimeHeatmapRatings, animeHeatmapRatings],
   );
+  const [heatmapJump, setHeatmapJump] = useState<HeatmapJump | null>(null);
+  const jumpToHeatmapEpisode = useCallback((season: number, episode: number) => {
+    setHeatmapJump((previous) => ({ season, episode, nonce: (previous?.nonce ?? 0) + 1 }));
+  }, []);
   const heatmapWatchedEpisodes = useMemo(() => {
-    // Anime franchise rows may be marked under their own Harbor entry rather
-    // than the anchor title. Merge those local keys so the heatmap reflects
-    // the same watched state as the visible episode list.
-    const scopes = new Set([meta.id]);
-    if (isAnime) {
-      for (const episode of animeEpisodes) if (episode.sourceMetaId) scopes.add(episode.sourceMetaId);
-      // A marked row can belong to a franchise part that has not populated
-      // animeEpisodes yet. Include every known Harbor part so its manual
-      // watched key is reflected immediately in the heatmap.
-      for (const entry of franchise) scopes.add(entry.meta.id);
-    }
-    const watched = new Set<string>();
-    for (const scope of scopes) {
-      const manual = manualEpisodeKeys(
-        scope,
-        scope === meta.id ? [detail?.imdbId, detail?.id != null ? String(detail.id) : null] : [],
-      );
-      for (const key of manual.watched) watched.add(key);
+    const anchorIds = [detail?.imdbId, detail?.id != null ? String(detail.id) : null];
+    if (!isAnime) {
+      const manual = manualEpisodeKeys(meta.id, anchorIds);
+      const watched = new Set(manual.watched);
       for (const key of manual.unwatched) watched.delete(key);
+      return watched;
     }
-    return watched;
-  }, [animeEpisodes, detail?.id, detail?.imdbId, franchise, isAnime, meta.id, seriesWatchedVer]);
+    // Anime rows are marked under their own Harbor entry and the provider's numbering, while the
+    // heatmap cells use IMDb numbering. Report each loaded row under its IMDb coordinate instead
+    // of reading the raw keys, which also hold a `1:<number>` compatibility key per marked row.
+    const manualByOwner = new Map<string, ManualWatchedKeys>();
+    const rows: AnimeWatchedRow[] = [];
+    for (const episode of animeEpisodes) {
+      const owner = episode.sourceMetaId ?? meta.id;
+      if (!manualByOwner.has(owner)) {
+        manualByOwner.set(owner, manualEpisodeKeys(owner, owner === meta.id ? anchorIds : []));
+      }
+      rows.push({
+        owner,
+        season: animeSeasonKey(episode),
+        episode: episode.number,
+        imdbSeason: episode.imdbSeason ?? episode.seasonNumber,
+        imdbEpisode: episode.imdbEpisode ?? episode.number,
+        imdbMapped: episode.imdbSeason != null && episode.imdbEpisode != null,
+      });
+    }
+    return animeWatchedImdbKeys(rows, manualByOwner);
+  }, [animeEpisodes, detail?.id, detail?.imdbId, isAnime, meta.id, seriesWatchedVer]);
   const heatmapWatchedComplete =
     heatmapRatings.size > 0 &&
     [...heatmapRatings.keys()].every((coordinate) => heatmapWatchedEpisodes.has(coordinate));
@@ -3401,6 +3422,7 @@ function DetailContent({
                 tmdbSeasons={detail?.seasons}
                 seasonPosters={sourceText.seasonPosters ?? detail?.seasonPosters}
                 onHeatmapRatings={onAnimeHeatmapRatings}
+                heatmapJump={heatmapJump}
               />
             </FadeInUp>
           )}
@@ -3455,6 +3477,7 @@ function DetailContent({
                     ? "tmdb"
                     : undefined
               }
+              heatmapJump={heatmapJump}
             />
           </FadeInUp>
         )}
@@ -3487,6 +3510,7 @@ function DetailContent({
                 synopsisOrder={sourceText.chains?.seasonSynopsis}
                 onSeasonSynopsisSource={setSeasonSynopsisSource}
                 imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
+                heatmapJump={heatmapJump}
                 videos={episodeVideos}
                 stremioWatched={stremioWatched}
                 resumeSeason={lastPlay?.season}
@@ -3831,18 +3855,7 @@ function DetailContent({
                     episodeSource?.kind !== "tvdb" &&
                     (settings.episodeOrderProvider === "tmdb" || !settings.tvdbKey)
                   }
-                  onScrollToEpisode={(season, episode) => {
-                    window.dispatchEvent(
-                      new CustomEvent("harbor:heatmap-scroll-episode", { detail: { season, episode } }),
-                    );
-                    window.setTimeout(() => {
-                      document
-                        .querySelector<HTMLElement>(
-                          `[data-heatmap-season="${season}"][data-ep="${episode}"]`,
-                        )
-                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }, 250);
-                  }}
+                  onScrollToEpisode={jumpToHeatmapEpisode}
                 />
               ),
             });

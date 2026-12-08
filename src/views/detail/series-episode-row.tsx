@@ -91,6 +91,7 @@ export function EpisodeRow({
     <div
       data-ep={ep.episodeNumber}
       data-heatmap-season={ep.seasonNumber}
+      data-heatmap-episode={ep.episodeNumber}
       data-no-card-ring
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}
       onContextMenu={(e) => onContextMenu?.(e, ep.seasonNumber, ep.episodeNumber, progress.watched)}

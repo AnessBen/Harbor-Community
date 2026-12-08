@@ -3,115 +3,43 @@ import { useEffect, useMemo, useState } from "react";
 import { durableSetItem } from "@/lib/durable-store";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { imdbapiEpisodeRuntimes } from "@/lib/providers/imdbapi/imdbapi-details";
-import {
-  cachedTmdbEpisodeRuntime,
-  subscribeTmdbEpisodeRuntimes,
-  tmdbSeasonEpisodes,
-} from "@/lib/providers/tmdb/tmdb-details";
+import { tmdbSeasonEpisodes } from "@/lib/providers/tmdb/tmdb-details";
 import { EpisodeReviewsDialog } from "./episode-reviews-dialog";
 import {
+  firstKnownRuntime,
+  formatRating,
+  formatReleaseDate,
+  formatRuntime,
+  meetsRatingFilter,
+  parseRatings,
+  ratingThresholds,
+  type HeatmapEpisode,
+  type RatingFilter,
+} from "./episode-heatmap-utils";
+import {
+  hasRenderedSeasonRuntimes,
+  rememberRenderedEpisodeRuntimes,
   renderedEpisodeRuntime,
   subscribeRenderedEpisodeRuntimes,
 } from "./episode-runtime-registry";
 
-const ALWAYS_OPEN_KEY = "harbor.episodeHeatmap.alwaysOpen";
-const OPEN_WHEN_WATCHED_COMPLETE_KEY = "harbor.episodeHeatmap.openWhenWatchedComplete";
 const OPEN_MODE_KEY = "harbor.episodeHeatmap.openMode";
 const SCROLL_TO_EPISODE_KEY = "harbor.episodeHeatmap.scrollToEpisode";
 const SORT_KEY = "harbor.episodeHeatmap.sort";
 const TMDB_RUNTIME_CONCURRENCY = 3;
-const MAX_RUNTIME_CACHE_TITLES = 100;
+const NO_RUNTIMES: ReadonlyMap<string, number> = new Map();
 
-type TmdbRuntimeCache = { runtimes: Map<string, number>; loadedSeasons: Set<number> };
-const tmdbRuntimeCache = new Map<string, TmdbRuntimeCache>();
-const tmdbRuntimeRequests = new Map<string, Promise<void>>();
-const imdbRuntimeCache = new Map<string, ReadonlyMap<string, number>>();
-const imdbRuntimeRequests = new Map<string, Promise<ReadonlyMap<string, number>>>();
+type HeatmapSort = "episode" | "highest" | "lowest";
+type CellValue = "episode" | "rating";
+type OpenMode = "closed" | "watched" | "always" | "watchedEpisodes";
 
-function touchRuntimeCache<T>(cache: Map<string, T>, key: string, value: T): T {
-  cache.delete(key);
-  cache.set(key, value);
-  while (cache.size > MAX_RUNTIME_CACHE_TITLES) cache.delete(cache.keys().next().value!);
-  return value;
-}
-
-function cachedTmdbRuntimes(key: string): TmdbRuntimeCache {
-  const existing = tmdbRuntimeCache.get(key);
-  if (existing) return touchRuntimeCache(tmdbRuntimeCache, key, existing);
-  return touchRuntimeCache(tmdbRuntimeCache, key, {
-    runtimes: new Map(),
-    loadedSeasons: new Set(),
-  });
-}
-
-async function loadTmdbRuntimes(
-  cacheKey: string,
-  tmdbKey: string,
-  tvId: number,
-  seasons: readonly number[],
-): Promise<ReadonlyMap<string, number>> {
-  const cached = cachedTmdbRuntimes(cacheKey);
-  const pending = seasons.filter((season) => !cached.loadedSeasons.has(season));
-  let cursor = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(TMDB_RUNTIME_CONCURRENCY, pending.length) }, async () => {
-      while (cursor < pending.length) {
-        const season = pending[cursor++];
-        const requestKey = `${cacheKey}:${season}`;
-        let request = tmdbRuntimeRequests.get(requestKey);
-        if (!request) {
-          request = tmdbSeasonEpisodes(tmdbKey, tvId, season)
-            .then((episodes) => {
-              for (const episode of episodes) {
-                if (episode.runtime && episode.runtime > 0) {
-                  cached.runtimes.set(`${episode.seasonNumber}:${episode.episodeNumber}`, episode.runtime);
-                }
-              }
-              cached.loadedSeasons.add(season);
-            })
-            .catch(() => undefined)
-            .finally(() => tmdbRuntimeRequests.delete(requestKey));
-          tmdbRuntimeRequests.set(requestKey, request);
-        }
-        await request;
-      }
-    }),
-  );
-  return new Map(cached.runtimes);
-}
-
-function loadImdbRuntimes(imdbId: string): Promise<ReadonlyMap<string, number>> {
-  const cached = imdbRuntimeCache.get(imdbId);
-  if (cached) return Promise.resolve(touchRuntimeCache(imdbRuntimeCache, imdbId, cached));
-  const existing = imdbRuntimeRequests.get(imdbId);
-  if (existing) return existing;
-  const request = imdbapiEpisodeRuntimes(imdbId)
-    .then((runtimes) => {
-      const cachedRuntimes = new Map(runtimes);
-      touchRuntimeCache(imdbRuntimeCache, imdbId, cachedRuntimes);
-      return cachedRuntimes;
-    })
-    .catch(() => new Map<string, number>())
-    .finally(() => imdbRuntimeRequests.delete(imdbId));
-  imdbRuntimeRequests.set(imdbId, request);
-  return request;
-}
-
-function readAlwaysOpen(): boolean {
-  try {
-    return localStorage.getItem(ALWAYS_OPEN_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function readOpenWhenWatchedComplete(): boolean {
-  try {
-    return localStorage.getItem(OPEN_WHEN_WATCHED_COMPLETE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
+export type EpisodeHeatmapEpisodeInfo = {
+  title?: string;
+  thumbnail?: string | null;
+  fallbackThumbnail?: string | null;
+  released?: string | null;
+  runtime?: number | string | null;
+};
 
 function readScrollToEpisode(): boolean {
   try {
@@ -124,13 +52,11 @@ function readScrollToEpisode(): boolean {
 function readOpenMode(): OpenMode {
   try {
     const saved = localStorage.getItem(OPEN_MODE_KEY);
-    if (saved === "closed" || saved === "watched" || saved === "always" || saved === "watchedEpisodes")
-      return saved;
+    if (saved === "watched" || saved === "always" || saved === "watchedEpisodes") return saved;
   } catch {
-    return "closed";
+    // Storage can be unavailable; the section simply starts closed.
   }
-  if (readAlwaysOpen()) return "always";
-  return readOpenWhenWatchedComplete() ? "watched" : "closed";
+  return "closed";
 }
 
 function readSort(): HeatmapSort {
@@ -142,44 +68,6 @@ function readSort(): HeatmapSort {
   }
 }
 
-type HeatmapEpisode = {
-  season: number;
-  episode: number;
-  rating: number;
-};
-
-export type EpisodeHeatmapEpisodeInfo = {
-  title?: string;
-  thumbnail?: string | null;
-  fallbackThumbnail?: string | null;
-  released?: string | null;
-  runtime?: number | string | null;
-};
-
-type HeatmapSort = "episode" | "highest" | "lowest";
-type CellValue = "episode" | "rating";
-type RatingFilter = "all" | "high" | "low";
-type OpenMode = "closed" | "watched" | "always" | "watchedEpisodes";
-
-const HEATMAP_COPY = {
-  en: { title: "Episode Heatmap", high: "High ratings", low: "Low ratings", image: "No episode image" },
-  ar: { title: "خريطة تقييمات الحلقات", high: "تقييمات عالية", low: "تقييمات منخفضة", image: "لا توجد صورة للحلقة" },
-  de: { title: "Episoden-Heatmap", high: "Hohe Bewertungen", low: "Niedrige Bewertungen", image: "Kein Episodenbild" },
-  es: { title: "Mapa de calor de episodios", high: "Calificaciones altas", low: "Calificaciones bajas", image: "Sin imagen del episodio" },
-  fr: { title: "Carte thermique des épisodes", high: "Notes élevées", low: "Notes faibles", image: "Aucune image d’épisode" },
-  hi: { title: "एपिसोड हीटमैप", high: "उच्च रेटिंग", low: "कम रेटिंग", image: "एपिसोड की छवि नहीं है" },
-  id: { title: "Peta panas episode", high: "Rating tinggi", low: "Rating rendah", image: "Tidak ada gambar episode" },
-  it: { title: "Mappa di calore degli episodi", high: "Valutazioni alte", low: "Valutazioni basse", image: "Nessuna immagine dell'episodio" },
-  ja: { title: "エピソードのヒートマップ", high: "高評価", low: "低評価", image: "エピソード画像なし" },
-  ko: { title: "에피소드 히트맵", high: "높은 평점", low: "낮은 평점", image: "에피소드 이미지 없음" },
-  pl: { title: "Mapa ocen odcinków", high: "Wysokie oceny", low: "Niskie oceny", image: "Brak obrazu odcinka" },
-  pt: { title: "Mapa de calor dos episódios", high: "Avaliações altas", low: "Avaliações baixas", image: "Sem imagem do episódio" },
-  ru: { title: "Тепловая карта эпизодов", high: "Высокие оценки", low: "Низкие оценки", image: "Нет изображения эпизода" },
-  tr: { title: "Bölüm ısı haritası", high: "Yüksek puanlar", low: "Düşük puanlar", image: "Bölüm görseli yok" },
-  vi: { title: "Bản đồ nhiệt tập phim", high: "Điểm cao", low: "Điểm thấp", image: "Không có ảnh tập phim" },
-  zh: { title: "剧集热力图", high: "高评分", low: "低评分", image: "没有剧集图片" },
-} as const;
-
 function ratingClass(rating: number): string {
   if (rating >= 8.5) return "bg-emerald-400/95 text-emerald-950";
   if (rating >= 7.5) return "bg-emerald-500/65 text-emerald-50";
@@ -189,64 +77,68 @@ function ratingClass(rating: number): string {
   return "bg-rose-500/70 text-rose-50";
 }
 
-function formatRating(rating: number): string {
-  return rating.toFixed(1).replace(".", ",");
-}
-
-function formatReleaseDate(released: string | null | undefined): string | null {
-  if (!released) return null;
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(released);
-  if (iso) return `${iso[1]}/${iso[2]}/${iso[3]}`;
-  const date = new Date(released);
-  if (Number.isNaN(date.getTime())) return released;
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
-function formatRuntime(runtime: number | string | null | undefined): string | null {
-  let minutes = typeof runtime === "number" ? runtime : NaN;
-  if (typeof runtime === "string") {
-    const hours = /(?:^|\s)(\d+)\s*h(?:\s|$)/i.exec(runtime)?.[1];
-    const remainder = /(\d+)\s*m/i.exec(runtime)?.[1];
-    minutes = (hours ? Number(hours) * 60 : 0) + (remainder ? Number(remainder) : 0);
-    if (!hours && !remainder) minutes = Number.parseInt(runtime, 10);
-  }
-  if (!Number.isFinite(minutes) || minutes <= 0) return null;
-  const wholeMinutes = Math.round(minutes);
-  const hours = Math.floor(wholeMinutes / 60);
-  const remainingMinutes = wholeMinutes % 60;
-  return hours > 0 ? `${hours}h ${remainingMinutes}m` : `${wholeMinutes}m`;
-}
-
-function firstKnownRuntime(
-  ...candidates: Array<number | string | null | undefined>
-): number | string | null {
-  return candidates.find((candidate) => formatRuntime(candidate) !== null) ?? null;
-}
-
-function parseRatings(ratings: ReadonlyMap<string, number>): HeatmapEpisode[] {
-  const entries: HeatmapEpisode[] = [];
-  for (const [coordinate, rating] of ratings) {
-    const [seasonText, episodeText] = coordinate.split(":");
-    const season = Number(seasonText);
-    const episode = Number(episodeText);
-    if (
-      !Number.isInteger(season) ||
-      season < 0 ||
-      !Number.isInteger(episode) ||
-      episode < 1 ||
-      !Number.isFinite(rating) ||
-      rating <= 0 ||
-      rating > 10
-    ) {
-      continue;
-    }
-    entries.push({ season, episode, rating });
-  }
-  return entries.sort((a, b) => a.season - b.season || a.episode - b.episode);
+/** Only the hovered or focused cell renders this, so a long show never loads one thumbnail per episode. */
+function EpisodeTooltip({
+  info,
+  title,
+  ratingText,
+  releaseDate,
+  runtime,
+}: {
+  info: EpisodeHeatmapEpisodeInfo | undefined;
+  title: string;
+  /** Null hides the rating badge, e.g. for an episode outside the watched-only view. */
+  ratingText: string | null;
+  releaseDate: string | null;
+  runtime: string | null;
+}) {
+  const t = useT();
+  const image = info?.thumbnail ?? info?.fallbackThumbnail;
+  return (
+    <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 block w-48 -translate-x-1/2 overflow-hidden rounded-lg border border-edge-soft bg-elevated text-start text-ink shadow-xl">
+      <span className="relative block aspect-video bg-canvas/70">
+        {image ? (
+          <img
+            src={image}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={(event) => {
+              const fallback = info?.fallbackThumbnail;
+              if (fallback && event.currentTarget.src !== fallback) {
+                event.currentTarget.src = fallback;
+              } else {
+                event.currentTarget.style.display = "none";
+              }
+            }}
+          />
+        ) : (
+          <span className="flex h-full items-center justify-center text-[11px] text-ink-subtle">
+            {t("No episode image")}
+          </span>
+        )}
+        {ratingText && (
+          <span
+            dir="ltr"
+            className="absolute bottom-1 end-1 rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 shadow"
+          >
+            {ratingText}/10
+          </span>
+        )}
+      </span>
+      <span className="block p-2">
+        <span dir="auto" className="block truncate text-[11px] font-semibold">
+          {title}
+        </span>
+        <span
+          dir="ltr"
+          className="-mt-0.5 flex h-4 w-full items-center justify-between gap-2 text-[11px] font-medium text-ink-muted"
+        >
+          {releaseDate && <span>{releaseDate}</span>}
+          {runtime && <span className="me-3">{runtime}</span>}
+        </span>
+      </span>
+    </span>
+  );
 }
 
 export function EpisodeHeatmap({
@@ -267,6 +159,7 @@ export function EpisodeHeatmap({
   showTitle: string;
   episodeInfo?: ReadonlyMap<string, EpisodeHeatmapEpisodeInfo>;
   watchedComplete: boolean;
+  /** Watched episodes in IMDb numbering, the numbering of the heatmap cells. */
   watchedEpisodes?: ReadonlySet<string>;
   tmdbKey?: string;
   tvId?: number;
@@ -277,35 +170,39 @@ export function EpisodeHeatmap({
 }) {
   const t = useT();
   const language = useUiLanguage();
-  const copy = HEATMAP_COPY[language];
+  const rate = (value: number) => formatRating(value, language);
   const [openMode, setOpenMode] = useState(readOpenMode);
   const [expanded, setExpanded] = useState(() => {
     const mode = readOpenMode();
     return mode === "always" || mode === "watchedEpisodes";
   });
-  const [reviewTarget, setReviewTarget] = useState<{ season: number; episode: number } | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ season: number; episode: number } | null>(
+    null,
+  );
   const [sort, setSort] = useState<HeatmapSort>(readSort);
   const [cellValue, setCellValue] = useState<CellValue>("episode");
   const [threshold, setThreshold] = useState<RatingFilter>("all");
-  const [tmdbEpisodeRuntimes, setTmdbEpisodeRuntimes] = useState<ReadonlyMap<string, number>>(new Map());
-  const [imdbEpisodeRuntimes, setImdbEpisodeRuntimes] = useState<ReadonlyMap<string, number>>(new Map());
-  const [scrollToEpisode, setScrollToEpisode] = useState(readScrollToEpisode);
-  const [contextTarget, setContextTarget] = useState<{
-    season: number;
-    episode: number;
+  const [imdbRuntimes, setImdbRuntimes] = useState<{
+    id: string;
+    runtimes: ReadonlyMap<string, number>;
   } | null>(null);
-  const [, setSharedRuntimeVersion] = useState(0);
+  const [scrollToEpisode, setScrollToEpisode] = useState(readScrollToEpisode);
+  const [contextTarget, setContextTarget] = useState<{ season: number; episode: number } | null>(
+    null,
+  );
+  const [hoveredCell, setHoveredCell] = useState<string | null>(null);
+  const [, setRuntimeVersion] = useState(0);
 
-  useEffect(() => subscribeTmdbEpisodeRuntimes(() => setSharedRuntimeVersion((version) => version + 1)), []);
   useEffect(
     () =>
       runtimeScope
         ? subscribeRenderedEpisodeRuntimes(runtimeScope, () =>
-            setSharedRuntimeVersion((version) => version + 1),
+            setRuntimeVersion((version) => version + 1),
           )
         : undefined,
     [runtimeScope],
   );
+
   const seasons = useMemo(() => {
     const bySeason = new Map<number, HeatmapEpisode[]>();
     for (const entry of parseRatings(ratings)) {
@@ -358,100 +255,105 @@ export function EpisodeHeatmap({
     };
   }, [contextTarget]);
 
-  const episodeCount = seasons.reduce((total, [, episodes]) => total + episodes.length, 0);
-  const workAverage =
-    episodeCount === 0
-      ? null
-      : seasons.reduce(
-          (total, [, episodes]) => total + episodes.reduce((sum, episode) => sum + episode.rating, 0),
-          0,
-        ) / episodeCount;
   const watchedOnly = openMode === "watchedEpisodes";
+  const isWatchedCell = (season: number, episode: number) =>
+    watchedEpisodes?.has(`${season}:${episode}`) ?? false;
+
+  const stats = useMemo(() => {
+    const averageOf = (list: readonly HeatmapEpisode[]) =>
+      list.length === 0
+        ? null
+        : list.reduce((total, entry) => total + entry.rating, 0) / list.length;
+    const shown = (season: number, list: readonly HeatmapEpisode[]) =>
+      watchedOnly
+        ? list.filter((entry) => watchedEpisodes?.has(`${season}:${entry.episode}`))
+        : list;
+    const counted = seasons.flatMap(([season, list]) => shown(season, list));
+    return {
+      episodeCount: seasons.reduce((total, [, list]) => total + list.length, 0),
+      displayedCount: counted.length,
+      displayedAverage: averageOf(counted),
+      seasonAverages: new Map(
+        seasons.map(([season, list]) => [season, averageOf(shown(season, list))] as const),
+      ),
+    };
+  }, [seasons, watchedEpisodes, watchedOnly]);
+
   const displayedSeasons = useMemo(
     () =>
-      seasons.map(([season, episodes]) => ({
+      seasons.map(([season, list]) => ({
         season,
-        average: (() => {
-          const rated = watchedOnly
-            ? episodes.filter((episode) => watchedEpisodes?.has(`${season}:${episode.episode}`))
-            : episodes;
-          return rated.length > 0
-            ? rated.reduce((total, episode) => total + episode.rating, 0) / rated.length
-            : null;
-        })(),
-        episodes: [...episodes].sort((a, b) => {
+        average: stats.seasonAverages.get(season) ?? null,
+        episodes: [...list].sort((a, b) => {
           if (sort === "highest") return b.rating - a.rating || a.episode - b.episode;
           if (sort === "lowest") return a.rating - b.rating || a.episode - b.episode;
           return a.episode - b.episode;
         }),
       })),
-    [seasons, sort, watchedEpisodes, watchedOnly],
+    [seasons, sort, stats],
   );
-  const displayedEpisodeCount = watchedOnly
-    ? seasons.reduce(
-        (total, [season, episodes]) =>
-          total + episodes.filter((episode) => watchedEpisodes?.has(`${season}:${episode.episode}`)).length,
-        0,
-      )
-    : episodeCount;
-  const displayedWorkAverage = watchedOnly
-    ? (() => {
-        const watchedRatings = seasons.flatMap(([season, episodes]) =>
-          episodes.filter((episode) => watchedEpisodes?.has(`${season}:${episode.episode}`)),
-        );
-        return watchedRatings.length > 0
-          ? watchedRatings.reduce((total, episode) => total + episode.rating, 0) / watchedRatings.length
-          : null;
-      })()
-    : workAverage;
-  const ratingValues = useMemo(
-    () => seasons.flatMap(([, episodes]) => episodes.map((episode) => episode.rating)).sort((a, b) => a - b),
+
+  const thresholds = useMemo(
+    () => ratingThresholds(seasons.flatMap(([, list]) => list.map((entry) => entry.rating))),
     [seasons],
   );
-  const lowRating = ratingValues[Math.floor((ratingValues.length - 1) * 0.25)] ?? 0;
-  const highRating = ratingValues[Math.ceil((ratingValues.length - 1) * 0.75)] ?? 10;
+
+  const seriesBest = useMemo(
+    () =>
+      seasons
+        .flatMap(([, list]) => list)
+        .sort((a, b) => b.rating - a.rating || a.season - b.season || a.episode - b.episode)[0] ??
+      null,
+    [seasons],
+  );
+
+  // TMDB runtimes go into the shared registry, so the episode list and the heatmap reuse each other's data.
+  useEffect(() => {
+    if (!expanded || !useTmdbRuntime || !tmdbKey || !tvId || !runtimeScope) return;
+    const pending = [...new Set(seasons.map(([season]) => season))].filter(
+      (season) => !hasRenderedSeasonRuntimes(runtimeScope, season),
+    );
+    if (pending.length === 0) return;
+    let cancelled = false;
+    let cursor = 0;
+    const worker = async () => {
+      while (!cancelled && cursor < pending.length) {
+        const season = pending[cursor++];
+        try {
+          rememberRenderedEpisodeRuntimes(
+            runtimeScope,
+            await tmdbSeasonEpisodes(tmdbKey, tvId, season),
+          );
+        } catch {
+          // Runtimes are optional; the heatmap works without them.
+        }
+      }
+    };
+    void Promise.all(
+      Array.from({ length: Math.min(TMDB_RUNTIME_CONCURRENCY, pending.length) }, worker),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, runtimeScope, seasons, tmdbKey, tvId, useTmdbRuntime]);
 
   useEffect(() => {
-    if (!expanded || !useTmdbRuntime || !tmdbKey || !tvId || seasons.length === 0) {
-      return;
-    }
+    if (!expanded || !imdbId) return;
     let cancelled = false;
-    const seasonNumbers = [...new Set(seasons.map(([season]) => season))];
-    const cacheKey = String(tvId);
-    setTmdbEpisodeRuntimes(new Map(cachedTmdbRuntimes(cacheKey).runtimes));
-    void loadTmdbRuntimes(cacheKey, tmdbKey, tvId, seasonNumbers).then((runtimes) => {
-      if (!cancelled) setTmdbEpisodeRuntimes(runtimes);
+    void imdbapiEpisodeRuntimes(imdbId).then((runtimes) => {
+      if (!cancelled) setImdbRuntimes({ id: imdbId, runtimes });
     });
     return () => {
       cancelled = true;
     };
-  }, [expanded, seasons, tmdbKey, tvId, useTmdbRuntime]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!expanded || !imdbId) {
-      return;
-    }
-    const cached = imdbRuntimeCache.get(imdbId);
-    setImdbEpisodeRuntimes(cached ? new Map(cached) : new Map());
-    void loadImdbRuntimes(imdbId)
-      .then((runtimes) => {
-        if (!cancelled) setImdbEpisodeRuntimes(runtimes);
-      })
-      .catch(() => {
-        // Ratings are independent from runtimes. A failed optional request leaves the heatmap intact.
-      });
-    return () => {
-      cancelled = true;
-    };
   }, [expanded, imdbId]);
-  const seriesBest = useMemo(
-    () =>
-      seasons
-        .flatMap(([, episodes]) => episodes)
-        .sort((a, b) => b.rating - a.rating || a.season - b.season || a.episode - b.episode)[0] ?? null,
-    [seasons],
-  );
+  const imdbEpisodeRuntimes = imdbRuntimes?.id === imdbId ? imdbRuntimes.runtimes : NO_RUNTIMES;
+
+  const filters: Array<{ label: string; value: RatingFilter }> = [
+    { label: t("All"), value: "all" },
+    { label: `${t("High ratings")} ${rate(thresholds.high)}+`, value: "high" },
+    { label: `${t("Low ratings")} ${rate(thresholds.low)}-`, value: "low" },
+  ];
 
   return (
     <section
@@ -467,19 +369,19 @@ export function EpisodeHeatmap({
       >
         <span className="min-w-0 flex-1">
           <span id="episode-heatmap-title" className="block text-sm font-semibold text-ink">
-            {copy.title}
+            {t("Episode Heatmap")}
           </span>
           <span className="block text-xs text-ink-muted">
-            {episodeCount > 0
-              ? (
-                  <span dir="ltr">
-                    {t("{count} episodes / {rating}/10", {
-                      count: displayedEpisodeCount,
-                      rating: displayedWorkAverage ? formatRating(displayedWorkAverage) : "",
-                    })}
-                  </span>
-                )
-              : t("IMDb ratings")}
+            {stats.episodeCount > 0 ? (
+              <span dir="ltr">
+                {t("{count} episodes / {rating}/10", {
+                  count: stats.displayedCount,
+                  rating: stats.displayedAverage ? rate(stats.displayedAverage) : "",
+                })}
+              </span>
+            ) : (
+              t("IMDb ratings")
+            )}
           </span>
         </span>
         <ChevronDown
@@ -522,13 +424,9 @@ export function EpisodeHeatmap({
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="text-[11px] text-ink-subtle">{t("Highlight")}</span>
-            {[
-              { label: t("All"), value: "all" as const },
-              { label: `${copy.high} ${formatRating(highRating)}+`, value: "high" as const },
-              { label: `${copy.low} ${formatRating(lowRating)}-`, value: "low" as const },
-            ].map(({ label, value }) => (
+            {filters.map(({ label, value }) => (
               <button
-                key={label}
+                key={value}
                 type="button"
                 aria-pressed={threshold === value}
                 onClick={() => setThreshold(value)}
@@ -563,140 +461,118 @@ export function EpisodeHeatmap({
                     <span className="block text-[13px] font-bold text-ink-muted">
                       {season === 0 ? t("Specials") : t("Season {n}", { n: season })}
                     </span>
-                    <span dir="ltr" className="mt-1 block text-[13px] font-semibold text-ink-subtle">
-                      {average == null ? "—" : formatRating(average)}
+                    <span
+                      dir="ltr"
+                      className="mt-1 block text-[13px] font-semibold text-ink-subtle"
+                    >
+                      {average == null ? "—" : rate(average)}
                     </span>
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {episodes.map(({ episode, rating }) => {
-                      const isWatched = watchedEpisodes?.has(`${season}:${episode}`) ?? false;
-                      const info = episodeInfo?.get(`${season}:${episode}`);
-                      const episodeImage = info?.thumbnail ?? info?.fallbackThumbnail;
-                      const releaseDate = formatReleaseDate(info?.released);
-                      const runtime = formatRuntime(
-                        firstKnownRuntime(
-                          info?.runtime,
-                          runtimeScope ? renderedEpisodeRuntime(runtimeScope, season, episode) : null,
-                          useTmdbRuntime && tvId
-                            ? cachedTmdbEpisodeRuntime(tvId, season, episode)
-                            : null,
-                          useTmdbRuntime ? tmdbEpisodeRuntimes.get(`${season}:${episode}`) : null,
-                          imdbEpisodeRuntimes.get(`${season}:${episode}`),
-                        ),
-                      );
+                      const cellKey = `${season}:${episode}`;
+                      const isWatched = isWatchedCell(season, episode);
+                      const hidden = watchedOnly && !isWatched;
                       const isSeriesBest =
-                        !watchedOnly || isWatched
-                          ? seriesBest?.season === season && seriesBest.episode === episode
-                          : false;
-                      const meetsThreshold =
-                        threshold === "all" ||
-                        (threshold === "high" && rating >= highRating) ||
-                        (threshold === "low" && rating <= lowRating) ||
-                        (typeof threshold === "number" && rating >= threshold);
+                        !hidden && seriesBest?.season === season && seriesBest.episode === episode;
+                      const dimmed = !meetsRatingFilter(rating, threshold, thresholds);
+                      const openEpisode = () => {
+                        if (scrollToEpisode && onScrollToEpisode) {
+                          onScrollToEpisode(season, episode);
+                        } else {
+                          setReviewTarget({ season, episode });
+                        }
+                      };
+                      const stopHover = () =>
+                        setHoveredCell((current) => (current === cellKey ? null : current));
                       return (
                         <div key={episode} className="relative">
                           <button
                             type="button"
                             disabled={!imdbId}
-                            onClick={() => {
-                              if (scrollToEpisode && onScrollToEpisode) {
-                                onScrollToEpisode(season, episode);
-                              } else {
-                                setReviewTarget({ season, episode });
-                              }
-                            }}
+                            onClick={openEpisode}
                             onContextMenu={(event) => {
                               event.preventDefault();
                               setContextTarget({ season, episode });
                             }}
+                            onPointerEnter={() => setHoveredCell(cellKey)}
+                            onPointerLeave={stopHover}
+                            onFocus={() => setHoveredCell(cellKey)}
+                            onBlur={stopHover}
                             aria-label={
-                              watchedOnly && !isWatched
+                              hidden
                                 ? t("Season {season}, Episode {episode}", { season, episode })
                                 : t("Season {season}, Episode {episode}: {rating}/10", {
                                     season,
                                     episode,
-                                    rating: formatRating(rating),
+                                    rating: rate(rating),
                                   })
                             }
-                            className={`group relative flex h-10 min-w-10 items-center justify-center rounded-md px-1 text-[11px] font-bold tabular-nums transition-all hover:z-50 hover:scale-105 focus-visible:z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-default ${
-                              !meetsThreshold
+                            className={`relative flex h-10 min-w-10 items-center justify-center rounded-md px-1 text-[11px] font-bold tabular-nums transition-all hover:z-50 hover:scale-105 focus-visible:z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-default ${
+                              dimmed
                                 ? "after:absolute after:inset-0 after:z-10 after:rounded-md after:bg-canvas/65"
                                 : ""
-                            } ${watchedOnly && !isWatched ? "bg-ink-muted/20 text-ink-subtle" : ratingClass(rating)}`}
+                            } ${hidden ? "bg-ink-muted/20 text-ink-subtle" : ratingClass(rating)}`}
                           >
-                          <span dir="ltr" className="relative z-20">
-                            {cellValue === "episode" || (watchedOnly && !isWatched)
-                              ? episode
-                              : formatRating(rating)}
-                          </span>
-                          {isSeriesBest && (
-                            <Crown
-                              size={14}
-                              strokeWidth={2.5}
-                              aria-label={t("Highest rated episode")}
-                              className="absolute -end-1.5 -top-1.5 z-20 fill-amber-300 text-amber-500 drop-shadow"
-                            />
-                          )}
-                          <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-48 -translate-x-1/2 overflow-hidden rounded-lg border border-edge-soft bg-elevated text-start text-ink shadow-xl group-hover:block group-focus-visible:block">
-                            <span className="relative block aspect-video bg-canvas/70">
-                              {episodeImage ? (
-                                <img
-                                  src={episodeImage}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                  onError={(event) => {
-                                    const fallback = info?.fallbackThumbnail;
-                                    if (fallback && event.currentTarget.src !== fallback) {
-                                      event.currentTarget.src = fallback;
-                                    } else {
-                                      event.currentTarget.style.display = "none";
-                                    }
-                                  }}
-                                />
-                              ) : (
-                                <span className="flex h-full items-center justify-center text-[11px] text-ink-subtle">
-                                  {copy.image}
-                                </span>
-                              )}
-                              {(!watchedOnly || isWatched) && <span
-                                dir="ltr"
-                                className="absolute bottom-1 right-1 rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 shadow"
-                              >
-                                {formatRating(rating)}/10
-                              </span>}
+                            <span dir="ltr" className="relative z-20">
+                              {cellValue === "episode" || hidden ? episode : rate(rating)}
                             </span>
-                            <span className="block p-2">
-                              <span dir="auto" className="block truncate text-[11px] font-semibold">
-                                {info?.title || t("Episode {n}", { n: episode })}
-                              </span>
-                              <span dir="ltr" className="-mt-0.5 flex h-4 w-full items-center justify-between gap-2 text-[11px] font-medium text-ink-muted">
-                                {releaseDate && <span>{releaseDate}</span>}
-                                {runtime && <span className="mr-3">{runtime}</span>}
-                              </span>
-                            </span>
-                          </span>
-                          </button>
-                          {contextTarget?.season === season && contextTarget.episode === episode && (
-                            <button
-                              type="button"
-                              dir="auto"
-                              onPointerDown={(event) => {
-                                if (event.button !== 0) return;
-                                event.preventDefault();
-                                event.stopPropagation();
-                                if (scrollToEpisode && onScrollToEpisode) {
-                                  setReviewTarget({ season, episode });
-                                } else {
-                                  onScrollToEpisode?.(season, episode);
+                            {isSeriesBest && (
+                              <Crown
+                                size={14}
+                                strokeWidth={2.5}
+                                aria-label={t("Highest rated episode")}
+                                className="absolute -end-1.5 -top-1.5 z-20 fill-amber-300 text-amber-500 drop-shadow"
+                              />
+                            )}
+                            {hoveredCell === cellKey && (
+                              <EpisodeTooltip
+                                info={episodeInfo?.get(cellKey)}
+                                title={
+                                  episodeInfo?.get(cellKey)?.title ||
+                                  t("Episode {n}", { n: episode })
                                 }
-                                setContextTarget(null);
-                              }}
-                              onClick={(event) => event.preventDefault()}
-                              className="absolute start-full top-1/2 z-[70] ms-2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-edge bg-elevated px-3 py-2 text-[12px] font-semibold text-ink shadow-xl transition-colors hover:bg-canvas"
-                            >
-                              {scrollToEpisode && onScrollToEpisode ? t("Show comments") : t("Go to episode")}
-                            </button>
-                          )}
+                                ratingText={hidden ? null : rate(rating)}
+                                releaseDate={formatReleaseDate(
+                                  episodeInfo?.get(cellKey)?.released,
+                                  language,
+                                )}
+                                runtime={formatRuntime(
+                                  firstKnownRuntime(
+                                    episodeInfo?.get(cellKey)?.runtime,
+                                    runtimeScope
+                                      ? renderedEpisodeRuntime(runtimeScope, season, episode)
+                                      : null,
+                                    imdbEpisodeRuntimes.get(cellKey),
+                                  ),
+                                )}
+                              />
+                            )}
+                          </button>
+                          {contextTarget?.season === season &&
+                            contextTarget.episode === episode && (
+                              <button
+                                type="button"
+                                dir="auto"
+                                onPointerDown={(event) => {
+                                  if (event.button !== 0) return;
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  if (scrollToEpisode && onScrollToEpisode) {
+                                    setReviewTarget({ season, episode });
+                                  } else {
+                                    onScrollToEpisode?.(season, episode);
+                                  }
+                                  setContextTarget(null);
+                                }}
+                                onClick={(event) => event.preventDefault()}
+                                className="absolute start-full top-1/2 z-[70] ms-2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-edge bg-elevated px-3 py-2 text-[12px] font-semibold text-ink shadow-xl transition-colors hover:bg-canvas"
+                              >
+                                {scrollToEpisode && onScrollToEpisode
+                                  ? t("Show comments")
+                                  : t("Go to episode")}
+                              </button>
+                            )}
                         </div>
                       );
                     })}

@@ -4,17 +4,31 @@ type RuntimeEpisode = {
   runtime: number | null | undefined;
 };
 
+/** Runtimes of one title, keyed by `season:episode`. Newest scope last. */
 const runtimesByScope = new Map<string, Map<string, number>>();
 const listenersByScope = new Map<string, Set<() => void>>();
+const MAX_SCOPES = 24;
 
 const coordinate = (season: number, episode: number) => `${season}:${episode}`;
 
-/** Shares only runtimes already present in a rendered episode list. */
-export function rememberRenderedEpisodeRuntimes(scope: string, episodes: readonly RuntimeEpisode[]): void {
+/**
+ * The single in-memory runtime cache for the episode heatmap. The episode list
+ * and the heatmap's own TMDB lookups both write here, so either one reuses
+ * what the other already loaded. Only the most recent titles are kept.
+ */
+export function rememberRenderedEpisodeRuntimes(
+  scope: string,
+  episodes: readonly RuntimeEpisode[],
+): void {
   let runtimes = runtimesByScope.get(scope);
-  if (!runtimes) {
+  if (runtimes) {
+    runtimesByScope.delete(scope);
+  } else {
     runtimes = new Map();
-    runtimesByScope.set(scope, runtimes);
+  }
+  runtimesByScope.set(scope, runtimes);
+  while (runtimesByScope.size > MAX_SCOPES) {
+    runtimesByScope.delete(runtimesByScope.keys().next().value!);
   }
   let changed = false;
   for (const episode of episodes) {
@@ -27,8 +41,21 @@ export function rememberRenderedEpisodeRuntimes(scope: string, episodes: readonl
   if (changed) listenersByScope.get(scope)?.forEach((listener) => listener());
 }
 
-export function renderedEpisodeRuntime(scope: string, season: number, episode: number): number | null {
+export function renderedEpisodeRuntime(
+  scope: string,
+  season: number,
+  episode: number,
+): number | null {
   return runtimesByScope.get(scope)?.get(coordinate(season, episode)) ?? null;
+}
+
+/** Whether any runtime of this season is already known, so it need not be fetched again. */
+export function hasRenderedSeasonRuntimes(scope: string, season: number): boolean {
+  const runtimes = runtimesByScope.get(scope);
+  if (!runtimes) return false;
+  const prefix = `${season}:`;
+  for (const key of runtimes.keys()) if (key.startsWith(prefix)) return true;
+  return false;
 }
 
 export function subscribeRenderedEpisodeRuntimes(scope: string, listener: () => void): () => void {

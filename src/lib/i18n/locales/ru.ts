@@ -1,4 +1,5 @@
 import seekSteps from "./ru/seek-steps";
+import episodeHeatmap from "./ru/episode-heatmap";
 import reviews from "./ru/reviews";
 import playOrders from "./ru/play-orders";
 import pickerModern from "./ru/picker-modern";
@@ -142,6 +143,7 @@ const ru: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Возрастной рейтинг и предупреждения о содержании в начале просмотра.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Игры",
   "games.explore": "Обзор",

@@ -1,3 +1,4 @@
+import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
 import { getViewedSeason, setViewedSeason } from "@/lib/season-view-pref";
 import type { Season } from "@/lib/providers/tmdb";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
@@ -60,6 +61,7 @@ export function CinemetaEpisodes({
   resumeSeason,
   resumeEpisode,
   imdbId,
+  heatmapJump,
   tmdbTvId,
   seasonPosters,
   seasonBackdrops,
@@ -75,6 +77,8 @@ export function CinemetaEpisodes({
   resumeSeason?: number;
   resumeEpisode?: number;
   imdbId?: string | null;
+  /** A request from the episode heatmap to bring one episode into view. */
+  heatmapJump?: HeatmapJump | null;
   tmdbTvId?: number;
   seasonPosters?: Record<number, string>;
   seasonBackdrops?: Record<number, string>;
@@ -185,6 +189,8 @@ export function CinemetaEpisodes({
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
   const userPickedRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
   const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
 
   useEffect(() => {
@@ -209,25 +215,19 @@ export function CinemetaEpisodes({
   const activeEps = grouped.find((g) => g.seasonNumber === active)?.episodes ?? [];
 
   useEffect(() => {
-    const onHeatmapScroll = (event: Event) => {
-      const detail = (event as CustomEvent<{ season?: number; episode?: number }>).detail;
-      if (!Number.isInteger(detail?.season) || !Number.isInteger(detail?.episode)) return;
-      pendingHeatmapScroll.current = { season: detail.season!, episode: detail.episode! };
-      selectSeason(detail.season!);
-    };
-    window.addEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-    return () => window.removeEventListener("harbor:heatmap-scroll-episode", onHeatmapScroll);
-  }, []);
+    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
+    handledHeatmapJump.current = heatmapJump.nonce;
+    pendingHeatmapScroll.current = { season: heatmapJump.season, episode: heatmapJump.episode };
+    selectSeason(heatmapJump.season);
+    // Runs once per new jump, so selectSeason is read from the render that received it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heatmapJump]);
 
   useEffect(() => {
     const pending = pendingHeatmapScroll.current;
     if (!pending || active !== pending.season || activeEps.length === 0) return;
-    const target = document.querySelector<HTMLElement>(
-      `[data-heatmap-season="${pending.season}"][data-ep="${pending.episode}"]`,
-    );
-    if (!target) return;
+    if (!scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode)) return;
     pendingHeatmapScroll.current = null;
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [active, activeEps]);
 
   const watchedAt = (season: number, number: number): boolean => {
@@ -307,6 +307,8 @@ export function CinemetaEpisodes({
           key: `${meta.id}:${season}:${number}`,
           number,
           season,
+          heatmapSeason: season,
+          heatmapEpisode: number,
           title: ep.name || ep.title || t("Episode {n}", { n: number }),
           stills,
           runtime,
@@ -390,7 +392,7 @@ export function CinemetaEpisodes({
   if (grouped.length === 0) return null;
 
   return (
-    <div data-episodes className="flex scroll-mt-24 flex-col gap-6">
+    <div ref={rootRef} data-episodes className="flex scroll-mt-24 flex-col gap-6">
       {showExplorer && (
         <SeasonExplorer
           key={meta.id}
@@ -539,6 +541,7 @@ export function CinemetaEpisodeRow({
     <div
       data-ep={epNumber}
       data-heatmap-season={season}
+      data-heatmap-episode={epNumber}
       data-no-card-ring
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
