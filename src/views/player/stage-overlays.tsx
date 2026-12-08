@@ -1,8 +1,11 @@
 import { memo } from "react";
 import { Anime4kIndicator } from "@/components/player/anime4k-indicator";
 import { SvpIndicator } from "@/components/player/svp-indicator";
+import { KeybindStatsOverlay } from "@/components/player/keybind-stats-overlay";
 import { StatsOverlay } from "@/components/player/stats-overlay";
 import { ShortcutsOverlay } from "@/components/player/shortcuts-overlay";
+import { ConsoleOverlay } from "@/components/player/console-overlay";
+import { OsdBanner } from "@/components/player/osd-banner";
 import { SubtitleOffsetIndicator } from "@/components/player/subtitle-offset-indicator";
 import { SubStyleBar } from "@/components/player/sub-style-bar";
 import { PictureBar } from "@/components/player/picture-bar";
@@ -32,6 +35,12 @@ export const StageOverlays = memo(function StageOverlays({
   subShowInPip,
   subAssNative,
   showStats,
+  mpvDetailedStats,
+  statsPage,
+  onStatsPageChange,
+  onCloseStats,
+  showConsole,
+  onCloseConsole,
   showShortcuts,
   onCloseShortcuts,
   subtitleOffsetSec,
@@ -54,6 +63,12 @@ export const StageOverlays = memo(function StageOverlays({
   subShowInPip: boolean;
   subAssNative: boolean;
   showStats: boolean;
+  mpvDetailedStats?: boolean;
+  statsPage?: 0 | 1 | 2 | 3 | 4 | 5;
+  onStatsPageChange?: (page: 0 | 1 | 2 | 3 | 4 | 5) => void;
+  onCloseStats?: () => void;
+  showConsole?: boolean;
+  onCloseConsole?: () => void;
   showShortcuts: boolean;
   onCloseShortcuts: () => void;
   subtitleOffsetSec: number | null;
@@ -98,8 +113,25 @@ export const StageOverlays = memo(function StageOverlays({
             secondaryText={snap.secondarySubText}
           />
         )}
-      {showStats && !pipMode && <StatsOverlay snap={snap} engine={engine} />}
+      {!pipMode &&
+        showStats &&
+        (mpvDetailedStats && engine === "mpv" ? (
+          <KeybindStatsOverlay
+            snap={snap}
+            engine={engine}
+            showStats={showStats}
+            page={statsPage}
+            onPageChange={onStatsPageChange}
+            onClose={onCloseStats}
+          />
+        ) : (
+          <StatsOverlay snap={snap} engine={engine} />
+        ))}
       {showShortcuts && !pipMode && <ShortcutsOverlay onClose={onCloseShortcuts} />}
+      {showConsole && !pipMode && engine === "mpv" && (
+        <ConsoleOverlay onClose={onCloseConsole ?? (() => {})} />
+      )}
+      {!pipMode && <OsdBanner position={volumeHudPosition} />}
       {!pipMode && <SubtitleOffsetIndicator delaySec={subtitleOffsetSec} />}
       {!pipMode && (
         <Anime4kIndicator
