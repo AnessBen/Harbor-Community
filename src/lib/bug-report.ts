@@ -1,4 +1,5 @@
 import { HARBOR_BUGS_BASE } from "@/lib/config/endpoints";
+import { scrubClient } from "@/lib/diagnostics/collect-runtime";
 
 declare const __APP_VERSION__: string;
 
@@ -63,7 +64,7 @@ export function installBugReportErrorCapture() {
 }
 
 function push(msg: string, src?: string) {
-  ERR_BUFFER.push({ ts: Date.now(), msg: msg.slice(0, 600), src });
+  ERR_BUFFER.push({ ts: Date.now(), msg: scrubClient(msg).slice(0, 600), src });
   while (ERR_BUFFER.length > MAX_ERRORS) ERR_BUFFER.shift();
 }
 
@@ -147,13 +148,15 @@ export async function submitErrorReport(args: {
   } else if (/linux/i.test(ua)) {
     os = "Linux";
   }
-  const summary = `[${args.code}] ${args.title}: ${args.message}`.slice(0, 240);
+  const title = scrubClient(args.title);
+  const message = scrubClient(args.message);
+  const summary = `[${args.code}] ${title}: ${message}`.slice(0, 240);
   const fd = new FormData();
   fd.set("summary", summary);
   fd.set("severity", "high");
   fd.set("steps", "");
   fd.set("expected", "");
-  fd.set("actual", args.message);
+  fd.set("actual", message);
   fd.set("reporter_name", "");
   fd.set("reporter_github", "");
   fd.set("reporter_contact", "");
@@ -161,20 +164,13 @@ export async function submitErrorReport(args: {
   fd.set("app_version", typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev");
   fd.set("os", os);
   fd.set("os_version", osVersion);
-  fd.set("ua", ua);
-  fd.set(
-    "viewport",
-    typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "",
-  );
-  fd.set("locale", typeof navigator !== "undefined" ? navigator.language : "");
   fd.set(
     "diagnostics",
     JSON.stringify({
       source: "auto-error-report",
       code: args.code,
-      title: args.title,
-      detail: args.detail || null,
-      path: typeof window !== "undefined" ? window.location.pathname + window.location.hash : "",
+      title,
+      detail: args.detail ? scrubClient(args.detail) : null,
       recentErrors: getRecentErrors().slice(-20),
     }),
   );
