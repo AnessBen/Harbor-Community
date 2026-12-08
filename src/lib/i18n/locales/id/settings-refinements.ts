@@ -510,6 +510,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Menyimpan {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Cari subtitle dalam berbagai bahasa di SUBDL. Memerlukan kunci API.",
+  "Wyzie API key": "Kunci API Wyzie",
+  "Paste your Wyzie API key": "Tempel kunci API Wyzie Anda",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie tidak akan menampilkan hasil sampai kunci disimpan di sini.",
   "Search the Subsource community database. Requires an API key.":
     "Cari di basis data komunitas Subsource. Memerlukan kunci API.",
   "Secondary copy sits here": "Teks pendukung ada di sini",

@@ -47,8 +47,8 @@ const settings: Record<string, string> = {
   "A country releases something": "Bir ülkede yeni bir yapım yayımlanır",
   "A couple of minutes of head start. Rides out a brief hiccup without much of a wait before playback begins.":
     "Birkaç dakikalık ön yükleme. Oynatma başlamadan önce uzun süre beklemeden kısa kesintileri atlatır.",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Hızlı bir topluluk altyazı dizini. Varsayılan olarak kapalıdır; yeni veya niş yapımlarda daha fazla sonuç için açın.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Wyzie topluluk altyazı dizininde arama yapın. API anahtarı gerekir.",
   "A free Cloudflare account.": "Ücretsiz bir Cloudflare hesabı.",
   "A free TMDB key is highly recommended. It unlocks the full Harbor experience. The rest are optional, and Cinemeta works out of the box without any.":
     "Ücretsiz bir TMDB anahtarı önemle önerilir. Harbor deneyiminin tamamını açar. Diğerleri isteğe bağlıdır; Cinemeta ise hiçbir anahtar gerektirmeden kullanıma hazırdır.",

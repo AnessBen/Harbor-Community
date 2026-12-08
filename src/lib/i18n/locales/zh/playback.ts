@@ -474,8 +474,8 @@ const playback: Record<string, string> = {
   "None installed yet. Add Stremio subtitle addons under Streaming sources.":
     "尚未安装。请在“流媒体源”中添加 Stremio 字幕插件。",
   "Subtitle sources": "字幕来源",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "快速的社区字幕索引。默认关闭；开启后可更全面地覆盖较新或小众作品。",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "搜索 Wyzie 社区字幕索引。需要 API 密钥。",
   "Subtitle addons": "字幕插件",
   "A large multi-language subtitle database. Off until you add your free SUBDL API key.":
     "大型多语言字幕数据库。添加免费的 SUBDL API 密钥后才会启用。",

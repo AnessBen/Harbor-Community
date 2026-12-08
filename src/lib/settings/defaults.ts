@@ -495,6 +495,7 @@ export const DEFAULT: Settings = {
   playerHdrStage: "auto",
   playerHdrAuto: false,
   opensubtitlesApiKey: "",
+  wyzieApiKey: "",
   theIntroDbKey: "",
   jimakuToken: "",
   subdlApiKey: "",

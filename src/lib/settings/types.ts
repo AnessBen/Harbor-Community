@@ -633,6 +633,7 @@ export type Settings = {
    */
   playerHdrAuto: boolean;
   opensubtitlesApiKey: string;
+  wyzieApiKey: string;
   theIntroDbKey: string;
   jimakuToken: string;
   subdlApiKey: string;
