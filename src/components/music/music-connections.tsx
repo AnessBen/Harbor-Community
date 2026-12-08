@@ -21,6 +21,7 @@ import { loadConnections } from "@/lib/music/catalog";
 import { hydrateMusicSourceConsent } from "@/lib/music/source-consent";
 import type { MusicConnection, MusicConnectionKind } from "@/lib/music/types";
 import { MusicSourceConsent } from "./music-source-consent";
+import { MusicPlaybackDiagnostics } from "./music-playback-diagnostics";
 
 const GROUPS: Array<{ kind: MusicConnectionKind; label: string }> = [
   { kind: "local", label: "music.connections.local" },
@@ -313,6 +314,15 @@ export function MusicConnections({ focusId, onClose }: { focusId?: string; onClo
               </ul>
             </section>
           ))}
+        <section>
+          <h3 className="text-lg font-semibold text-ink">{t("Diagnostics")}</h3>
+          <div className="mt-3 flex flex-col gap-3 rounded-lg bg-surface px-5 py-4">
+            <p className="text-[13px] leading-5 text-ink-muted">
+              {t("music.connections.diagnosticsHelp")}
+            </p>
+            <MusicPlaybackDiagnostics />
+          </div>
+        </section>
       </div>
     </section>
   );
