@@ -1,5 +1,5 @@
 import { HARBOR_BUGS_BASE } from "@/lib/config/endpoints";
-import { scrubClient } from "@/lib/diagnostics/collect-runtime";
+import { collectRedactionValues, scrubClient } from "@/lib/diagnostics/collect-runtime";
 
 declare const __APP_VERSION__: string;
 
@@ -64,12 +64,13 @@ export function installBugReportErrorCapture() {
 }
 
 function push(msg: string, src?: string) {
-  ERR_BUFFER.push({ ts: Date.now(), msg: scrubClient(msg).slice(0, 600), src });
+  ERR_BUFFER.push({ ts: Date.now(), msg: msg.slice(0, 600), src });
   while (ERR_BUFFER.length > MAX_ERRORS) ERR_BUFFER.shift();
 }
 
-export function getRecentErrors() {
-  return ERR_BUFFER.slice();
+// Scrubbed on read: the buffer is only read when a report is built, so capture stays free.
+export function getRecentErrors(secrets: readonly string[] = collectRedactionValues()) {
+  return ERR_BUFFER.map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
 }
 
 export async function collectDiagnostics(opts: {
@@ -111,7 +112,11 @@ export async function collectDiagnostics(opts: {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
       const { probeMpv } = await import("@/lib/player/mpv");
       const probe = await probeMpv();
-      mpvProbe = { available: probe.available, version: probe.version, error: probe.error };
+      mpvProbe = {
+        available: probe.available,
+        version: probe.version,
+        error: probe.error ? scrubClient(probe.error) : null,
+      };
     }
   } catch {}
 
@@ -148,8 +153,9 @@ export async function submitErrorReport(args: {
   } else if (/linux/i.test(ua)) {
     os = "Linux";
   }
-  const title = scrubClient(args.title);
-  const message = scrubClient(args.message);
+  const secrets = collectRedactionValues();
+  const title = scrubClient(args.title, secrets);
+  const message = scrubClient(args.message, secrets);
   const summary = `[${args.code}] ${title}: ${message}`.slice(0, 240);
   const fd = new FormData();
   fd.set("summary", summary);
@@ -170,8 +176,8 @@ export async function submitErrorReport(args: {
       source: "auto-error-report",
       code: args.code,
       title,
-      detail: args.detail ? scrubClient(args.detail) : null,
-      recentErrors: getRecentErrors().slice(-20),
+      detail: args.detail ? scrubClient(args.detail, secrets) : null,
+      recentErrors: getRecentErrors(secrets).slice(-20),
     }),
   );
   const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });

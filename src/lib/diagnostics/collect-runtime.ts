@@ -1,5 +1,6 @@
 import { bridgeRows, formatBridgeSection } from "../fetch-bridge-stats";
 import { getInstrumentationSupport } from "../memory-profiler";
+import { scrubText } from "./scrub";
 
 const CONSOLE_RING_MAX = 400;
 const consoleRing: string[] = [];
@@ -33,7 +34,7 @@ function patchConsole(): void {
 
 patchConsole();
 
-function collectRedactionValues(): string[] {
+export function collectRedactionValues(): string[] {
   const out = new Set<string>();
   const redactKeyRe = /token|authkey|apikey|api_key|secret|password|bearer|email/i;
   try {
@@ -61,39 +62,11 @@ function walkForRedaction(node: unknown, redactKeyRe: RegExp, out: Set<string>):
   }
 }
 
-const REDACTED = "[REDACTED]";
-// Same rule order as src-tauri/src/log_privacy.rs, so client and native text are redacted alike.
-const PATTERN_RULES: Array<[RegExp, string | ((...m: string[]) => string)]> = [
-  [/\b(?:https?|ftp|rtsp|rtmp|smb|wss?):\/\/[^\s"'<>]+/gi, (url) => redactUrl(url)],
-  [/bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${REDACTED}`],
-  [
-    /(auth[_-]?key|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd)("?\s*[:=]\s*"?)([^"'\s,;&})]+)/gi,
-    (_m, key, sep) => `${key}${sep}${REDACTED}`,
-  ],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>"],
-  [/([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)([^\\/\s"']+)/gi, (_m, root) => `${root}<user>`],
-  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<ip>"],
-  [/[A-Za-z0-9+/]{32,}={0,2}/g, REDACTED],
-];
-
-function redactUrl(raw: string): string {
-  try {
-    const url = new URL(raw);
-    return `${url.protocol}//${url.host}/${REDACTED}`;
-  } catch {
-    return REDACTED;
-  }
-}
-
-export function scrubClient(text: string): string {
-  let out = text;
-  for (const secret of collectRedactionValues()) {
-    out = out.split(secret).join(REDACTED);
-  }
-  for (const [pattern, replacement] of PATTERN_RULES) {
-    out = out.replace(pattern, replacement as (substring: string, ...args: string[]) => string);
-  }
-  return out;
+export function scrubClient(
+  text: string,
+  secrets: readonly string[] = collectRedactionValues(),
+): string {
+  return scrubText(text, secrets);
 }
 
 function serializeSupport(): string {
