@@ -8,9 +8,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Flag } from "@/components/flag";
-import { hasImportedSubTitle, markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
+import type { TrackInfo } from "@/lib/player/bridge";
+import { markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
 import { canBeSecondarySub } from "@/lib/player/sub-format";
 import { useT } from "@/lib/i18n";
@@ -44,6 +45,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
     props;
   const preferredLanguages = props.preferredLanguages ?? [];
   const importedTitles = useImportedSubs();
+  // The metadata flag wins when present; the title set covers restored tracks that
+  // were imported before the engine recorded the flag.
+  const isImportedTrack = useCallback(
+    (track: TrackInfo) =>
+      track.imported != null ? track.imported : importedTitles.has(track.title ?? ""),
+    [importedTitles],
+  );
   // Harbor can't see which subtitles the user's own mpv has, so this panel never lists them.
   const externalMpv = externalMpvEnabled(useSettings().settings);
   // Lasts while the panel is open: the language setting itself is changed in Settings.
@@ -51,19 +59,17 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   const { shown: languageTracks, hidden: hiddenTracks } = useMemo(
     () =>
       splitTracksByPreferredLanguage(tracks, showOtherLanguages ? [] : preferredLanguages, (t) => {
-        const isImported =
-          t.imported || hasImportedSubTitle(t.title) || importedTitles.has(t.title ?? "");
         // A generated subtitle ("Make Hindi") has no real language code, so the preferred
         // language filter would drop it the moment it stops being selected. Keep it visible
         // so the translated track stays reachable once it has been added.
         return (
-          isImported ||
+          isImportedTrack(t) ||
           t.id === props.selectedId ||
           t.secondary === true ||
           isGeneratedLangLabel(t.lang)
         );
       }),
-    [tracks, preferredLanguages, showOtherLanguages, importedTitles, props.selectedId],
+    [tracks, preferredLanguages, showOtherLanguages, props.selectedId, isImportedTrack],
   );
   const groups = useMemo(() => groupByLang(languageTracks), [languageTracks]);
   const [searchSettled, setSearchSettled] = useState(false);
@@ -156,7 +162,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       });
       if (typeof path !== "string") return;
       const name = path.split(/[\\/]/).pop() || tr("Local subtitle");
-      const ok = await props.onAddSubtitle(path, undefined, name);
+      const ok = await props.onAddSubtitle(path, undefined, name, { imported: true });
       if (ok === false) {
         setLocalError(tr("Couldn't load that subtitle file. Try another."));
         return;
