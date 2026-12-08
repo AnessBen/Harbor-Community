@@ -1,10 +1,14 @@
-import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
+import {
+  HEATMAP_JUMP_EXPIRY_MS,
+  scrollToHeatmapEpisode,
+  type HeatmapJump,
+} from "./episode-heatmap-jump";
 import { getViewedSeason, setViewedSeason } from "@/lib/season-view-pref";
 import type { Season } from "@/lib/providers/tmdb";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
 import { Check, ChevronDown } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { EpisodeWatchedMenu, type WatchedMenuTarget } from "@/components/episode-watched-menu";
@@ -192,6 +196,7 @@ export function CinemetaEpisodes({
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
   const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
+  const [heatmapJumpVersion, setHeatmapJumpVersion] = useState(0);
 
   useEffect(() => {
     userPickedRef.current = false;
@@ -213,22 +218,6 @@ export function CinemetaEpisodes({
   );
 
   const activeEps = grouped.find((g) => g.seasonNumber === active)?.episodes ?? [];
-
-  useEffect(() => {
-    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
-    handledHeatmapJump.current = heatmapJump.nonce;
-    pendingHeatmapScroll.current = { season: heatmapJump.season, episode: heatmapJump.episode };
-    selectSeason(heatmapJump.season);
-    // Runs once per new jump, so selectSeason is read from the render that received it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heatmapJump]);
-
-  useEffect(() => {
-    const pending = pendingHeatmapScroll.current;
-    if (!pending || active !== pending.season || activeEps.length === 0) return;
-    if (!scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode)) return;
-    pendingHeatmapScroll.current = null;
-  }, [active, activeEps]);
 
   const watchedAt = (season: number, number: number): boolean => {
     const st = manualWatchedState(meta.id, season, number);
@@ -254,12 +243,49 @@ export function CinemetaEpisodes({
     ready: activeEps.length > 0,
   });
 
-  const selectSeason = (season: number) => {
-    markPicked();
-    userPickedRef.current = true;
-    setViewedSeason(meta.id, season);
-    setActive(season);
-  };
+  const selectSeason = useCallback(
+    (season: number) => {
+      markPicked();
+      userPickedRef.current = true;
+      setViewedSeason(meta.id, season);
+      setActive(season);
+    },
+    [markPicked, meta.id],
+  );
+
+  useEffect(() => {
+    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
+    handledHeatmapJump.current = heatmapJump.nonce;
+    // A single-season show may group its episodes under "no season" or another number.
+    const season =
+      grouped.length === 1 && grouped[0].seasonNumber !== heatmapJump.season
+        ? grouped[0].seasonNumber
+        : heatmapJump.season;
+    const request = { season, episode: heatmapJump.episode };
+    pendingHeatmapScroll.current = request;
+    // Bumps even when the season is already open, so the scroll effect below runs again.
+    setHeatmapJumpVersion((version) => version + 1);
+    selectSeason(season);
+    // A target that never shows up must not scroll the page later, after the user moved on.
+    setTimeout(() => {
+      if (pendingHeatmapScroll.current === request) pendingHeatmapScroll.current = null;
+    }, HEATMAP_JUMP_EXPIRY_MS);
+  }, [grouped, heatmapJump, selectSeason]);
+
+  useEffect(() => {
+    const pending = pendingHeatmapScroll.current;
+    if (!pending || active !== pending.season || activeEps.length === 0) return;
+    const attempt = () => scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode);
+    if (attempt()) {
+      pendingHeatmapScroll.current = null;
+      return;
+    }
+    // The row may not be painted yet: retry once on the next frame and keep the request alive.
+    const frame = requestAnimationFrame(() => {
+      if (attempt()) pendingHeatmapScroll.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, activeEps, heatmapJumpVersion]);
   const explorerItems = useMemo(() => {
     const tmdbByNumber = new Map((seasons ?? []).map((season) => [season.seasonNumber, season]));
     return grouped.map((group) => {

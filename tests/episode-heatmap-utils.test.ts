@@ -8,6 +8,7 @@ import {
   formatRating,
   formatReleaseDate,
   formatRuntime,
+  isolateLtr,
   meetsRatingFilter,
   parseRatings,
   ratingThresholds,
@@ -48,6 +49,13 @@ test("formatRuntime reads minutes and h/m text", () => {
   assert.equal(formatRuntime("1h30m"), "1h 30m");
   assert.equal(formatRuntime("2h"), "2h");
   assert.equal(formatRuntime("1 h 5 min"), "1h 5m");
+});
+
+test("formatRuntime writes the units in the UI language", () => {
+  assert.equal(formatRuntime(90, "en"), "1h 30m");
+  assert.equal(formatRuntime(90, "ar"), "1 س 30 د");
+  assert.equal(formatRuntime(90, "not a locale"), "1h 30m");
+  assert.equal(formatRuntime("1h30m", "ar"), formatRuntime(90, "ar"));
 });
 
 test("formatRuntime rejects missing or non-positive runtimes", () => {
@@ -154,6 +162,14 @@ test("formatRating and formatReleaseDate follow the UI language", () => {
   assert.equal(formatReleaseDate("2024-01-05T23:30:00Z", "de"), "05.01.2024");
   assert.equal(formatReleaseDate("soon", "en"), "soon");
   assert.equal(formatReleaseDate(null, "en"), null);
+});
+
+test("isolateLtr wraps values in a left-to-right isolate and leaves empty ones alone", () => {
+  assert.equal(isolateLtr("08/08/2011"), "\u206608/08/2011\u2069");
+  assert.equal(isolateLtr("8.5-"), "\u20668.5-\u2069");
+  assert.equal(isolateLtr(null), null);
+  assert.equal(isolateLtr(undefined), undefined);
+  assert.equal(isolateLtr(""), "");
 });
 
 test("heatmapTargetSelector addresses one IMDb coordinate", () => {

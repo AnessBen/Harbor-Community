@@ -1,5 +1,5 @@
 import { ChevronDown, Crown } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { durableSetItem } from "@/lib/durable-store";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { imdbapiEpisodeRuntimes } from "@/lib/providers/imdbapi/imdbapi-details";
@@ -10,6 +10,7 @@ import {
   formatRating,
   formatReleaseDate,
   formatRuntime,
+  isolateLtr,
   meetsRatingFilter,
   parseRatings,
   ratingThresholds,
@@ -307,11 +308,16 @@ export function EpisodeHeatmap({
     [seasons],
   );
 
+  // Seasons already requested, so a season without runtimes is not refetched on every expand.
+  const requestedSeasons = useRef(new Set<string>());
+
   // TMDB runtimes go into the shared registry, so the episode list and the heatmap reuse each other's data.
   useEffect(() => {
     if (!expanded || !useTmdbRuntime || !tmdbKey || !tvId || !runtimeScope) return;
     const pending = [...new Set(seasons.map(([season]) => season))].filter(
-      (season) => !hasRenderedSeasonRuntimes(runtimeScope, season),
+      (season) =>
+        !hasRenderedSeasonRuntimes(runtimeScope, season) &&
+        !requestedSeasons.current.has(`${runtimeScope}:${season}`),
     );
     if (pending.length === 0) return;
     let cancelled = false;
@@ -319,6 +325,7 @@ export function EpisodeHeatmap({
     const worker = async () => {
       while (!cancelled && cursor < pending.length) {
         const season = pending[cursor++];
+        requestedSeasons.current.add(`${runtimeScope}:${season}`);
         try {
           rememberRenderedEpisodeRuntimes(
             runtimeScope,
@@ -340,9 +347,11 @@ export function EpisodeHeatmap({
   useEffect(() => {
     if (!expanded || !imdbId) return;
     let cancelled = false;
-    void imdbapiEpisodeRuntimes(imdbId).then((runtimes) => {
-      if (!cancelled) setImdbRuntimes({ id: imdbId, runtimes });
-    });
+    void imdbapiEpisodeRuntimes(imdbId)
+      .catch(() => new Map<string, number>())
+      .then((runtimes) => {
+        if (!cancelled) setImdbRuntimes({ id: imdbId, runtimes });
+      });
     return () => {
       cancelled = true;
     };
@@ -351,8 +360,8 @@ export function EpisodeHeatmap({
 
   const filters: Array<{ label: string; value: RatingFilter }> = [
     { label: t("All"), value: "all" },
-    { label: `${t("High ratings")} ${rate(thresholds.high)}+`, value: "high" },
-    { label: `${t("Low ratings")} ${rate(thresholds.low)}-`, value: "low" },
+    { label: `${t("High ratings")} ${isolateLtr(`${rate(thresholds.high)}+`)}`, value: "high" },
+    { label: `${t("Low ratings")} ${isolateLtr(`${rate(thresholds.low)}-`)}`, value: "low" },
   ];
 
   return (
@@ -372,11 +381,11 @@ export function EpisodeHeatmap({
             {t("Episode Heatmap")}
           </span>
           <span className="block text-xs text-ink-muted">
-            {stats.episodeCount > 0 ? (
+            {stats.episodeCount > 0 && stats.displayedAverage ? (
               <span dir="ltr">
                 {t("{count} episodes / {rating}/10", {
                   count: stats.displayedCount,
-                  rating: stats.displayedAverage ? rate(stats.displayedAverage) : "",
+                  rating: rate(stats.displayedAverage),
                 })}
               </span>
             ) : (
@@ -533,9 +542,8 @@ export function EpisodeHeatmap({
                                   t("Episode {n}", { n: episode })
                                 }
                                 ratingText={hidden ? null : rate(rating)}
-                                releaseDate={formatReleaseDate(
-                                  episodeInfo?.get(cellKey)?.released,
-                                  language,
+                                releaseDate={isolateLtr(
+                                  formatReleaseDate(episodeInfo?.get(cellKey)?.released, language),
                                 )}
                                 runtime={formatRuntime(
                                   firstKnownRuntime(
@@ -545,6 +553,7 @@ export function EpisodeHeatmap({
                                       : null,
                                     imdbEpisodeRuntimes.get(cellKey),
                                   ),
+                                  language,
                                 )}
                               />
                             )}

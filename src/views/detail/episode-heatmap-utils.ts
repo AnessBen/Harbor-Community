@@ -49,13 +49,40 @@ export function runtimeMinutes(runtime: number | string | null | undefined): num
   return Math.round(minutes);
 }
 
-export function formatRuntime(runtime: number | string | null | undefined): string | null {
+const unitFormats = new Map<string, Intl.NumberFormat>();
+
+function unitText(value: number, unit: "hour" | "minute", locale: string): string {
+  const options: Intl.NumberFormatOptions = {
+    style: "unit",
+    unit,
+    unitDisplay: "narrow",
+    numberingSystem: "latn",
+  };
+  const key = `${locale}|${unit}`;
+  let format = unitFormats.get(key);
+  if (!format) {
+    try {
+      format = new Intl.NumberFormat(locale, options);
+    } catch {
+      format = new Intl.NumberFormat("en", options);
+    }
+    unitFormats.set(key, format);
+  }
+  return format.format(value);
+}
+
+/** "45m", "1h" or "1h 30m", with the hour and minute units written in the UI language. */
+export function formatRuntime(
+  runtime: number | string | null | undefined,
+  locale = "en",
+): string | null {
   const minutes = runtimeMinutes(runtime);
   if (minutes === null) return null;
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  if (hours === 0) return `${minutes}m`;
-  return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
+  if (hours === 0) return unitText(minutes, "minute", locale);
+  if (remainder === 0) return unitText(hours, "hour", locale);
+  return `${unitText(hours, "hour", locale)} ${unitText(remainder, "minute", locale)}`;
 }
 
 export function firstKnownRuntime(
@@ -185,4 +212,12 @@ export function formatReleaseDate(
     () => new Intl.DateTimeFormat(locale, options),
     () => new Intl.DateTimeFormat("en", options),
   ).format(date);
+}
+
+/**
+ * Keeps a number, date or sign together in left-to-right order inside right-to-left text, so
+ * "08/08/2011" or "8.5-" is not reshuffled by the surrounding Arabic.
+ */
+export function isolateLtr<T extends string | null | undefined>(text: T): T {
+  return text ? (`\u2066${text}\u2069` as T) : text;
 }
