@@ -20,7 +20,6 @@ import {
 } from "@/lib/manga/spread-layout";
 import { useReaderFullscreen } from "./hooks/use-reader-fullscreen";
 import { useReaderWakeLock } from "./hooks/use-reader-wake-lock";
-import { ReaderWakeButton } from "./reader-wake-button";
 import { RemoteUpscaleControl } from "./remote-upscale-control";
 import { AutoScrollControl } from "@/views/manga/manga-reader/auto-scroll-control";
 import { useAutoScrollState, useAutoPageTurn } from "@/lib/manga/use-auto-scroll";
@@ -52,7 +51,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
     Boolean(m?.open),
     setChromeHidden,
   );
-  const wake = useReaderWakeLock(Boolean(m?.open));
+  useReaderWakeLock(Boolean(m?.open));
   const autoScroll = useAutoScrollState("harbor.localreader.autoScroll.v1");
   const [showPreview, setShowPreview] = useState(loadStripPreview);
   const [localZoom, setLocalZoomState] = useState(() => (mode === "book" ? 1 : loadLocalZoom()));
@@ -505,7 +504,6 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
           onNext={() => jumpChapter(m.nextChapterIndex ?? chapterIndex + 1)}
           extra={
             <>
-              <ReaderWakeButton wake={wake} />
               {m.display && (
                 <button
                   type="button"
