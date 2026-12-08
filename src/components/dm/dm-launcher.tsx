@@ -25,7 +25,6 @@ import {
 } from "@/lib/social/dm-preferences";
 import { currentStatus } from "@/lib/social/presence";
 import { playDmChime } from "@/lib/social/dm-chime";
-import { clearDmDrafts } from "@/lib/social/dm-drafts";
 import { dmPreview } from "@/lib/social/dm-format";
 import { DmAvatar } from "./dm-avatar";
 import { DmInbox } from "./dm-inbox";
@@ -265,7 +264,7 @@ export function DmLauncher({ playing: playerPlaying = false }: { playing?: boole
   useEffect(() => {
     void hydrateDmPrefsFromServer();
     // subscribeAuthor also fires when the token is renewed or the profile is edited, with the
-    // same account signed in. Only another account closes the panel and drops the drafts.
+    // same account signed in. Only another account closes the panel.
     let isSessionCurrent = captureSessionScope();
     return subscribeAuthor(() => {
       if (isSessionCurrent()) return;
@@ -274,7 +273,6 @@ export function DmLauncher({ playing: playerPlaying = false }: { playing?: boole
       setSelected(null);
       setComposing(false);
       setToast(null);
-      clearDmDrafts();
       void hydrateDmPrefsFromServer();
     });
   }, []);

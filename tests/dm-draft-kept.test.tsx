@@ -3,18 +3,47 @@ import test from "node:test";
 import * as React from "react";
 import { JSDOM } from "jsdom";
 import { DmThread } from "@/components/dm/dm-thread";
+import type { DmMessage } from "@/lib/social/dm";
 import { clearDmDrafts, dmDraft, rememberDmDraft } from "@/lib/social/dm-drafts";
+
+const words = (text: string) => ({ text, replyTo: null, image: null });
 
 test("an unsent draft is remembered per conversation until it is emptied", () => {
   clearDmDrafts();
-  rememberDmDraft("thread-a", "half a thought");
-  assert.equal(dmDraft("thread-a"), "half a thought");
-  assert.equal(dmDraft("thread-b"), "");
-  rememberDmDraft("thread-a", "");
-  assert.equal(dmDraft("thread-a"), "");
-  rememberDmDraft("thread-a", "again");
+  rememberDmDraft("thread-a", words("half a thought"));
+  assert.equal(dmDraft("thread-a").text, "half a thought");
+  assert.equal(dmDraft("thread-b").text, "");
+  rememberDmDraft("thread-a", words(""));
+  assert.equal(dmDraft("thread-a").text, "");
+  rememberDmDraft("thread-a", words("again"));
   clearDmDrafts();
-  assert.equal(dmDraft("thread-a"), "");
+  assert.equal(dmDraft("thread-a").text, "");
+});
+
+test("a draft without words is kept for the message it answers or the picture it holds", () => {
+  clearDmDrafts();
+  const answered = { id: "their-message" } as DmMessage;
+  const picture = { file: new File(["picture"], "holiday.png"), preview: "blob:holiday" };
+  rememberDmDraft("thread-a", { text: "", replyTo: answered, image: null });
+  rememberDmDraft("thread-b", { text: "", replyTo: null, image: picture });
+  assert.equal(dmDraft("thread-a").replyTo, answered);
+  assert.equal(dmDraft("thread-b").image, picture);
+  clearDmDrafts();
+});
+
+test("dropping every draft lets go of the previews of their pictures", (t) => {
+  clearDmDrafts();
+  const revoked: string[] = [];
+  t.mock.method(URL, "revokeObjectURL", (url: string) => void revoked.push(url));
+  rememberDmDraft("thread-a", {
+    text: "look",
+    replyTo: null,
+    image: { file: new File(["picture"], "holiday.png"), preview: "blob:holiday" },
+  });
+  rememberDmDraft("thread-b", words("no picture here"));
+  clearDmDrafts();
+  assert.deepEqual(revoked, ["blob:holiday"]);
+  assert.equal(dmDraft("thread-a").image, null);
 });
 
 test("typed text is still in the message box after the conversation closes and reopens", async (t) => {

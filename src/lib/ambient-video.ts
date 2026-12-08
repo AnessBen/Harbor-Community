@@ -4,7 +4,7 @@ const AMBIENT_VIDEO_ATTR = "data-ambient-video";
 
 export const ambientVideoProps = { [AMBIENT_VIDEO_ATTR]: "" } as const;
 
-export function markAmbientVideo(video: HTMLVideoElement): void {
+export function markAmbientVideo(video: Element): void {
   video.setAttribute(AMBIENT_VIDEO_ATTR, "");
 }
 

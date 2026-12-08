@@ -34,6 +34,7 @@ function setup() {
     window: dom.window,
     document: dom.window.document,
     HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
     requestAnimationFrame: (fn) => setTimeout(fn, 0),
     cancelAnimationFrame: (id) => clearTimeout(id),
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -72,7 +73,6 @@ function fakeAuth() {
 function mountLauncher() {
   const f = setup();
   const ambient = load("../src/lib/ambient-video.ts", {});
-  const drafts = load("../src/lib/social/dm-drafts.ts", {});
   const auth = fakeAuth();
   let open;
   const noop = () => () => {};
@@ -111,7 +111,6 @@ function mountLauncher() {
     },
     "@/lib/social/presence": { currentStatus: () => "online" },
     "@/lib/social/dm-chime": {},
-    "@/lib/social/dm-drafts": drafts,
     "@/lib/social/dm-format": {},
     "./dm-avatar": {},
     "./dm-inbox": { DmInbox: () => null },
@@ -120,21 +119,25 @@ function mountLauncher() {
     "./dm-settings": {},
     "@/lib/social/dm-appearance": { useDmAppearance: () => ({ width: 420, height: 560 }) },
   });
-  return { ...f, ambient, drafts, auth, DmLauncher, openThread: (id) => open(id) };
+  return { ...f, ambient, auth, DmLauncher, openThread: (id) => open(id) };
 }
 
 // jsdom has no media pipeline, so a video is made to look as a playing one does to the launcher.
-async function startVideo(attributes = {}) {
-  const video = document.createElement("video");
-  for (const [name, value] of Object.entries(attributes)) video.setAttribute(name, value);
+async function play(video) {
   Object.defineProperties(video, {
     paused: { value: false },
     ended: { value: false },
     readyState: { value: 4 },
   });
-  document.body.appendChild(video);
   await React.act(() => video.dispatchEvent(new window.Event("play")));
   return video;
+}
+
+async function startVideo(attributes = {}) {
+  const video = document.createElement("video");
+  for (const [name, value] of Object.entries(attributes)) video.setAttribute(name, value);
+  document.body.appendChild(video);
+  return play(video);
 }
 
 const dialog = () => document.querySelector('[role="dialog"]');
@@ -155,6 +158,33 @@ test("a background video that starts playing leaves the open Messages panel alon
   }
 });
 
+test("a clip in a game's description that starts playing leaves the open Messages panel alone", async () => {
+  const f = mountLauncher();
+  try {
+    await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
+    await React.act(() => f.openThread("thread"));
+    assert.ok(dialog(), "the panel opens");
+    const { sanitizePublisherHtml } = load("../src/lib/games/publisher-html.ts", {
+      "./steam-data": { gameImage: (url) => url },
+      "@/lib/ambient-video": f.ambient,
+    });
+    const about = document.createElement("div");
+    about.innerHTML = sanitizePublisherHtml(
+      '<p>About this game</p><video autoplay><source src="https://cdn.example/clip.webm" type="video/webm"></video>',
+    );
+    document.body.appendChild(about);
+    const clip = about.querySelector("video");
+    assert.ok(clip, "the description keeps its clip");
+
+    await play(clip);
+
+    assert.ok(dialog(), "a moving picture in a description must not minimize Messages");
+  } finally {
+    await React.act(() => f.root.unmount());
+    f.dom.window.close();
+  }
+});
+
 test("a video player that starts playing still minimizes the Messages panel", async () => {
   const f = mountLauncher();
   try {
@@ -164,7 +194,7 @@ test("a video player that starts playing still minimizes the Messages panel", as
 
     await startVideo();
 
-    assert.equal(dialog(), null);
+    assert.ok(!dialog(), "a player makes Messages step aside");
   } finally {
     await React.act(() => f.root.unmount());
     f.dom.window.close();
@@ -186,52 +216,47 @@ test("the shared trailer video of the banners is marked as background video", ()
   }
 });
 
-test("a renewed sign-in leaves the open Messages panel and the typed text alone", async () => {
+// The typed text of a chat is the store's to keep or drop: tests/dm-account-switch.test.mjs.
+test("a renewed sign-in leaves the open Messages panel alone", async () => {
   const f = mountLauncher();
   try {
     await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
     await React.act(() => f.openThread("thread"));
-    f.drafts.rememberDmDraft("thread", "half a message");
 
     await React.act(() => f.auth.renewToken());
 
     assert.ok(dialog(), "the same account is still signed in, so the panel stays");
-    assert.equal(f.drafts.dmDraft("thread"), "half a message");
   } finally {
     await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
 });
 
-test("another account closes the Messages panel and drops the typed text", async () => {
+test("another account closes the Messages panel", async () => {
   const f = mountLauncher();
   try {
     await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
     await React.act(() => f.openThread("thread"));
-    f.drafts.rememberDmDraft("thread", "half a message");
 
     await React.act(() => f.auth.switchAccount());
 
-    assert.equal(dialog(), null);
-    assert.equal(f.drafts.dmDraft("thread"), "");
+    assert.ok(!dialog(), "the panel of the account before is closed");
   } finally {
     await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
 });
 
-test("a renewed sign-in of the account switched to leaves its panel and text alone", async () => {
+test("a renewed sign-in of the account switched to leaves its panel alone", async () => {
   const f = mountLauncher();
   try {
     await React.act(() => f.root.render(React.createElement(f.DmLauncher)));
     await React.act(() => f.auth.switchAccount());
     await React.act(() => f.openThread("thread"));
-    f.drafts.rememberDmDraft("thread", "half a message");
 
     await React.act(() => f.auth.renewToken());
 
     assert.ok(dialog(), "the scope is taken anew after a switch");
-    assert.equal(f.drafts.dmDraft("thread"), "half a message");
   } finally {
     await React.act(() => f.root.unmount());
     f.dom.window.close();

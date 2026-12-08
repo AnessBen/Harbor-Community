@@ -80,7 +80,6 @@ test("idle screensaver hides the DM dialog, disables thread reads and retains th
     },
     "@/lib/social/presence": { currentStatus: () => "online" },
     "@/lib/social/dm-chime": {},
-    "@/lib/social/dm-drafts": { clearDmDrafts: () => {} },
     "@/lib/social/dm-format": {},
     "./dm-avatar": {},
     "./dm-inbox": { DmInbox: () => null },
