@@ -1,6 +1,6 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { createTrackerWriteQueue } from "@/lib/tracker-write-queue";
-import { kitsuToAnilist } from "@/lib/providers/anime-mapping";
+import { kitsuToAnilist, kitsuToAnilistConfirmed } from "@/lib/providers/anime-mapping";
 import { AnilistApiError, anilistRequest } from "./client";
 import { isAuthenticated, getSession } from "./session";
 
@@ -131,13 +131,18 @@ function leadingInt(value: string): number | null {
 
 const MAL_QUERY = `query ($idMal: Int) { Media(idMal: $idMal, type: ANIME) { id } }`;
 
-async function malToAnilist(idMal: number): Promise<number | null> {
+async function malToAnilistStrict(idMal: number): Promise<number | null> {
   try {
     const data = await anilistRequest<{ Media: { id: number } | null }>(MAL_QUERY, { idMal });
     return data?.Media?.id ?? null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof AnilistApiError && error.isNotFound) return null;
+    throw error;
   }
+}
+
+function malToAnilist(idMal: number): Promise<number | null> {
+  return malToAnilistStrict(idMal).catch(() => null);
 }
 
 export async function resolveAnilistMediaId(harborId: string): Promise<number | null> {
@@ -151,6 +156,24 @@ export async function resolveAnilistMediaId(harborId: string): Promise<number | 
     return m != null ? malToAnilist(m) : null;
   }
   return null;
+}
+
+/**
+ * Strict counterpart for callers that show the answer: null means no AniList
+ * id can be found for this id (nothing maps it, or its kind is not mapped at
+ * all), and a lookup that could not be completed rejects instead, so "ask
+ * again later" and "nothing to show" stay apart.
+ */
+export async function resolveAnilistMediaIdStrict(harborId: string): Promise<number | null> {
+  if (harborId.startsWith("kitsu:")) {
+    const k = leadingInt(harborId.slice(6));
+    return k != null ? kitsuToAnilistConfirmed(k) : null;
+  }
+  if (harborId.startsWith("mal:")) {
+    const m = leadingInt(harborId.slice(4));
+    return m != null ? malToAnilistStrict(m) : null;
+  }
+  return resolveAnilistMediaId(harborId);
 }
 
 const ENTRY_QUERY = `query ($id: Int) {
