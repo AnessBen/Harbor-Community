@@ -1,13 +1,30 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "उपयुक्त पृष्ठों को स्थानीय रूप से बेहतर बनाता है और परिणाम कैश करता है। पृष्ठ के रंग की पहचान अपने आप होती है।",
   "Adaptive enhancement": "अनुकूली सुधार",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "स्क्रीन के पिक्सेल घनत्व और पृष्ठ की धुंधलाहट के अनुसार बदलता है। बुक मोड और फ़ोन रिमोट में मैन्युअल मॉडल उपलब्ध रहते हैं।",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "उपयुक्त पृष्ठों को स्थानीय रूप से बेहतर बनाता है और परिणाम कैश करता है। पृष्ठ के रंग की पहचान अपने आप होती है।",
   "Black & white": "श्वेत और श्याम",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "रंगीन और मुलायम छायांकन वाले एकरंगी पृष्ठ मूल चित्रकला को बनाए रखने के लिए Fast का उपयोग करते हैं।",
   "Download missing models in Manga Shaders settings.": "मंगा शेडर सेटिंग में अनुपलब्ध मॉडल डाउनलोड करें।",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "मूल परीक्षण चित्र की तुलना समान फ़्रेम में वास्तविक 2× मॉडल आउटपुट से की गई है। मॉडल का पूर्वावलोकन आपकी पढ़ने की सेटिंग नहीं बदलता।",
+  "Sample artwork": "नमूना चित्र",
+  "Preview model": "मॉडल पूर्वावलोकन",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "मंगा अपस्केलिंग सक्षम करने के लिए मॉडल डाउनलोड में Fast डाउनलोड करें।",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "श्वेत और श्याम पृष्ठों के लिए मॉडल चुनें। रंगीन पृष्ठ Fast 2x मॉडल का उपयोग करते हैं।",
+  "Download MangaJaNai in Model downloads to use it.":
+    "MangaJaNai का उपयोग करने के लिए मॉडल डाउनलोड में इसे डाउनलोड करें।",
+  "Lightweight upscaling": "हल्की अपस्केलिंग",
+  "Preserves linework and screentones": "रेखाओं और स्क्रीनटोन को बनाए रखता है",
+  "Model downloads": "मॉडल डाउनलोड",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast दोनों प्रकार के पृष्ठों और अन्य मॉडल उपलब्ध न होने पर उपयोग होता है।",
+  "Download behavior": "डाउनलोड व्यवहार",
+  "Cache and storage": "कैश और संग्रहण",
   "Read privately": "निजी रूप से पढ़ें",
   "Private reading": "निजी पठन",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

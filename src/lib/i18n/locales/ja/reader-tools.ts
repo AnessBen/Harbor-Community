@@ -1,14 +1,31 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "対象ページをローカルで高画質化し、結果をキャッシュします。ページの色は自動で判定されます。",
   "Adaptive enhancement": "適応型高画質化",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "画面の画素密度とページのぼけ具合に合わせて調整します。ブックモードとスマートフォンのリモコンでは手動モデルを引き続き使用できます。",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "対象ページをローカルで高画質化し、結果をキャッシュします。ページの色は自動で判定されます。",
   "Black & white": "白黒",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "カラーや滑らかな陰影のモノクロページには、原画を維持するため Fast を使用します。",
   "Download missing models in Manga Shaders settings.":
     "漫画シェーダーの設定から未取得のモデルをダウンロードしてください。",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "元のテストイラストと、同じ構図で実際に2倍に拡大したモデルの出力を比較します。プレビューは閲覧設定を変更しません。",
+  "Sample artwork": "サンプルイラスト",
+  "Preview model": "プレビューモデル",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "漫画のアップスケーリングを有効にするには、モデルのダウンロードで Fast を取得してください。",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "白黒ページ用のモデルを選択します。 カラーページには Fast 2x モデルを使用します。",
+  "Download MangaJaNai in Model downloads to use it.":
+    "MangaJaNai を使用するには、モデルのダウンロードで取得してください。",
+  "Lightweight upscaling": "軽量アップスケーリング",
+  "Preserves linework and screentones": "線画とスクリーントーンを維持",
+  "Model downloads": "モデルのダウンロード",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast は両方のページタイプに対応し、他のモデルが利用できない場合にも使用されます。",
+  "Download behavior": "ダウンロード時の動作",
+  "Cache and storage": "キャッシュとストレージ",
   "Read privately": "プライベートで読む",
   "Private reading": "プライベート読書",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

@@ -76,7 +76,12 @@ import {
   scheduleBestUpscalerUnload,
 } from "@/lib/manga/upscale/best";
 import { observeUpscalePressure, gpuJobs } from "@/lib/manga/upscale/gpu-scheduler";
-import { keepMangaUpscalerLoaded, scheduleMangaUpscalerUnload } from "@/lib/manga/upscale";
+import {
+  keepMangaUpscalerLoaded,
+  scheduleMangaUpscalerUnload,
+  mangaUpscaleStatus,
+} from "@/lib/manga/upscale";
+import { bestModelStatus } from "@/lib/manga/upscale/best";
 import { SmartBookFlip } from "./manga-reader/smart-book-flip";
 import { BookFlip, type BookApi } from "./manga-reader/book-view";
 import { ReaderNav } from "./manga-reader/reader-nav";
@@ -1674,6 +1679,34 @@ export function MangaReader({
     }
   };
 
+  const [upscaleModels, setUpscaleModels] = useState({
+    fast: false,
+    best: false,
+  });
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      const [fast, best] = await Promise.all([mangaUpscaleStatus(), bestModelStatus()]);
+      if (alive)
+        setUpscaleModels((old) => {
+          const next = {
+            fast: fast.installed,
+            best: best.heights.length > 0,
+          };
+          return Object.keys(next).every(
+            (k) => old[k as keyof typeof old] === next[k as keyof typeof next],
+          )
+            ? old
+            : next;
+        });
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
   useMangaRemoteBinding({
     mangaId: manga.id,
     title: manga.title,
@@ -1707,10 +1740,13 @@ export function MangaReader({
     pageUrls,
     upscaledPageUrls: remoteUpscaledPageUrls,
     upscaleMode: settings.mangaUpscaleEnabled ? settings.mangaUpscaleQuality : "off",
+
+    upscaleModels,
     autoScroll: { ...autoScroll.state, available: canAutoScroll },
     setAutoScroll: (patch) =>
       autoScroll.update({ ...patch, running: canAutoScroll ? patch.running : false }),
     setUpscaleMode: (mode) =>
+      (mode === "off" || upscaleModels[mode]) &&
       update(
         mode === "off"
           ? { mangaUpscaleEnabled: false }

@@ -5,8 +5,8 @@ import { useMobileRemote } from "../mobile-remote";
 
 const OPTIONS: { value: RemoteMangaUpscaleMode; label: string }[] = [
   { value: "off", label: "Off" },
-  { value: "fast", label: "Balanced" },
-  { value: "best", label: "Best" },
+  { value: "fast", label: "Fast" },
+  { value: "best", label: "MangaJaNai" },
 ];
 
 /** The host snapshot is authoritative; a phone never enables a separate local upscaler. */
@@ -14,12 +14,13 @@ export function RemoteUpscaleControl({ compact = false }: { compact?: boolean })
   const { snapshot, connected, sendCommand } = useMobileRemote();
   const t = useT();
   const mode = snapshot.manga?.upscaleMode;
+  const models = snapshot.manga?.upscaleModels;
   if (!mode) return null;
   return (
     <section
       className={
         compact
-          ? "flex items-center gap-2 rounded-2xl bg-elevated/85 px-3 py-2"
+          ? "flex min-w-0 flex-col gap-1.5 rounded-2xl bg-elevated/85 px-3 py-2"
           : "flex flex-col gap-2"
       }
     >
@@ -37,7 +38,7 @@ export function RemoteUpscaleControl({ compact = false }: { compact?: boolean })
           <button
             key={value}
             type="button"
-            disabled={!connected}
+            disabled={!connected || (value !== "off" && models !== undefined && !models[value])}
             aria-label={t(label)}
             aria-pressed={mode === value}
             onClick={() => sendCommand({ action: "mangaSetUpscale", mode: value })}

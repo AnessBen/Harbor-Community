@@ -1,14 +1,31 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Uygun sayfaları yerel olarak iyileştirir ve sonucu önbelleğe alır. Sayfa renkleri otomatik olarak algılanır.",
   "Adaptive enhancement": "Uyarlanabilir iyileştirme",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "Ekran piksel yoğunluğuna ve sayfanın yumuşaklığına uyum sağlar. Kitap modunda ve telefon kumandasında manuel modeller kullanılabilir.",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "Uygun sayfaları yerel olarak iyileştirir ve sonucu önbelleğe alır. Sayfa renkleri otomatik olarak algılanır.",
   "Black & white": "Siyah beyaz",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Renkli ve yumuşak gölgeli tek renkli sayfalar, çizimi korumak için Fast kullanır.",
   "Download missing models in Manga Shaders settings.":
     "Eksik modelleri manga gölgelendirici ayarlarından indirin.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Orijinal test çizimi, aynı kadrajda gerçek 2× model çıktısıyla karşılaştırılır. Model önizlemesi okuma ayarlarınızı değiştirmez.",
+  "Sample artwork": "Örnek çizim",
+  "Preview model": "Model önizlemesi",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Manga yükseltmeyi etkinleştirmek için Model indirmeleri bölümünden Fast'i indirin.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Siyah beyaz sayfalar için modeli seçin. Renkli sayfalar Fast 2x modelini kullanır.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "MangaJaNai'yi kullanmak için Model indirmeleri bölümünden indirin.",
+  "Lightweight upscaling": "Hafif çözünürlük yükseltme",
+  "Preserves linework and screentones": "Çizgileri ve tram dokularını korur",
+  "Model downloads": "Model indirmeleri",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast, her iki sayfa türü için ve başka model kullanılamadığında kullanılır.",
+  "Download behavior": "İndirme davranışı",
+  "Cache and storage": "Önbellek ve depolama",
   "Read privately": "Gizli oku",
   "Private reading": "Gizli okuma",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

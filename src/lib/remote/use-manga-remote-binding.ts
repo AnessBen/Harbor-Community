@@ -24,6 +24,7 @@ type Params = {
   pageUrls: string[];
   upscaledPageUrls?: (string | null)[];
   upscaleMode?: RemoteMangaState["upscaleMode"];
+  upscaleModels?: RemoteMangaState["upscaleModels"];
   autoScroll?: RemoteMangaState["autoScroll"];
   setAutoScroll?: RemoteMangaBinding["setAutoScroll"];
   setUpscaleMode?: (mode: NonNullable<RemoteMangaState["upscaleMode"]>) => void;
@@ -83,6 +84,7 @@ export function useMangaRemoteBinding(params: Params) {
       pageUrls: params.pageUrls,
       upscaledPageUrls: params.upscaledPageUrls,
       upscaleMode: params.upscaleMode,
+      upscaleModels: params.upscaleModels,
       autoScroll: params.autoScroll,
       setAutoScroll: (patch) => ref.current.setAutoScroll?.(patch),
       setUpscaleMode: (mode) => ref.current.setUpscaleMode?.(mode),
@@ -141,6 +143,7 @@ export function useMangaRemoteBinding(params: Params) {
     params.pageUrls,
     params.upscaledPageUrls,
     params.upscaleMode,
+    params.upscaleModels,
     params.autoScroll?.running,
     params.autoScroll?.speed,
     params.autoScroll?.interval,

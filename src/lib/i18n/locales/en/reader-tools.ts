@@ -1,14 +1,35 @@
 const readerTools: Record<string, string> = {
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
+  "Sample artwork": "Sample artwork",
+  "Preview model": "Preview model",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.",
+  "Model downloads": "Model downloads",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Download Fast in Model downloads to enable manga upscaling.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Download MangaJaNai in Model downloads to use it.",
   "Adaptive enhancement": "Adaptive enhancement",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Enhances eligible pages locally and caches the result. Page color is detected automatically.",
-  "Black & white": "Black & white",
-  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
-    "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
   "Download missing models in Manga Shaders settings.":
     "Download missing models in Manga Shaders settings.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Choose the model for black-and-white pages. Color pages use the Fast 2x model.",
+  "Preserves linework and screentones": "Preserves linework and screentones",
+  "Lightweight upscaling": "Lightweight upscaling",
+  "Recommended for reading": "Recommended for reading",
+  "Maximum quality, higher GPU usage": "Maximum quality, higher GPU usage",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast is shared by both page types and used when another model is unavailable.",
+  "Download behavior": "Download behavior",
+  "Cache and storage": "Cache and storage",
+  "Black & white": "Black & white",
+  "Fast is instant. MangaJaNai is slower but keeps lines and screentone closer to print.":
+    "Fast is instant. MangaJaNai is slower but keeps lines and screentone closer to print.",
   "Read privately": "Read privately",
   "Private reading": "Private reading",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

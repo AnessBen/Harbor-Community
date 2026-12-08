@@ -158,6 +158,7 @@ export type RemoteMangaState = {
   /** Versioned, same-origin URLs of desktop-produced pages; null means original. */
   upscaledPageUrls?: (string | null)[];
   upscaleMode?: RemoteMangaUpscaleMode;
+  upscaleModels?: { fast: boolean; best: boolean };
   autoScroll?: { running: boolean; speed: number; interval: number; available: boolean };
   zoom: number;
   canZoom: boolean;

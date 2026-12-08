@@ -1,14 +1,31 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Cải thiện các trang phù hợp ngay trên thiết bị và lưu kết quả vào bộ nhớ đệm. Màu trang được tự động nhận diện.",
   "Adaptive enhancement": "Cải thiện thích ứng",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "Điều chỉnh theo mật độ điểm ảnh màn hình và độ mềm của ảnh. Vẫn có thể chọn mô hình thủ công trong chế độ sách và điều khiển từ xa bằng điện thoại.",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "Cải thiện các trang phù hợp ngay trên thiết bị và lưu kết quả vào bộ nhớ đệm. Màu trang được tự động nhận diện.",
   "Black & white": "Đen trắng",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Trang màu và trang đơn sắc có vùng đổ bóng mượt dùng Fast để giữ nguyên nét vẽ.",
   "Download missing models in Manga Shaders settings.":
     "Tải các mô hình còn thiếu trong cài đặt shader manga.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Hình minh họa thử nghiệm gốc được so sánh với kết quả thực tế của mô hình 2× ở cùng khung hình. Xem trước không thay đổi cài đặt đọc.",
+  "Sample artwork": "Hình minh họa mẫu",
+  "Preview model": "Xem trước mô hình",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Tải Fast trong mục Tải mô hình để bật nâng độ phân giải manga.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Chọn mô hình cho trang đen trắng. Trang màu sử dụng mô hình Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Tải MangaJaNai trong mục Tải mô hình để sử dụng.",
+  "Lightweight upscaling": "Nâng độ phân giải nhẹ",
+  "Preserves linework and screentones": "Giữ đường nét và họa tiết tram",
+  "Model downloads": "Tải mô hình",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast dùng cho cả hai loại trang và khi mô hình khác không khả dụng.",
+  "Download behavior": "Hành vi tải xuống",
+  "Cache and storage": "Bộ nhớ đệm và lưu trữ",
   "Read privately": "Đọc riêng tư",
   "Private reading": "Đọc riêng tư",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

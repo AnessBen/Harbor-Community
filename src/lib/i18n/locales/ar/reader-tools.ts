@@ -1,14 +1,30 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "يحسّن الصفحات المناسبة محليًا ويخزّن النتيجة مؤقتًا. يتم اكتشاف ألوان الصفحة تلقائيًا.",
   "Adaptive enhancement": "تحسين تكيفي",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "يتكيف مع كثافة بكسلات الشاشة ونعومة الصفحة. تبقى النماذج اليدوية متاحة لوضع الكتاب والتحكم عن بُعد بالهاتف.",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "يحسّن الصفحات المناسبة محليًا ويخزّن النتيجة مؤقتًا. يتم اكتشاف ألوان الصفحة تلقائيًا.",
   "Black & white": "أبيض وأسود",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "تستخدم الصفحات الملونة والصفحات أحادية اللون ذات التظليل الناعم نموذج Fast للحفاظ على الرسم.",
   "Download missing models in Manga Shaders settings.":
     "نزّل النماذج الناقصة من إعدادات Manga Shaders.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "مقارنة الرسم التجريبي الأصلي بنتيجة النموذج الفعلية بتكبير 2× وبنفس الإطار. لا تغيّر معاينة النموذج إعدادات القراءة.",
+  "Sample artwork": "رسم تجريبي",
+  "Preview model": "معاينة النموذج",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "نزّل Fast من تنزيلات النماذج لتفعيل تكبير المانغا.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "اختر نموذج الصفحات بالأبيض والأسود. تستخدم الصفحات الملونة نموذج Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.": "نزّل MangaJaNai من تنزيلات النماذج لاستخدامه.",
+  "Lightweight upscaling": "تكبير خفيف",
+  "Preserves linework and screentones": "يحافظ على الخطوط وأنماط التظليل النقطية",
+  "Model downloads": "تنزيلات النماذج",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "يُستخدم Fast لكلا نوعي الصفحات وعند عدم توفر نموذج آخر.",
+  "Download behavior": "سلوك التنزيل",
+  "Cache and storage": "ذاكرة التخزين المؤقت والتخزين",
   "Read privately": "اقرأ بخصوصية",
   "Private reading": "قراءة خاصة",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

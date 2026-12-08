@@ -30,6 +30,7 @@ export type RemoteMangaBinding = {
   pageUrls: string[];
   upscaledPageUrls?: (string | null)[];
   upscaleMode?: RemoteMangaState["upscaleMode"];
+  upscaleModels?: RemoteMangaState["upscaleModels"];
   autoScroll?: RemoteMangaState["autoScroll"];
   setAutoScroll?: (patch: { running?: boolean; speed?: number; interval?: number }) => void;
   setUpscaleMode?: (mode: NonNullable<RemoteMangaState["upscaleMode"]>) => void;
@@ -157,6 +158,7 @@ export function buildRemoteMangaState(): RemoteMangaState | null {
     pageDownloadResults: [...pageDownloadResults],
     upscaledPageUrls: b.upscaledPageUrls,
     upscaleMode: b.upscaleMode,
+    upscaleModels: b.upscaleModels,
     autoScroll: b.autoScroll,
     zoom: b.zoom,
     canZoom: b.canZoom,

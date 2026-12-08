@@ -1,13 +1,29 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "在本地增强符合条件的页面并缓存结果。自动检测页面颜色。",
   "Adaptive enhancement": "自适应增强",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "根据屏幕像素密度和页面清晰度自动调整。书籍模式和手机遥控仍可手动选择模型。",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "在本地增强符合条件的页面并缓存结果。自动检测页面颜色。",
   "Black & white": "黑白",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "彩色页面和具有平滑阴影的单色页面使用 Fast，以保留原始画面。",
   "Download missing models in Manga Shaders settings.": "请在漫画着色器设置中下载缺少的模型。",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "将原始测试插画与实际 2 倍模型输出进行同画幅比较。预览模型不会更改阅读设置。",
+  "Sample artwork": "示例插画",
+  "Preview model": "模型预览",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "在模型下载中下载 Fast 以启用漫画超分辨率。",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "选择黑白页面使用的模型。 彩色页面使用 Fast 2x 模型。",
+  "Download MangaJaNai in Model downloads to use it.": "在模型下载中下载 MangaJaNai 以使用该模型。",
+  "Lightweight upscaling": "轻量超分辨率",
+  "Preserves linework and screentones": "保留线条和网点",
+  "Model downloads": "模型下载",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast 适用于两种页面类型，也用于其他模型不可用时。",
+  "Download behavior": "下载行为",
+  "Cache and storage": "缓存与存储",
   "Read privately": "私密阅读",
   "Private reading": "私密阅读",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

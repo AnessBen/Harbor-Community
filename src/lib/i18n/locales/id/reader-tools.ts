@@ -1,14 +1,31 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
   "Adaptive enhancement": "Peningkatan adaptif",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "Menyesuaikan dengan kepadatan piksel layar dan kelembutan gambar halaman. Model manual tetap tersedia dalam mode buku dan kendali jarak jauh ponsel.",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
   "Black & white": "Hitam putih",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Halaman berwarna dan monokrom dengan arsiran halus menggunakan Fast untuk mempertahankan ilustrasi.",
   "Download missing models in Manga Shaders settings.":
     "Unduh model yang belum tersedia di pengaturan shader manga.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Ilustrasi uji asli dibandingkan dengan keluaran model 2× yang sebenarnya dengan bingkai sama. Pratinjau model tidak mengubah pengaturan baca.",
+  "Sample artwork": "Contoh ilustrasi",
+  "Preview model": "Pratinjau model",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Unduh Fast di Unduhan model untuk mengaktifkan peningkatan resolusi manga.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Pilih model untuk halaman hitam putih. Halaman berwarna menggunakan model Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Unduh MangaJaNai di Unduhan model untuk menggunakannya.",
+  "Lightweight upscaling": "Peningkatan resolusi ringan",
+  "Preserves linework and screentones": "Mempertahankan garis dan screentone",
+  "Model downloads": "Unduhan model",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast digunakan untuk kedua jenis halaman dan ketika model lain tidak tersedia.",
+  "Download behavior": "Perilaku unduhan",
+  "Cache and storage": "Cache dan penyimpanan",
   "Read privately": "Baca secara pribadi",
   "Private reading": "Membaca pribadi",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

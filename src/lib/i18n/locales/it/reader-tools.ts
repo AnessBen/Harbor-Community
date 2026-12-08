@@ -1,14 +1,31 @@
 const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Migliora localmente le pagine compatibili e salva il risultato nella cache. Il colore della pagina viene rilevato automaticamente.",
   "Adaptive enhancement": "Miglioramento adattivo",
   "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
     "Si adatta alla densità dei pixel dello schermo e alla morbidezza dell’immagine. I modelli manuali restano disponibili in modalità libro e nel telecomando del telefono.",
-  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
-    "Migliora localmente le pagine compatibili e salva il risultato nella cache. Il colore della pagina viene rilevato automaticamente.",
   "Black & white": "Bianco e nero",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Le pagine a colori e quelle monocromatiche con ombreggiature morbide usano Fast per preservare il disegno.",
   "Download missing models in Manga Shaders settings.":
     "Scarica i modelli mancanti nelle impostazioni degli shader manga.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Illustrazione di prova originale confrontata con l’output effettivo del modello 2×, con la stessa inquadratura. L’anteprima non modifica le impostazioni di lettura.",
+  "Sample artwork": "Illustrazione di esempio",
+  "Preview model": "Anteprima del modello",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Scarica Fast in Download dei modelli per attivare l’upscaling dei manga.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Scegli il modello per le pagine in bianco e nero. Le pagine a colori usano il modello Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Scarica MangaJaNai in Download dei modelli per usarlo.",
+  "Lightweight upscaling": "Upscaling leggero",
+  "Preserves linework and screentones": "Preserva linee e retini",
+  "Model downloads": "Download dei modelli",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast viene usato per entrambi i tipi di pagina e quando un altro modello non è disponibile.",
+  "Download behavior": "Comportamento dei download",
+  "Cache and storage": "Cache e archiviazione",
   "Read privately": "Leggi in privato",
   "Private reading": "Lettura privata",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
