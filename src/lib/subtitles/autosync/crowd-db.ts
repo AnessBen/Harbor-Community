@@ -14,7 +14,7 @@ export type CrowdConfig = {
   timeoutMs?: number;
 };
 
-export type CrowdReportExtra = { chromaprint?: string | null; subFileHash?: string | null };
+export type CrowdReportExtra = { subFileHash?: string | null };
 
 export const DEFAULT_COMMUNITY_SYNC_URL = HARBOR_SYNC_BASE;
 
@@ -229,9 +229,6 @@ export async function reportVerifiedSync(
   };
   const mh = ctx.moviehash && /^[0-9a-f]{16}$/.test(ctx.moviehash) ? ctx.moviehash : null;
   if (mh) body.moviehash = mh;
-  const imdb = ctx.meta?.imdbId && /^tt\d{6,9}$/.test(ctx.meta.imdbId) ? ctx.meta.imdbId : null;
-  if (imdb) body.imdbId = imdb;
-  if (extra.chromaprint) body.chromaprint = extra.chromaprint;
   if (extra.subFileHash && /^[0-9a-f]{16,128}$/.test(extra.subFileHash))
     body.subFileHash = extra.subFileHash;
   if (cfg.clientId) body.clientId = cfg.clientId;
