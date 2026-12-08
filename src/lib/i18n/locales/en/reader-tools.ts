@@ -1,4 +1,14 @@
 const readerTools: Record<string, string> = {
+  "Adaptive enhancement": "Adaptive enhancement",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Enhances eligible pages locally and caches the result. Page color is detected automatically.",
+  "Black & white": "Black & white",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
+  "Download missing models in Manga Shaders settings.":
+    "Download missing models in Manga Shaders settings.",
   "Read privately": "Read privately",
   "Private reading": "Private reading",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

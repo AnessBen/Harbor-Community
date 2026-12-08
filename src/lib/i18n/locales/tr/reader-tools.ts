@@ -1,4 +1,14 @@
 const readerTools: Record<string, string> = {
+  "Adaptive enhancement": "Uyarlanabilir iyileştirme",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Ekran piksel yoğunluğuna ve sayfanın yumuşaklığına uyum sağlar. Kitap modunda ve telefon kumandasında manuel modeller kullanılabilir.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Uygun sayfaları yerel olarak iyileştirir ve sonucu önbelleğe alır. Sayfa renkleri otomatik olarak algılanır.",
+  "Black & white": "Siyah beyaz",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Renkli ve yumuşak gölgeli tek renkli sayfalar, çizimi korumak için Fast kullanır.",
+  "Download missing models in Manga Shaders settings.":
+    "Eksik modelleri manga gölgelendirici ayarlarından indirin.",
   "Read privately": "Gizli oku",
   "Private reading": "Gizli okuma",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

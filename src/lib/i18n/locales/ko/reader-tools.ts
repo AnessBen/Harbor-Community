@@ -1,4 +1,14 @@
 const readerTools: Record<string, string> = {
+  "Adaptive enhancement": "적응형 개선",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "화면의 픽셀 밀도와 페이지의 흐릿함에 맞춰 조정합니다. 책 모드와 휴대폰 리모컨에서는 수동 모델을 계속 사용할 수 있습니다.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "지원되는 페이지를 로컬에서 개선하고 결과를 캐시에 저장합니다. 페이지 색상은 자동으로 감지됩니다.",
+  "Black & white": "흑백",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "컬러 페이지와 부드러운 음영의 흑백 페이지는 원본 그림을 보존하기 위해 Fast를 사용합니다.",
+  "Download missing models in Manga Shaders settings.":
+    "만화 셰이더 설정에서 누락된 모델을 다운로드하세요.",
   "Read privately": "비공개로 읽기",
   "Private reading": "비공개 읽기",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

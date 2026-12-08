@@ -340,6 +340,7 @@ export const DEFAULT: Settings = {
   playerSmartStepDown: {},
   mangaUpscaleEnabled: false,
   mangaUpscaleQuality: "fast",
+  mangaAdaptiveEnhancement: false,
   mangaUpscaleAutoDownload: true,
   mangaPreUpscaleDownloads: true,
   mangaKeepUpscaledOnly: true,

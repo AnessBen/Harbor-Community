@@ -438,6 +438,7 @@ export type Settings = {
   playerSmartStepDown: Record<string, number>;
   mangaUpscaleEnabled: boolean;
   mangaUpscaleQuality: "fast" | "best";
+  mangaAdaptiveEnhancement: boolean;
   mangaUpscaleAutoDownload: boolean;
   mangaPreUpscaleDownloads: boolean;
   mangaKeepUpscaledOnly: boolean;

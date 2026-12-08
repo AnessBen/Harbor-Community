@@ -1,3 +1,5 @@
+import { adaptivePageAction, analyzeAdaptiveBitmap } from "@/lib/manga/upscale/adaptive-display";
+import { sharpenDisplayPixels, displaySharpenStrength } from "@/lib/manga/upscale/display-render";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useT } from "@/lib/i18n";
@@ -167,26 +169,81 @@ export function PageImage({
       delete img.dataset.mangaBest;
       delete img.dataset.mangaPageType;
       delete img.dataset.mangaModel;
+      delete img.dataset.mangaAdaptiveAction;
     }
-  }, [wantUpscaleBytes, settings.mangaUpscaleQuality]);
+  }, [
+    wantUpscaleBytes,
+    settings.mangaUpscaleQuality,
+
+    settings.mangaAdaptiveEnhancement,
+  ]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    // React may replay layout effects after the bitmap-owning effect has
-    // disposed its previous image. A closed bitmap cannot be drawn.
+    const img = imgRef.current;
     if (
       !canvas ||
+      !img ||
       !enhanced ||
       enhancedRef.current !== enhanced ||
       !enhanced.width ||
       !enhanced.height
     )
       return;
-    const ctx = canvas.getContext("2d");
-    if (enhancedRect) {
-      const r = enhancedRect;
-      ctx?.drawImage(enhanced, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height);
-    } else ctx?.drawImage(enhanced, 0, 0);
+    let frame = 0;
+    let lastGeometry = "";
+    const render = () => {
+      if (enhancedRef.current !== enhanced || !enhanced.width) return;
+      const bounds = img.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const source = enhancedRect ?? { x: 0, y: 0, width: enhanced.width, height: enhanced.height };
+      // Bound backing resolution by the enhanced source and a memory budget.
+      const factor = Math.min(1, Math.sqrt(8_000_000 / (bounds.width * bounds.height * dpr * dpr)));
+      const w = Math.max(1, Math.min(source.width, Math.round(bounds.width * dpr * factor)));
+      const h = Math.max(1, Math.min(source.height, Math.round(bounds.height * dpr * factor)));
+      const geometry = `${w}:${h}:${bounds.width}:${bounds.height}`;
+      if (geometry === lastGeometry) return;
+      lastGeometry = geometry;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(enhanced, source.x, source.y, source.width, source.height, 0, 0, w, h);
+      const strength =
+        img.dataset.mangaModel === "restore"
+          ? 0.85
+          : displaySharpenStrength(
+              img.dataset.mangaModel,
+              Math.min(w / source.width, h / source.height),
+            );
+      if (strength > 0.01) {
+        const pixels = ctx.getImageData(0, 0, w, h);
+        sharpenDisplayPixels(pixels.data, w, h, strength);
+        ctx.putImageData(pixels, 0, 0);
+      }
+      canvas.dataset.mangaDisplay = "adaptive";
+      canvas.dataset.mangaDisplayStrength = strength.toFixed(2);
+      // Explicit geometry prevents the backing dimensions from affecting layout.
+      canvas.style.width = bounds.width + "px";
+      canvas.style.height = bounds.height + "px";
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(render);
+    };
+    render();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(img);
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
   }, [enhanced, activeCrop]);
 
   useEffect(() => {
@@ -303,6 +360,9 @@ export function PageImage({
     let retries = 0;
     let retryTimer = 0;
     let finalFallback = false;
+    let adaptiveSoft: boolean | undefined;
+    let adaptiveSize = "";
+    const adaptive = settings.mangaAdaptiveEnhancement;
     const root = img.closest("[data-reader-scroll]");
     const background = () => {
       const r = img.getBoundingClientRect();
@@ -357,6 +417,83 @@ export function PageImage({
       if (running) {
         pending = true;
         pendingFull ||= !cacheOnly;
+        return;
+      }
+      if (adaptive) {
+        if (cacheOnly || !valid() || background()) return;
+        const rect = img.getBoundingClientRect();
+        const w = img.naturalWidth,
+          h = img.naturalHeight;
+        const dpr = window.devicePixelRatio || 1;
+        const size = `${w}:${h}:${Math.round(rect.width * dpr)}:${Math.round(rect.height * dpr)}`;
+        if (size === adaptiveSize) return;
+        running = true;
+        const token = ++enhanceToken.current;
+        const apply = (bitmap: ImageBitmap | null, action: "preserve" | "restore" | "fast") => {
+          if (disposed || token !== enhanceToken.current) {
+            bitmap?.close();
+            return;
+          }
+          adaptiveSize = size;
+          img.dataset.mangaAdaptiveAction = action;
+          img.dataset.mangaModel = action;
+          finalFallback = true;
+          enhancedRef.current?.close();
+          enhancedRef.current = bitmap;
+          setEnhanced(bitmap);
+        };
+        void (async () => {
+          let bitmap: ImageBitmap | undefined;
+          try {
+            const preliminary = adaptivePageAction(w, h, rect.width, rect.height, dpr, false);
+            if (preliminary === "fast") {
+              const key = cacheId;
+              const hit = await cachedMangaPage(key);
+              if (hit) {
+                apply(await createImageBitmap(hit), "fast");
+                return;
+              }
+              const blob = await readableBlob(activeCrop ? null : img, url, headersRef.current);
+              if (!blob || !valid()) return;
+              apply(
+                await createImageBitmap(
+                  await upscaleMangaPage(key, await createImageBitmap(blob), background, valid),
+                ),
+                "fast",
+              );
+              return;
+            }
+            if (adaptiveSoft === false) {
+              apply(null, "preserve");
+              return;
+            }
+            const blob = await readableBlob(activeCrop ? null : img, url, headersRef.current);
+            if (!blob || !valid()) return;
+            bitmap = await createImageBitmap(blob);
+            adaptiveSoft ??= analyzeAdaptiveBitmap(bitmap);
+            const action = adaptivePageAction(w, h, rect.width, rect.height, dpr, adaptiveSoft);
+            if (action === "restore") {
+              const restored = bitmap;
+              bitmap = undefined;
+              apply(restored, "restore");
+            } else apply(null, "preserve");
+          } catch (error) {
+            if (import.meta.env.DEV) console.warn("[manga-upscale] adaptive enhancement", error);
+            if (!disposed) {
+              adaptiveSize = "";
+              finalFallback = false;
+            }
+          } finally {
+            bitmap?.close();
+            running = false;
+            if (pending && !disposed) {
+              const full = pendingFull;
+              pending = false;
+              pendingFull = false;
+              if (full && near) run(false);
+            }
+          }
+        })();
         return;
       }
       const wantsBest = settings.mangaUpscaleQuality === "best";
@@ -548,6 +685,19 @@ export function PageImage({
       if (near && !background() && !timer) timer = window.setTimeout(() => run(false), 100);
     });
     resizeObserver.observe(img);
+    const onDisplayResize = () => {
+      if (near && !background() && !timer) timer = window.setTimeout(() => run(false), 100);
+    };
+    window.addEventListener("resize", onDisplayResize);
+    let dprQuery = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    const onDensity = () => {
+      dprQuery.removeEventListener("change", onDensity);
+      dprQuery = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      dprQuery.addEventListener("change", onDensity);
+      onDisplayResize();
+    };
+    dprQuery.addEventListener("change", onDensity);
+
     // Apply an already cached result immediately, even off screen, so pages are
     // sharp before they scroll into view. Only uncached pages wait for visibility.
     void run(true);
@@ -567,6 +717,8 @@ export function PageImage({
       visibleObserver.disconnect();
       window.clearTimeout(retryTimer);
       resizeObserver.disconnect();
+      window.removeEventListener("resize", onDisplayResize);
+      dprQuery.removeEventListener("change", onDensity);
       window.removeEventListener(MANGA_PAGE_CACHED_EVENT, onCached);
       if (timer) window.clearTimeout(timer);
     };
@@ -579,6 +731,8 @@ export function PageImage({
     activeCrop,
     settings.mangaUpscaleQuality,
     settings.mangaUpscaleAutoDownload,
+
+    settings.mangaAdaptiveEnhancement,
   ]);
 
   return (
@@ -636,8 +790,6 @@ export function PageImage({
       {enhanced && (
         <canvas
           ref={canvasRef}
-          width={enhancedRect?.width ?? enhanced.width}
-          height={enhancedRect?.height ?? enhanced.height}
           aria-hidden
           className={`${className ?? ""} pointer-events-none absolute [overflow-anchor:none] ${spreadSide ? "inset-0" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
           style={

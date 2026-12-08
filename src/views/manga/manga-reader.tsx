@@ -932,8 +932,9 @@ export function MangaReader({
         pageBudget: planRef.current.pages,
         maxBytes: planRef.current.maxBytes,
         prepareSpreads: (double || book) && prefs.smartSpreads,
-        upscale: settings.mangaUpscaleEnabled,
+        upscale: settings.mangaUpscaleEnabled && !settings.mangaAdaptiveEnhancement,
         quality: settings.mangaUpscaleQuality,
+
         autoDownload: settings.mangaUpscaleAutoDownload,
         renderedWidth:
           ((scrollRef.current?.clientWidth ?? window.innerWidth) * prefs.zoom) / (double ? 2 : 1),
@@ -961,6 +962,8 @@ export function MangaReader({
     prefs.smartSpreads,
     settings.mangaUpscaleEnabled,
     settings.mangaUpscaleQuality,
+
+    settings.mangaAdaptiveEnhancement,
     settings.mangaUpscaleAutoDownload,
   ]);
 
@@ -971,6 +974,7 @@ export function MangaReader({
   useEffect(() => {
     keepMangaUpscalerLoaded();
     keepBestUpscalerLoaded();
+
     return () => {
       scheduleMangaUpscalerUnload();
       scheduleBestUpscalerUnload();
@@ -985,7 +989,7 @@ export function MangaReader({
   // Warm the next page or two once the current page has had time to finish.
   // The delay resets on every page change, so fast scrolling does not queue work.
   useEffect(() => {
-    if (book || !settings.mangaUpscaleEnabled) return;
+    if (book || !settings.mangaUpscaleEnabled || settings.mangaAdaptiveEnhancement) return;
     const next = pages.slice(displayPage + 1, displayPage + 3);
     if (next.length === 0) return;
     const bestMode = settings.mangaUpscaleQuality === "best";
@@ -1036,6 +1040,8 @@ export function MangaReader({
     chapter.id,
     settings.mangaUpscaleEnabled,
     settings.mangaUpscaleQuality,
+
+    settings.mangaAdaptiveEnhancement,
     settings.mangaUpscaleAutoDownload,
   ]);
 
@@ -1069,7 +1075,8 @@ export function MangaReader({
   // following them.
   const warmedChapter = useRef<string | null>(null);
   useEffect(() => {
-    if (!settings.mangaUpscaleEnabled || pages.length === 0) return;
+    if (!settings.mangaUpscaleEnabled || settings.mangaAdaptiveEnhancement || pages.length === 0)
+      return;
     const chapterKey = `${manga.id}:${chapter.id}:${bookResume}:${settings.mangaUpscaleQuality}`;
     if (warmedChapter.current === chapterKey) return;
     const index = Math.min(displayPage, pages.length - 1);
@@ -1108,6 +1115,8 @@ export function MangaReader({
     chapter.id,
     settings.mangaUpscaleEnabled,
     settings.mangaUpscaleQuality,
+
+    settings.mangaAdaptiveEnhancement,
     settings.mangaUpscaleAutoDownload,
   ]);
   const pageRef = useRef(currentPage);
@@ -1223,6 +1232,7 @@ export function MangaReader({
   const bookUpscaledPages = useBookUpscale({
     enabled: book && !complete && settings.mangaUpscaleEnabled,
     quality: settings.mangaUpscaleQuality,
+
     mangaId: manga.id,
     chapterId: chapter.id,
     pages,
@@ -1583,6 +1593,7 @@ export function MangaReader({
     page: displayPage,
     enabled: settings.mangaUpscaleEnabled,
     quality: settings.mangaUpscaleQuality,
+
     autoDownload: settings.mangaUpscaleAutoDownload,
   });
 

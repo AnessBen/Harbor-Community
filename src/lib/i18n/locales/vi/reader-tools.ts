@@ -1,4 +1,14 @@
 const readerTools: Record<string, string> = {
+  "Adaptive enhancement": "Cải thiện thích ứng",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Điều chỉnh theo mật độ điểm ảnh màn hình và độ mềm của ảnh. Vẫn có thể chọn mô hình thủ công trong chế độ sách và điều khiển từ xa bằng điện thoại.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Cải thiện các trang phù hợp ngay trên thiết bị và lưu kết quả vào bộ nhớ đệm. Màu trang được tự động nhận diện.",
+  "Black & white": "Đen trắng",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Trang màu và trang đơn sắc có vùng đổ bóng mượt dùng Fast để giữ nguyên nét vẽ.",
+  "Download missing models in Manga Shaders settings.":
+    "Tải các mô hình còn thiếu trong cài đặt shader manga.",
   "Read privately": "Đọc riêng tư",
   "Private reading": "Đọc riêng tư",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":

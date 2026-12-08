@@ -1,4 +1,14 @@
 const readerTools: Record<string, string> = {
+  "Adaptive enhancement": "Peningkatan adaptif",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Menyesuaikan dengan kepadatan piksel layar dan kelembutan gambar halaman. Model manual tetap tersedia dalam mode buku dan kendali jarak jauh ponsel.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
+  "Black & white": "Hitam putih",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Halaman berwarna dan monokrom dengan arsiran halus menggunakan Fast untuk mempertahankan ilustrasi.",
+  "Download missing models in Manga Shaders settings.":
+    "Unduh model yang belum tersedia di pengaturan shader manga.",
   "Read privately": "Baca secara pribadi",
   "Private reading": "Membaca pribadi",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
