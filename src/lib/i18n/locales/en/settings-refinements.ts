@@ -1,4 +1,5 @@
 const settingsRefinements: Record<string, string> = {
+  "Legacy compatibility option": "Legacy compatibility option",
   "Temporary seasonal settings for Spooktober.": "Temporary seasonal settings for Spooktober.",
   "Spooktober banner": "Spooktober banner",
   "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.":

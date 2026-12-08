@@ -349,6 +349,12 @@ export function parseStoredSettings(raw: string | null): {
       parsed._mpvBufferSizeV1 = true;
     }
     parsed.mpvBufferSize = sanitizeBufferSize(parsed.mpvBufferSize);
+    // The legacy presentation workaround was previously enabled by default.
+    // Reset old profiles once, then respect any explicit opt-in after migration.
+    if (parsed._lineFreeOptInV1 !== true) {
+      parsed.playerD3d11Flip = false;
+      parsed._lineFreeOptInV1 = true;
+    }
     if (!parsed._anime4kIndicatorOffV1) {
       parsed.playerAnime4kIndicator = false;
       parsed._anime4kIndicatorOffV1 = true;

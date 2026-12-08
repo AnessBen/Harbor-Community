@@ -1613,6 +1613,7 @@ const settings: Record<string, string> = {
   "Like list": "Listeyi beğen",
   "Liked Films": "Beğenilen Filmler",
   "Likely cam": "Muhtemelen kamera çekimi",
+  "Legacy compatibility option": "Eski uyumluluk seçeneği",
   "Line-free video mode": "Çizgisiz video modu",
   "Link Letterboxd and the films and lists you keep there show up right here.":
     "Letterboxd'u bağladığınızda orada tuttuğunuz filmler ve listeler tam burada görünür.",

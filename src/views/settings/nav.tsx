@@ -5923,7 +5923,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "Line-free video mode",
     section: "player",
     tab: "engine",
-    anchorTitle: "Picture",
+    anchorTitle: "Legacy compatibility option",
     keywords: [
       "bright line",
       "edge line",

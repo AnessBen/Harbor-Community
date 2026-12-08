@@ -564,6 +564,8 @@ export type Settings = {
   aiWebSource: "jina" | "keenable";
   keenableKey: string;
   playerD3d11Flip: boolean;
+  /** One-time reset of the old default-on compatibility mode. */
+  _lineFreeOptInV1: boolean;
   mpvExtraOptions: string;
   mpvInputConf: string;
   customGlslShaders: CustomFileItem[];
