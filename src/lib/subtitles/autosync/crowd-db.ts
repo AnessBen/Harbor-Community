@@ -14,8 +14,6 @@ export type CrowdConfig = {
   timeoutMs?: number;
 };
 
-export type CrowdReportExtra = { subFileHash?: string | null };
-
 export const DEFAULT_COMMUNITY_SYNC_URL = HARBOR_SYNC_BASE;
 
 type LookupResponse = {
@@ -210,7 +208,6 @@ export async function reportVerifiedSync(
   transform: SyncTransform,
   confidence: number,
   cfg: CrowdConfig,
-  extra: CrowdReportExtra = {},
 ): Promise<boolean> {
   if (cfg.optOut || !cfg.baseUrl || cfg.netAllowed === false) return false;
   if (!Number.isFinite(confidence) || confidence < MIN_REPORT_CONFIDENCE) return false;
@@ -229,8 +226,6 @@ export async function reportVerifiedSync(
   };
   const mh = ctx.moviehash && /^[0-9a-f]{16}$/.test(ctx.moviehash) ? ctx.moviehash : null;
   if (mh) body.moviehash = mh;
-  if (extra.subFileHash && /^[0-9a-f]{16,128}$/.test(extra.subFileHash))
-    body.subFileHash = extra.subFileHash;
   if (cfg.clientId) body.clientId = cfg.clientId;
   if (cfg.appVersion) body.appVersion = cfg.appVersion;
   const res = await timedFetch(
