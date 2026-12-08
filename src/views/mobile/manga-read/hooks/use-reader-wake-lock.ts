@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import fallbackVideo from "@/assets/reader-keep-awake.mp4";
+import { markAmbientVideo } from "@/lib/ambient-video";
 
 const KEY = "harbor.manga.remote.keepAwake.v1";
 type WakeStatus = "off" | "pending" | "active" | "fallback" | "unavailable";
@@ -87,6 +88,7 @@ export function useReaderWakeLock(readerActive: boolean) {
       v.playsInline = true;
       v.setAttribute("aria-hidden", "true");
       v.setAttribute("data-reader-wake-fallback", "");
+      markAmbientVideo(v);
       // A muted looping inline video is a best-effort fallback for HTTP remotes.
       Object.assign(v.style, {
         position: "fixed",
