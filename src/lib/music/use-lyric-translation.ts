@@ -4,7 +4,7 @@ import { useSettings } from "@/lib/settings";
 import { aiIsGroq, aiKey } from "@/lib/ai-models";
 import { readMusicPreference, writeMusicPreference } from "./preferences";
 import { translateLyrics } from "./lyrics-translation";
-import type { LyricLine } from "./lyrics";
+import { prepareLyricTranslation, type LyricLine } from "./lyrics";
 import type { MusicTrack } from "./types";
 
 const LYRIC_TARGET_KEY = "harbor.lyrics.translate-to.v1";
@@ -106,8 +106,10 @@ export function useLyricTranslation(
     publish({ ...current, entry: pending });
     try {
       const secret = aiKey(settings).trim();
+      const input = await prepareLyricTranslation(track, lyrics);
+      if (getSnapshot().entry !== pending) return;
       const result = await translateLyrics(
-        lyrics,
+        input,
         current.target,
         secret ? { key: secret, model: settings.aiSearchModel, groq: aiIsGroq(settings) } : null,
       );

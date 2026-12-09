@@ -55,6 +55,7 @@ function fixture() {
         stored.set(key, value);
       },
     },
+    "./lyrics": { prepareLyricTranslation: async (_track: unknown, lines: LyricLine[]) => lines },
     "./lyrics-translation": {
       translateLyrics: (lines: LyricLine[], target: string) =>
         new Promise<(string | null)[]>((resolve, reject) => {

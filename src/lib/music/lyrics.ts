@@ -1,6 +1,7 @@
 import { safeFetch } from "@/lib/safe-fetch";
 import { parse as parseYaml } from "yaml";
 import type { MusicTrack } from "./types";
+import { alignNativeLyrics } from "./native-lyric-alignment";
 import { backingTrackVersion } from "./source-version";
 import { neteaseLyricsEnabled, subscribeLyricsProviders } from "./lyrics-provider-settings";
 
@@ -1227,6 +1228,102 @@ async function fetchLyrics(
   }
   if (primaryError && !primary) throw primaryError;
   return primary;
+}
+
+/** Only used on explicit translation requests. Discover a native-script version
+ * of the same song and align its words to the current timed recording. Never
+ * substitute the other recording's timestamps or change the visible lyrics. */
+export async function prepareLyricTranslation(
+  track: MusicTrack,
+  lines: LyricLine[],
+): Promise<LyricLine[]> {
+  const duration = seconds(track.durationSeconds);
+  if (
+    !duration ||
+    !lines.length ||
+    lines.some((line) => NATIVE_SCRIPT.test(line.text)) ||
+    backingTrackVersion(track)
+  )
+    return lines;
+  const origin = track.collectionOrigin;
+  const artist = text(origin?.artist || track.artist).trim();
+  const originalTitle = text(origin?.title || track.title);
+  const title = lyricTitle(originalTitle, artist);
+  const titles = unique([title, ...aliases(originalTitle), ...aliases(track.title)]);
+  const artists = unique([...aliases(artist), ...aliases(track.artist)]);
+  if (!title || !artist) return lines;
+  const latinTitle = bilingualAliases(originalTitle).find(
+    (part) => LATIN_SCRIPT.test(part) && !NATIVE_SCRIPT.test(part),
+  );
+  const words = normalizeMatch(latinTitle ?? title)
+    .split(" ")
+    .filter((word) => word.length >= 3);
+  const query = words.length
+    ? [normalizeMatch(artist), ...words.slice(-2)].join(" ")
+    : title + " " + artist;
+  try {
+    const rows = rowsOf(
+      await json(API + "/search?q=" + encodeURIComponent(query), AbortSignal.timeout(6000)),
+    );
+    const candidates = (rows: LrcRow[]) =>
+      rows
+        .filter((row) => {
+          const name = text(row.trackName ?? row.name);
+          const credit = text(row.artistName);
+          const time = seconds(row.duration);
+          return (
+            !row.instrumental &&
+            !!name &&
+            !!credit &&
+            !!time &&
+            Math.abs(time - duration) <= Math.min(12, Math.max(6, duration * 0.06)) &&
+            titleMatchRank(name, titles, false) >= 2 &&
+            artists.some((alias) => normalizeMatch(alias) === normalizeMatch(credit))
+          );
+        })
+        .sort(
+          (a, b) =>
+            Math.abs(seconds(a.duration) - duration) - Math.abs(seconds(b.duration) - duration),
+        );
+    let best: (string | null)[] | null = null;
+    let coverage = 0;
+    const inspect = (matching: LrcRow[]) => {
+      for (const row of matching.slice(0, 12)) {
+        for (const candidate of [
+          parseLrc(text(row.syncedLyrics)),
+          plainLines(text(row.plainLyrics)),
+        ]) {
+          const aligned = alignNativeLyrics(lines, candidate);
+          const count = aligned?.filter(Boolean).length ?? 0;
+          if (aligned && count > coverage) {
+            best = aligned;
+            coverage = count;
+          }
+        }
+      }
+    };
+    inspect(candidates(rows));
+    // The artist-qualified search can be dominated by romanized uploads.
+    // A title-only search is discovery, not permission to accept a loose match.
+    if (
+      !best &&
+      /\b(?:tum|tere|tera|meri|mera|hum|nahi|hai|hoon|dil|pyaar|mujhe|tujhe)\b/i.test(
+        lines.map((line) => line.text).join(" "),
+      )
+    ) {
+      const extra = rowsOf(
+        await json(API + "/search?q=" + encodeURIComponent(title), AbortSignal.timeout(6000)),
+      );
+      inspect(candidates(extra));
+    }
+    const native = best as (string | null)[] | null;
+    return native
+      ? lines.map((line, index) => (native[index] ? { ...line, text: native[index]! } : line))
+      : lines;
+  } catch {
+    // Native text discovery is optional. A provider outage must not break translation.
+    return lines;
+  }
 }
 
 export function loadTrackLyrics(

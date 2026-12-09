@@ -53,6 +53,7 @@ test("translated lyrics keep their line order and use the lyrics prompt", async 
   );
   assert.match(calls[0]?.instructions ?? "", /Hinglish/);
   assert.match(calls[0]?.instructions ?? "", /Hindi or Urdu/);
+  assert.match(calls[0]?.instructions ?? "", /Korean, Japanese/);
 });
 
 test("missing AI lines fall back to Google translation", async () => {
@@ -115,4 +116,52 @@ test("long lyrics are translated in context-sized batches", async () => {
   );
   assert.equal(batches, 3);
   assert.equal(result.length, 45);
+});
+
+test("Google gets contiguous lyric context and preserves the original line positions", async () => {
+  const calls: string[][] = [];
+  const { translateLyrics } = load({
+    "@/lib/i18n": { LANGUAGES },
+    "@/lib/review-translation": {
+      translateWithAi: async () => [],
+      translateReviews: async (texts: string[]) => {
+        calls.push(texts);
+        return texts.map((text) =>
+          text.includes("\n") ? "first translated\nsecond translated" : "single translated",
+        );
+      },
+    },
+  });
+  const source = [
+    { at: 1, text: "first line" },
+    { at: 2, text: "second line" },
+    { at: 3, text: "" },
+    { at: 4, text: "last line" },
+  ];
+  assert.deepEqual(await translateLyrics(source, "en", null), [
+    "first translated",
+    "second translated",
+    null,
+    "single translated",
+  ]);
+  assert.deepEqual(calls, [["first line\nsecond line"], ["last line"]]);
+});
+
+test("Google context that merges lines falls back without moving a caption", async () => {
+  const calls: string[][] = [];
+  const { translateLyrics } = load({
+    "@/lib/i18n": { LANGUAGES },
+    "@/lib/review-translation": {
+      translateWithAi: async () => [],
+      translateReviews: async (texts: string[]) => {
+        calls.push(texts);
+        return texts.map((text) => (text.includes("\n") ? "merged" : "EN:" + text));
+      },
+    },
+  });
+  assert.deepEqual(
+    await translateLyrics(lines, "en", null),
+    lines.map((line) => "EN:" + line.text),
+  );
+  assert.equal(calls.length, 2);
 });
