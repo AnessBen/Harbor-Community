@@ -537,3 +537,21 @@ test("Now Playing lyrics tab keeps manual scroll through line transitions and re
     win.close();
   }
 });
+
+test("queue and lyrics open independently without discarding the lyrics mode", () => {
+  const dock = readFileSync("src/components/music/music-dock.tsx", "utf8");
+  const openQueue = dock.slice(
+    dock.indexOf("const openQueue = useCallback"),
+    dock.indexOf("if (!visible || !current || !display)"),
+  );
+  const toggleLyrics = dock.slice(
+    dock.indexOf("const toggleLyrics = useCallback"),
+    dock.indexOf("const toggleLyricSize"),
+  );
+  assert.match(openQueue, /setQueueOpen\(\(open\) => !open\)/);
+  assert.doesNotMatch(openQueue, /setLyricsMode/);
+  assert.doesNotMatch(toggleLyrics, /setQueueOpen/);
+  assert.match(dock, /if \(queueOpen\) setQueueOpen\(false\);\s*else closeLyrics\(\)/);
+  assert.match(dock, /<MusicKaraoke[\s\S]*?queueOpen=\{queueOpen\}/);
+  assert.match(dock, /<MusicQueue[\s\S]*?lyricsMode=\{lyricsMode\}/);
+});

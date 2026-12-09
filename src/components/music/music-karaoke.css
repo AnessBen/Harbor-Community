@@ -295,3 +295,21 @@
 .music-karaoke-compact .music-karaoke-translation {
   font-size: 13px;
 }
+
+/* Keep the lyrics mounted while the queue is open. Leave room for the queue
+   instead of letting two independently positioned floating panels overlap. */
+@media (min-width: 1200px) {
+  [data-music-dock][data-queue-open] .music-karaoke:not(.music-karaoke-compact) {
+    inset-inline-end: 492px;
+  }
+}
+@media (min-width: 880px) {
+  [data-music-dock][data-queue-open] .music-karaoke-compact {
+    inset: auto 488px calc(var(--harbor-dock-gap, 76px) + 16px) auto;
+  }
+}
+@media (max-width: 879px) {
+  [data-music-dock][data-queue-open] .music-karaoke-compact {
+    block-size: min(420px, calc((100dvh - var(--harbor-dock-gap, 76px) - 100px) / 2));
+  }
+}

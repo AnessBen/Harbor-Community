@@ -40,12 +40,14 @@ export function MusicKaraoke({
   open,
   onClose,
   compact = false,
+  queueOpen = false,
   inset,
   onToggleSize,
 }: {
   open: boolean;
   onClose: () => void;
   compact?: boolean;
+  queueOpen?: boolean;
   inset?: number;
   onToggleSize?: () => void;
 }): JSX.Element | null {
@@ -63,6 +65,8 @@ export function MusicKaraoke({
   const dismiss = useRef(onClose);
   const compactMode = useRef(compact);
   compactMode.current = compact;
+  const queueVisible = useRef(queueOpen);
+  queueVisible.current = queueOpen;
   const [lines, setLines] = useState<LyricLine[] | null>(null);
   const [loadStatus, setStatus] = useState<KaraokeStatus>("idle");
   const [loadedKey, setLoadedKey] = useState("");
@@ -187,6 +191,7 @@ export function MusicKaraoke({
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (
         event.key !== "Escape" ||
+        queueVisible.current ||
         (event.target instanceof Element && event.target.closest('[role="menu"]')) ||
         (compactMode.current && !shell.current?.contains(document.activeElement))
       )
@@ -210,7 +215,7 @@ export function MusicKaraoke({
 
   const trap = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (compact || event.key !== "Tab") return;
+      if (compact || queueOpen || event.key !== "Tab") return;
       const stops = shell.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
       if (!stops || stops.length === 0) return;
       const first = stops[0];
@@ -225,7 +230,7 @@ export function MusicKaraoke({
         first.focus();
       }
     },
-    [compact],
+    [compact, queueOpen],
   );
 
   if (!open) return null;
@@ -238,7 +243,7 @@ export function MusicKaraoke({
       className={compact ? "music-karaoke music-karaoke-compact" : "music-karaoke"}
       style={!compact && inset !== undefined ? { insetInlineStart: inset } : undefined}
       role="dialog"
-      aria-modal={compact ? undefined : true}
+      aria-modal={compact || queueOpen ? undefined : true}
       aria-label={t(compact ? "Compact lyrics" : "Lyrics")}
       data-state={status}
       onKeyDown={trap}
