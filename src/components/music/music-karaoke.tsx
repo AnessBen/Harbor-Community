@@ -82,7 +82,17 @@ export function MusicKaraoke({
     status === "ready" && lines
       ? lyricIndexAt(timed, shiftedLyricTime(player.currentTime, offset))
       : -1;
-  const follow = useLyricAutoFollow(scroller, key, open && status === "ready" && !plain);
+  const follow = useLyricAutoFollow(scroller, key, open && status === "ready" && !plain, () => {
+    const view = scroller.current;
+    const node = column.current?.children.item(active) as HTMLElement | null;
+    if (!view || !node || active < 0) return null;
+    return karaokeScrollTop({
+      lineTop: node.offsetTop,
+      lineHeight: node.offsetHeight,
+      viewHeight: view.clientHeight,
+      maxScroll: view.scrollHeight - view.clientHeight,
+    });
+  });
 
   useEffect(() => {
     dismiss.current = onClose;

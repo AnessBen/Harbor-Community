@@ -555,3 +555,47 @@ test("queue and lyrics open independently without discarding the lyrics mode", (
   assert.match(dock, /<MusicKaraoke[\s\S]*?queueOpen=\{queueOpen\}/);
   assert.match(dock, /<MusicQueue[\s\S]*?lyricsMode=\{lyricsMode\}/);
 });
+
+test("returning manually to the active karaoke anchor resumes follow only after scrolling settles", async () => {
+  const f = fixture();
+  try {
+    await f.render(false);
+    await f.resolve(
+      0,
+      Array.from({ length: 12 }, (_, i) => ({ at: 10 + i * 10, text: "Fixture " + i })),
+    );
+    const view = f.panel()!.querySelector<HTMLElement>(".music-karaoke-scroll")!;
+    Object.defineProperties(view, { clientHeight: { value: 180 }, scrollHeight: { value: 1000 } });
+    for (const [i, line] of [...view.querySelectorAll("li")].entries()) {
+      Object.defineProperties(line, { offsetTop: { value: i * 70 }, offsetHeight: { value: 70 } });
+    }
+    f.setTime(35);
+    await f.render(false);
+    const anchor = view.scrollTop;
+    const scrollTo = async (top: number, deltaY: number) => {
+      await React.act(async () => {
+        view.dispatchEvent(new window.WheelEvent("wheel", { deltaY, bubbles: true }));
+        view.scrollTop = top;
+        view.dispatchEvent(new window.Event("scroll", { bubbles: true }));
+      });
+    };
+    const settle = () =>
+      React.act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 230));
+      });
+    await scrollTo(450, 240);
+    await settle();
+    assert.ok(f.button("Follow lyrics"));
+    assert.equal(view.scrollTop, 450);
+    await scrollTo(anchor, -240);
+    assert.ok(f.button("Follow lyrics"), "do not resume in the middle of scrolling");
+    await settle();
+    assert.equal(f.button("Follow lyrics"), undefined);
+    assert.equal(view.scrollTop, anchor);
+    f.setTime(55);
+    await f.render(false);
+    assert.ok(view.scrollTop > anchor, "follow advances with the next lyric");
+  } finally {
+    await f.dispose();
+  }
+});
