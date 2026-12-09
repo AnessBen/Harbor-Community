@@ -38,6 +38,8 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.quality": "شارة الجودة",
   "music.dock.part.source": "المصدر",
   "music.dock.part.time": "الوقت",
+  "Full-page lyrics": "كلمات الأغنية بملء الصفحة",
+  "Compact lyrics": "كلمات الأغنية المصغرة",
   "music.dock.part.queue": "قائمة الاستماع",
   "music.dock.part.like": "إعجاب",
 

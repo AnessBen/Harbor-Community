@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import { Loader2, MicVocal, X } from "@/components/icons/music-icons";
 import { useT } from "@/lib/i18n";
+import { MusicGlyph } from "@/components/icons/music-glyph";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useMusicPlayer, seekMusic } from "@/lib/music/player";
 import { lyricIndexAt, loadTrackLyrics, type LyricLine } from "@/lib/music/lyrics";
@@ -35,9 +36,15 @@ function scrollHost(from: HTMLElement | null): HTMLElement | null {
 export function MusicKaraoke({
   open,
   onClose,
+  compact = false,
+  inset,
+  onToggleSize,
 }: {
   open: boolean;
   onClose: () => void;
+  compact?: boolean;
+  inset?: number;
+  onToggleSize?: () => void;
 }): JSX.Element | null {
   const t = useT();
   const neteaseLyrics = useNeteaseLyricsEnabled();
@@ -51,9 +58,13 @@ export function MusicKaraoke({
   const previous = useRef(-1);
   const seen = useRef("");
   const dismiss = useRef(onClose);
+  const compactMode = useRef(compact);
+  compactMode.current = compact;
   const [lines, setLines] = useState<LyricLine[] | null>(null);
-  const [status, setStatus] = useState<KaraokeStatus>("idle");
+  const [loadStatus, setStatus] = useState<KaraokeStatus>("idle");
+  const [loadedKey, setLoadedKey] = useState("");
   const key = track ? `${track.connectorId ?? ""}:${track.id ?? ""}:${track.title ?? ""}` : "";
+  const status = loadedKey === key ? loadStatus : "loading";
   const offset = getLyricOffset(player.current);
   const [syncPoints] = useLyricSync(track);
   const timed = applyLyricSync(lines ?? [], syncPoints);
@@ -71,12 +82,14 @@ export function MusicKaraoke({
   useEffect(() => {
     if (!open || !track) {
       setLines(null);
+      setLoadedKey("");
       setStatus("idle");
       return;
     }
     let live = true;
     const controller = new AbortController();
     setLines(null);
+    setLoadedKey(key);
     setStatus("loading");
     const bail = window.setTimeout(() => {
       if (!live) return;
@@ -133,10 +146,10 @@ export function MusicKaraoke({
         })
       : 0;
     view.scrollTo({ top, behavior });
-  }, [open, status, active, key, reduced, plain]);
+  }, [open, status, active, key, reduced, plain, compact]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || compact) return;
     const host = scrollHost(shell.current);
     if (!host) return;
     const pin = () => {
@@ -145,15 +158,23 @@ export function MusicKaraoke({
     };
     pin();
     host.addEventListener("scroll", pin, { passive: true });
-    return () => host.removeEventListener("scroll", pin);
-  }, [open]);
+    return () => {
+      host.removeEventListener("scroll", pin);
+      if (shell.current) shell.current.style.transform = "";
+    };
+  }, [open, compact]);
 
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     const frame = window.requestAnimationFrame(() => closer.current?.focus());
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (
+        event.key !== "Escape" ||
+        (event.target instanceof Element && event.target.closest('[role="menu"]')) ||
+        (compactMode.current && !shell.current?.contains(document.activeElement))
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       dismiss.current();
@@ -162,26 +183,34 @@ export function MusicKaraoke({
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKey, true);
-      if (opener && typeof opener.focus === "function") opener.focus();
+      if (
+        opener?.isConnected &&
+        (shell.current?.contains(document.activeElement) ||
+          document.activeElement === document.body)
+      )
+        opener.focus({ preventScroll: true });
     };
   }, [open]);
 
-  const trap = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") return;
-    const stops = shell.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
-    if (!stops || stops.length === 0) return;
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-      return;
-    }
-    if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }, []);
+  const trap = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (compact || event.key !== "Tab") return;
+      const stops = shell.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
+      if (!stops || stops.length === 0) return;
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+        return;
+      }
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [compact],
+  );
 
   if (!open) return null;
 
@@ -190,10 +219,11 @@ export function MusicKaraoke({
   return (
     <div
       ref={shell}
-      className="music-karaoke"
+      className={compact ? "music-karaoke music-karaoke-compact" : "music-karaoke"}
+      style={!compact && inset !== undefined ? { insetInlineStart: inset } : undefined}
       role="dialog"
-      aria-modal="true"
-      aria-label={t("Lyrics")}
+      aria-modal={compact ? undefined : true}
+      aria-label={t(compact ? "Compact lyrics" : "Lyrics")}
       data-state={status}
       onKeyDown={trap}
     >
@@ -210,16 +240,33 @@ export function MusicKaraoke({
             ) : null}
           </div>
         </div>
-        <button
-          ref={closer}
-          type="button"
-          className="music-karaoke-close"
-          aria-label={t("common.close")}
-          title={t("common.close")}
-          onClick={onClose}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
+        <div className="music-karaoke-actions">
+          {onToggleSize && (
+            <button
+              type="button"
+              className="music-karaoke-close"
+              aria-label={t(compact ? "Full-page lyrics" : "Compact lyrics")}
+              title={t(compact ? "Full-page lyrics" : "Compact lyrics")}
+              onClick={onToggleSize}
+            >
+              <MusicGlyph
+                name={compact ? "fullscreen" : "mini-player"}
+                size={18}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+          <button
+            ref={closer}
+            type="button"
+            className="music-karaoke-close"
+            aria-label={t("common.close")}
+            title={t("common.close")}
+            onClick={onClose}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div className="music-karaoke-scroll" ref={scroller}>
         {status === "ready" && plain && (

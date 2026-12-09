@@ -40,6 +40,8 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.quality": "Kalite rozeti",
   "music.dock.part.source": "Kaynak",
   "music.dock.part.time": "Süre",
+  "Full-page lyrics": "Tam sayfa şarkı sözleri",
+  "Compact lyrics": "Küçük şarkı sözü penceresi",
   "music.dock.part.queue": "Dinleme kuyruğu",
   "music.dock.part.like": "Beğen",
 

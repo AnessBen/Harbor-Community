@@ -38,6 +38,8 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.quality": "音质标识",
   "music.dock.part.source": "来源",
   "music.dock.part.time": "时间",
+  "Full-page lyrics": "整页歌词",
+  "Compact lyrics": "迷你歌词",
   "music.dock.part.queue": "收听队列",
   "music.dock.part.like": "喜欢",
 
