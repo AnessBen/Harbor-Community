@@ -31,7 +31,10 @@ setMusicVideoTargetResolver(async (track) => {
   const page = await searchMusicVideoPage(
     `${track.artist} ${track.title} music video`,
     false,
-  ).catch(() => null);
+  ).catch((error: unknown) => {
+    if (track.videoSearch === true) throw error;
+    return null;
+  });
   // Only the stream resolver receives YouTube's upload identity. The player
   // keeps the original queue entry (ID, credits and playlist association).
   return queuedVideoStreamTrack(track, page?.tracks ?? []);
@@ -77,12 +80,16 @@ function warmMusicVideoStream(track: MusicTrack | null | undefined): void {
   void musicVideoStream(track).catch(() => {});
 }
 
-/** Warm the videos behind the next songs while the current one plays. */
+/** Warm the next entry once per listening position rather than on every clock tick. */
+let warmedNextKey = "";
 function warmQueuedVideos(): void {
   const state = getMusicState();
   const next = state.queue
     .slice(state.queueIndex + 1, state.queueIndex + 2)
     .filter((track) => track.mediaKind === "video");
+  const key = next[0] ? musicVideoStreamKey(next[0]) : "";
+  if (key === warmedNextKey) return;
+  warmedNextKey = key;
   if (next.length > 0) prefetchMusicVideoStreams(next, next.length);
 }
 
@@ -91,6 +98,7 @@ subscribeMusic(() => {
   const key = state.current ? `${state.current.connectorId}:${state.current.id}` : "";
   if (key !== warmedTrackKey) {
     warmedTrackKey = key;
+    warmedNextKey = "";
     // A quality chosen for one video lasts only for that video.
     clearMusicVideoSessionQuality();
   }
