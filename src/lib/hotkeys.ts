@@ -890,6 +890,41 @@ export function isBindingSet(binding: string | undefined | null): binding is str
   return !!binding && binding !== HOTKEY_OFF;
 }
 
+/**
+ * Player hotkeys with no shortcut hint rendered in the player UI (tooltip/chip).
+ * Inverted on purpose: new player hotkeys default to showing the eye toggle.
+ */
+export const PLAYER_TOOLTIP_HINT_EXCLUDED_IDS = new Set<HotkeyId>([
+  "playerSeekBackShort",
+  "playerSeekForwardShort",
+  "playerSeekBack30",
+  "playerSeekForward30",
+  "playerFrameBack",
+  "playerFrameForward",
+  "playerSubtitleCycleAlt",
+  "playerLoopStart",
+  "playerLoopEnd",
+  "playerLoopClear",
+  "playerSubSizeDown",
+  "playerSubSizeUp",
+  "playerAnime4kOn",
+  "playerAnime4kOff",
+  "playerSkipSegment",
+  "playerUndoSkip",
+  "playerPanscanUp",
+  "playerPanscanDown",
+  "playerHalfSpeed",
+  "playerSubDelayDown",
+  "playerSubDelayUp",
+  "playerEpisodePanel",
+  "playerShortcuts",
+  "playerChatCompose",
+]);
+
+export function hasPlayerTooltipHint(id: HotkeyId): boolean {
+  return !PLAYER_TOOLTIP_HINT_EXCLUDED_IDS.has(id);
+}
+
 /** Whether a player tooltip may show this action's key: the master switch is on and the action is not hidden. */
 export function showsHotkeyInTooltip(
   settings: { playerHotkeyTooltipsEnabled?: boolean; playerHotkeyTooltipHidden?: string[] },

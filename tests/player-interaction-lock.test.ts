@@ -52,7 +52,7 @@ test("the lock button's hover title follows the tooltip settings; its aria-label
       target: ts.ScriptTarget.ES2022,
     },
   }).outputText;
-  const render = (settings: Record<string, unknown>) => {
+  const render = (settings: Record<string, unknown>, props: Record<string, unknown> = {}) => {
     const mocks: Record<string, unknown> = {
       react: React,
       "react/jsx-runtime": jsxRuntime,
@@ -82,6 +82,7 @@ test("the lock button's hover title follows the tooltip settings; its aria-label
         binding: "ctrl+l",
         onLock: () => {},
         onUnlock: () => {},
+        ...props,
       }),
     );
   };
@@ -93,6 +94,17 @@ test("the lock button's hover title follows the tooltip settings; its aria-label
     const html = render(settings);
     assert.match(html, /title="Lock controls"/, JSON.stringify(settings));
     assert.match(html, /aria-label="Lock player controls \(Ctrl \+ L\)"/);
+  }
+
+  // The visible unlock shortcut hint follows tooltip visibility too.
+  assert.match(render({}, { locked: true }), /<kbd[^>]*>Ctrl \+ L<\/kbd>/);
+  for (const settings of [
+    { playerHotkeyTooltipsEnabled: false },
+    { playerHotkeyTooltipHidden: ["playerScreenLock"] },
+  ]) {
+    const html = render(settings, { locked: true });
+    assert.doesNotMatch(html, /<kbd/, JSON.stringify(settings));
+    assert.match(html, /Unlock controls/);
   }
 });
 

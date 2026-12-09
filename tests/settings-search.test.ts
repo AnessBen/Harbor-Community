@@ -130,3 +130,23 @@ test("settings search indexes open settings under Global", () => {
   const scaleAt = nav.indexOf('label: "Increase interface scale"');
   assert.equal(focusAt < settingsAt && settingsAt < scaleAt, true);
 });
+
+test("the player tooltip shortcuts switch is searchable and opens Shortcuts > Player", () => {
+  const option = indexedOptions().find((o) => o.label === "Show player shortcuts in tooltips");
+  assert.ok(option, "no search entry");
+  assert.equal(option.section, "hotkeys");
+  assert.equal(option.tab, "keys");
+  assert.equal(option.anchorTitle, "Player");
+  for (const query of ["tooltip", "shortcut hints", "hide shortcuts", "key hints"]) {
+    assert.equal(
+      matchesSettingsSearch(
+        query,
+        [option.label as string, option.anchorTitle as string],
+        (value) => value,
+        option.keywords as string[],
+      ),
+      true,
+      query,
+    );
+  }
+});

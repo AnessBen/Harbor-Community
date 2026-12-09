@@ -27,6 +27,7 @@ export function PlayerInteractionLockControls({
   const { settings } = useSettings();
   const unlockRef = useRef<HTMLButtonElement>(null);
   const bindingSet = isBindingSet(binding);
+  const showBindingHint = bindingSet && showsHotkeyInTooltip(settings, "playerScreenLock");
   const bindingLabel = formatBindingForDisplay(binding);
   const unlockPosition = belowStreamPill ? (compactStreamPill ? "top-16" : "top-20") : "top-5";
 
@@ -56,7 +57,7 @@ export function PlayerInteractionLockControls({
         >
           <Unlock aria-hidden="true" className="size-4" strokeWidth={2} />
           <span>{t("Unlock controls")}</span>
-          {bindingSet && (
+          {showBindingHint && (
             <kbd className="rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/65">
               {bindingLabel}
             </kbd>
@@ -73,7 +74,7 @@ export function PlayerInteractionLockControls({
               : t("Lock controls")
           }
           title={
-            bindingSet && showsHotkeyInTooltip(settings, "playerScreenLock")
+            showBindingHint
               ? t("Lock controls · {binding}", { binding: bindingLabel })
               : t("Lock controls")
           }

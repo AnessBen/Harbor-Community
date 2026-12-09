@@ -98,6 +98,10 @@ test("the remove button shows only on rows that have a key", () => {
     /aria-label="Remove"/,
     "a default taken by another action",
   );
+
+  // A row whose binding is "off" should render no remove button.
+  const off = renderPanel({ hotkeys: { playerPlayPause: hotkeys.HOTKEY_OFF } });
+  assert.doesNotMatch(rowOf(off.html, "Play / pause"), /aria-label="Remove"/);
 });
 
 test("Reset all also brings back the hidden tooltip shortcuts and counts them", () => {
