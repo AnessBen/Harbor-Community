@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Lock, Unlock } from "lucide-react";
-import { formatBindingForDisplay, isBindingSet } from "@/lib/hotkeys";
+import { formatBindingForDisplay, isBindingSet, showsHotkeyInTooltip } from "@/lib/hotkeys";
 import { useT } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 
 export function PlayerInteractionLockControls({
   enabled,
@@ -23,6 +24,7 @@ export function PlayerInteractionLockControls({
   onUnlock: () => void;
 }) {
   const t = useT();
+  const { settings } = useSettings();
   const unlockRef = useRef<HTMLButtonElement>(null);
   const bindingSet = isBindingSet(binding);
   const bindingLabel = formatBindingForDisplay(binding);
@@ -71,7 +73,7 @@ export function PlayerInteractionLockControls({
               : t("Lock controls")
           }
           title={
-            bindingSet
+            bindingSet && showsHotkeyInTooltip(settings, "playerScreenLock")
               ? t("Lock controls · {binding}", { binding: bindingLabel })
               : t("Lock controls")
           }

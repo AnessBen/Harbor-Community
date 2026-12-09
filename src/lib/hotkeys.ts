@@ -890,6 +890,17 @@ export function isBindingSet(binding: string | undefined | null): binding is str
   return !!binding && binding !== HOTKEY_OFF;
 }
 
+/** Whether a player tooltip may show this action's key: the master switch is on and the action is not hidden. */
+export function showsHotkeyInTooltip(
+  settings: { playerHotkeyTooltipsEnabled?: boolean; playerHotkeyTooltipHidden?: string[] },
+  id: HotkeyId,
+): boolean {
+  return (
+    settings.playerHotkeyTooltipsEnabled !== false &&
+    !settings.playerHotkeyTooltipHidden?.includes(id)
+  );
+}
+
 export function formatHotkeyBinding(id: HotkeyId, binding: string): string {
   if (!isBindingSet(binding)) return formatBindingForDisplay("");
   if (!digitGroup(id)) return formatBindingForDisplay(binding);

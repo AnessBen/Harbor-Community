@@ -18,7 +18,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
+import {
+  HOTKEY_OFF,
+  effectiveBinding,
+  formatHotkeyBinding,
+  showsHotkeyInTooltip,
+  type HotkeyId,
+} from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
@@ -526,7 +532,9 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
         label={
           <span className="inline-flex items-center gap-2">
             <span>{t("Jump through video 0-9")}</span>
-            {range && <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />}
+            {range && showsHotkeyInTooltip(settings, "playerJumpDigits") && (
+              <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />
+            )}
           </span>
         }
         hidden={open}

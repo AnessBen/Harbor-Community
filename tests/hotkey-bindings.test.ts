@@ -117,3 +117,22 @@ test("removed hotkeys are treated as unset for display", () => {
     false,
   );
 });
+
+test("a tooltip shows a key only while the switch is on and the action is not hidden", async () => {
+  const { showsHotkeyInTooltip } = await import("../src/lib/hotkeys");
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: true }, "playerScreenLock"),
+    true,
+  );
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: false }, "playerScreenLock"),
+    false,
+  );
+  assert.equal(
+    showsHotkeyInTooltip(
+      { playerHotkeyTooltipsEnabled: true, playerHotkeyTooltipHidden: ["playerScreenLock"] },
+      "playerScreenLock",
+    ),
+    false,
+  );
+});

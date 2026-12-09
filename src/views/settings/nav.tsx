@@ -6866,6 +6866,19 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["player shortcuts", "playback keys", "in player hotkeys", "video shortcuts"],
   },
   {
+    label: "Show player shortcuts in tooltips",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: [
+      "tooltip shortcuts",
+      "shortcut hints",
+      "hide key hints",
+      "hotkey tooltips",
+      "key chips",
+    ],
+  },
+  {
     label: "Close player",
     section: "player",
     tab: "upnext",

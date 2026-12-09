@@ -11,6 +11,7 @@ import {
   effectiveBinding,
   eventToBinding,
   formatHotkeyBinding,
+  isBindingSet,
   isModifierOnly,
   isTypingTarget,
   sharesKeys,
@@ -89,7 +90,8 @@ export function HotkeysPanel() {
     update({ hotkeys: next });
   };
 
-  const resetAll = () => update({ hotkeys: {} });
+  // Hidden tooltip keys count as customizations too, so Reset all brings every tooltip back.
+  const resetAll = () => update({ hotkeys: {}, playerHotkeyTooltipHidden: [] });
 
   useEffect(() => {
     if (!capturing) return;
@@ -126,7 +128,8 @@ export function HotkeysPanel() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [capturing, overrides]);
 
-  const overrideCount = Object.keys(overrides).length;
+  const overrideCount =
+    Object.keys(overrides).length + (settings.playerHotkeyTooltipHidden?.length ?? 0);
 
   usePageActions(
     tab === "keys" && overrideCount > 0
@@ -673,7 +676,7 @@ function HotkeyRow({
           )}
         </button>
       )}
-      {!isCapturing && binding !== HOTKEY_OFF && (
+      {!isCapturing && isBindingSet(binding) && (
         <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
           <X size={17} strokeWidth={2.2} />
         </button>

@@ -232,6 +232,27 @@ test("the jump buttons seek to the start, the end and the 0-9 grid, and stay off
   assert.deepEqual(jumpMarks.jumpTargets(600), [0, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
 });
 
+test("the jump button's tooltip range follows the tooltip settings", () => {
+  const jump = { to: () => {}, durationSec: 600 };
+  const tip = (settings: Record<string, unknown>) => {
+    const { ExtraControl } = loadExtras({ playerHotkeyTooltipsEnabled: true, ...settings });
+    const html = renderToStaticMarkup(
+      React.createElement(ExtraControl, {
+        id: "jump-digits",
+        ctx: { extras: { jump }, Button, iconSize: 22 },
+      }),
+    );
+    return /<i>.*<kbd>/.test(html);
+  };
+  assert.equal(tip({}), true, "shown by default");
+  assert.equal(tip({ playerHotkeyTooltipsEnabled: false }), false, "master switch off");
+  assert.equal(
+    tip({ playerHotkeyTooltipHidden: ["playerJumpDigits"] }),
+    false,
+    "hidden by its eye",
+  );
+});
+
 test("jump marks pin, flash and only notify on a change", async () => {
   let calls = 0;
   const off = jumpMarks.subscribeJumpMarks(() => calls++);
