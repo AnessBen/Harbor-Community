@@ -99,12 +99,18 @@ test("the dock wiring outlives the surface, so an unmounted screen never strands
 
 test("re-adopting a live session reuses the stream it already holds instead of resolving again", () => {
   assert.match(hostSource, /export function musicVideoHostSource/);
-  const resolve = source.slice(
-    source.indexOf("const held ="),
-    source.indexOf("void musicVideoStream(track)", source.indexOf("const held =")),
+  assert.match(source, /const stream = ready \? musicVideoHostSource\(key\) : null/);
+  assert.match(source, /const showing = ready && !!stream/);
+  assert.doesNotMatch(source, /setDecoded|setBroken/);
+  assert.doesNotMatch(source, /setMusicVideoHostSource/);
+  const session = readFileSync(
+    new URL("../src/lib/music/video-session.ts", import.meta.url),
+    "utf8",
   );
-  assert.match(resolve, /musicVideoHostSource\(key\)/);
-  assert.match(resolve, /if \(held\) \{[^}]*return;/);
+  assert.ok(
+    session.indexOf("await waitForMusicVideoHostReady") <
+      session.indexOf("activation = activateMusicVideo"),
+  );
 });
 
 test("the video lyric overlay follows the saved live sync", () => {

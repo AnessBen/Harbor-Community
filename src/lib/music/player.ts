@@ -1596,11 +1596,9 @@ export async function playMusic(
         if (target && !returningToComputer) await loadMusicOnSpeaker(track, target);
         else {
           await invoke("music_play_track", { track, volume: state.volume });
-          // The music-video host owns the audible track once its surface takes over.
-          // Pause the native engine once the video owns the picture. A queued song in video
-          // mode keeps playing until its video actually starts, so a failed lookup is audible.
-          if (track.mediaKind === "video" && !track.videoSearch)
-            await invoke("music_engine_pause", { paused: true }).catch(() => {});
+          // The audio engine keeps playing until activateMusicVideo takes ownership.
+          // Pausing here races file-loaded and makes a newly opened video inherit a
+          // paused state; a failed video resolution would also leave the song silent.
         }
         break;
       } catch (error) {

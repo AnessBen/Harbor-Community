@@ -365,3 +365,13 @@ test("the fullscreen overlay stopped chasing a rectangle and stopped poking a na
     assert.equal(overlay.includes(value), false, `${value} still positions the music overlay`);
   }
 });
+
+test("starting a video does not pause the audio before its picture owns playback", () => {
+  const source = readFileSync(new URL("../src/lib/music/player.ts", import.meta.url), "utf8");
+  const start = source.indexOf(
+    'await invoke("music_play_track", { track, volume: state.volume });',
+  );
+  assert.ok(start >= 0);
+  const beforePrimed = source.slice(start, source.indexOf("enginePrimed = true;", start));
+  assert.doesNotMatch(beforePrimed, /music_engine_pause/);
+});

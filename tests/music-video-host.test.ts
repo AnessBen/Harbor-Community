@@ -369,3 +369,50 @@ test("startup retry remembers a play request even before the first playing event
     host.releaseMusicVideoHostSource("youtube:a");
   }
 });
+
+test("host readiness waits for both decoders and does not begin playback", async () => {
+  const { host } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  const signal = new AbortController();
+  try {
+    nodes.video.readyState = 0;
+    nodes.audio.readyState = 0;
+    let ready = false;
+    const pending = host.waitForMusicVideoHostReady("youtube:a", signal.signal, 1000).then(() => {
+      ready = true;
+    });
+    nodes.video.readyState = 4;
+    nodes.video.dispatch("loadeddata");
+    await Promise.resolve();
+    assert.equal(ready, false);
+    nodes.audio.readyState = 4;
+    nodes.audio.dispatch("canplay");
+    await pending;
+    assert.equal(nodes.audio.paused, true);
+    assert.equal(nodes.video.paused, true);
+    await host.startMusicVideoHostPlayback("youtube:a", false, 0.5, signal.signal);
+    assert.equal(nodes.audio.paused, false);
+    assert.equal(nodes.video.paused, false);
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
+});
+
+test("terminal decoder failure hands back the last playback intent and position", async () => {
+  const { host, reports } = loadHost();
+  let terminal = 0;
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream, () => terminal++);
+  try {
+    nodes.video.dispatch("loadeddata");
+    await host.startMusicVideoHostPlayback("youtube:a", false, 0.5, new AbortController().signal);
+    nodes.audio.dispatch("play");
+    nodes.audio.currentTime = 19;
+    nodes.audio.dispatch("timeupdate");
+    nodes.video.error = { code: 3 };
+    nodes.video.dispatch("error");
+    assert.equal(terminal, 1);
+    assert.deepEqual(reports.at(-1), { phase: "playing", currentTime: 19 });
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
+});

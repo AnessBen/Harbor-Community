@@ -10,18 +10,10 @@ import {
 import { Loader2, Play, RotateCcw, VideoOff } from "@/components/icons/music-icons";
 import { useT } from "@/lib/i18n";
 import type { MusicTrack } from "@/lib/music/types";
-import { useMusicPlayer } from "@/lib/music/player";
 import { musicVideoSurfaces } from "@/lib/music/video-session";
 import { useMusicVideoQuality } from "@/lib/music/video-quality";
-import { musicVideoStream, musicVideoStreamKey, type MusicVideoStream } from "@/lib/music/video";
-import {
-  adoptMusicVideoHost,
-  musicVideoElementVolume,
-  musicVideoHost,
-  MUSIC_VIDEO_TERMINAL_ERROR,
-  musicVideoHostSource,
-  setMusicVideoHostSource,
-} from "@/lib/music/video-host";
+import { musicVideoStream, musicVideoStreamKey } from "@/lib/music/video";
+import { adoptMusicVideoHost, musicVideoHost, musicVideoHostSource } from "@/lib/music/video-host";
 import {
   getMusicVideoFullscreen,
   subscribeMusicVideoFullscreen,
@@ -38,7 +30,6 @@ import "./music-video-surface.css";
 /** How long a spinner may stand before it offers a way out, and before it stops claiming to work. */
 const SLOW_MS = 12_000;
 const STUCK_MS = 45_000;
-const RESOLVE_MS = 35_000;
 
 /** Survives the handoff the way the picture does: a choice made on the watch page holds in the pop-out. */
 let lyricsPreferred = false;
@@ -115,20 +106,13 @@ export function MusicVideoSurface({
     getMusicVideoFullscreen,
     getMusicVideoFullscreen,
   ).active;
-  const player = useMusicPlayer();
   const [syncPoints] = useLyricSync(track);
   const selected = state.owner === owner;
   const ready = active && selected && state.status === "playing";
-  const [stream, setStream] = useState<MusicVideoStream | null>(() =>
-    musicVideoHostSource(musicVideoStreamKey(track)),
-  );
-  const [attempt, setAttempt] = useState(0);
-  const [broken, setBroken] = useState(false);
-  const [decoded, setDecoded] = useState(
-    () =>
-      !!musicVideoHostSource(musicVideoStreamKey(track)) &&
-      (musicVideoHost()?.video.readyState ?? 0) >= 2,
-  );
+  // The shared session only publishes playing after both decoders are ready.
+  // Derive the source from its state, rather than a second, stale ready flag.
+  const key = musicVideoStreamKey(track);
+  const stream = ready ? musicVideoHostSource(key) : null;
   const [waiting, setWaiting] = useState(false);
   const stallTimer = useRef(0);
   const [idle, setIdle] = useState(false);
@@ -146,11 +130,10 @@ export function MusicVideoSurface({
   const [currentTime, setCurrentTime] = useState(0);
   const picture = nodes?.video ?? null;
   const sound = stream?.audioUrl && nodes ? nodes.audio : null;
-  const key = musicVideoStreamKey(track);
-  const showing = ready && decoded && !broken;
+  const showing = ready && !!stream;
   // Another surface holding the session is not this one failing, so its spinner is never judged.
   const preempted = state.owner !== null && !selected;
-  const unavailable = error || broken || (selected && state.status === "unavailable") || waited > 1;
+  const unavailable = error || (selected && state.status === "unavailable");
   const settled = showing || unavailable;
   const interrupted = showing && (halted || waiting);
   useLayoutEffect(() => {
@@ -167,47 +150,17 @@ export function MusicVideoSurface({
     const parent = shell.current;
     if (!parent) return;
     return adoptMusicVideoHost(parent);
-  }, [active, selected, fullscreen, key, stream]);
+  }, [active, selected, fullscreen, key]);
+  useLayoutEffect(() => {
+    // Failure/Retry parks the host without changing the mounted owner.
+    // Re-adopt on a session change, without a cleanup that would park a
+    // running decoder when loading becomes playing.
+    if (active && selected && shell.current) adoptMusicVideoHost(shell.current);
+  }, [active, selected, key, state.status]);
   useEffect(() => {
-    setBroken(false);
     setWaiting(false);
     setHalted(false);
-    if (!ready) {
-      setStream(null);
-      setDecoded(false);
-      return;
-    }
-    const held = attempt === 0 ? musicVideoHostSource(key) : null;
-    if (held) {
-      setStream(held);
-      setDecoded((picture?.readyState ?? 0) >= 2);
-      return;
-    }
-    setStream(null);
-    setDecoded(false);
-    let live = true;
-    const expire = setTimeout(() => {
-      if (live) {
-        live = false;
-        setBroken(true);
-      }
-    }, RESOLVE_MS);
-    void musicVideoStream(track)
-      .then((next) => {
-        if (live) {
-          setMusicVideoHostSource(key, next);
-          setStream(next);
-        }
-      })
-      .catch(() => {
-        if (live) setBroken(true);
-      })
-      .finally(() => clearTimeout(expire));
-    return () => {
-      live = false;
-      clearTimeout(expire);
-    };
-  }, [ready, key, attempt, state.key]);
+  }, [key, state.status]);
   useEffect(() => {
     if (!stream || !picture) return;
     const media: HTMLMediaElement[] = sound ? [picture, sound] : [picture];
@@ -227,8 +180,6 @@ export function MusicVideoSurface({
       setHalted(false);
     };
     const stopped = () => setHalted(true);
-    const failed = () => setBroken(true);
-    const first = () => setDecoded(true);
     for (const node of media) {
       node.addEventListener("waiting", stall);
       node.addEventListener("stalled", stall);
@@ -237,11 +188,7 @@ export function MusicVideoSurface({
       node.addEventListener("timeupdate", ease);
       node.addEventListener("pause", stopped);
     }
-    picture.addEventListener("loadeddata", first);
-    picture.addEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
-    // Adopting a picture that already decoded means loadeddata has been and gone, and a surface
-    // that waits for it again would sit behind its own placeholder forever.
-    if (picture.readyState >= 2) setDecoded(true);
+    setHalted((sound ?? picture).paused);
     return () => {
       for (const node of media) {
         node.removeEventListener("waiting", stall);
@@ -251,35 +198,8 @@ export function MusicVideoSurface({
         node.removeEventListener("timeupdate", ease);
         node.removeEventListener("pause", stopped);
       }
-      picture.removeEventListener("loadeddata", first);
-      picture.removeEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
     };
   }, [stream, picture, sound]);
-  const volume = Math.max(0, Math.min(1, player.volume));
-  const paused = player.phase === "paused";
-  useEffect(() => {
-    if (!stream || !picture) return;
-    const elementVolume = musicVideoElementVolume(volume);
-    if (sound) sound.volume = elementVolume;
-    else picture.volume = elementVolume;
-    if (paused) {
-      sound?.pause();
-      picture.pause();
-      return;
-    }
-    let live = true;
-    void (async () => {
-      try {
-        if (sound) await sound.play();
-      } catch {
-        /* awaits a gesture */
-      }
-      if (live) void picture.play().catch(() => {});
-    })();
-    return () => {
-      live = false;
-    };
-  }, [stream, paused, volume, picture, sound]);
   useEffect(() => {
     const clock = sound ?? picture;
     if (!stream || !clock) return;
@@ -342,7 +262,6 @@ export function MusicVideoSurface({
       onRetry();
       return;
     }
-    setAttempt((count) => count + 1);
     retryMusicVideo(track);
   }, [onRetry, track.id, track.connectorId]);
   // A new quality is a new stream: resolve again and keep the same position.
@@ -351,17 +270,8 @@ export function MusicVideoSurface({
   useEffect(() => {
     if (qualityRef.current === quality) return;
     qualityRef.current = quality;
-    setAttempt((count) => count + 1);
     retryMusicVideo(track);
   }, [quality, track]);
-  // A restored paused track, or one whose resolve ran before the audio was primed, has no
-  // picture yet. Once playback actually starts, try it again instead of leaving the error up.
-  useEffect(() => {
-    if (!active || attempt > 0 || player.phase !== "playing") return;
-    if (state.status !== "unavailable" || state.owner !== owner) return;
-    setAttempt(1);
-    retryMusicVideo(track);
-  }, [active, attempt, player.phase, state.status, state.owner, owner, track]);
   // Fullscreen is a lean-back surface: the chrome rests on its own the way a film player does.
   useEffect(() => {
     if (!fullscreen) {

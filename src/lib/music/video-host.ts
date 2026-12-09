@@ -12,6 +12,7 @@ export type MusicVideoHost = { video: HTMLVideoElement; audio: HTMLAudioElement 
 const PARK_CSS =
   "position:fixed;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;";
 const SYNC_MS = 250;
+const DECODER_READY_TIMEOUT = 15_000;
 const STARTUP_RETRY_DELAYS = [400, 1200] as const;
 export const MUSIC_VIDEO_TERMINAL_ERROR = "harbor-video-terminal-error";
 
@@ -61,15 +62,19 @@ export function parkMusicVideoHost(): void {
 export function adoptMusicVideoHost(parent: HTMLElement): () => void {
   const nodes = musicVideoHost();
   if (!nodes) return () => {};
-  parent.insertBefore(nodes.audio, parent.firstChild);
-  parent.insertBefore(nodes.video, parent.firstChild);
+  if (nodes.audio.parentElement !== parent) parent.insertBefore(nodes.audio, parent.firstChild);
+  if (nodes.video.parentElement !== parent) parent.insertBefore(nodes.video, parent.firstChild);
   return () => {
     if (nodes.video.parentElement === parent || nodes.audio.parentElement === parent)
       parkMusicVideoHost();
   };
 }
 
-function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null): void {
+function attachTransport(
+  nodes: MusicVideoHost,
+  sound: HTMLAudioElement | null,
+  onTerminal?: () => void,
+): void {
   detachTransport?.();
   const picture = nodes.video;
   const clock: HTMLMediaElement = sound ?? picture;
@@ -149,7 +154,15 @@ function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null):
       return;
     }
     terminal = true;
-    reportMusicVideoPlayback({ error: "music.videos.playbackError" });
+    if (onTerminal) {
+      // Preserve the user's transport intent and the last audible position.
+      // The session releases ownership and resumes the native engine.
+      reportMusicVideoPlayback({
+        phase: desiredPaused ? "paused" : "playing",
+        currentTime: lastPosition,
+      });
+      onTerminal();
+    } else reportMusicVideoPlayback({ error: "music.videos.playbackError" });
     picture.dispatchEvent(new Event(MUSIC_VIDEO_TERMINAL_ERROR));
   };
   clock.addEventListener("timeupdate", time);
@@ -237,6 +250,7 @@ export function primeMusicVideoHostPosition(key: string, position: number): void
 export function setMusicVideoHostSource(
   key: string,
   stream: MusicVideoStream,
+  onTerminal?: () => void,
 ): MusicVideoHost | null {
   const nodes = musicVideoHost();
   if (!nodes) return null;
@@ -252,13 +266,97 @@ export function setMusicVideoHostSource(
     nodes.audio.removeAttribute("src");
     nodes.audio.load();
   }
-  attachTransport(nodes, stream.audioUrl ? nodes.audio : null);
+  attachTransport(nodes, stream.audioUrl ? nodes.audio : null, onTerminal);
   if (pendingStart && pendingStart.key === key) {
     const at = pendingStart.position;
     pendingStart = null;
     seekHostTo(nodes, at);
   }
   return nodes;
+}
+
+/** Decode both streams before pausing the audible native engine. No media
+ * element is played during preparation, so audio is never doubled. */
+export function waitForMusicVideoHostReady(
+  key: string,
+  signal: AbortSignal,
+  timeoutMs = DECODER_READY_TIMEOUT,
+): Promise<void> {
+  const nodes = host;
+  if (!nodes || sourceKey !== key || signal.aborted)
+    return Promise.reject(new Error("music.video.unavailable"));
+  const media: HTMLMediaElement[] = sourceStream?.audioUrl
+    ? [nodes.video, nodes.audio]
+    : [nodes.video];
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", failed);
+      nodes.video.removeEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
+      for (const node of media) {
+        node.removeEventListener("loadeddata", check);
+        node.removeEventListener("canplay", check);
+      }
+      if (error) reject(error);
+      else resolve();
+    };
+    const failed = () => finish(new Error("music.video.unavailable"));
+    const check = () => {
+      if (signal.aborted || sourceKey !== key) failed();
+      else if (media.every((node) => node.readyState >= 2 && !node.error)) finish();
+    };
+    const timer = setTimeout(failed, timeoutMs);
+    signal.addEventListener("abort", failed, { once: true });
+    nodes.video.addEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
+    for (const node of media) {
+      node.addEventListener("loadeddata", check);
+      node.addEventListener("canplay", check);
+    }
+    check();
+  });
+}
+
+/** Only the session that acquired native audio ownership starts the decoder. */
+export async function startMusicVideoHostPlayback(
+  key: string,
+  paused: boolean,
+  volume: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const nodes = host;
+  if (!nodes || sourceKey !== key || signal.aborted) throw new Error("music.video.unavailable");
+  const sound = sourceStream?.audioUrl ? nodes.audio : null;
+  const clock = sound ?? nodes.video;
+  clock.volume = musicVideoElementVolume(volume);
+  if (paused) {
+    nodes.video.pause();
+    sound?.pause();
+    reportMusicVideoPlayback({ phase: "paused", currentTime: clock.currentTime });
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: unknown) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", failed);
+      if (error) reject(error);
+      else resolve();
+    };
+    const failed = () => finish(new Error("music.video.unavailable"));
+    const timer = setTimeout(failed, DECODER_READY_TIMEOUT);
+    signal.addEventListener("abort", failed, { once: true });
+    Promise.all([nodes.video.play(), ...(sound ? [sound.play()] : [])]).then(
+      () => finish(),
+      (error: unknown) => finish(error ?? new Error("music.video.unavailable")),
+    );
+  });
+  if (signal.aborted || sourceKey !== key) throw new Error("music.video.unavailable");
+  reportMusicVideoPlayback({ phase: "playing", currentTime: clock.currentTime });
 }
 
 /** Only the session that owns the current source may end it; a newer one has already replaced it. */

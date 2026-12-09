@@ -11,7 +11,13 @@ import {
   prefetchMusicVideoStreams,
   setMusicVideoTargetResolver,
 } from "./video";
-import { primeMusicVideoHostPosition, releaseMusicVideoHostSource } from "./video-host";
+import {
+  primeMusicVideoHostPosition,
+  releaseMusicVideoHostSource,
+  setMusicVideoHostSource,
+  waitForMusicVideoHostReady,
+  startMusicVideoHostPlayback,
+} from "./video-host";
 import { createMusicVideoSurfaces, type HoldVideo } from "./video-surfaces";
 import { searchMusicVideoPage } from "./video-pages";
 import { clearMusicVideoSessionQuality } from "./video-quality";
@@ -109,30 +115,50 @@ subscribeMusic(() => {
   }
 });
 
-export const musicVideoSurfaces = createMusicVideoSurfaces(async (track, signal) => {
-  let controls: Awaited<ReturnType<typeof activateMusicVideo>> | undefined;
+// A retry of the same song must wait for the old session to hand native
+// audio back before acquiring it again.
+let closingSession: Promise<void> = Promise.resolve();
+export const musicVideoSurfaces = createMusicVideoSurfaces(async (track, signal, failed) => {
+  let activation: ReturnType<typeof activateMusicVideo> | undefined;
   let closing: Promise<void> | undefined;
+  let assigned = false;
   const close = () => {
-    closing ??= (async () => {
-      releaseMusicVideoHostSource(musicVideoStreamKey(track));
+    if (closing) return closing;
+    if (assigned) releaseMusicVideoHostSource(musicVideoStreamKey(track));
+    closing = (async () => {
+      const controls = await activation;
       await controls?.release();
-    })();
+    })().catch(() => {});
+    closingSession = closing;
     return closing;
   };
+  const previous = closingSession;
   signal.addEventListener("abort", close, { once: true });
-  if (signal.aborted) {
-    await close();
-    return;
-  }
   try {
+    await previous;
+    if (signal.aborted) return;
     const primed = waitForMusicAudioReady(track);
-    await musicVideoStream(track);
+    const stream = await musicVideoStream(track);
     if (signal.aborted) return;
     if (!(await primed)) throw new Error("Music source did not become ready");
     if (signal.aborted) return;
-    controls = await activateMusicVideo(track.id);
+    assigned = true;
+    if (!setMusicVideoHostSource(musicVideoStreamKey(track), stream, failed))
+      throw new Error("music.video.unavailable");
+    await waitForMusicVideoHostReady(musicVideoStreamKey(track), signal);
+    if (signal.aborted) return;
+    if (!(await waitForMusicAudioReady(track))) throw new Error("Music source changed");
+    if (signal.aborted) return;
+    activation = activateMusicVideo(track.id);
+    const controls = await activation;
+    if (signal.aborted) return;
     primeMusicVideoHostPosition(musicVideoStreamKey(track), controls.position);
-    if (signal.aborted) await close();
+    await startMusicVideoHostPlayback(
+      musicVideoStreamKey(track),
+      controls.paused,
+      controls.volume,
+      signal,
+    );
   } catch (error) {
     await close();
     throw error;
