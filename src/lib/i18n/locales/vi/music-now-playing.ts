@@ -39,6 +39,7 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.source": "Nguồn",
   "music.dock.part.time": "Thời gian",
   "Full-page lyrics": "Lời bài hát toàn trang",
+  "Follow lyrics": "Theo dõi lời bài hát",
   "Compact lyrics": "Lời bài hát thu gọn",
   "music.dock.part.queue": "Hàng đợi nghe",
   "music.dock.part.like": "Thích",

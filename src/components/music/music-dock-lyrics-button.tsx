@@ -57,6 +57,11 @@ export function MusicDockLyricsButton({
         data-music-tooltip=""
         className="music-dock-icon grid h-11 w-10 shrink-0 place-items-center text-ink-muted"
         onClick={() => onSelect("compact")}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onMenuOpenChange(true);
+        }}
       >
         <MusicGlyph name="lyrics" size={18} aria-hidden="true" />
       </button>

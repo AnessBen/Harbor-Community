@@ -99,7 +99,11 @@ function fixture() {
     document: dom.window.document,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  dom.window.HTMLElement.prototype.scrollTo = function () {};
+  const scrollCalls: number[] = [];
+  dom.window.HTMLElement.prototype.scrollTo = function (options: ScrollToOptions) {
+    this.scrollTop = options.top ?? this.scrollTop;
+    scrollCalls.push(this.scrollTop);
+  };
   let player = {
     current: { id: "one", connectorId: "local", title: "Fixture One", artist: "Fixture Artist" },
     currentTime: 13,
@@ -135,6 +139,9 @@ function fixture() {
     "@/lib/music/lyric-sync": { applyLyricSync },
     "@/lib/music/use-lyric-sync": { useLyricSync: () => [[{ t: 10, at: 12 }]] },
     "@/lib/music/karaoke-scroll": scroll,
+    "@/lib/music/use-lyric-auto-follow": load(compile("src/lib/music/use-lyric-auto-follow.ts"), {
+      react: React,
+    }),
     "./music-karaoke.css": {},
   }).MusicKaraoke;
   const root = createRoot(document.getElementById("root")!);
@@ -144,6 +151,7 @@ function fixture() {
   return {
     requests,
     seeks,
+    scrollCalls,
     panel,
     button,
     toggleCount: () => toggleCount,
@@ -251,7 +259,7 @@ test("track changes abort stale requests and compact view covers unsynced and mi
   }
 });
 
-test("lyrics split button opens compact directly and only opens karaoke through the arrow menu", async () => {
+test("lyrics split button opens compact directly and shares the full-page menu with right-click", async () => {
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
   const win = dom.window;
   const prior = {
@@ -322,6 +330,18 @@ test("lyrics split button opens compact directly and only opens karaoke through 
     assert.deepEqual(selected, ["compact"]);
     assert.equal(primary().getAttribute("aria-pressed"), "true");
     assert.equal(document.querySelector('[role="menu"]'), null);
+    const rightClick = new win.MouseEvent("contextmenu", {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    await React.act(async () => primary().dispatchEvent(rightClick));
+    assert.equal(rightClick.defaultPrevented, true);
+    assert.equal(arrow().getAttribute("aria-expanded"), "true");
+    assert.equal(document.querySelector('[role="menuitem"]')?.textContent, "Full-page lyrics");
+    assert.deepEqual(selected, ["compact"]);
+    await React.act(async () => arrow().click());
+    assert.equal(document.querySelector('[role="menu"]'), null);
     await React.act(async () => arrow().click());
     assert.deepEqual(selected, ["compact"]);
     assert.equal(arrow().getAttribute("aria-expanded"), "true");
@@ -342,6 +362,170 @@ test("lyrics split button opens compact directly and only opens karaoke through 
     );
     assert.equal(arrow().getAttribute("aria-expanded"), "false");
     assert.deepEqual(selected, ["compact", "karaoke"]);
+  } finally {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, prior);
+    win.close();
+  }
+});
+
+test("manual scrolling holds position across timed lyrics and resumes only when requested", async () => {
+  const f = fixture();
+  try {
+    await f.render(true);
+    await f.resolve(
+      0,
+      Array.from({ length: 12 }, (_, i) => ({ at: 10 + i * 10, text: "Fixture " + i })),
+    );
+    const view = f.panel()!.querySelector<HTMLElement>(".music-karaoke-scroll")!;
+    Object.defineProperties(view, {
+      clientHeight: { value: 180 },
+      scrollHeight: { value: 1000 },
+    });
+    for (const [i, line] of [...view.querySelectorAll("li")].entries()) {
+      Object.defineProperties(line, { offsetTop: { value: i * 70 }, offsetHeight: { value: 70 } });
+    }
+    f.setTime(24);
+    await f.render(true);
+    await React.act(async () => {
+      view.dispatchEvent(new window.WheelEvent("wheel", { deltaY: 240, bubbles: true }));
+      view.scrollTop = 450;
+      view.dispatchEvent(new window.Event("scroll"));
+    });
+    const calls = f.scrollCalls.length;
+    f.setTime(35);
+    await f.render(true);
+    assert.equal(view.scrollTop, 450, "the next lyric must not steal manual scroll position");
+    assert.equal(f.scrollCalls.length, calls);
+    assert.equal(f.panel()?.querySelector('[aria-current="true"]')?.textContent, "Fixture 2");
+    await React.act(async () => f.button("Follow lyrics").click());
+    assert.ok(view.scrollTop < 450);
+    assert.ok(!f.button("Follow lyrics"));
+    // A second manual scroll remains suspended across presentation changes.
+    await React.act(async () => {
+      view.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -240, bubbles: true }));
+      view.scrollTop = 65;
+    });
+    f.setTime(55);
+    await f.render(false);
+    assert.equal(view.scrollTop, 65);
+    assert.ok(f.button("Follow lyrics"));
+    f.setTrack("new");
+    await f.render(false);
+    await f.resolve(1, [
+      { at: 10, text: "New track" },
+      { at: 20, text: "Another line" },
+    ]);
+    assert.equal(f.button("Follow lyrics"), undefined);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("Now Playing lyrics tab keeps manual scroll through line transitions and resumes on demand", async () => {
+  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
+  const win = dom.window;
+  const prior = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: win,
+    document: win.document,
+    HTMLElement: win.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  win.matchMedia = (() => ({ matches: true })) as typeof win.matchMedia;
+  win.HTMLElement.prototype.scrollTo = function (options: ScrollToOptions) {
+    this.scrollTop = options.top ?? this.scrollTop;
+  };
+  const original = readFileSync("src/components/music/music-now-playing.tsx", "utf8");
+  const start = original.indexOf("function NowPlayingLyricList(");
+  const end = original.indexOf("export const MusicNowPlaying", start);
+  assert.ok(start >= 0 && end > start);
+  const code = ts.transpileModule(
+    original.slice(start, end) + "\nexports.NowPlayingLyricList = NowPlayingLyricList;",
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  let time = 10;
+  // Use the actual hook, lyric clock and renderer; inject the clock only.
+  const deps: Record<string, unknown> = {
+    useRef: React.useRef,
+    useEffect: React.useEffect,
+    useT: () => (key: string) => key,
+    useMusicClock: () => time,
+    lyricIndexAt,
+    shiftedLyricTime,
+    karaokeScrollTop: scroll.karaokeScrollTop,
+    useLyricAutoFollow: load(compile("src/lib/music/use-lyric-auto-follow.ts"), { react: React })
+      .useLyricAutoFollow,
+    MusicGlyph: () => null,
+  };
+  const exports: Record<string, any> = {};
+  new Function("require", "exports", ...Object.keys(deps), code)(
+    (name: string) => {
+      assert.equal(name, "react/jsx-runtime");
+      return jsx;
+    },
+    exports,
+    ...Object.values(deps),
+  );
+  const root = createRoot(document.getElementById("root")!);
+  const lines = Array.from({ length: 20 }, (_, i) => ({ at: i * 10, text: "Line " + i }));
+  const props = {
+    lines,
+    lyricOffset: 0,
+    translation: null,
+    target: "en",
+    syncPoints: [],
+    liveSync: false,
+    syncPick: null,
+    onPick() {},
+    onSeek() {},
+    onAlign() {},
+  };
+  const render = () =>
+    React.act(async () => root.render(React.createElement(exports.NowPlayingLyricList, props)));
+  try {
+    await render();
+    const view = document.querySelector<HTMLOListElement>(".music-now-lyrics")!;
+    Object.defineProperties(view, { clientHeight: { value: 200 }, scrollHeight: { value: 1200 } });
+    for (const [i, line] of [...view.children].entries()) {
+      Object.defineProperties(line, { offsetTop: { value: i * 50 }, clientHeight: { value: 50 } });
+    }
+    time = 30;
+    await render();
+    await React.act(async () => {
+      view.dispatchEvent(new win.WheelEvent("wheel", { deltaY: -50, bubbles: true }));
+      view.scrollTop = 600;
+    });
+    time = 40;
+    await render();
+    assert.equal(view.scrollTop, 600);
+    assert.equal(view.querySelector('[data-active="1"]')?.textContent, "Line 4");
+    await React.act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Follow lyrics"]')!.click(),
+    );
+    assert.equal(view.scrollTop, 125);
+    time = 50;
+    await render();
+    assert.equal(view.scrollTop, 175);
+    // Keyboard scrolling pauses as well.
+    await React.act(async () => {
+      view.dispatchEvent(new win.KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+      view.scrollTop = 700;
+    });
+    time = 60;
+    await render();
+    assert.equal(view.scrollTop, 700);
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, prior);

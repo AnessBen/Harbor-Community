@@ -40,6 +40,7 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.source": "Sorgente",
   "music.dock.part.time": "Tempo",
   "Full-page lyrics": "Testo a pagina intera",
+  "Follow lyrics": "Segui il testo",
   "Compact lyrics": "Testo compatto",
   "music.dock.part.queue": "Coda di ascolto",
   "music.dock.part.like": "Mi piace",

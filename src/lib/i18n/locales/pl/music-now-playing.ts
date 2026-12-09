@@ -40,6 +40,7 @@ const musicNowPlaying: Record<string, string> = {
   "music.dock.part.source": "Źródło",
   "music.dock.part.time": "Czas",
   "Full-page lyrics": "Tekst na całej stronie",
+  "Follow lyrics": "Śledź tekst piosenki",
   "Compact lyrics": "Kompaktowy tekst piosenki",
   "music.dock.part.queue": "Kolejka słuchania",
   "music.dock.part.like": "Polub",

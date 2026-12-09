@@ -9,6 +9,7 @@ import { useNeteaseLyricsEnabled } from "@/lib/music/use-lyrics-provider-setting
 import { getLyricOffset, shiftedLyricTime } from "@/lib/music/lyric-offset";
 import { applyLyricSync } from "@/lib/music/lyric-sync";
 import { useLyricSync } from "@/lib/music/use-lyric-sync";
+import { useLyricAutoFollow } from "@/lib/music/use-lyric-auto-follow";
 import {
   karaokeLineState,
   karaokeScrollMotion,
@@ -69,6 +70,7 @@ export function MusicKaraoke({
   const [syncPoints] = useLyricSync(track);
   const timed = applyLyricSync(lines ?? [], syncPoints);
   const plain = lines?.[0]?.unsynced === true;
+  const follow = useLyricAutoFollow(scroller, key, open && status === "ready" && !plain);
   const wordClock = shiftedLyricTime(player.currentTime, offset);
   const active =
     status === "ready" && lines
@@ -125,7 +127,7 @@ export function MusicKaraoke({
     }
     const view = scroller.current;
     const list = column.current;
-    if (!view || !list) return;
+    if (!view || !list || !follow.canFollow()) return;
     const node = active >= 0 ? (list.children.item(active) as HTMLElement | null) : null;
     const from = previous.current;
     const changed = seen.current !== key;
@@ -146,7 +148,7 @@ export function MusicKaraoke({
         })
       : 0;
     view.scrollTo({ top, behavior });
-  }, [open, status, active, key, reduced, plain, compact]);
+  }, [open, status, active, key, reduced, plain, compact, follow.paused, follow.canFollow]);
 
   useEffect(() => {
     if (!open || compact) return;
@@ -241,6 +243,17 @@ export function MusicKaraoke({
           </div>
         </div>
         <div className="music-karaoke-actions">
+          {follow.paused && (
+            <button
+              type="button"
+              className="music-lyrics-follow"
+              onClick={follow.resume}
+              aria-label={t("Follow lyrics")}
+            >
+              <MusicGlyph name="lyrics" size={15} aria-hidden="true" />
+              <span>{t("Follow lyrics")}</span>
+            </button>
+          )}
           {onToggleSize && (
             <button
               type="button"
@@ -268,7 +281,13 @@ export function MusicKaraoke({
           </button>
         </div>
       </div>
-      <div className="music-karaoke-scroll" ref={scroller}>
+      <div
+        className="music-karaoke-scroll"
+        ref={scroller}
+        tabIndex={0}
+        aria-label={t("Lyrics")}
+        {...follow.handlers}
+      >
         {status === "ready" && plain && (
           <p className="music-karaoke-note">{t("Unsynced lyrics")} · LRCLIB</p>
         )}
@@ -289,7 +308,10 @@ export function MusicKaraoke({
                     aria-current={index === active ? "true" : undefined}
                     onClick={() => {
                       const line = timed[index];
-                      if (line && !line.unsynced) seekMusic(line.at + offset);
+                      if (line && !line.unsynced) {
+                        follow.resume();
+                        seekMusic(line.at + offset);
+                      }
                     }}
                   >
                     {index === active && timed[index]?.words?.length

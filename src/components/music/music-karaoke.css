@@ -234,3 +234,35 @@
 .music-karaoke-compact button:focus-visible {
   outline-color: var(--color-accent);
 }
+
+.music-lyrics-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.music-lyrics-follow:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.music-karaoke-compact .music-lyrics-follow,
+.music-now-panel .music-lyrics-follow {
+  color: var(--color-accent);
+}
+.music-karaoke-scroll:focus-visible,
+.music-now-lyrics:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.music-karaoke-compact .music-lyrics-follow svg {
+  display: none;
+}
