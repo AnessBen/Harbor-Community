@@ -20,7 +20,9 @@ import { Poster } from "@/components/poster";
 import { useT } from "@/lib/i18n";
 import { useMusicAppearance } from "@/lib/music/appearance";
 import { appendMusicVideos, searchMusicVideoPage } from "@/lib/music/video-pages";
-import { searchTrackKey } from "@/lib/music/now-search";
+import { freshContinuationTracks } from "@/lib/music/queue-continuation";
+import { useBlockedArtistFilter } from "@/lib/music/artist-blocks";
+import { useMusicPlaylistPicker } from "./music-playlist-picker";
 import { queueTrackKey } from "@/lib/music/queue-order";
 import { prefetchMusicVideoStreams } from "@/lib/music/video";
 import {
@@ -45,6 +47,7 @@ import {
   musicVideoPlayback,
   musicVideoQueueEntries,
   musicVideoQueueSelection,
+  musicVideoRecommendationSeed,
   musicVideoSourceSwitch,
   musicWatchQueue,
 } from "@/lib/music/video-queue";
@@ -148,11 +151,17 @@ export function MusicWatch({
             musicVideoPlayback({ ...track, mediaKind: "video" }, current),
           ])[0];
         const sourceSwitch = !!selected || musicVideoSourceSwitch(video, current);
+        const standalone = !sourceSwitch && musicVideoRecommendationSeed(video);
         await playMusic(
           video,
-          selected?.queue ?? musicWatchQueue(video, queue.length ? queue : [video], current),
+          selected?.queue ??
+            musicWatchQueue(video, standalone ? [video] : queue.length ? queue : [video], current),
           new Set(),
           sourceSwitch,
+          false,
+          false,
+          undefined,
+          standalone,
         );
       } else await waitForMusicAudioReady(track);
       if (cancelled) return;
@@ -290,12 +299,12 @@ export function MusicWatch({
   }, [active, similarBusy, moreBusy, moreError, loadMoreVideos]);
 
   const liked = player.likedIds.includes(playingId);
-  const queueUpNext = musicUpcoming(player.queue, player.queueIndex, 1)[0] ?? null;
-  const related = queueUpNext
-    ? similar.filter((item) => searchTrackKey(item) !== searchTrackKey(queueUpNext))
-    : similar;
-  const upNext = related.slice(0, 4);
-  const moreVideos = related.slice(4);
+  const upcoming = musicUpcoming(player.queue, player.queueIndex, 40);
+  const upNext = upcoming.slice(0, 5);
+  const afterThat = upcoming.slice(5);
+  const allowedVideos = useBlockedArtistFilter(useBlockedArtistFilter(similar, "show"), "play");
+  const related = freshContinuationTracks(allowedVideos, [playing, ...player.queue], true);
+  const moreVideos = related;
   const replayTrack = () => {
     replay.current = true;
     setRetry((value) => value + 1);
@@ -407,13 +416,27 @@ export function MusicWatch({
         </div>
 
         <aside className="music-watch-next">
-          {queueUpNext && (
+          {upNext.length > 0 && (
             <div className="music-watch-up-next">
               <h3 className="music-watch-next-heading">{t("music.row.upNext")}</h3>
-              <VideoNext item={queueUpNext} queue={player.queue} badge />
+              <ul className="music-watch-next-list">
+                {upNext.map((item) => (
+                  <li key={queueTrackKey(item)}>
+                    <VideoNext item={item} queue={player.queue} badge />
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          <Rail title={t("music.videos.next")} tracks={upNext} queue={related} busy={similarBusy} />
+          {afterThat.length > 0 && (
+            <Rail
+              title={t("music.videos.next")}
+              tracks={afterThat}
+              queue={player.queue}
+              busy={false}
+              queued
+            />
+          )}
         </aside>
       </section>
       <div className="relative z-10 mt-5">
@@ -466,11 +489,13 @@ function Rail({
   tracks,
   queue,
   busy,
+  queued = false,
 }: {
   title: string;
   tracks: MusicTrack[];
   queue: MusicTrack[];
   busy: boolean;
+  queued?: boolean;
 }) {
   const t = useT();
   return (
@@ -489,10 +514,10 @@ function Rail({
         <span className="py-2 text-[13px] text-ink-muted">{t("music.videos.empty")}</span>
       )}
       {!busy && tracks.length > 0 && (
-        <ul className="music-watch-next-list">
+        <ul className="music-watch-next-list music-watch-next-overflow">
           {tracks.map((item) => (
             <li key={item.id}>
-              <VideoNext item={item} queue={queue} />
+              <VideoNext item={item} queue={queue} badge={queued} />
             </li>
           ))}
         </ul>
@@ -527,22 +552,45 @@ function VideoNext({
 }) {
   const t = useT();
   const play = () => {
-    const selected = musicVideoQueueEntries([item])[0];
-    // Up Next retains the same listener queue and song identities, but each
-    // entry now plays its corresponding video. Suggested rails remain separate.
-    const chosenQueue = badge
-      ? musicVideoQueueEntries(queue).map((track) =>
-          queueTrackKey(track) === queueTrackKey(item) ? selected : track,
-        )
-      : musicVideoQueueEntries(queue.length ? queue : [item]);
-    void playMusic(selected, chosenQueue, new Set(), badge).catch(() => {});
+    if (badge) {
+      // Do not rewrite the queue or reset its recommendation owner when
+      // selecting an actual upcoming entry (including manually queued audio).
+      const current = getMusicState();
+      const selected = current.queue.find((track) => queueTrackKey(track) === queueTrackKey(item));
+      if (selected) void playMusic(selected, current.queue, new Set(), true).catch(() => {});
+      return;
+    }
+    const selected = musicVideoQueueEntries([musicVideoPlayback(item, { current: null })])[0];
+    const standalone = musicVideoRecommendationSeed(selected);
+    void playMusic(
+      selected,
+      standalone ? [selected] : musicVideoQueueEntries(queue.length ? queue : [item]),
+      new Set(),
+      false,
+      false,
+      false,
+      undefined,
+      standalone,
+    ).catch(() => {});
   };
+  const { openPlaylistPicker } = useMusicPlaylistPicker();
+  const menu = useMusicTrackContextMenu(item, {
+    onPlay: play,
+    onToggleLike: () => toggleMusicLiked(item),
+    onAddToQueue: () => enqueueMusic(item),
+    onAddToPlaylist: () => openPlaylistPicker(item),
+  });
   return (
-    <div className="music-watch-video-next">
+    <div className="music-watch-video-next" onContextMenu={menu.onContextMenu}>
+      {menu.menu}
       <button
         type="button"
         className="music-watch-next-art"
-        aria-label={t("music.videos.watch", { title: item.title })}
+        aria-label={
+          item.mediaKind === "video"
+            ? t("music.videos.watch", { title: item.title })
+            : t("music.playTrack", { title: item.title, artist: item.artist })
+        }
         onClick={play}
       >
         <Poster

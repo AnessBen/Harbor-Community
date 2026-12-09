@@ -1111,8 +1111,17 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
     if (recommendationContinuation === controller) recommendationContinuation = null;
     pendingRecommendationEnd = null;
   });
-  const filter = (tracks: MusicTrack[]) =>
-    filterBlockedTracks(filterBlockedTracks(tracks, "show"), "play");
+  const videoMode = () => !playlist && state.current?.mediaKind === "video";
+  const filter = (tracks: MusicTrack[]) => {
+    const allowed = filterBlockedTracks(filterBlockedTracks(tracks, "show"), "play");
+    // Keep song identities and resolve a matching picture lazily, just like
+    // switching an audio queue into video mode. Never extract every recommendation.
+    return videoMode()
+      ? allowed.map((item): MusicTrack =>
+          item.mediaKind === "video" ? item : { ...item, mediaKind: "video", videoSearch: true },
+        )
+      : allowed;
+  };
   let round = 0;
   type PreparedBatch = {
     promise: Promise<MusicTrack[]>;
@@ -1148,7 +1157,7 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
         enabled:
           ownsMusicQueueAutomation(owner) &&
           !followingListenHost &&
-          !ownsMusicVideo() &&
+          (!ownsMusicVideo() || videoMode()) &&
           getMusicTransport().repeat === "off" &&
           (!playlist ||
             playlistAutoplayEligible(
@@ -1161,6 +1170,7 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
       recommendations,
       filter,
       batchSize: playlist ? PLAYLIST_AUTOPLAY_BATCH_SIZE : undefined,
+      allowVideo: videoMode,
       canApply: playlist
         ? () =>
             pendingRecommendationEnd === playRequest &&
@@ -1274,11 +1284,14 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
     return;
   }
   void fillSingleSongQueue(track, {
+    allowVideo: videoMode(),
     snapshot: () => ({
       ...state,
       revision: playRequest,
       phase:
-        ownsMusicQueueAutomation(owner) && !followingListenHost && !ownsMusicVideo()
+        ownsMusicQueueAutomation(owner) &&
+        !followingListenHost &&
+        (!ownsMusicVideo() || videoMode())
           ? state.phase
           : "idle",
     }),
