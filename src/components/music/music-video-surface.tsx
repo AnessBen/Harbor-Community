@@ -18,7 +18,7 @@ import {
   adoptMusicVideoHost,
   musicVideoElementVolume,
   musicVideoHost,
-  musicVideoHostLive,
+  MUSIC_VIDEO_TERMINAL_ERROR,
   musicVideoHostSource,
   setMusicVideoHostSource,
 } from "@/lib/music/video-host";
@@ -177,7 +177,7 @@ export function MusicVideoSurface({
       setDecoded(false);
       return;
     }
-    const held = attempt === 0 ? (musicVideoHostSource(key) ?? musicVideoHostLive()) : null;
+    const held = attempt === 0 ? musicVideoHostSource(key) : null;
     if (held) {
       setStream(held);
       setDecoded((picture?.readyState ?? 0) >= 2);
@@ -192,7 +192,7 @@ export function MusicVideoSurface({
         setBroken(true);
       }
     }, RESOLVE_MS);
-    void musicVideoStream(track, attempt > 0)
+    void musicVideoStream(track)
       .then((next) => {
         if (live) {
           setMusicVideoHostSource(key, next);
@@ -236,9 +236,9 @@ export function MusicVideoSurface({
       node.addEventListener("canplay", ease);
       node.addEventListener("timeupdate", ease);
       node.addEventListener("pause", stopped);
-      node.addEventListener("error", failed);
     }
     picture.addEventListener("loadeddata", first);
+    picture.addEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
     // Adopting a picture that already decoded means loadeddata has been and gone, and a surface
     // that waits for it again would sit behind its own placeholder forever.
     if (picture.readyState >= 2) setDecoded(true);
@@ -250,9 +250,9 @@ export function MusicVideoSurface({
         node.removeEventListener("canplay", ease);
         node.removeEventListener("timeupdate", ease);
         node.removeEventListener("pause", stopped);
-        node.removeEventListener("error", failed);
       }
       picture.removeEventListener("loadeddata", first);
+      picture.removeEventListener(MUSIC_VIDEO_TERMINAL_ERROR, failed);
     };
   }, [stream, picture, sound]);
   const volume = Math.max(0, Math.min(1, player.volume));

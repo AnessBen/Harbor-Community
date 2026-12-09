@@ -12,6 +12,8 @@ export type MusicVideoHost = { video: HTMLVideoElement; audio: HTMLAudioElement 
 const PARK_CSS =
   "position:fixed;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;";
 const SYNC_MS = 250;
+const STARTUP_RETRY_DELAYS = [400, 1200] as const;
+export const MUSIC_VIDEO_TERMINAL_ERROR = "harbor-video-terminal-error";
 
 let host: MusicVideoHost | null = null;
 let park: HTMLElement | null = null;
@@ -71,8 +73,25 @@ function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null):
   detachTransport?.();
   const picture = nodes.video;
   const clock: HTMLMediaElement = sound ?? picture;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retries = 0;
+  let startup = true;
+  let terminal = false;
+  let desiredPaused = clock.paused;
+  let lastPosition = clock.currentTime;
+  const ready = () => {
+    if (!startup || picture.readyState < 2 || clock.readyState < 2) return;
+    startup = false;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    // A decoded, paused element must not strand the dock in "resolving".
+    if (clock.paused) reportMusicVideoPlayback({ phase: "paused", currentTime: clock.currentTime });
+  };
   const release = setMusicVideoController({
     setPaused: (next) => {
+      desiredPaused = next;
       if (next) {
         sound?.pause();
         picture.pause();
@@ -82,6 +101,7 @@ function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null):
       void picture.play().catch(() => {});
     },
     seek: (position) => {
+      lastPosition = position;
       clock.currentTime = position;
       if (sound) picture.currentTime = position;
     },
@@ -89,24 +109,59 @@ function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null):
       clock.volume = musicVideoElementVolume(next);
     },
   });
-  const time = () =>
+  const time = () => {
+    if (retryTimer !== null || clock.readyState < 1) return;
+    lastPosition = clock.currentTime;
     reportMusicVideoPlayback({
       currentTime: clock.currentTime,
       duration: Number.isFinite(clock.duration) ? clock.duration : undefined,
     });
-  const started = () =>
+  };
+  const requestedPlay = () => {
+    desiredPaused = false;
+  };
+  const started = () => {
+    desiredPaused = false;
     reportMusicVideoPlayback({ phase: "playing", currentTime: clock.currentTime });
-  const stopped = () =>
+  };
+  const stopped = () => {
+    if (startup || retryTimer !== null || picture.error || clock.error) return;
+    desiredPaused = true;
     reportMusicVideoPlayback({ phase: "paused", currentTime: clock.currentTime });
+  };
   const finished = () => reportMusicVideoPlayback({ ended: true });
-  const failed = () => reportMusicVideoPlayback({ error: "music.videos.playbackError" });
+  const failed = () => {
+    if (terminal || retryTimer !== null) return;
+    // A freshly restored stream can receive a transient HTTP failure before its
+    // first frame. Reload the same proxy source, not a second extractor request.
+    if (startup && retries < STARTUP_RETRY_DELAYS.length) {
+      const delay = STARTUP_RETRY_DELAYS[retries++]!;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        const position = lastPosition;
+        for (const node of new Set([picture, clock])) node.load();
+        seekHostTo(nodes, position);
+        if (!desiredPaused) {
+          void sound?.play().catch(() => {});
+          void picture.play().catch(() => {});
+        }
+      }, delay);
+      return;
+    }
+    terminal = true;
+    reportMusicVideoPlayback({ error: "music.videos.playbackError" });
+    picture.dispatchEvent(new Event(MUSIC_VIDEO_TERMINAL_ERROR));
+  };
   clock.addEventListener("timeupdate", time);
   clock.addEventListener("durationchange", time);
+  clock.addEventListener("play", requestedPlay);
   clock.addEventListener("playing", started);
   clock.addEventListener("pause", stopped);
   clock.addEventListener("ended", finished);
   clock.addEventListener("error", failed);
-  picture.addEventListener("error", failed);
+  if (picture !== clock) picture.addEventListener("error", failed);
+  picture.addEventListener("loadeddata", ready);
+  if (clock !== picture) clock.addEventListener("loadeddata", ready);
   const drift = () => {
     if (!sound) return;
     const correction = musicVideoSyncCorrection({
@@ -123,11 +178,15 @@ function attachTransport(nodes: MusicVideoHost, sound: HTMLAudioElement | null):
     detachTransport = null;
     clock.removeEventListener("timeupdate", time);
     clock.removeEventListener("durationchange", time);
+    clock.removeEventListener("play", requestedPlay);
     clock.removeEventListener("playing", started);
     clock.removeEventListener("pause", stopped);
     clock.removeEventListener("ended", finished);
     clock.removeEventListener("error", failed);
-    picture.removeEventListener("error", failed);
+    if (picture !== clock) picture.removeEventListener("error", failed);
+    picture.removeEventListener("loadeddata", ready);
+    if (clock !== picture) clock.removeEventListener("loadeddata", ready);
+    if (retryTimer !== null) clearTimeout(retryTimer);
     if (sync !== null) clearInterval(sync);
     release();
   };

@@ -101,7 +101,7 @@ test("re-adopting a live session reuses the stream it already holds instead of r
   assert.match(hostSource, /export function musicVideoHostSource/);
   const resolve = source.slice(
     source.indexOf("const held ="),
-    source.indexOf("musicVideoStream(track, attempt > 0)"),
+    source.indexOf("void musicVideoStream(track)", source.indexOf("const held =")),
   );
   assert.match(resolve, /musicVideoHostSource\(key\)/);
   assert.match(resolve, /if \(held\) \{[^}]*return;/);

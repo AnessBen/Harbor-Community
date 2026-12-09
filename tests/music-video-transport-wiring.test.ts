@@ -241,10 +241,10 @@ test("taking the picture hands the song over so the engine and the elements neve
   const handover = calls.filter((call) => call.command === "music_engine_pause");
   assert.equal(handover.length, 1, `expected one engine pause, saw ${handover.length}`);
   assert.deepEqual(handover[0].args, { paused: true });
-  assert.equal(api.getMusicState().phase, "resolving");
+  assert.equal(api.getMusicState().phase, "paused");
 });
 
-test("the elements report playback, so the phase leaves resolving and the scrubber moves", async () => {
+test("the elements report playback, so the phase becomes playing and the scrubber moves", async () => {
   const { api } = await activeVideo();
   api.reportMusicVideoPlayback({ phase: "playing", currentTime: 3.5, duration: 201 });
   const state = api.getMusicState();

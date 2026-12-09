@@ -990,7 +990,11 @@ export async function activateMusicVideo(trackId: string) {
   const volume = state.volume;
   if (activation === videoActivation) {
     videoTarget = { token, trackId };
-    if (ownsMusicVideo()) publish({ phase: "resolving", currentTime: audio.currentTime });
+    if (ownsMusicVideo())
+      publish({
+        phase: audio.phase === "paused" ? "paused" : "resolving",
+        currentTime: audio.currentTime,
+      });
   }
   await invoke("music_engine_pause", { paused: true }).catch(() => {});
   return {

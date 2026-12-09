@@ -38,6 +38,8 @@ class FakeNode {
   readyState = 4;
   paused = true;
   loads = 0;
+  reloads = 0;
+  error: { code: number } | null = null;
   get src(): string {
     return this.attrs.get("src") ?? "";
   }
@@ -102,7 +104,14 @@ class FakeNode {
   pause(): void {
     this.paused = true;
   }
-  load(): void {}
+  load(): void {
+    this.reloads += 1;
+    this.error = null;
+  }
+  dispatchEvent(event: Event): boolean {
+    this.dispatch(event.type);
+    return true;
+  }
 }
 
 function loadHost() {
@@ -248,4 +257,115 @@ test("a picture with no separate audio track is its own clock and is left unmute
   controller().setVolume(0.5);
   assert.equal(nodes.video.volume, 0.5 ** 3);
   host.releaseMusicVideoHostSource("youtube:a");
+});
+
+test("startup media errors recover together on the same stream without publishing a terminal failure", async () => {
+  const { host, reports } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  try {
+    nodes.video.readyState = 0;
+    nodes.audio.readyState = 0;
+    nodes.video.error = { code: 4 };
+    nodes.audio.error = { code: 4 };
+    nodes.video.dispatch("error");
+    nodes.audio.dispatch("error");
+    assert.equal(
+      reports.some((r) => r.error),
+      false,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    assert.equal(nodes.video.reloads, 1);
+    assert.equal(nodes.audio.reloads, 1);
+    assert.equal(nodes.video.loads, 1);
+    assert.equal(nodes.audio.loads, 1);
+    nodes.video.readyState = 4;
+    nodes.audio.readyState = 4;
+    nodes.video.dispatch("loadeddata");
+    nodes.audio.dispatch("loadeddata");
+    assert.equal(
+      reports.some((r) => r.error),
+      false,
+    );
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
+});
+
+test("startup retries are cancelled when the source is released", async () => {
+  const { host, reports } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  nodes.video.readyState = 0;
+  nodes.audio.readyState = 0;
+  nodes.video.error = { code: 4 };
+  nodes.video.dispatch("error");
+  host.releaseMusicVideoHostSource("youtube:a");
+  const reloads = nodes.video.reloads;
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  assert.equal(nodes.video.reloads, reloads);
+  assert.equal(
+    reports.some((r) => r.error),
+    false,
+  );
+});
+
+test("persistent startup errors exhaust a bounded retry budget", async () => {
+  const { host, reports } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  let failures = 0;
+  nodes.video.addEventListener(host.MUSIC_VIDEO_TERMINAL_ERROR, () => failures++);
+  try {
+    nodes.video.readyState = 0;
+    nodes.audio.readyState = 0;
+    for (const delay of [450, 1250]) {
+      nodes.video.error = { code: 4 };
+      nodes.video.dispatch("error");
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    nodes.video.error = { code: 4 };
+    nodes.video.dispatch("error");
+    nodes.audio.dispatch("error");
+    assert.equal(nodes.video.reloads, 2);
+    assert.equal(nodes.audio.reloads, 2);
+    assert.equal(failures, 1);
+    assert.equal(reports.filter((r) => r.error).length, 1);
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
+});
+
+test("a recovered paused source reports paused and leaves play controls usable", async () => {
+  const { host, reports } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  try {
+    nodes.video.readyState = 0;
+    nodes.audio.readyState = 0;
+    nodes.video.error = { code: 4 };
+    nodes.video.dispatch("error");
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    nodes.video.readyState = 4;
+    nodes.audio.readyState = 4;
+    nodes.video.dispatch("loadeddata");
+    assert.equal(reports.at(-1)?.phase, "paused");
+    assert.equal(nodes.audio.paused, true);
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
+});
+
+test("startup retry remembers a play request even before the first playing event", async () => {
+  const { host } = loadHost();
+  const nodes = host.setMusicVideoHostSource("youtube:a", stream);
+  try {
+    nodes.video.readyState = 0;
+    nodes.audio.readyState = 0;
+    nodes.audio.dispatch("play");
+    nodes.audio.error = { code: 4 };
+    nodes.audio.dispatch("error");
+    nodes.audio.dispatch("pause");
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    assert.equal(nodes.audio.paused, false);
+    assert.equal(nodes.video.paused, false);
+  } finally {
+    host.releaseMusicVideoHostSource("youtube:a");
+  }
 });
