@@ -414,7 +414,12 @@ test("manual scrolling holds position across timed lyrics and resumes only when 
     f.setTime(55);
     await f.render(false);
     assert.equal(view.scrollTop, 65);
-    assert.ok(f.button("Follow lyrics"));
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-follow-footer"));
+    await f.render(true);
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-actions"));
+    assert.equal(f.panel()?.querySelector(".music-karaoke-follow-footer"), null);
+    await f.render(false);
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-follow-footer"));
     f.setTrack("new");
     await f.render(false);
     await f.resolve(1, [

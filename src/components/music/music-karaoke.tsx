@@ -247,6 +247,17 @@ export function MusicKaraoke({
 
   const title = track?.title ?? "";
   const artist = track?.artist ?? "";
+  const followButton = follow.paused && (
+    <button
+      type="button"
+      className="music-lyrics-follow"
+      onClick={follow.resume}
+      aria-label={t("Follow lyrics")}
+    >
+      <MusicGlyph name="lyrics" size={15} aria-hidden="true" />
+      <span>{t("Follow lyrics")}</span>
+    </button>
+  );
   return (
     <div
       ref={shell}
@@ -272,17 +283,7 @@ export function MusicKaraoke({
           </div>
         </div>
         <div className="music-karaoke-actions">
-          {follow.paused && (
-            <button
-              type="button"
-              className="music-lyrics-follow"
-              onClick={follow.resume}
-              aria-label={t("Follow lyrics")}
-            >
-              <MusicGlyph name="lyrics" size={15} aria-hidden="true" />
-              <span>{t("Follow lyrics")}</span>
-            </button>
-          )}
+          {compact && followButton}
           {onToggleSize && (
             <button
               type="button"
@@ -387,6 +388,9 @@ export function MusicKaraoke({
           </p>
         )}
       </div>
+      {!compact && follow.paused && (
+        <div className="music-karaoke-follow-footer">{followButton}</div>
+      )}
     </div>
   );
 }
