@@ -82,7 +82,33 @@ export function parseLrc(lrc: string): LyricLine[] {
     for (const at of stamps) lines.push({ at, text: body });
   }
   lines.sort((a, b) => a.at - b.at);
-  return lines;
+  return collapseParallelLyrics(lines);
+}
+
+// Some LRC uploads place an entire romanization or translated layer at exactly
+// the original line's timestamp. Only strip it when the pattern is systematic;
+// an isolated simultaneous backing vocal is not evidence of parallel lyrics.
+function collapseParallelLyrics(lines: LyricLine[]): LyricLine[] {
+  const groups: LyricLine[][] = [];
+  for (const line of lines) {
+    const group = groups.at(-1);
+    if (group?.[0]?.at === line.at) {
+      if (!group.some((other) => other.text === line.text)) group.push(line);
+    } else groups.push([line]);
+  }
+  const native =
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Devanagari}\p{Script=Arabic}]/u;
+  const paired = groups.filter(
+    (group) =>
+      group.some((line) => native.test(line.text)) &&
+      group.some((line) => line.text.trim() && !native.test(line.text)),
+  ).length;
+  const sung = groups.filter((group) => group.some((line) => line.text.trim())).length;
+  if (paired < 4 || paired < sung * 0.55) return groups.flat();
+  return groups.flatMap((group) => {
+    const originals = group.filter((line) => native.test(line.text));
+    return originals.length === 1 ? originals : group;
+  });
 }
 
 export function lyricIndexAt(lines: LyricLine[], seconds: number): number {
@@ -1094,11 +1120,25 @@ async function fetchLrclibLyrics(
           "&duration=" +
           Math.round(duration)
         : "";
+    const primaryQueries = broadQueries(title, artist, album);
+    // A video title may explicitly include a Latin reading whose punctuation
+    // was lost by the source (e.g. "You re"). Search by distinctive words from
+    // that alias, but still require the full original title, credit and duration
+    // in chooseFallbackLyrics. Keep the existing two-query discovery budget.
+    const aliasWords =
+      bilingualTitle && normalizeMatch(bilingualTitle) !== normalizeMatch(title)
+        ? normalizeMatch(bilingualTitle)
+            .split(" ")
+            .filter((word) => word.length >= 3)
+        : [];
+    const aliasQuery = aliasWords.length
+      ? [normalizeMatch(bilingualArtist ?? artist), ...aliasWords.slice(-2)].join(" ")
+      : "";
     const broadAttempts = unique([
       joinedQuery,
-      ...broadQueries(title, artist, album).map(
-        (query) => API + "/search?q=" + encodeURIComponent(query),
-      ),
+      ...unique([aliasQuery, ...primaryQueries])
+        .slice(0, 2)
+        .map((query) => API + "/search?q=" + encodeURIComponent(query)),
     ]);
     for (const url of broadAttempts) {
       try {

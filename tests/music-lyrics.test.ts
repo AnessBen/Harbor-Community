@@ -1057,6 +1057,110 @@ test("explicit bilingual titles and artist credits work in either script", async
   }
 });
 
+test("bilingual video titles discover the original recording even when apostrophes were lost", async () => {
+  const title = "\uccb4\ud3ec\ud558\uaca0\uc5b4 (You re Under Arrest)";
+  const requested = track({ title, artist: "ILLIT", durationSeconds: 190, mediaKind: "video" });
+  const row = {
+    trackName: "You're Under Arrest",
+    artistName: "ILLIT",
+    albumName: "You're Under Arrest",
+    duration: 189,
+    syncedLyrics: "[00:04]Correct recording",
+  };
+  const { lyrics, calls } = build(async (url) => {
+    const q = new URL(url).searchParams;
+    if (q.get("track_name") === "You re Under Arrest") {
+      return ok([
+        {
+          ...row,
+          trackName: "you re under arrest",
+          albumName: "Remixes",
+          duration: 181,
+          syncedLyrics: "[00:04]Wrong remix",
+        },
+      ]);
+    }
+    if (q.get("q")?.toLowerCase() === "illit under arrest") {
+      return ok([
+        {
+          ...row,
+          trackName: "You're Under Arrest (Hyper Remix)",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong remix",
+        },
+        {
+          ...row,
+          artistName: "Another artist",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong artist",
+        },
+        {
+          ...row,
+          trackName: "You're Under Arrest (Live)",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong live version",
+        },
+        { ...row, duration: 182, syncedLyrics: "[00:04]Wrong duration" },
+        { ...row, duration: 190, syncedLyrics: null, plainLyrics: "Unsynced recording" },
+        row,
+      ]);
+    }
+    return ok([]);
+  });
+  assert.deepEqual(await lyrics.loadTrackLyrics(requested), [{ at: 4, text: "Correct recording" }]);
+  assert.ok(
+    calls.some((url) => new URL(url).searchParams.get("q")?.toLowerCase() === "illit under arrest"),
+  );
+  assert.ok(calls.filter((url) => new URL(url).searchParams.has("q")).length <= 2);
+  assert.equal(requested.title, title);
+});
+
+test("bilingual broad discovery still rejects wrong recordings", async () => {
+  const { lyrics } = build(async (url) =>
+    ok(
+      new URL(url).searchParams.has("q")
+        ? [
+            {
+              trackName: "You're Under Arrest (Remix)",
+              artistName: "ILLIT",
+              duration: 190,
+              syncedLyrics: "[00:04]Wrong remix",
+            },
+            {
+              trackName: "You're Under Arrest",
+              artistName: "ILLIT",
+              duration: 181,
+              syncedLyrics: "[00:04]Wrong duration",
+            },
+            {
+              trackName: "You're Under Arrest",
+              artistName: "Other Artist",
+              duration: 190,
+              syncedLyrics: "[00:04]Wrong artist",
+            },
+            {
+              trackName: "Under Arrest",
+              artistName: "ILLIT",
+              duration: 190,
+              syncedLyrics: "[00:04]Different song",
+            },
+          ]
+        : [],
+    ),
+  );
+  assert.equal(
+    await lyrics.loadTrackLyrics(
+      track({
+        title: "\uccb4\ud3ec\ud558\uaca0\uc5b4 (You re Under Arrest)",
+        artist: "ILLIT",
+        durationSeconds: 190,
+        mediaKind: "video",
+      }),
+    ),
+    null,
+  );
+});
+
 test("Arabic romanized title and artist require independently matching album", async () => {
   const title = "\u0628\u0634\u0631\u0629 \u062e\u064a\u0631",
     artist = "\u062d\u0633\u064a\u0646 \u0627\u0644\u062c\u0633\u0645\u064a";
@@ -1593,4 +1697,23 @@ test("disabling NetEase cancels an outstanding fallback and prevents stale resul
   assert.equal(await result, null);
   assert.ok(observed?.aborted);
   assert.equal(await lyrics.loadTrackLyrics(track()), null);
+});
+
+test("parallel original and romanized Japanese rows collapse at identical timestamps", () => {
+  const { lyrics } = build(async () => ok(null));
+  const pairs = [
+    ["\u671d\u306e\u5149", "asa no hikari"],
+    ["\u7a93\u3092\u958b\u304f", "mado o hiraku"],
+    ["\u4e00\u7dd2\u306b\u884c\u3053\u3046", "issho ni ikou"],
+    ["\u307e\u305f\u660e\u65e5", "mata ashita"],
+  ];
+  const input = pairs
+    .flatMap(([native, roman], i) => [`[00:0${i + 1}]${native}`, `[00:0${i + 1}]${roman}`])
+    .join("\n");
+  assert.deepEqual(
+    lyrics.parseLrc(input),
+    pairs.map(([text], i) => ({ at: i + 1, text })),
+  );
+  const isolated = "[00:01]\u671d\u306e\u5149\n[00:01]Hello\n[00:02]World";
+  assert.equal(lyrics.parseLrc(isolated).length, 3);
 });
