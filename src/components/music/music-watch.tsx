@@ -43,6 +43,7 @@ import { MusicVideoSurface } from "./music-video-surface";
 import { MusicVideoFullscreen } from "./music-video-fullscreen";
 import { MusicVideoMiniToggle } from "./music-video-mini-toggle";
 import { musicVideoSurfaces } from "@/lib/music/video-session";
+import { musicVideoErrorKey, type MusicVideoErrorKey } from "@/lib/music/video-surfaces";
 import {
   musicVideoPlayback,
   musicVideoQueueEntries,
@@ -82,7 +83,7 @@ export function MusicWatch({
   const t = useT();
   const player = useMusicPlayer();
   useMusicTransport();
-  const [preparationError, setPreparationError] = useState(false);
+  const [preparationError, setPreparationError] = useState<MusicVideoErrorKey | null>(null);
   const [retry, setRetry] = useState(0);
   const [similar, setSimilar] = useState<MusicTrack[]>([]);
   const [similarBusy, setSimilarBusy] = useState(true);
@@ -127,7 +128,7 @@ export function MusicWatch({
     if (!active) return;
     let cancelled = false;
     setReadySelection("");
-    setPreparationError(false);
+    setPreparationError(null);
     const current = getMusicState();
     // An explicit retry loads the track again rather than taking the already-current fast path,
     // which would hand the surface back the same state that just failed.
@@ -169,17 +170,17 @@ export function MusicWatch({
     };
     // Surfaced rather than abandoned: a load that answers late still clears the message itself.
     const stuck = setTimeout(() => {
-      if (!cancelled) setPreparationError(true);
+      if (!cancelled) setPreparationError("music.videos.playbackError");
     }, PREPARE_MS);
     void prepare()
       .then(() => {
         if (!cancelled) {
-          setPreparationError(false);
+          setPreparationError(null);
           setReadySelection(selection);
         }
       })
-      .catch(() => {
-        if (!cancelled) setPreparationError(true);
+      .catch((error: unknown) => {
+        if (!cancelled) setPreparationError(musicVideoErrorKey(error));
       })
       .finally(() => clearTimeout(stuck));
     return () => {
@@ -335,7 +336,7 @@ export function MusicWatch({
             {preparationError ? (
               <div className="music-watch-stage-error" role="alert">
                 <VideoOff className="size-6 text-ink-subtle" aria-hidden />
-                <p>{t("music.videos.playbackError")}</p>
+                <p>{t(preparationError)}</p>
                 <button
                   type="button"
                   data-music-watch-retry

@@ -319,7 +319,11 @@ export function MusicVideoSurface({
           {unavailable ? (
             <Waiting
               icon={<VideoOff size={22} aria-hidden />}
-              label={t("music.videos.playbackError")}
+              label={t(
+                selected
+                  ? (state.errorKey ?? "music.videos.playbackError")
+                  : "music.videos.playbackError",
+              )}
               action={retry}
             />
           ) : (
