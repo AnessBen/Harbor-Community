@@ -812,6 +812,8 @@ export type Settings = {
     renamed: Record<string, string>;
   };
   hotkeys: Record<string, string>;
+  playerHotkeyTooltipHidden: string[];
+  playerHotkeyTooltipsEnabled: boolean;
   animeFavoriteGenres: number[];
   animeExcludeOrigins: string[];
   animeHideWatchedPicks: boolean;

@@ -451,6 +451,10 @@ export function parseStoredSettings(raw: string | null): {
     const settings: Settings = {
       ...DEFAULT,
       ...parsed,
+      playerHotkeyTooltipHidden: Array.isArray(parsed.playerHotkeyTooltipHidden)
+        ? parsed.playerHotkeyTooltipHidden.filter((id): id is string => typeof id === "string")
+        : DEFAULT.playerHotkeyTooltipHidden,
+      playerHotkeyTooltipsEnabled: parsed.playerHotkeyTooltipsEnabled !== false,
       harborCursor: parsed.harborCursor === true,
       harborCursorScale: sanitizeHarborCursorScale(parsed.harborCursorScale),
       anilistSyncIndicator:
