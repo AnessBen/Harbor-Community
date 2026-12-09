@@ -142,6 +142,11 @@ function fixture() {
     "@/lib/music/use-lyric-auto-follow": load(compile("src/lib/music/use-lyric-auto-follow.ts"), {
       react: React,
     }),
+    "@/lib/music/use-lyric-translation": {
+      useLyricTranslation: () => ({ target: "en", lines: null }),
+      visibleLyricTranslation: () => null,
+    },
+    "./music-lyric-translation-controls": { MusicLyricTranslationControls: () => null },
     "./music-karaoke.css": {},
   }).MusicKaraoke;
   const root = createRoot(document.getElementById("root")!);

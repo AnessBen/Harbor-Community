@@ -109,8 +109,11 @@ test("re-adopting a live session reuses the stream it already holds instead of r
 
 test("the video lyric overlay follows the saved live sync", () => {
   assert.match(source, /useLyricSync\(track\)/);
-  assert.match(source, /applyLyricSync\(lyrics, syncPoints\)/);
+  assert.match(source, /applyLyricSync\(currentLyrics, syncPoints\)/);
   assert.match(source, /lyrics=\{timedLyrics\}/);
+  assert.match(source, /lyricsLoadedTrack === lyricsTrackKey \? lyrics : null/);
+  assert.match(source, /useLyricTranslation\(track, currentLyrics, lyricsOn && ready && !mini\)/);
+  assert.match(source, /translatedLyrics=\{translation.lines\}/);
 });
 
 test("every piece of the geometry chase is gone from the surface", () => {

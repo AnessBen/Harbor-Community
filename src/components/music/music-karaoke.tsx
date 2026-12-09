@@ -10,6 +10,8 @@ import { getLyricOffset, shiftedLyricTime } from "@/lib/music/lyric-offset";
 import { applyLyricSync } from "@/lib/music/lyric-sync";
 import { useLyricSync } from "@/lib/music/use-lyric-sync";
 import { useLyricAutoFollow } from "@/lib/music/use-lyric-auto-follow";
+import { useLyricTranslation, visibleLyricTranslation } from "@/lib/music/use-lyric-translation";
+import { MusicLyricTranslationControls } from "./music-lyric-translation-controls";
 import {
   karaokeLineState,
   karaokeScrollMotion,
@@ -70,12 +72,13 @@ export function MusicKaraoke({
   const [syncPoints] = useLyricSync(track);
   const timed = applyLyricSync(lines ?? [], syncPoints);
   const plain = lines?.[0]?.unsynced === true;
-  const follow = useLyricAutoFollow(scroller, key, open && status === "ready" && !plain);
+  const translation = useLyricTranslation(track, lines, open && status === "ready");
   const wordClock = shiftedLyricTime(player.currentTime, offset);
   const active =
     status === "ready" && lines
       ? lyricIndexAt(timed, shiftedLyricTime(player.currentTime, offset))
       : -1;
+  const follow = useLyricAutoFollow(scroller, key, open && status === "ready" && !plain);
 
   useEffect(() => {
     dismiss.current = onClose;
@@ -148,7 +151,18 @@ export function MusicKaraoke({
         })
       : 0;
     view.scrollTo({ top, behavior });
-  }, [open, status, active, key, reduced, plain, compact, follow.paused, follow.canFollow]);
+  }, [
+    open,
+    status,
+    active,
+    key,
+    reduced,
+    plain,
+    compact,
+    follow.paused,
+    follow.canFollow,
+    translation.lines,
+  ]);
 
   useEffect(() => {
     if (!open || compact) return;
@@ -281,6 +295,11 @@ export function MusicKaraoke({
           </button>
         </div>
       </div>
+      {status === "ready" && (
+        <div className="music-now-lyric-tools music-karaoke-translation-tools">
+          <MusicLyricTranslationControls translation={translation} />
+        </div>
+      )}
       <div
         className="music-karaoke-scroll"
         ref={scroller}
@@ -293,42 +312,52 @@ export function MusicKaraoke({
         )}
         {status === "ready" && lines ? (
           <ol className="music-karaoke-lines" ref={column} data-plain={plain ? "1" : undefined}>
-            {lines.map((line, index) => (
-              <li key={`${line.at}-${index}`}>
-                {plain ? (
-                  <div className="music-karaoke-line" dir="auto">
-                    {line.text || "\u00a0"}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    dir="auto"
-                    className="music-karaoke-line"
-                    data-line={karaokeLineState(index, active)}
-                    aria-current={index === active ? "true" : undefined}
-                    onClick={() => {
-                      const line = timed[index];
-                      if (line && !line.unsynced) {
-                        follow.resume();
-                        seekMusic(line.at + offset);
-                      }
-                    }}
-                  >
-                    {index === active && timed[index]?.words?.length
-                      ? timed[index].words!.map((word, i) => (
-                          <span
-                            key={i}
-                            className="music-lyric-word"
-                            data-sung={wordClock >= word.at ? "1" : "0"}
-                          >
-                            {word.text}
-                          </span>
-                        ))
-                      : line.text.trim() || REST}
-                  </button>
-                )}
-              </li>
-            ))}
+            {lines.map((line, index) => {
+              const translated = visibleLyricTranslation(translation.lines?.[index], line.text);
+              const subtitle = translated && (
+                <span className="music-karaoke-translation" dir="auto" lang={translation.target}>
+                  {translated}
+                </span>
+              );
+              return (
+                <li key={`${line.at}-${index}`}>
+                  {plain ? (
+                    <div className="music-karaoke-line" dir="auto">
+                      {line.text || "\u00a0"}
+                      {subtitle}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      dir="auto"
+                      className="music-karaoke-line"
+                      data-line={karaokeLineState(index, active)}
+                      aria-current={index === active ? "true" : undefined}
+                      onClick={() => {
+                        const line = timed[index];
+                        if (line && !line.unsynced) {
+                          follow.resume();
+                          seekMusic(line.at + offset);
+                        }
+                      }}
+                    >
+                      {index === active && timed[index]?.words?.length
+                        ? timed[index].words!.map((word, i) => (
+                            <span
+                              key={i}
+                              className="music-lyric-word"
+                              data-sung={wordClock >= word.at ? "1" : "0"}
+                            >
+                              {word.text}
+                            </span>
+                          ))
+                        : line.text.trim() || REST}
+                      {subtitle}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="music-karaoke-note" role="status">

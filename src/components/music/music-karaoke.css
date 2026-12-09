@@ -266,3 +266,32 @@
 .music-karaoke-compact .music-lyrics-follow svg {
   display: none;
 }
+
+.music-karaoke .music-karaoke-translation-tools {
+  justify-content: flex-start;
+  padding: 0 clamp(20px, 4vw, 64px) 8px;
+  flex-shrink: 0;
+}
+.music-karaoke:not(.music-karaoke-compact) .music-now-lyric-translate {
+  color: #fff;
+  background: rgb(255 255 255 / 0.1);
+}
+.music-karaoke:not(.music-karaoke-compact) .music-now-lyric-translate[data-on="1"] {
+  color: var(--color-accent);
+}
+.music-karaoke-compact .music-karaoke-translation-tools {
+  padding: 8px 14px 0;
+}
+.music-karaoke-translation {
+  display: block;
+  margin-top: 0.2em;
+  font-size: 0.55em;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+  opacity: 0.82;
+  overflow-wrap: anywhere;
+}
+.music-karaoke-compact .music-karaoke-translation {
+  font-size: 13px;
+}

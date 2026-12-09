@@ -31,6 +31,7 @@ import { loadTrackLyrics, type LyricLine } from "@/lib/music/lyrics";
 import { useNeteaseLyricsEnabled } from "@/lib/music/use-lyrics-provider-settings";
 import { applyLyricSync } from "@/lib/music/lyric-sync";
 import { useLyricSync } from "@/lib/music/use-lyric-sync";
+import { lyricTranslationTrackKey, useLyricTranslation } from "@/lib/music/use-lyric-translation";
 import { MusicVideoControls } from "./music-video-controls";
 import "./music-video-surface.css";
 
@@ -135,7 +136,11 @@ export function MusicVideoSurface({
   const [waited, setWaited] = useState(0);
   const [lyricsOn, setLyricsOn] = useState(() => lyricsPreferred);
   const [lyrics, setLyrics] = useState<LyricLine[] | null>(null);
-  const timedLyrics = lyrics ? applyLyricSync(lyrics, syncPoints) : null;
+  const [lyricsLoadedTrack, setLyricsLoadedTrack] = useState("");
+  const lyricsTrackKey = lyricTranslationTrackKey(track);
+  const currentLyrics = lyricsLoadedTrack === lyricsTrackKey ? lyrics : null;
+  const timedLyrics = currentLyrics ? applyLyricSync(currentLyrics, syncPoints) : null;
+  const translation = useLyricTranslation(track, currentLyrics, lyricsOn && ready && !mini);
   const [lyricsBusy, setLyricsBusy] = useState(false);
   const [lyricsMissing, setLyricsMissing] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -297,6 +302,7 @@ export function MusicVideoSurface({
   );
   useEffect(() => {
     setLyrics(null);
+    setLyricsLoadedTrack("");
     setLyricsMissing(false);
     if (!lyricsOn || !ready) return;
     let live = true;
@@ -307,6 +313,7 @@ export function MusicVideoSurface({
         if (!live) return;
         const timed = lines && lines.length > 0 && !lines[0].unsynced;
         setLyrics(timed ? lines : null);
+        setLyricsLoadedTrack(lyricsTrackKey);
         setLyricsMissing(!timed);
       })
       .catch(() => {
@@ -319,7 +326,7 @@ export function MusicVideoSurface({
       live = false;
       controller.abort();
     };
-  }, [lyricsOn, ready, key, neteaseLyrics]);
+  }, [lyricsOn, ready, key, lyricsTrackKey, neteaseLyrics]);
   useEffect(() => {
     setWaited(0);
     if (!active || preempted || settled) return;
@@ -417,6 +424,7 @@ export function MusicVideoSurface({
       {showing && !mini && (
         <MusicVideoControls
           lyrics={timedLyrics}
+          translatedLyrics={translation.lines}
           lyricsState={lyricsState}
           onToggleLyrics={toggleLyrics}
           currentTime={currentTime}
