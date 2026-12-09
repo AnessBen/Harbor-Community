@@ -1,18 +1,62 @@
 import type { ReactNode } from "react";
-import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
+import { effectiveBinding, formatHotkeyBinding, isBindingSet, type HotkeyId } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
+
+/**
+ * Player hotkeys with no shortcut hint rendered in the player UI (tooltip/chip).
+ * Inverted on purpose: new player hotkeys default to showing the eye toggle.
+ */
+export const PLAYER_TOOLTIP_HINT_EXCLUDED_IDS = new Set<HotkeyId>([
+  "playerSeekBackShort",
+  "playerSeekForwardShort",
+  "playerSeekBack30",
+  "playerSeekForward30",
+  "playerFrameBack",
+  "playerFrameForward",
+  "playerSubtitleCycleAlt",
+  "playerLoopStart",
+  "playerLoopEnd",
+  "playerLoopClear",
+  "playerSubSizeDown",
+  "playerSubSizeUp",
+  "playerAnime4kOn",
+  "playerAnime4kOff",
+  "playerSkipSegment",
+  "playerUndoSkip",
+  "playerPanscanUp",
+  "playerPanscanDown",
+  "playerHalfSpeed",
+  "playerSubDelayDown",
+  "playerSubDelayUp",
+  "playerEpisodePanel",
+  "playerShortcuts",
+  "playerChatCompose",
+]);
+
+export function hasPlayerTooltipHint(id: HotkeyId): boolean {
+  return !PLAYER_TOOLTIP_HINT_EXCLUDED_IDS.has(id);
+}
+
+export function showsPlayerHotkeyTooltip(
+  id: HotkeyId,
+  settings: {
+    playerHotkeyTooltipsEnabled?: boolean;
+    playerHotkeyTooltipHidden?: string[];
+  },
+): boolean {
+  return (
+    !!settings.playerHotkeyTooltipsEnabled && !settings.playerHotkeyTooltipHidden?.includes(id)
+  );
+}
 
 function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
-    if (
-      omitHiddenTooltips &&
-      (!settings.playerHotkeyTooltipsEnabled || settings.playerHotkeyTooltipHidden?.includes(id))
-    ) {
+    if (omitHiddenTooltips && !showsPlayerHotkeyTooltip(id, settings)) {
       return [];
     }
     const binding = effectiveBinding(id, settings.hotkeys ?? {});
-    return binding && binding !== HOTKEY_OFF ? [formatHotkeyBinding(id, binding)] : [];
+    return isBindingSet(binding) ? [formatHotkeyBinding(id, binding)] : [];
   });
 }
 
@@ -21,12 +65,15 @@ export function KeyChips({
   ids = [],
   keys = [],
   tone = "menu",
+  omitHiddenTooltips,
 }: {
   ids?: HotkeyId[];
   keys?: string[];
   tone?: "menu" | "tip";
+  omitHiddenTooltips?: boolean;
 }) {
-  const combos = [...useHotkeyCombos(ids), ...keys];
+  const omit = omitHiddenTooltips ?? tone === "tip";
+  const combos = [...useHotkeyCombos(ids, omit), ...keys];
   if (!combos.length) return null;
   const chip =
     tone === "tip"

@@ -8,6 +8,10 @@ import ts from "typescript";
 import * as hotkeys from "../src/lib/hotkeys.ts";
 
 function loadLabel(overrides: Record<string, string>, settings: Record<string, unknown> = {}) {
+  return loadModule(overrides, settings).withHotkey;
+}
+
+function loadModule(overrides: Record<string, string>, settings: Record<string, unknown> = {}) {
   const compiled = ts.transpileModule(
     readFileSync("src/components/player/transport/hotkey-label.tsx", "utf8"),
     {
@@ -38,7 +42,7 @@ function loadLabel(overrides: Record<string, string>, settings: Record<string, u
     assert.ok(name in mocks, `unexpected import ${name}`);
     return mocks[name];
   }, exports);
-  return exports.withHotkey;
+  return exports;
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
@@ -84,4 +88,64 @@ test("a tooltip hides shortcuts when player tooltips are disabled", () => {
   );
   assert.equal(text(html), "Screenshot");
   assert.doesNotMatch(html, /<kbd/);
+});
+
+test("tooltip-tone key chips hide when that hotkey is hidden or tooltips are disabled", () => {
+  const { KeyChips } = loadModule({}, { playerHotkeyTooltipHidden: ["playerSeekForward10"] });
+  const hidden = renderToStaticMarkup(
+    React.createElement(KeyChips, { ids: ["playerSeekForward10"], tone: "tip" }),
+  );
+  assert.equal(hidden, "");
+
+  const { KeyChips: Disabled } = loadModule({}, { playerHotkeyTooltipsEnabled: false });
+  const disabled = renderToStaticMarkup(
+    React.createElement(Disabled, { ids: ["playerSpeedDown", "playerSpeedUp"], tone: "tip" }),
+  );
+  assert.equal(disabled, "");
+});
+
+test("menu key chips still show when tooltip visibility is off (not a tooltip)", () => {
+  const { KeyChips } = loadModule(
+    {},
+    { playerHotkeyTooltipsEnabled: false, playerHotkeyTooltipHidden: ["playerSeekForward10"] },
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(KeyChips, { ids: ["playerSeekForward10"], tone: "menu" }),
+  );
+  assert.match(text(html), /ArrowRight|→/);
+});
+
+test("only player hotkeys surfaced in player UI expose tooltip visibility toggles", () => {
+  const { hasPlayerTooltipHint } = loadModule({});
+  // Has a tooltip/chip hint in the player UI (or new player hotkey by default).
+  for (const id of [
+    "playerScreenshot",
+    "playerScreenLock",
+    "playerJumpDigits",
+    "playerStats",
+    "playerGifRecord",
+    "playerClipRecord",
+    "playerFullscreen",
+    "playerAnime4kToggle",
+    "playerPrevChannel",
+    "playerStart",
+    "playerEditLayout",
+  ] as const) {
+    assert.equal(hasPlayerTooltipHint(id), true, id);
+  }
+  // No tooltip/chip hint rendered in the player UI.
+  for (const id of [
+    "playerLoopStart",
+    "playerSeekBackShort",
+    "playerSeekForwardShort",
+    "playerSeekBack30",
+    "playerSeekForward30",
+    "playerAnime4kOn",
+    "playerAnime4kOff",
+    "playerFrameBack",
+    "playerShortcuts",
+    "playerChatCompose",
+  ] as const) {
+    assert.equal(hasPlayerTooltipHint(id), false, id);
+  }
 });

@@ -40,7 +40,17 @@ function loadExtras(
     },
     "@/lib/hotkeys": hotkeys,
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
-    "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {}, ...settings }, update }) },
+    "@/lib/settings": {
+      useSettings: () => ({
+        settings: {
+          hotkeys: {},
+          playerHotkeyTooltipsEnabled: true,
+          playerHotkeyTooltipHidden: [],
+          ...settings,
+        },
+        update,
+      }),
+    },
     "@/lib/settings/defaults": { DEFAULT: { clipLengthSec: 30 } },
     "@/lib/seek-step": seekStep,
     "./transport-utils": { fmtTime: (s: number) => `${s}s` },
@@ -50,6 +60,8 @@ function loadExtras(
       withHotkey: (label: string, id: string) => `${label} [${id}]`,
       KeyChips: ({ ids, keys }: { ids?: string[]; keys?: string[] }) =>
         React.createElement("kbd", null, [...(ids ?? []), ...(keys ?? [])].join(" ")),
+      showsPlayerHotkeyTooltip: (id: string, s: any) =>
+        !!s?.playerHotkeyTooltipsEnabled && !s?.playerHotkeyTooltipHidden?.includes(id),
     },
     "./tooltip": {
       Tooltip: ({ label, children }: any) =>

@@ -10,6 +10,7 @@ const read = (path: string) => readFileSync(at(path), "utf8");
 
 const hotkeys = read("src/lib/hotkeys.ts");
 const lockHook = read("src/views/player/hooks/use-player-interaction-lock.ts");
+const lockControl = read("src/components/player/player-interaction-lock.tsx");
 const player = read("src/views/player.tsx");
 const hdrOverlay = read("src/views/hdr-overlay-app.tsx");
 const mediaSession = read("src/lib/media-session.ts");
@@ -46,4 +47,21 @@ test("screen lock covers TV navigation, media keys, HTML5 media session, and HDR
   assert.match(hdrOverlay, /usePlayerInteractionBlocker/);
   assert.match(hdrOverlay, /PlayerInteractionLockControls/);
   assert.match(hdrOverlay, /screenLockControlsVisible/);
+});
+
+test("lock hover hint respects tooltip settings while aria keeps the binding", () => {
+  assert.match(lockControl, /showsPlayerHotkeyTooltip\("playerScreenLock", settings\)/);
+  assert.match(lockControl, /const showBindingHint = bindingSet &&/);
+  // Hover/visual hint is gated.
+  assert.match(lockControl, /title=\{\s*showBindingHint/);
+  assert.match(lockControl, /\{showBindingHint && \(/);
+  // Screen-reader label still announces the binding when set.
+  assert.match(
+    lockControl,
+    /aria-label=\{\s*bindingSet\s*\?\s*t\("Lock player controls \(\{binding\}\)"/,
+  );
+  assert.match(
+    lockControl,
+    /aria-label=\{\s*bindingSet\s*\?\s*t\("Unlock player controls \(\{binding\}\)"/,
+  );
 });

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
+import { effectiveBinding, formatHotkeyBinding, isBindingSet, type HotkeyId } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
@@ -27,7 +27,7 @@ import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
 import { useSettings } from "@/lib/settings";
 import { fmtTime } from "./transport-utils";
 import type { PlayerControlId } from "@/lib/player-chrome";
-import { KeyChips, withHotkey } from "./hotkey-label";
+import { KeyChips, showsPlayerHotkeyTooltip, withHotkey } from "./hotkey-label";
 import type { PlayerExtras } from "./player-extras";
 import { Tooltip } from "./tooltip";
 
@@ -511,8 +511,10 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
     return () => setJumpMarksPinned(false);
   }, [showMarks]);
   const binding = effectiveBinding("playerJumpDigits", settings.hotkeys ?? {});
-  const range =
-    binding && binding !== HOTKEY_OFF ? formatHotkeyBinding("playerJumpDigits", binding) : "";
+  const bindingSet = isBindingSet(binding);
+  const range = bindingSet ? formatHotkeyBinding("playerJumpDigits", binding) : "";
+  const showTip = bindingSet && showsPlayerHotkeyTooltip("playerJumpDigits", settings);
+  const tipRange = showTip ? range : "";
   const keyFor = (d: number) => (range ? range.replace("0-9", String(d)) : String(d));
   const { Button, iconSize } = ctx;
   return (
@@ -526,7 +528,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
         label={
           <span className="inline-flex items-center gap-2">
             <span>{t("Jump through video 0-9")}</span>
-            {range && <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />}
+            {tipRange && <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />}
           </span>
         }
         hidden={open}

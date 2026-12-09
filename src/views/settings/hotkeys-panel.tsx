@@ -11,6 +11,7 @@ import {
   effectiveBinding,
   eventToBinding,
   formatHotkeyBinding,
+  isBindingSet,
   isModifierOnly,
   isTypingTarget,
   sharesKeys,
@@ -40,6 +41,7 @@ import { Section, ToggleRow } from "./shared";
 import { ModalButton, ROW_DESC, SettingRow, SettingsModal } from "./kit";
 import { SSection } from "./ui";
 import { usePageActions } from "./page-actions";
+import { hasPlayerTooltipHint } from "@/components/player/transport/hotkey-label";
 
 type Tab = "keys" | "behaviour";
 
@@ -89,7 +91,11 @@ export function HotkeysPanel() {
     update({ hotkeys: next });
   };
 
-  const resetAll = () => update({ hotkeys: {} });
+  const resetAll = () => {
+    setCapturing(null);
+    setConflict(null);
+    update({ hotkeys: {}, playerHotkeyTooltipHidden: [] });
+  };
 
   useEffect(() => {
     if (!capturing) return;
@@ -629,55 +635,70 @@ function HotkeyRow({
       desc={t(def.description)}
       warn={conflict}
     >
-      {isCapturing && (
-        <button type="button" onClick={onCancel} className={QUIET_ACTION}>
-          {t("Cancel")}
-        </button>
-      )}
-      {isCustom && !isCapturing && (
-        <button type="button" onClick={onReset} className={QUIET_ACTION}>
-          <RotateCcw size={17} strokeWidth={2.2} />
-          {t("Default")}
-        </button>
-      )}
-      <button
-        ref={pillRef}
-        type="button"
-        onClick={onStartCapture}
-        aria-label={t("Change the shortcut for {name}", { name: t(def.label) })}
-        className={isCapturing ? BINDING_CAPTURING : BINDING_BUTTON}
-      >
-        {isCapturing ? (
-          <>
-            <Keyboard size={18} strokeWidth={2.2} />
-            {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
-          </>
-        ) : binding === HOTKEY_OFF ? (
-          t("Off")
-        ) : (
-          formatHotkeyBinding(def.id, binding)
+      <div className="flex shrink-0 flex-nowrap items-center gap-2.5">
+        {isCapturing && (
+          <button type="button" onClick={onCancel} className={QUIET_ACTION}>
+            {t("Cancel")}
+          </button>
         )}
-      </button>
-      {def.scope === "Player" && playerTooltipsEnabled && binding && binding !== HOTKEY_OFF && (
+        {isCustom && !isCapturing && (
+          <button type="button" onClick={onReset} className={QUIET_ACTION}>
+            <RotateCcw size={17} strokeWidth={2.2} />
+            {t("Default")}
+          </button>
+        )}
         <button
+          ref={pillRef}
           type="button"
-          onClick={onToggleTooltip}
-          aria-label={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
-          title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={onStartCapture}
+          aria-label={t("Change the shortcut for {name}", { name: t(def.label) })}
+          className={isCapturing ? BINDING_CAPTURING : BINDING_BUTTON}
         >
-          {isTooltipHidden ? (
-            <EyeOff size={18} strokeWidth={2.2} />
+          {isCapturing ? (
+            <>
+              <Keyboard size={18} strokeWidth={2.2} />
+              {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
+            </>
+          ) : binding === HOTKEY_OFF ? (
+            t("Off")
           ) : (
-            <Eye size={18} strokeWidth={2.2} />
+            formatHotkeyBinding(def.id, binding)
           )}
         </button>
-      )}
-      {!isCapturing && binding !== HOTKEY_OFF && (
-        <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
-          <X size={17} strokeWidth={2.2} />
-        </button>
-      )}
+        {playerTooltipsEnabled &&
+          isBindingSet(binding) &&
+          def.scope === "Player" &&
+          (hasPlayerTooltipHint(def.id) ? (
+            <button
+              type="button"
+              onClick={onToggleTooltip}
+              aria-label={t(
+                isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip",
+              )}
+              title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {isTooltipHidden ? (
+                <EyeOff size={18} strokeWidth={2.2} />
+              ) : (
+                <Eye size={18} strokeWidth={2.2} />
+              )}
+            </button>
+          ) : (
+            <span className="h-11 w-11 shrink-0" aria-hidden="true" />
+          ))}
+        {!isCapturing && isBindingSet(binding) && (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={t("Remove")}
+            title={t("Remove")}
+            className={QUIET_ACTION}
+          >
+            <X size={17} strokeWidth={2.2} />
+          </button>
+        )}
+      </div>
     </SettingRow>
   );
 }

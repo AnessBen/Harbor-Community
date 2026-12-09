@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { Lock, Unlock } from "lucide-react";
 import { formatBindingForDisplay, isBindingSet } from "@/lib/hotkeys";
 import { useT } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
+import { showsPlayerHotkeyTooltip } from "@/components/player/transport/hotkey-label";
 
 export function PlayerInteractionLockControls({
   enabled,
@@ -23,8 +25,10 @@ export function PlayerInteractionLockControls({
   onUnlock: () => void;
 }) {
   const t = useT();
+  const { settings } = useSettings();
   const unlockRef = useRef<HTMLButtonElement>(null);
   const bindingSet = isBindingSet(binding);
+  const showBindingHint = bindingSet && showsPlayerHotkeyTooltip("playerScreenLock", settings);
   const bindingLabel = formatBindingForDisplay(binding);
   const unlockPosition = belowStreamPill ? (compactStreamPill ? "top-16" : "top-20") : "top-5";
 
@@ -54,7 +58,7 @@ export function PlayerInteractionLockControls({
         >
           <Unlock aria-hidden="true" className="size-4" strokeWidth={2} />
           <span>{t("Unlock controls")}</span>
-          {bindingSet && (
+          {showBindingHint && (
             <kbd className="rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/65">
               {bindingLabel}
             </kbd>
@@ -71,7 +75,7 @@ export function PlayerInteractionLockControls({
               : t("Lock controls")
           }
           title={
-            bindingSet
+            showBindingHint
               ? t("Lock controls · {binding}", { binding: bindingLabel })
               : t("Lock controls")
           }
