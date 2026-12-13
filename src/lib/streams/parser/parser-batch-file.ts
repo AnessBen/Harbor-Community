@@ -13,12 +13,14 @@ const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|
 const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:episode|ep|e)(?:\.\s?|[ _])?(\d{1,4})/gi;
 // "[05]", "[05v2]": Chinese groups write the episode in brackets of its own.
 const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/g;
-// "OVA", "OVA 2", "OVA - 04", "OAD". Not "OVAs", or an OVA that comes with more ("+ OVA",
-// "(with OVA)", "TV, OVA, Movies", "OVA & Movie", "[OVA included]"), or the kind tag a tracker
-// gives a torrent of every OVA ("[OVA] [2 из 2]").
-const OVA_RX = /(?:^|[^a-z0-9])(?:ova|oad)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z])/gi;
+// "OVA", "OVA 2", "OVA - 04", "OAD". Not "OVAs", "OVA's" or "OVA Collection", or an OVA that
+// comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies", "OVA & Movie", "OVA [1080p] +
+// Movie", "[OVA included]"), or the kind tag a tracker gives a torrent of every OVA
+// ("[OVA] [2 из 2]").
+const OVA_RX =
+  /(?:^|[^a-z0-9])(?:ova|oad)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|\s+collection\b)/gi;
 const ADDED_RX = /(?:[+&,]|\band|\bwith)[\s[(]*$/i;
-const ADDED_AFTER_RX = /^[\s\])]*(?:[+&,]|and\b|incl)/i;
+const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|and\b|incl)/i;
 const KIND_TAG_RX = /^\[(?:ova|oad)\]/i;
 // "01 - 08": the number before a dash's episode starts a range, unless it is a season's or
 // a part's ("Season 1 - 12", "Part 1 - 05").
@@ -29,10 +31,17 @@ const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through)\s*)(ep?[ .]?\s*)?(\d{1,4
 const ALONE_AFTER_RX = /^\s*(?:$|[[\]()\d]|end\b)/i;
 // A title can start with a count of time: "- 24 Hours", "- 3 Days Later".
 const TIME_AFTER_RX = /^\s+(?:second|minute|hour|day|night|week|month|year)/i;
-// "[Batch]", "(Complete)", "12 episodes" say several; "[Complete Subs]" or "[Batch Fix]" don't.
-const SEVERAL_RX = /[[(](?:batch|complete)[\])]|\b\d+\s+episodes\b/i;
+// "[Batch]", "(Complete)", "(Complete Season)", "12 episodes" say several; "[Complete Subs]" or
+// "[Batch Fix]" don't.
+const SEVERAL_RX = /[[(](?:batch|complete(?:\s(?:season|series))?)[\])]|\b\d+\s+episodes\b/i;
+// Two numbers that rise, after the episode a name gives first: "(Episodes 63-70)", "(01-06)",
+// "2006-2012". Not a date ("2024-01-15"), sound ("5.1-7.1", "AC3-5") or a size ("720-1080p").
+const LATER_RANGE_RX = /(?<![a-z\d.-])(\d{1,4})\s?[-–~]\s?(\d{1,4})(?![a-z\d-])/gi;
 // Some sites cut a torrent's name at 64 characters, which can drop its episode.
 const MAY_BE_CUT = 64;
+
+// A range's first number is written like its last ("01 - 08"), or is 1 ("1 - 12").
+const alike = (start: string, end: string) => start.length === end.length || start === "1";
 
 function rangeFollows(rest: string, written: string, afterCode = false): boolean {
   const m = RANGE_END_RX.exec(rest);
@@ -44,10 +53,9 @@ function rangeFollows(rest: string, written: string, afterCode = false): boolean
   // After "S02E05", " - 17" is the episode counted from the first season.
   if (afterCode) return false;
   if (ALONE_AFTER_RX.test(after)) return true;
-  // Before more words the end is written like the start, or the start is 1: "- 01 - 12 VOSTFR",
-  // "- 01 - 12 + OAV". Not "- 05 - 100 Girlfriends" or "- 05 - 12.5".
-  const alike = written.length === m[3].length || written === "1";
-  return alike && /^\s/.test(after) && !TIME_AFTER_RX.test(after);
+  // Before more words: "- 01 - 12 VOSTFR", "- 01 - 12 + OAV". Not "- 05 - 100 Girlfriends" or
+  // "- 05 - 12.5".
+  return alike(written, m[3]) && /^\s/.test(after) && !TIME_AFTER_RX.test(after);
 }
 
 /** Reads the first episode a name gives by a dash, a word, brackets or as an OVA. */
@@ -69,18 +77,23 @@ function markerNamesOne(release: string): boolean {
   if (!first) return false;
   const episode = Number(first.written);
   const start = first.dash ? NUMBER_BEFORE_RX.exec(release.slice(0, first.at)) : null;
-  // A range's first number is written like its last ("01 - 08"), or is 1 ("1 - 12"). Not a
-  // sequel's or the show's own: "Bungou Stray Dogs 5 - 10", "Kaiju No 8 - 12", "Gundam 00 - 05".
+  // Not a sequel's number or the show's own: "Bungou Stray Dogs 5 - 10", "Kaiju No 8 - 12",
+  // "Gundam 00 - 05".
   if (
     start &&
     !start[1] &&
-    (start[2].length === first.written.length || start[2] === "1") &&
+    alike(start[2], first.written) &&
     Number(start[2]) > 0 &&
     Number(start[2]) < episode
   ) {
     return false;
   }
-  return !rangeFollows(release.slice(first.end), first.written);
+  const rest = release.slice(first.end);
+  if (rangeFollows(rest, first.written)) return false;
+  for (const m of rest.matchAll(LATER_RANGE_RX)) {
+    if (alike(m[1], m[2]) && Number(m[1]) < Number(m[2])) return false;
+  }
+  return true;
 }
 
 function namesOneEpisode(release: string): boolean {

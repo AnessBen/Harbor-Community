@@ -200,6 +200,28 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show – 01 – 12 VOSTFR [1080p]", "[Group] A Show – 05 VOSTFR [1080p].mkv"],
   ["[Group] A Show - 01 - 12 & OAV [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["A Show Ep 9 - Ep 12 [1080p]", "A Show Ep 10 [1080p].mkv"],
+  // One episode is named first, and a range or a word for several comes after it. The first
+  // three are on Nyaa, the files under them written for the test.
+  [
+    "Hunter x Hunter (1999) OVA1 Japanese DVD Release (Episodes 63-70)",
+    "Hunter x Hunter - 65 [DVD].mkv",
+  ],
+  ["Hellsing Ultimate OVA 2006-2012 BDREMUX", "Hellsing Ultimate OVA 05 BDREMUX.mkv"],
+  ["[Sosuke] Kaleido Star OVA's [1080p]", "[Sosuke] Kaleido Star OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA’s [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA (01-06) [1080p]", "[Group] A Show OVA 05 [1080p].mkv"],
+  ["[Group] A Show OVA [01–06] [1080p]", "[Group] A Show OVA 05 [1080p].mkv"],
+  ["[Group] A Show OVA (1-6) [1080p]", "[Group] A Show OVA 5 [1080p].mkv"],
+  ["[Group] A Show OVA (01 - 06) [1080p]", "[Group] A Show OVA 05 [1080p].mkv"],
+  ["[Group] A Show - 01 (01-12) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["A Show Ep 01 [1080p] (01~12)", "A Show Ep 05 [1080p].mkv"],
+  ["[Group][A Show][01][01-12][1080p]", "[Group][A Show][05][1080p].mkv"],
+  ["[Group] A Show OVA Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show - 05 (Complete Season)", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 26 [Complete Series] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show OVA [1080p] + Movie", "[Group] A Show OVA [1080p].mkv"],
+  ["[Group] A Show OVA (BD 1080p) & Specials", "[Group] A Show OVA (BD 1080p).mkv"],
+  ["[Group] A Show OVA [BD][1080p] + Movie", "[Group] A Show OVA [BD][1080p].mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -369,6 +391,24 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 05 - 1st Contact [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12.5 Special [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  // Two rising numbers after the episode that are no range of episodes: a date, sound, a
+  // picture's size, a phone number, numbers written unlike each other.
+  ["[Group] A Show - 05 [2024-01-15] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [DTS-HD MA 5.1-7.1]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [AAC 2.0-5.1] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [720-1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [08-10bit]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 (1-800-Missing) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [x264-10bit] [8-1080]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [1080p] [05-05]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [1080p] [12-05]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 [1080p] [E-AC3-5]", "[Group] A Show - 05 [1080p].mkv"],
+  // An OVA with nothing added behind its brackets, or with a word that is no collection.
+  ["[Group] A Show OVA [1080p] [Dual Audio]", "[Group] A Show OVA [1080p].mkv"],
+  ["[Group] A Show OVA (BD 1080p) [FLAC]", "[Group] A Show OVA (BD 1080p).mkv"],
+  ["[Group] A Show OVA Collector's Cut [1080p]", "[Group] A Show OVA [1080p].mkv"],
+  ["[Group] A Show OVA - The Sun and the Moon [1080p]", "[Group] A Show OVA [1080p].mkv"],
+  ["[Group] A Show OVA [BD 1080p, FLAC] [Dual Audio]", "[Group] A Show OVA [BD 1080p].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
@@ -580,6 +620,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "A Show S01E01 ~ 12 WEB-DL",
     "A Show Ep 01 - 12 VOSTFR [1080p]",
     "A Show Ep 9 - Ep 12 [1080p]",
+    "A Show Ep 01 [1080p] (01~12)",
   ];
   // parseSeasonPack reads any two rising numbers around a dash as a range.
   const readAsPack = [
@@ -612,6 +653,9 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 5 - 12 Angry Men [1080p]",
     "[Group] A Show - 05 - 12.5 Special [1080p]",
     "[Group] A Show - 05 - 12, The Return [1080p]",
+    "[Group] A Show - 05 [DTS-HD MA 5.1-7.1]",
+    "[Group] A Show - 05 [AAC 2.0-5.1] [1080p]",
+    "[Group] A Show - 05 (1-800-Missing) [1080p]",
   ];
   const parted: string[] = [];
   for (const [torrent] of [...FILES_FROM_A_BATCH, ...ONE_EPISODE_TORRENTS]) {
