@@ -502,6 +502,24 @@ test("with no file line, a torrent of one episode, or a film, is not from a batc
   );
 });
 
+test("with no file line, a name longer or shorter than a site cuts at is whole", () => {
+  for (const [length, pack] of [
+    [70, "Tensei Shitara Slime Datta Ken 3rd Season [BD 1080p HEVC] [Dual-Audio]"],
+    [65, "Tensei Shitara Slime Datta Ken 3rd Season [BD 1080p] [Dual-Audio]"],
+    [62, "Tensei Shitara Slime Datta Ken 3rd Season [1080p] [Dual-Audio]"],
+  ] as const) {
+    assert.equal(pack.length, length);
+    assert.equal(noFileLine(pack, `${pack} - 05.mkv`), true, `${length} characters`);
+  }
+});
+
+test("with no file line, a name cut before a space comes one character shorter", () => {
+  const whole = "[Erai-raws] Mushoku Tensei II - Isekai Ittara Honki Dasu Part 2 - 05 [1080p]";
+  const cut = whole.slice(0, 64).trim();
+  assert.equal(cut.length, 63);
+  assert.equal(noFileLine(cut, `${whole}.mkv`, { fileIdx: 0 }), false);
+});
+
 test("a file line is found however the lines are written", () => {
   const read = (fields: Record<string, string>) =>
     parseStream({

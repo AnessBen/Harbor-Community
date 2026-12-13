@@ -37,8 +37,9 @@ const SEVERAL_RX = /[[(](?:batch|complete(?:\s(?:season|series))?)[\])]|\b\d+\s+
 // Two numbers that rise, after the episode a name gives first: "(Episodes 63-70)", "(01-06)",
 // "2006-2012". Not a date ("2024-01-15"), sound ("5.1-7.1", "AC3-5") or a size ("720-1080p").
 const LATER_RANGE_RX = /(?<![a-z\d.-])(\d{1,4})\s?[-–~]\s?(\d{1,4})(?![a-z\d-])/gi;
-// Some sites cut a torrent's name at 64 characters, which can drop its episode.
-const MAY_BE_CUT = 64;
+// Some sites cut a torrent's name at 64 characters, which can drop its episode. A cut that
+// ends in a space comes trimmed, at 63.
+const CUT_AT = 64;
 
 // A range's first number is written like its last ("01 - 08"), or is 1 ("1 - 12").
 const alike = (start: string, end: string) => start.length === end.length || start === "1";
@@ -132,11 +133,9 @@ export function parseFromBatch(stream: Stream, seeders: number | null): boolean 
   // when the file's path holds the torrent's name. Only the second can hide more episodes. We
   // get the file's name without its folders, so a folder named like the torrent is missed.
   const hint = stream.behaviorHints?.filename;
+  const mayBeCut = release.length === CUT_AT || release.length === CUT_AT - 1;
   const picked =
-    hint &&
-    release.length < MAY_BE_CUT &&
-    oneSpace(hint).includes(oneSpace(release)) &&
-    namesOneEpisode(hint)
+    hint && !mayBeCut && oneSpace(hint).includes(oneSpace(release)) && namesOneEpisode(hint)
       ? hint
       : undefined;
   const file = line && isPlayableVideoPath(line) ? line : picked;
