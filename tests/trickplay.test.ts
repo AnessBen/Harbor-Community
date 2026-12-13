@@ -12,6 +12,7 @@ import {
   thumbCacheGet,
   thumbCacheReceivedAt,
   thumbCacheSet,
+  thumbCacheNearest,
   subscribeThumbnails,
 } from "../src/lib/trickplay";
 
@@ -22,6 +23,22 @@ test("preview windows follow scrubbing direction and stay inside the title", () 
   assert.deepEqual(previewWindow(99, 100, 1), [98]);
   assert.deepEqual(previewWindow(10, Infinity, 1), []);
   assert.deepEqual(previewWindow(NaN, 100, 1), []);
+});
+
+test("thumbCacheNearest scans outward from the bucket", async () => {
+  await trickplayStop();
+  thumbCacheSet(10, "frame-10");
+  thumbCacheSet(13, "frame-13");
+  thumbCacheSet(14, "frame-14");
+  assert.equal(thumbCacheNearest(10, 5), "frame-10");
+  assert.equal(thumbCacheNearest(12, 5), "frame-13");
+  assert.equal(thumbCacheNearest(12, 0), undefined);
+  assert.equal(thumbCacheNearest(20, 5), undefined);
+  // Ties resolve to the higher bucket.
+  thumbCacheSet(4, "frame-4");
+  thumbCacheSet(6, "frame-6");
+  assert.equal(thumbCacheNearest(5, 5), "frame-6");
+  await trickplayStop();
 });
 
 test("thumbnail events and late requests cannot cross playback sessions", async () => {

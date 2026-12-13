@@ -85,16 +85,14 @@ export function thumbCacheSet(bucket: number, dataUri: string): void {
 export function thumbCacheNearest(bucket: number, maxDistance: number): string | undefined {
   const exact = thumbCache.get(bucket);
   if (exact) return exact;
-  let best: string | undefined;
-  let bestDist = Infinity;
-  for (const [b, uri] of thumbCache) {
-    const d = Math.abs(b - bucket);
-    if (d < bestDist) {
-      best = uri;
-      bestDist = d;
-    }
+  // Scan outward by distance; the first hit is the nearest cached frame.
+  for (let d = 1; d <= maxDistance; d++) {
+    const after = thumbCache.get(bucket + d);
+    if (after) return after;
+    const before = thumbCache.get(bucket - d);
+    if (before) return before;
   }
-  return bestDist <= maxDistance ? best : undefined;
+  return undefined;
 }
 
 export function trickplaySetUrl(url: string, headers?: Record<string, string>): Promise<void> {
