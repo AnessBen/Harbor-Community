@@ -14,6 +14,7 @@ import {
   thumbCacheSet,
   thumbCacheNearest,
   subscribeThumbnails,
+  trickplayRequestFrames,
 } from "../src/lib/trickplay";
 
 test("preview windows follow scrubbing direction and stay inside the title", () => {
@@ -38,6 +39,10 @@ test("thumbCacheNearest scans outward from the bucket", async () => {
   thumbCacheSet(4, "frame-4");
   thumbCacheSet(6, "frame-6");
   assert.equal(thumbCacheNearest(5, 5), "frame-6");
+  // A hit exactly at the window edge still counts.
+  thumbCacheSet(105, "frame-105");
+  assert.equal(thumbCacheNearest(100, 5), "frame-105");
+  assert.equal(thumbCacheNearest(100, 4), undefined);
   await trickplayStop();
 });
 
@@ -106,6 +111,54 @@ test("thumbnail events and late requests cannot cross playback sessions", async 
     assert.equal(thumbCacheReceivedAt(512), undefined);
   } finally {
     unsubscribe();
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
+test("queued frame requests wait for each frame instead of replacing the target", async () => {
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "queue-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("queued");
+    trickplayRequestFrames([10, 60, 120]);
+    await flush();
+    assert.deepEqual(requested, [10]);
+    await emit("thumb-ready", { session: "queue-session", bucket: 5, uri: "frame-5" });
+    await flush();
+    assert.deepEqual(requested, [10, 60]);
+    await emit("thumb-ready", { session: "queue-session", bucket: 30, uri: "frame-30" });
+    await flush();
+    assert.deepEqual(requested, [10, 60, 120]);
+  } finally {
     await trickplayStop();
     clearMocks();
     Object.assign(globalThis, { window: originalWindow });

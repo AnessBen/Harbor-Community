@@ -97,6 +97,7 @@ export function thumbCacheNearest(bucket: number, maxDistance: number): string |
 
 export function trickplaySetUrl(url: string, headers?: Record<string, string>): Promise<void> {
   const current = ++generation;
+  clearRequests();
   session = null;
   prefetchAllowed = false;
   lastHover = null;
@@ -152,6 +153,60 @@ export async function trickplayGet(timeSec: number): Promise<string | null> {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 8000;
+let requestQueue: number[] = [];
+let requestBucket: number | null = null;
+let requestStop: (() => void) | null = null;
+let requestTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearRequests(): void {
+  requestQueue = [];
+  requestStop?.();
+  requestStop = null;
+  if (requestTimer != null) clearTimeout(requestTimer);
+  requestTimer = null;
+  requestBucket = null;
+}
+
+// thumbs_get serves only the latest target, so a burst would drop its own
+// requests. Fetch them one at a time, waiting for each frame before the next.
+function pumpRequests(): void {
+  while (requestBucket == null && requestQueue.length > 0) {
+    const bucket = requestQueue.shift()!;
+    if (thumbCacheGet(bucket) !== undefined) continue;
+    requestBucket = bucket;
+    const started = generation;
+    const finish = () => {
+      requestStop?.();
+      requestStop = null;
+      if (requestTimer != null) clearTimeout(requestTimer);
+      requestTimer = null;
+      requestBucket = null;
+      if (started !== generation) {
+        requestQueue = [];
+        return;
+      }
+      pumpRequests();
+    };
+    requestStop = subscribeThumbnails((ready) => {
+      if (ready < 0 || ready === bucket) finish();
+    });
+    requestTimer = setTimeout(finish, REQUEST_TIMEOUT_MS);
+    void trickplayGet(bucket * 2);
+  }
+}
+
+/** Asks for several frames (the jump grid) without letting each request cancel the previous one. */
+export function trickplayRequestFrames(timesSec: number[]): void {
+  for (const time of timesSec) {
+    const bucket = Math.round(time / 2);
+    if (thumbCacheGet(bucket) === undefined && !requestQueue.includes(bucket)) {
+      requestQueue.push(bucket);
+    }
+  }
+  pumpRequests();
+}
+
 export async function trickplayWarm(
   position: number,
   durationSec: number,
@@ -187,6 +242,7 @@ export async function trickplayPin(times: number[]): Promise<void> {
 
 export function trickplayStop(): Promise<void> {
   ++generation;
+  clearRequests();
   session = null;
   prefetchAllowed = false;
   thumbCache.clear();

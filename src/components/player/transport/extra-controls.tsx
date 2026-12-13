@@ -22,8 +22,8 @@ import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpPreviewTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
-import { subscribeThumbnails, thumbCacheNearest } from "@/lib/trickplay";
-import { seekrTileAt, seekrTilesNear, useSeekrState } from "@/lib/seekr";
+import { subscribeThumbnails, thumbCacheNearest, trickplayRequestFrames } from "@/lib/trickplay";
+import { EMPTY_WINDOW, seekrTileAt, seekrTilesNear, useSeekrState } from "@/lib/seekr";
 import {
   BUCKET_SECONDS,
   CARD_HEIGHT,
@@ -464,16 +464,15 @@ const JUMP_PREVIEW_TICK_MS = 400;
 
 function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
   const bucket = Math.round(time / BUCKET_SECONDS);
-  const [src, setSrc] = useState<string | null>(
-    () => thumbCacheNearest(bucket, NEAREST_WINDOW) ?? null,
-  );
+  const [src, setSrc] = useState<string | null>(null);
   const [animationIndex, setAnimationIndex] = useState(0);
   const seekr = useSeekrState();
   const seekrActive = seekr.status === "active";
-  const nearbyTiles = animate && seekrActive ? seekrTilesNear(time, JUMP_PREVIEW_TILES) : [];
+  const nearby = animate && seekrActive ? seekrTilesNear(time, JUMP_PREVIEW_TILES) : EMPTY_WINDOW;
+  const nearbyTiles = nearby.tiles;
   const seekrTile =
     nearbyTiles.length > 0
-      ? nearbyTiles[animationIndex % nearbyTiles.length]
+      ? nearbyTiles[(nearby.index + animationIndex) % nearbyTiles.length]
       : seekrActive
         ? seekrTileAt(time)
         : null;
@@ -482,9 +481,12 @@ function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
     if (seekrActive) return;
     const update = () => setSrc(thumbCacheNearest(bucket, NEAREST_WINDOW) ?? null);
     update();
+    // The seek bar used to be the only thing that asked for frames, so a grid
+    // opened without scrubbing stayed empty; ask for this target's own frame.
+    trickplayRequestFrames([bucket * BUCKET_SECONDS]);
     return subscribeThumbnails((readyBucket) => {
-      // Only arrivals inside the lookup window can change the nearest result.
-      if (Math.abs(readyBucket - bucket) <= NEAREST_WINDOW) update();
+      // A reset means the cache now belongs to another source.
+      if (readyBucket < 0 || Math.abs(readyBucket - bucket) <= NEAREST_WINDOW) update();
     });
   }, [bucket, seekrActive]);
   useEffect(() => {
@@ -527,6 +529,9 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   useEffect(() => {
     onMenuOpenChange?.(open);
   }, [open, onMenuOpenChange]);
+  useEffect(() => {
+    if (!open) setHoveredFrame(null);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const stopOutside = watchOutsideMouseDown((e) => {
