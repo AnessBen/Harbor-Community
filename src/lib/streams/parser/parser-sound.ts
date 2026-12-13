@@ -116,6 +116,8 @@ const ANCHOR_RX =
 const ADDON_LINE_RX = /^(?:(?:Dubbed|Multi Audio|Dual Audio|Multi Subs|\p{RI}{2})(?: \/ |$))+$/u;
 const LABELLED_RX = /^\p{Extended_Pictographic}/u;
 const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
+// An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
+const LIST_LABEL_RX = /(audio|sub(?:s|titles?)?):/gi;
 const LATIN_AMERICA_RX = /-(?:LA|MX|AR|CO|CL|PE|419)$/;
 const LATIN_AMERICA_FLAGS = new Set(["MX", "AR", "CO", "CL", "PE", "VE"]);
 const LEADING_GROUP_RX = /^\s*[[(][^\])]*[\])]/;
@@ -163,6 +165,42 @@ function speaksOfSound(inner: string): boolean {
   return [ONLY_LANGUAGES_RX, SUB_WORD_RX, DUB_RX, DUAL_RX, MULTI_RX].some((rx) => rx.test(words));
 }
 
+/**
+ * A line without its labelled lists, and its lists of audio. A list runs to the other kind's
+ * label or the line's end, and one of subtitles ends with the bracket its label stands in:
+ * "[Subs: ENG][Dual Audio]".
+ */
+function takeLists(line: string): { rest: string; audio: string[] } {
+  const audio: string[] = [];
+  // Most lines hold no colon, and looking for a label costs more than that.
+  if (!line.includes(":")) return { rest: line, audio };
+  let rest = "";
+  let done = 0;
+  const labels = [...line.matchAll(LIST_LABEL_RX)];
+  const isAudio = (label: RegExpMatchArray) => label[1].toLowerCase() === "audio";
+  for (const label of labels) {
+    if (label.index < done) continue;
+    const from = label.index + label[0].length;
+    const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
+    let end = other?.index ?? line.length;
+    if (isAudio(label)) audio.push(line.slice(from, end));
+    else end = groupEnd(line, from, end);
+    rest += line.slice(done, from) + " ".repeat(end - from);
+    done = end;
+  }
+  return { rest: rest + line.slice(done), audio };
+}
+
+/** Where the bracket that is open at `from` closes, or `to` when none is. */
+function groupEnd(line: string, from: number, to: number): number {
+  let depth = 0;
+  for (let at = from; at < to; at++) {
+    if (line[at] === "[" || line[at] === "(") depth++;
+    else if ((line[at] === "]" || line[at] === ")") && depth-- === 0) return at;
+  }
+  return to;
+}
+
 function readable(line: string): string {
   // "🔊 Dual Audio 📺 1080p" is read whole; "🎬 My Show S01E05" from its episode on, like any name.
   if (LABELLED_RX.test(line) && !TITLE_PICTURE_RX.test(line)) return line;
@@ -199,8 +237,10 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   const subGroup = lines.some((line) => SUB_GROUP_RX.test(line));
   const subbed = SUB_WORD_RX.test(whole) || subGroup;
   const saysNoSubs = SAYS_NO_SUBS_RX.test(lines.join("\n"));
-  let text = lines
-    .map(readable)
+  // The lists of audio come first, to tell the languages they name from all the others.
+  const lists = lines.map(takeLists);
+  const audio = lists.flatMap((line) => line.audio).join("\n");
+  let text = [audio, ...lists.map((line) => readable(line.rest))]
     .join("\n")
     .replace(LANGUAGE_BRACKETS_RX, (run) =>
       run.replace(/\]\s?\[/g, (gap) => " ".repeat(gap.length)),
@@ -242,7 +282,10 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
       LANGUAGE_AFTER_RX.test(text.slice(m.index + m[1].length));
     if (!ALONE_NO_LANGUAGE.has(word) || beside) name(m.index, WORDS[word]);
   }
-  const named = [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, language]) => language))];
+  // Where a list of audio names the sound, no other word of the source does.
+  const listed = found.filter(([at]) => at < audio.length);
+  const said = (listed.length > 0 ? listed : found).sort((a, b) => a[0] - b[0]);
+  const named = [...new Set(said.map(([, language]) => language))];
   const dubWord = named.length === 0 && DUB_WORD_RX.exec(text);
   if (dubWord) named.push(DUB_WORDS[dubWord[1].toLowerCase()]);
   if (!dual && !dubbed && named.length === 0) {

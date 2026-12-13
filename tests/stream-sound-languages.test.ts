@@ -1210,6 +1210,138 @@ test("a picture's line that is no title is read whole, numbers and all", () => {
   assert.deepEqual(of("🗣️ Dual Audio · 2 tracks"), { dubSub: "dual", soundLanguages: [] });
 });
 
+// Two sources of the PenguPlay add-on, typed out from the pictures in the PR's review. Windows
+// draws a flag as its two letters, so the line of countries is tried both ways.
+const SUBTITLES =
+  "Arabic, English, French, German, Italian, Portuguese (Portuguese - Brazilian), Russian, Spanish (- Spanish[ESP]), Spanish (- Spanish[LAT])";
+const pengu = (lists: string, countries: string, kind: string) =>
+  read({
+    name: "🚀 FHD",
+    description: [
+      "1080pHLS1080phls|^|.pad-Anikoto",
+      "🎬 Black Clover - Episode 10 • S02E10",
+      "🎞 1080p • HLS | 🔗 WEB",
+      lists,
+      countries,
+      `💻 Web Link 🔍 Anikoto · ${kind}`,
+    ].join("\n"),
+  });
+
+test("an add-on's list of subtitles is no sound", () => {
+  for (const countries of [
+    "📄 SA / GB / FR / DE / IT / PT / RU / ES / Unknown",
+    "📄 🇸🇦 / 🇬🇧 / 🇫🇷 / 🇩🇪 / 🇮🇹 / 🇵🇹 / 🇷🇺 / 🇪🇸 / Unknown",
+  ]) {
+    assert.deepEqual(pengu(`| 📄 Subtitles: ${SUBTITLES}, Unknown`, countries, "Sub"), {
+      dubSub: "sub",
+      soundLanguages: [],
+    });
+  }
+});
+
+test("an add-on's list of audio is the sound, and the subtitles after it are not", () => {
+  for (const countries of [
+    "🗣 GB 📄 SA / GB / FR / DE / IT / PT / RU / ES",
+    "🗣 🇬🇧 📄 🇸🇦 / 🇬🇧 / 🇫🇷 / 🇩🇪 / 🇮🇹 / 🇵🇹 / 🇷🇺 / 🇪🇸",
+  ]) {
+    assert.deepEqual(
+      pengu(`🎧 Audio: English | 📄 Subtitles: ${SUBTITLES}, English`, countries, "Dub"),
+      { dubSub: "dub", soundLanguages: ["English"] },
+    );
+  }
+});
+
+test("a labelled list is read wherever it stands, under a picture or not", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  const dub = { dubSub: "dub", soundLanguages: ["English"] };
+  assert.deepEqual(of(`Audio: English | Subtitles: ${SUBTITLES}`), dub);
+  assert.deepEqual(of(`🎧 Audio: English\n📄 Subtitles: ${SUBTITLES}`), dub);
+  // The subtitles first: their list ends where the audio's begins.
+  assert.deepEqual(of(`📄 Subtitles: ${SUBTITLES} | 🎧 Audio: English`), dub);
+  assert.deepEqual(of("A.Show.S01E05.1080p.WEB-DL.mkv\nAudio: Italian"), {
+    dubSub: "dub",
+    soundLanguages: ["Italian"],
+  });
+  assert.deepEqual(of("Audio: Japanese, English | Subtitles: English, Spanish"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  assert.deepEqual(of("🎧 Audio: Japanese | 📄 Subtitles: English, Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  // Two lists of one source, written close.
+  assert.deepEqual(of("Audio:Japanese\nAudio:English"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+});
+
+test("the label of a list of subtitles in its other spellings", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  for (const label of ["Subtitle", "Subs", "Sub", "SUBTITLES", "MultiSubs"]) {
+    assert.deepEqual(of(`${label}: ${SUBTITLES}`), { dubSub: "sub", soundLanguages: [] }, label);
+  }
+  assert.deepEqual(of(`AUDIO: English | subs: ${SUBTITLES}`), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+});
+
+test("where a list of audio names the sound, no other word of the source does", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  // An episode's own name.
+  assert.deepEqual(
+    of("🎬 A Show • S01E05 French Kiss\n🎧 Audio: English | 📄 Subtitles: Spanish"),
+    {
+      dubSub: "dub",
+      soundLanguages: ["English"],
+    },
+  );
+  // A list that names no language leaves it to the names.
+  assert.deepEqual(
+    of("A.Show.S01E05.1080p.ITA.ENG.WEB-DL.mkv\n🔊 Audio: EAC3 5.1 | Subtitles: German"),
+    { dubSub: "dual", soundLanguages: ["Italian", "English"] },
+  );
+});
+
+test("a list of subtitles in a bracket ends with its bracket", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: Eng (SDH), Spa][Dual Audio]"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: Eng (SDH), Spa][German Dub]"), {
+    dubSub: "dub",
+    soundLanguages: ["German"],
+  });
+  assert.deepEqual(of("A Show - 05 (Subs: Eng [SDH], Spa) Dual Audio [1080p]"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN, ENG][Subs: ENG, SPA]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  // A list of audio does not: what follows its bracket still names the sound.
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN][ENG Dub]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+});
+
+test("a label inside a list is part of that list", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  assert.deepEqual(of("📄 Subtitles: English (Subs: Signs), Spanish (- Spanish[LAT])"), {
+    dubSub: "sub",
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("🎧 Audio: English (Audio: Stereo) | 📄 Subtitles: Spanish"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+});
+
 test("a Mexican or Argentine flag on a dub is Latino", () => {
   for (const flag of ["🇲🇽", "🇦🇷"]) {
     assert.deepEqual(sound(`A Show S01E05 Dubbed 1080p${STATS}\n${flag}`), {
