@@ -45,7 +45,23 @@ function loadExtras(
     "@/lib/seek-step": seekStep,
     "./transport-utils": { fmtTime: (s: number) => `${s}s` },
     "@/lib/player/jump-marks": jumpMarks,
-    "@/lib/trickplay": { thumbCacheGet: () => undefined, subscribeThumbnails: () => () => {} },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+    },
+    "@/lib/seekr": {
+      useSeekrState: () => ({ status: "idle", session: 0, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => [],
+    },
+    "@/components/player/thumb-preview": {
+      BUCKET_SECONDS: 2,
+      CARD_WIDTH: 192,
+      CARD_HEIGHT: 108,
+      NEAREST_WINDOW: 5,
+      SeekrSprite: () => null,
+    },
     "./hotkey-label": {
       withHotkey: (label: string, id: string) => `${label} [${id}]`,
       KeyChips: ({ ids, keys }: { ids?: string[]; keys?: string[] }) =>
