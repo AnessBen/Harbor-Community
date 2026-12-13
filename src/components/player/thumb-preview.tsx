@@ -14,15 +14,15 @@ import { useSkipSegmentsView } from "@/lib/skip-intro/segment-store";
 import { useT } from "@/lib/i18n";
 
 const SEG_LABEL = { intro: "OP", outro: "ED", recap: "Recap", ad: "Ad" } as const;
-const BUCKET_SECONDS = 2;
-const CARD_WIDTH = 192;
-const CARD_HEIGHT = 108;
+export const BUCKET_SECONDS = 2;
+export const CARD_WIDTH = 192;
+export const CARD_HEIGHT = 108;
 const REQUEST_TIMEOUT_MS = 15000;
 const SETTLE_MS = 70;
 // A sparse timeline frame up to this far away is a provisional fallback and renders dimmed.
 const NEAR_WINDOW = 15;
 // Within this window a cached frame is a better match than a Seekr sprite, which may trail the hover time.
-const NEAREST_WINDOW = 5;
+export const NEAREST_WINDOW = 5;
 
 function traceThumbnail(stage: string, details: Record<string, number | boolean>): void {
   if (import.meta.env.DEV) {
@@ -229,7 +229,15 @@ export function ChapterLabel({ title }: { title: string }) {
   );
 }
 
-function SeekrSprite({ tile, width, height }: { tile: SeekrTile; width: number; height: number }) {
+export function SeekrSprite({
+  tile,
+  width,
+  height,
+}: {
+  tile: SeekrTile;
+  width: number;
+  height: number;
+}) {
   const scale = width / tile.w;
   return (
     <div className="relative overflow-hidden" style={{ width, height }}>

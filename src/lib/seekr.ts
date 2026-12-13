@@ -197,6 +197,16 @@ export function seekrTileAt(timeSec: number): SeekrTile | null {
   return seekrTileFromCues(cues, scale, timeSec);
 }
 
+export function seekrTilesNear(timeSec: number, count = 20): SeekrTile[] {
+  if (state.status !== "active" || cues.length === 0 || count <= 0) return [];
+  const sourceTime = timeSec / (scale > 0 ? scale : 1);
+  let center = cues.findIndex((cue) => sourceTime >= cue.start && sourceTime < cue.end);
+  if (center < 0) center = sourceTime < cues[0].start ? 0 : cues.length - 1;
+  const length = Math.min(Math.floor(count), cues.length);
+  const start = Math.max(0, Math.min(center - Math.floor(length / 2), cues.length - length));
+  return cues.slice(start, start + length).map((cue) => cue.tile);
+}
+
 async function getFetch(): Promise<typeof fetch> {
   if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
     const { fetch: tauriFetch } = await import("@tauri-apps/plugin-http");

@@ -17,6 +17,11 @@ export function jumpTargets(durationSec: number): number[] {
   return Array.from({ length: 10 }, (_, d) => (durationSec * d) / 10);
 }
 
+/** The time each 0-9 tile previews. The first frame is usually black, so 0 shows 10 s in. */
+export function jumpPreviewTimes(durationSec: number): number[] {
+  return jumpTargets(durationSec).map((at) => (at === 0 ? Math.min(10, durationSec / 20) : at));
+}
+
 export function setJumpMarksPinned(pinned: boolean): void {
   emit({ ...state, pinned });
 }
