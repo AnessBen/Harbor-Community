@@ -25,23 +25,29 @@ const KIND_TAG_RX = /^\[(?:ova|oad)\]/i;
 const NUMBER_BEFORE_RX = /(?:^|[^a-z0-9])((?:season|part|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;
 // What makes one episode the first of several: "E01-E12", "- 01 ~ 12", "E01+E02", "1 thru 13".
 const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
-// After a dash, a bare end stands alone ("- 12 END"): not "- 24 Hours" or "- 3 Days Later".
+// After a dash, a bare end stands alone ("- 12 END", "- 12 [1080p]").
 const ALONE_AFTER_RX = /^\s*(?:$|[[\]()\d]|end\b)/i;
+// A title can start with a count of time: "- 24 Hours", "- 3 Days Later".
+const TIME_AFTER_RX = /^\s+(?:second|minute|hour|day|night|week|month|year)/i;
 // "[Batch]", "(Complete)", "12 episodes" say several; "[Complete Subs]" or "[Batch Fix]" don't.
 const SEVERAL_RX = /[[(](?:batch|complete)[\])]|\b\d+\s+episodes\b/i;
 // Some sites cut a torrent's name at 64 characters, which can drop its episode.
 const MAY_BE_CUT = 64;
 
-function rangeFollows(rest: string, episode: number, afterCode = false): boolean {
+function rangeFollows(rest: string, written: string, afterCode = false): boolean {
   const m = RANGE_END_RX.exec(rest);
-  if (!m || Number(m[3]) <= episode) return false;
+  if (!m || Number(m[3]) <= Number(written)) return false;
   const after = rest.slice(m[0].length);
   // "- 1080p", "- 12th Doctor", "- 10bit".
   if (/^[a-z]/i.test(after)) return false;
   if (m[2] || !/[-–]/.test(m[1])) return true;
   // After "S02E05", " - 17" is the episode counted from the first season.
   if (afterCode) return false;
-  return ALONE_AFTER_RX.test(after);
+  if (ALONE_AFTER_RX.test(after)) return true;
+  // Before more words the end is written like the start, or the start is 1: "- 01 - 12 VOSTFR",
+  // "- 01 - 12 + OAV". Not "- 05 - 100 Girlfriends" or "- 05 - 12.5".
+  const alike = written.length === m[3].length || written === "1";
+  return alike && /^\s/.test(after) && !TIME_AFTER_RX.test(after);
 }
 
 /** Reads the first episode a name gives by a dash, a word, brackets or as an OVA. */
@@ -74,7 +80,7 @@ function markerNamesOne(release: string): boolean {
   ) {
     return false;
   }
-  return !rangeFollows(release.slice(first.end), episode);
+  return !rangeFollows(release.slice(first.end), first.written);
 }
 
 function namesOneEpisode(release: string): boolean {
@@ -83,7 +89,7 @@ function namesOneEpisode(release: string): boolean {
   const codes = new Set<string>();
   for (const m of release.matchAll(EPISODE_CODE_RX)) {
     const episode = Number(m[2] ?? m[4]);
-    if (rangeFollows(release.slice(m.index + m[0].length), episode, true)) return false;
+    if (rangeFollows(release.slice(m.index + m[0].length), m[2] ?? m[4], true)) return false;
     codes.add(`${Number(m[1] ?? m[3])}:${episode}`);
   }
   // One episode's code outweighs "Complete" or "Batch" in its title.

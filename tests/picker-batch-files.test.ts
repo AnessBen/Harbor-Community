@@ -178,6 +178,28 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA, Movies [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   ["[Group] A Show Season 1 (OVA) & Movie [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA & Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
+  // A word after a range's end. The first four are French batches on Nyaa, the files under them
+  // written for the test.
+  [
+    "[IssouCorp] Vanitas no Carte - 01 - 12 VOSTFR [1080p]",
+    "[IssouCorp] Vanitas no Carte - 05 VOSTFR [1080p].mkv",
+  ],
+  [
+    "[Valérie] Mieruko-chan - 01 - 12 FIN VOSTFR [1080p]",
+    "[Valérie] Mieruko-chan - 05 VOSTFR [1080p].mkv",
+  ],
+  [
+    "Violet Evergarden - 01 - 13 MULTI [VOSTFR+VF][720p]",
+    "Violet Evergarden - 05 MULTI [VOSTFR+VF][720p].mkv",
+  ],
+  ["Mob Psycho 100 - 01 - 12 + OAV VOSTFR [720p]", "Mob Psycho 100 - 05 VOSTFR [720p].mkv"],
+  ["[Group] A Show - 1 - 12 VOSTFR [1080p]", "[Group] A Show - 5 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - 13 - 24 VOSTFR [1080p]", "[Group] A Show - 15 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - 001 - 220 BDRip", "[Group] A Show - 005 BDRip.mkv"],
+  ["A Show Ep 01 - 12 VOSTFR [1080p]", "A Show Ep 05 VOSTFR [1080p].mkv"],
+  ["[Group] A Show – 01 – 12 VOSTFR [1080p]", "[Group] A Show – 05 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 & OAV [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["A Show Ep 9 - Ep 12 [1080p]", "A Show Ep 10 [1080p].mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -328,6 +350,25 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   // One episode's number outweighs "Complete" or "Batch" elsewhere in its name.
   ["[Group] A Show - 05 [Complete Subs] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Ep 05 [Batch Fix] [1080p]", "[Group] A Show Ep 05 [1080p].mkv"],
+  // A title after the episode's dash that starts with a number: a count of time, a number
+  // with letters on it, or one written unlike the episode's.
+  ["[Group] A Show - 05 - 24 Hours [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 30 Seconds [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 10 Minutes Left [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12 Days Later [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 10 Nights [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 52 Weeks [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12 Months [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 10 Years After [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 24 hour ramen [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12th Doctor [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 10bit [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 100 Girlfriends [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 100 Girlfriends [1080p]", "[Group] A Show - 01 [1080p].mkv"],
+  ["[Group] A Show - 5 - 12 Angry Men [1080p]", "[Group] A Show - 5 [1080p].mkv"],
+  ["[Group] A Show - 05 - 1st Contact [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12.5 Special [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
@@ -537,6 +578,8 @@ test("the two readers of a torrent's name part only on names one of them is know
     "A Show Ep 01 - 12 [1080p]",
     "A Show Season 1 Ep 1 - Ep 12",
     "A Show S01E01 ~ 12 WEB-DL",
+    "A Show Ep 01 - 12 VOSTFR [1080p]",
+    "A Show Ep 9 - Ep 12 [1080p]",
   ];
   // parseSeasonPack reads any two rising numbers around a dash as a range.
   const readAsPack = [
@@ -555,6 +598,20 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show Vol. 2 - 10 [1080p]",
     "[SubsPlease] Kaiju No 8 - 12 (1080p)",
     "[Group] A Show - 05 - 7.1 1080p",
+    "[Group] A Show - 05 - 24 Hours [1080p]",
+    "[Group] A Show - 05 - 30 Seconds [1080p]",
+    "[Group] A Show - 05 - 10 Minutes Left [1080p]",
+    "[Group] A Show - 05 - 12 Days Later [1080p]",
+    "[Group] A Show - 05 - 10 Nights [1080p]",
+    "[Group] A Show - 05 - 52 Weeks [1080p]",
+    "[Group] A Show - 05 - 12 Months [1080p]",
+    "[Group] A Show - 05 - 10 Years After [1080p]",
+    "[Group] A Show - 05 - 24 hour ramen [1080p]",
+    "[Group] A Show - 05 - 100 Girlfriends [1080p]",
+    "[Group] A Show - 01 - 100 Girlfriends [1080p]",
+    "[Group] A Show - 5 - 12 Angry Men [1080p]",
+    "[Group] A Show - 05 - 12.5 Special [1080p]",
+    "[Group] A Show - 05 - 12, The Return [1080p]",
   ];
   const parted: string[] = [];
   for (const [torrent] of [...FILES_FROM_A_BATCH, ...ONE_EPISODE_TORRENTS]) {
