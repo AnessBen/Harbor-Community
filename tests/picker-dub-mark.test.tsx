@@ -11,6 +11,8 @@ const { BpStreamRow } = await import("@/views/big-picture/bp-stream-row");
 const { SourceDrawer } = await import("@/views/play-picker/source-drawer");
 
 const ANIME = { id: "kitsu:1", type: "series", name: "A Show" } as Meta;
+// The same show opened from Cinemeta: the page's views take it for no anime.
+const BY_IMDB = { id: "tt0000002", type: "series", name: "A Show" } as Meta;
 const EPISODE = { season: 1, episode: 4, name: "Rescue" };
 
 let show: () => void;
@@ -21,10 +23,12 @@ function Later({ children }: { children: React.ReactNode }) {
   return on ? children : null;
 }
 
-const LOOKS: Record<string, (stream: ScoredStream) => React.ReactNode> = {
-  "the card of the first source": (stream) => (
+type Look = (stream: ScoredStream, isAnime?: boolean) => React.ReactNode;
+
+const LOOKS: Record<string, Look> = {
+  "the card of the first source": (stream, isAnime = true) => (
     <PrimaryCard
-      meta={ANIME}
+      meta={isAnime ? ANIME : BY_IMDB}
       episode={EPISODE}
       stream={stream}
       debrids={[]}
@@ -36,16 +40,22 @@ const LOOKS: Record<string, (stream: ScoredStream) => React.ReactNode> = {
       inSession={false}
     />
   ),
-  "the Stremio row": (stream) => (
-    <StremioRow stream={stream} failed={false} addonLogo={null} onPlay={() => undefined} isAnime />
+  "the Stremio row": (stream, isAnime = true) => (
+    <StremioRow
+      stream={stream}
+      failed={false}
+      addonLogo={null}
+      onPlay={() => undefined}
+      isAnime={isAnime}
+    />
   ),
-  "the Big Picture row": (stream) => (
+  "the Big Picture row": (stream, isAnime = true) => (
     <BpStreamRow
       stream={stream}
       logo={null}
       cachedOn={null}
       cached={false}
-      isAnime
+      isAnime={isAnime}
       isCurrent={false}
       remembered={false}
       resolving={false}
@@ -61,8 +71,8 @@ const LOOKS: Record<string, (stream: ScoredStream) => React.ReactNode> = {
 const LANGUAGES = ["English", "Japanese", "Russian"];
 
 /** What a look draws: its marks, as whole pieces of text, and the languages of its flags. */
-async function drawn(look: (stream: ScoredStream) => React.ReactNode, stream: ScoredStream) {
-  const view = await renderElement(<Later>{look(stream)}</Later>);
+async function drawn(look: Look, stream: ScoredStream, isAnime = true) {
+  const view = await renderElement(<Later>{look(stream, isAnime)}</Later>);
   try {
     await act(() => show());
     const marks = [...document.querySelectorAll("span")]
@@ -77,8 +87,7 @@ async function drawn(look: (stream: ScoredStream) => React.ReactNode, stream: Sc
   }
 }
 
-const marksOf = async (look: (stream: ScoredStream) => React.ReactNode, stream: ScoredStream) =>
-  (await drawn(look, stream)).marks;
+const marksOf = async (look: Look, stream: ScoredStream) => (await drawn(look, stream)).marks;
 
 const anime = (partial: Partial<ScoredStream>) => source("[A] A Show - 04 (1080p).mkv", partial);
 
@@ -175,5 +184,27 @@ for (const [name, look] of Object.entries(LOOKS)) {
   test(`${name} marks a source that was never read by its languages`, async () => {
     const old = anime({ dubSub: undefined, audioLanguages: ["English", "Japanese"] });
     assert.deepEqual(await marksOf(look, old), ["DUAL"]);
+  });
+
+  test(`${name} keeps what a source that was read says on a page taken for no anime`, async () => {
+    const russian = anime({
+      dubSub: "dual",
+      soundLanguages: ["Russian", "Japanese"],
+      audioLanguages: ["Multi", "English"],
+    });
+    assert.deepEqual(await drawn(look, russian, false), {
+      marks: [look === STREMIO ? "DUAL · RUS" : "DUAL"],
+      flags: look === STREMIO ? [] : ["Russian", "Japanese"],
+    });
+    const plain = anime({ dubSub: null, soundLanguages: [], audioLanguages: ["English"] });
+    assert.deepEqual(await drawn(look, plain, false), { marks: [], flags: [] });
+  });
+
+  test(`${name} gives no mark to a source that was never read on such a page`, async () => {
+    const old = anime({ dubSub: undefined, audioLanguages: ["English", "Japanese"] });
+    assert.deepEqual(await drawn(look, old, false), {
+      marks: [],
+      flags: look === STREMIO ? [] : ["English", "Japanese"],
+    });
   });
 }

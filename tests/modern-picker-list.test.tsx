@@ -23,6 +23,8 @@ const RD = { slug: "rd", name: "Real-Debrid" };
 const TB = { slug: "tb", name: "TorBox", queueCache: () => undefined };
 const debrids = (...list: unknown[]) => list as ModernListProps["debrids"];
 const SHOW = { id: "kitsu:1", type: "series", name: "A Show" } as Meta;
+// The same show opened from Cinemeta: the page's views take it for no anime.
+const BY_IMDB = { id: "tt0000002", type: "series", name: "A Show" } as Meta;
 const EPISODE: PlayEpisode = { season: 1, episode: 4, name: "Rescue" };
 
 const film = (file: string, partial: Partial<ScoredStream> = {}) => source(file, partial);
@@ -1212,6 +1214,37 @@ test("an anime row shows beside its mark the flags of what the source says is sp
   }
 });
 
+test("a row keeps what a source that was read says on a page taken for no anime", async () => {
+  const anime = (group: string, partial: Partial<ScoredStream>) =>
+    film(`[${group}] A Show - 04 (1080p AAC).mkv`, partial);
+  const streams = [
+    anime("A", {
+      dubSub: "dual",
+      soundLanguages: ["Russian", "Japanese"],
+      audioLanguages: ["Multi", "English"],
+    }),
+    anime("B", { dubSub: "sub", soundLanguages: [], audioLanguages: ["English"] }),
+    anime("C", { dubSub: null, soundLanguages: [], audioLanguages: ["English"] }),
+    // Never read, as the sources of a film or a series are.
+    anime("D", { audioLanguages: ["English", "Japanese"] }),
+  ];
+  const view = await render({ streams, meta: BY_IMDB, episode: EPISODE, isAnime: false });
+  try {
+    assert.deepEqual(rows().map(flagsOf), [
+      ["Russian", "Japanese"],
+      [],
+      [],
+      ["English", "Japanese"],
+    ]);
+    assert.deepEqual(
+      rows().map((row) => cell(row, "audio")),
+      ["DUALAAC", "SUBAAC", "AAC", "AAC"],
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("a film row shows the flags of the languages it came with, as before", async () => {
   const streams = [
     film("A.Film.2020.1080p.WEB-DL.AAC-ALPHA.mkv", { audioLanguages: ["English"] }),
@@ -1327,6 +1360,17 @@ test("with no room for the audio column its mark stands next to the name", async
     assert.deepEqual(marks(), ["SUB", "AAC", "DUAL · POR"]);
   } finally {
     await anime.unmount();
+  }
+  const byImdb = await render({
+    streams: [audio("AAC", 2, ["Japanese"]), portuguese],
+    meta: BY_IMDB,
+    episode: EPISODE,
+    isAnime: false,
+  });
+  try {
+    assert.deepEqual(marks(), ["AAC", "DUAL · POR"], "only the source that was read is marked");
+  } finally {
+    await byImdb.unmount();
   }
 });
 

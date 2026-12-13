@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import test from "node:test";
-import { sourceDubSub, streamDubSub } from "../src/components/dub-sub-pill.tsx";
+import { soundOf, sourceDubSub, streamDubSub } from "../src/components/dub-sub-pill.tsx";
 import { parseStream } from "../src/lib/streams/parser.ts";
 import { parseSound } from "../src/lib/streams/parser/parser-sound.ts";
 
@@ -781,9 +781,41 @@ test("what ranks and filters a source is read as before", () => {
 test("the mark of an anime source is what the source says", () => {
   const russian = torrentio(FORTUNA);
   assert.equal(sourceDubSub(russian, true), "dual");
-  assert.equal(sourceDubSub(russian, false), null, "only anime is marked");
   const plain = torrentio("Jujutsu Kaisen - 52 UHDRip 2160p x265\n👤 31 💾 1.36 GB ⚙️ NyaaSi");
   assert.equal(sourceDubSub(plain, true), null, "a size is no language");
+});
+
+// An anime opened from Cinemeta or TMDB has a tt… id and Kitsu ids for its streams: the pipeline
+// reads its sources, and the page's views are told it is no anime.
+test("a source that was read shows its mark and flags whatever its page is taken for", () => {
+  const stats = "\n👤 12 💾 1.4 GB ⚙️ NyaaSi";
+  const rows: Array<[title: string, mark: string | null, flags: string[]]> = [
+    [`Chainsaw Man S01E05 1080p${stats}\nMulti Subs / 🇬🇧 / 🇮🇹 / 🇪🇸`, "sub", []],
+    [`Chainsaw.Man.S01E05.1080p.WEB.H264-GRP${stats}`, null, []],
+    [
+      `Chainsaw Man S01E05 1080p Dual Audio${stats}\nDual Audio / 🇬🇧 / 🇯🇵`,
+      "dual",
+      ["English", "Japanese"],
+    ],
+  ];
+  for (const [title, mark, flags] of rows) {
+    const stream = torrentio(title);
+    for (const isAnime of [false, true]) {
+      assert.equal(sourceDubSub(stream, isAnime), mark, `${title.split("\n")[0]} ${isAnime}`);
+    }
+    assert.deepEqual(soundOf(stream), flags, title.split("\n")[0]);
+  }
+});
+
+test("a film or a series is never read: no mark, and the flags of the languages it came with", () => {
+  const film = parseStream({
+    name: "Torrentio\n1080p",
+    title: "A.Film.2020.1080p.BluRay.DUAL.ENG.JPN-GRP\n👤 12 💾 8.4 GB ⚙️ 1337x",
+  } as Parameters<typeof parseStream>[0]);
+  assert.equal(film.dubSub, undefined);
+  assert.equal(sourceDubSub(film, false), null);
+  assert.deepEqual(soundOf(film), film.audioLanguages);
+  assert.ok(film.audioLanguages.includes("Japanese"));
 });
 
 test("a source that was never read falls back on its languages, by their whole names", () => {

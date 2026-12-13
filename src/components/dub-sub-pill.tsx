@@ -17,13 +17,18 @@ export function streamDubSub(languages: string[] | undefined, isAnime: boolean):
   return null;
 }
 
-/** What the source says of itself where it was read, and its languages where it was not. */
+/**
+ * What the source says of itself where it was read. The pipeline reads anime only and decides
+ * that by the ids of the streams, so a reading is shown whatever the page is taken for: an anime
+ * opened from Cinemeta has a tt… id. A source that was never read goes by its languages, where
+ * the page is an anime's.
+ */
 export function sourceDubSub(
   stream: Pick<ParsedStream, "audioLanguages"> & Pick<Partial<ParsedStream>, "dubSub">,
   isAnime: boolean,
 ): DubSub | null {
-  if (stream.dubSub === undefined) return streamDubSub(stream.audioLanguages, isAnime);
-  return isAnime ? stream.dubSub : null;
+  if (stream.dubSub !== undefined) return stream.dubSub;
+  return streamDubSub(stream.audioLanguages, isAnime);
 }
 
 /**
