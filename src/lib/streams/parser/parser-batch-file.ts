@@ -13,15 +13,15 @@ const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|
 const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:episode|ep|e)(?:\.\s?|[ _])?(\d{1,4})/gi;
 // "[05]", "[05v2]": Chinese groups write the episode in brackets of its own.
 const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/g;
-// "OVA", "OVA 2", "OVA - 04", "OAD". Not "OVAs", "OVA's" or "OVA Collection", or an OVA that
-// comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies", "OVA & Movie", "OVA [1080p] +
-// Movie", "[OVA included]"), or the kind tag a tracker gives a torrent of every OVA
-// ("[OVA] [2 из 2]").
+// "OVA", "OVA 2", "OVA - 04", "OAD", the French "OAV". Not "OVAs", "OVA's" or "OVA Collection",
+// or an OVA that comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies", "OVA & Movie",
+// "OVA [1080p] + Movie", "[OVA included]"), or the kind tag a tracker gives a torrent of every
+// OVA ("[OVA] [2 из 2]").
 const OVA_RX =
-  /(?:^|[^a-z0-9])(?:ova|oad)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|\s+collection\b)/gi;
+  /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|\s+collection\b)/gi;
 const ADDED_RX = /(?:[+&,]|\band|\bwith)[\s[(]*$/i;
 const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|and\b|incl)/i;
-const KIND_TAG_RX = /^\[(?:ova|oad)\]/i;
+const KIND_TAG_RX = /^\[(?:ova|oad|oav)\]/i;
 // "01 - 08": the number before a dash's episode starts a range, unless it is a season's or
 // a part's ("Season 1 - 12", "Part 1 - 05").
 const NUMBER_BEFORE_RX = /(?:^|[^a-z0-9])((?:season|part|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;

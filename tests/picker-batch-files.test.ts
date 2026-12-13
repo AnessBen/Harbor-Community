@@ -222,6 +222,10 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA [1080p] + Movie", "[Group] A Show OVA [1080p].mkv"],
   ["[Group] A Show OVA (BD 1080p) & Specials", "[Group] A Show OVA (BD 1080p).mkv"],
   ["[Group] A Show OVA [BD][1080p] + Movie", "[Group] A Show OVA [BD][1080p].mkv"],
+  // The French OAV, with more beside it.
+  ["[Group] A Show Saison 1 + OAV VOSTFR [1080p]", "[Group] A Show - 05 VOSTFR [1080p].mkv"],
+  ["[Group] A Show OAVs VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
+  ["A Show [OAV] [2 sur 2] [VOSTFR]", "A Show - OAV1.mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -409,6 +413,10 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA Collector's Cut [1080p]", "[Group] A Show OVA [1080p].mkv"],
   ["[Group] A Show OVA - The Sun and the Moon [1080p]", "[Group] A Show OVA [1080p].mkv"],
   ["[Group] A Show OVA [BD 1080p, FLAC] [Dual Audio]", "[Group] A Show OVA [BD 1080p].mkv"],
+  // The French OAV is an OVA.
+  ["[Group] A Show OAV [1080p]", "[Group] A Show OAV [1080p].mkv"],
+  ["Steins.Gate.0.OAV01.VOSTFR.1080p", "Steins.Gate.0.OAV01.VOSTFR.1080p.mkv"],
+  ["[Group] A Show - OAV 2 VOSTFR [1080p]", "[Group] A Show - OAV 2 VOSTFR [1080p].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
