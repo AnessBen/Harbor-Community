@@ -1092,6 +1092,44 @@ test("a dub's flags count up to three", () => {
   );
 });
 
+// Subtitles in many languages name none of them, so one flag beside them is not a subtitle's.
+test("one flag beside a dub is its language when the subtitles are only said to be many", () => {
+  const german = { dubSub: "dub", soundLanguages: ["German"] };
+  const unnamed = { dubSub: "dub", soundLanguages: [] };
+  const line = "\nDubbed / Multi Subs / 🇩🇪";
+  assert.deepEqual(sound(`A Show - 05 [1080p]${STATS}${line}`), german);
+  assert.deepEqual(sound(`A Show - 05 [1080p][Dubbed][Multi-Subs]${STATS}${line}`), german);
+  for (const many of ["MSubs", "MultiSubs", "Multi.Subs", "Multi-Subs", "Multiple.Subtitle"]) {
+    assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.${many}-GRP${STATS}${line}`), german);
+  }
+  // A group's name that starts like a language is no language of the subtitles.
+  assert.deepEqual(
+    sound(`A.Show.S01E05.DUBBED.1080p.BluRay.Multi-Subs-FraMeSToR${STATS}${line}`),
+    german,
+  );
+  // More flags than one can be the subtitles' own.
+  assert.deepEqual(sound(`A Show - 05 [1080p]${STATS}${line} / 🇫🇷`), unnamed);
+  // So can the flag be where another word of subtitles, a language after them or a group of
+  // subtitles stands.
+  assert.deepEqual(
+    sound(
+      `[Trix] A Show - 05 [Dubbed] [Multi Subs] (BD 720p AV1) - VOSTFR${STATS}\nDubbed / Multi Subs / 🇫🇷`,
+    ),
+    unnamed,
+  );
+  assert.deepEqual(sound(`A Show - 05 [Dubbed][Multi-Subs: GER][1080p]${STATS}${line}`), unnamed);
+  assert.deepEqual(sound(`A Show - 05 [1080p] Dubbed Ger Sub${STATS}${line}`), unnamed);
+  assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.RomSubs-GRP${STATS}${line}`), unnamed);
+  assert.deepEqual(sound(`[PuyaSubs!] A Show - 05 [1080p][Dubbed]${STATS}${line}`), unnamed);
+  // Of two sounds, one flag does not say which. A real row, listed for My Hero Academia S1E1.
+  assert.deepEqual(
+    sound(
+      `[ToonsHub] My Hero Academia S01E01 1080p NF WEB-DL DDP5.1 H.264 (Boku no Hero Academia Dual-Audio Multi-Subs)${STATS}\nDubbed / Multi Subs / Dual Audio / 🇬🇧`,
+    ),
+    { dubSub: "dual", soundLanguages: [] },
+  );
+});
+
 test("more ends of a show's name: E05, a second version, numbers between dots", () => {
   for (const title of [
     "A Show E05 Dual Audio",

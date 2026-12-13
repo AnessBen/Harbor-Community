@@ -45,6 +45,12 @@ const SUB_WORD_RX = new RegExp(
   String.raw`(?:(?<![a-z])|(?<=${ITEM}))(?:${SUBTITLED})(?![a-z])`,
   "i",
 );
+// Subtitles in many languages, with none of them named after it: "Multi-Subs", "MSubs", the
+// add-on's "Multi Subs". Not "Multi-Subs: GER".
+const MANY_SUBS_RX = new RegExp(
+  String.raw`(?<![a-z])(?:multi(?:ple)?[ .-]?|m)${SUB}(?![a-z])(?![\s:.()[\]-]*${SUB_ITEM}(?![a-z]))`,
+  "gi",
+);
 // A fansub group: "[SubsPlease]", "[PuyaSubs!]".
 const SUB_GROUP_RX = /^\[[^\]]*sub[^\]]*\]/im;
 const SAYS_NO_SUBS_RX = /\bno[ .-]?subs?\b|\[raw\]/i;
@@ -189,9 +195,9 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   const blank = (found: string) => " ".repeat(found.length);
 
   // A word for subtitles is no show's name, so it is looked for in the whole of the names.
-  const subbed =
-    SUB_WORD_RX.test(lines.join("\n").replace(NO_SUBS_RX, blank)) ||
-    lines.some((line) => SUB_GROUP_RX.test(line));
+  const whole = lines.join("\n").replace(NO_SUBS_RX, blank);
+  const subGroup = lines.some((line) => SUB_GROUP_RX.test(line));
+  const subbed = SUB_WORD_RX.test(whole) || subGroup;
   const saysNoSubs = SAYS_NO_SUBS_RX.test(lines.join("\n"));
   let text = lines
     .map(readable)
@@ -250,7 +256,11 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   else if (subbed || (named.length > 0 && !saysNoSubs)) dubSub = "sub";
 
   const flags = flagLanguages(addon);
+  // Subtitles that are only said to be many name no language that a flag could be.
+  const onlyManySubs = () => !subGroup && !SUB_WORD_RX.test(whole.replace(MANY_SUBS_RX, blank));
   const flagsSay =
-    !subbed && named.length === 0 && (dual || dubbed) && flags.length <= (dual ? 2 : 3);
+    named.length === 0 &&
+    (dual || dubbed) &&
+    (subbed ? !dual && flags.length === 1 && onlyManySubs() : flags.length <= (dual ? 2 : 3));
   return { dubSub, soundLanguages: flagsSay ? flags : named };
 }
