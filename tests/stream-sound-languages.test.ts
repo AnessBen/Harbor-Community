@@ -525,7 +525,7 @@ const ROWS: Row[] = [
     filename:
       "Diuna 2 - Dune Part Two (2024) [3D.1080p.HOU.BDRip.AC3TrueHD.Atmos.x264] [Dubbing & Lektor & Napisy PL] by d666.mkv",
     dubSub: "dub",
-    spoken: [],
+    spoken: ["Polish"],
   },
   {
     title:
@@ -744,7 +744,7 @@ test("words of dubbing and subtitles in other tongues and shapes", () => {
     dubSub: "dub",
     soundLanguages: ["Portuguese"],
   });
-  assert.deepEqual(of("Show 1x05 1080p Doblado"), { dubSub: "dub", soundLanguages: [] });
+  assert.deepEqual(of("Show 1x05 1080p Doblado"), { dubSub: "dub", soundLanguages: ["Spanish"] });
   assert.deepEqual(of("Show S01E05 1080p WEB-DL JPN MSubs"), {
     dubSub: "sub",
     soundLanguages: ["Japanese"],
@@ -762,6 +762,25 @@ test("words of dubbing and subtitles in other tongues and shapes", () => {
     dubSub: "sub",
     soundLanguages: [],
   });
+});
+
+test("a dub's own word names its language where no other is named", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  const dub = (...soundLanguages: string[]) => ({ dubSub: "dub", soundLanguages });
+  assert.deepEqual(of("A Show - 05 [1080p] Doblado"), dub("Spanish"));
+  assert.deepEqual(of("A Show - 05 [1080p] Lektor PL"), dub("Polish"));
+  assert.deepEqual(of("A.Show.S01E05.1080p.WEB-DL.LEKTOR-GRP"), dub("Polish"));
+  assert.deepEqual(of("[Doblado] A Show - 05 [1080p]"), dub("Spanish"));
+  // The language beside it is the one: a Latino dub is not Spanish and Latino.
+  assert.deepEqual(of("Show 1x05 1080p Doblado Latino"), dub("Spanish (Latin America)"));
+  assert.deepEqual(of("Show 1x05 1080p Doblado Castellano"), dub("Spanish"));
+  assert.deepEqual(of("A Show - 05 [1080p] Lektor ENG"), dub("English"));
+  // A voice-over's letters say no language, and a show's own name is not read.
+  assert.deepEqual(of("A Show - 05 [1080p] MVO"), dub());
+  assert.deepEqual(of("El Doblado - 05 [1080p] Dubbed"), dub());
+  // Only the whole word, as it counts for a dub.
+  assert.deepEqual(of("A Show - 05 - Lektorium [1080p] Dubbed"), dub());
+  assert.deepEqual(of("A Show - 05 - Redoblado [1080p] Dubbed"), dub());
 });
 
 test("a flag of no known language adds nothing", () => {

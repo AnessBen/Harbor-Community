@@ -66,6 +66,9 @@ const SUBS_BEFORE_RX = new RegExp(
 // "EngDub", "English Dub", "JP-Dub": a dub in that language. A Japanese one is an anime's own sound.
 const DUBBED_IN_RX = new RegExp(String.raw`(?<![a-z])(${ITEM})[ .-]?dub(?:bed|s)?(?![a-z])`, "gi");
 const DUB_RX = /(?<!\bno[ .-]?)\b(?:dub(?:bed|bing|s|lado)?|doblado|lektor|[mda]vo)\b/i;
+// Two of those words say the dub's language where the name gives no other.
+const DUB_WORD_RX = /\b(doblado|lektor)\b/i;
+const DUB_WORDS: Record<string, string> = { doblado: "Spanish", lektor: "Polish" };
 // The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
 const DUAL_RX = /\bdual(?:[ .-]?(?:audio|dub))?\b(?![ .-]?sub)/i;
@@ -234,6 +237,8 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
     if (!ALONE_NO_LANGUAGE.has(word) || beside) name(m.index, WORDS[word]);
   }
   const named = [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, language]) => language))];
+  const dubWord = named.length === 0 && DUB_WORD_RX.exec(text);
+  if (dubWord) named.push(DUB_WORDS[dubWord[1].toLowerCase()]);
   if (!dual && !dubbed && named.length === 0) {
     dual = /\b(?:Dual|Multi) Audio\b/.test(addon);
     dubbed = addon.includes("Dubbed");
