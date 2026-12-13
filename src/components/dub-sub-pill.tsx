@@ -42,10 +42,15 @@ export function soundOf(
   return languages.filter((l) => l && l.toLowerCase() !== "unknown");
 }
 
-/** "POR" for a Portuguese dub, as release names write it. An English dub shows just the mark. */
-function dubbedIn(languages: string[]): string {
+/**
+ * "POR" for a Portuguese dub, as release names write it. An English dub shows just the mark. A
+ * dub whose language the source does not name shows "?", so that it is not taken for English.
+ */
+function dubbedIn(kind: DubSub, languages: string[] | undefined): string {
+  if (!languages) return "";
   const dubs = languages.filter((l) => l !== "Japanese");
-  if (dubs.length === 0 || dubs.includes("English")) return "";
+  if (dubs.length === 0) return kind === "dub" ? "?" : "";
+  if (dubs.includes("English")) return "";
   return dubs[0] === "Spanish (Latin America)" ? "LAT" : dubs[0].slice(0, 3).toUpperCase();
 }
 
@@ -60,14 +65,17 @@ const LABEL: Record<DubSub, string> = { sub: "SUB", dub: "DUB", dual: "DUAL" };
 export function DubSubPill({
   kind,
   size = "sm",
-  languages = [],
+  languages,
 }: {
   kind: DubSub;
   size?: "sm" | "md";
-  /** Where no flags are shown: the languages the source says are spoken, to name a dub. */
+  /**
+   * Where no flags are shown: the languages the source says are spoken, to name a dub. Left out
+   * for a source that was never read.
+   */
   languages?: string[];
 }) {
-  const language = dubbedIn(languages);
+  const language = dubbedIn(kind, languages);
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded font-bold uppercase tracking-[0.08em] ${STYLE[kind]} ${

@@ -77,7 +77,7 @@ async function drawn(look: Look, stream: ScoredStream, isAnime = true) {
     await act(() => show());
     const marks = [...document.querySelectorAll("span")]
       .map((span) => span.textContent)
-      .filter((text) => text && /^(?:SUB|DUB|DUAL)(?: · [A-Z]{3})?$/.test(text));
+      .filter((text) => text && /^(?:SUB|DUB|DUAL)(?: · (?:[A-Z]{3}|\?))?$/.test(text));
     const flags = [...document.querySelectorAll("img[alt]")]
       .map((img) => img.getAttribute("alt"))
       .filter((alt) => alt && LANGUAGES.includes(alt));
@@ -163,6 +163,28 @@ test("the Stremio row, which shows no flags, names a dub that is not English", a
   assert.deepEqual(await mark({ dubSub: "dub", soundLanguages: ["Ukrainian"] }), ["DUB · UKR"]);
   assert.deepEqual(await mark({ dubSub: "dual", soundLanguages: ["Japanese"] }), ["DUAL"]);
 });
+
+test("the Stremio row does not draw a dub in a language nobody named like an English one", async () => {
+  const mark = (partial: Partial<ScoredStream>) => marksOf(STREMIO, anime(partial));
+  const english = await mark({ dubSub: "dub", soundLanguages: ["English"] });
+  const unnamed = await mark({ dubSub: "dub", soundLanguages: [] });
+  assert.deepEqual(unnamed, ["DUB · ?"]);
+  assert.notDeepEqual(unnamed, english);
+  // Japanese is an anime's own sound, not the dub's.
+  assert.deepEqual(await mark({ dubSub: "dub", soundLanguages: ["Japanese"] }), ["DUB · ?"]);
+  // Only a dub is in one language: the other marks stay as they are.
+  assert.deepEqual(await mark({ dubSub: "dual", soundLanguages: [] }), ["DUAL"]);
+  assert.deepEqual(await mark({ dubSub: "sub", soundLanguages: [] }), ["SUB"]);
+  // A source that was never read is a dub by its English.
+  assert.deepEqual(await mark({ dubSub: undefined, audioLanguages: ["English"] }), ["DUB"]);
+});
+
+for (const [name, look] of Object.entries(FLAGGED)) {
+  test(`${name}, which has room for flags, leaves a dub nobody named with its bare mark`, async () => {
+    const unnamed = anime({ dubSub: "dub", soundLanguages: [], audioLanguages: ["English"] });
+    assert.deepEqual(await drawn(look, unnamed), { marks: ["DUB"], flags: [] });
+  });
+}
 
 for (const [name, look] of Object.entries(LOOKS)) {
   test(`${name} keeps the mark of a source that names no language`, async () => {

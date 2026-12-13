@@ -1177,6 +1177,7 @@ test("an anime row shows beside its mark the flags of what the source says is sp
     anime("D", { dubSub: null, soundLanguages: ["Japanese"], audioLanguages: ["English"] }),
     anime("E", { dubSub: "dual", soundLanguages: [], audioLanguages: ["Multi"] }),
     anime("F", { dubSub: "dub", soundLanguages: ["English"], audioLanguages: ["English"] }),
+    anime("G", { dubSub: "dub", soundLanguages: [], audioLanguages: ["English"] }),
   ];
   const props = { streams, meta: SHOW, episode: EPISODE, isAnime: true };
   const view = await render(props);
@@ -1188,10 +1189,11 @@ test("an anime row shows beside its mark the flags of what the source says is sp
       ["Japanese"],
       [],
       ["English"],
+      [],
     ]);
     assert.deepEqual(
       rows().map((row) => cell(row, "audio")),
-      ["DUALAAC", "SUBAAC", "DUB+1 moreAAC", "AAC", "DUALAAC", "DUBAAC"],
+      ["DUALAAC", "SUBAAC", "DUB+1 moreAAC", "AAC", "DUALAAC", "DUBAAC", "DUBAAC"],
       "beside its flags the mark names no language",
     );
   } finally {
@@ -1207,6 +1209,7 @@ test("an anime row shows beside its mark the flags of what the source says is sp
       ["Japanese"],
       [],
       ["English"],
+      [],
     ]);
     assert.equal(cell(rows()[2], "audio"), "AAC+1 more");
   } finally {
@@ -1360,6 +1363,23 @@ test("with no room for the audio column its mark stands next to the name", async
     assert.deepEqual(marks(), ["SUB", "AAC", "DUAL · POR"]);
   } finally {
     await anime.unmount();
+  }
+  const dub = (soundLanguages: string[]) => ({
+    ...audio("AAC", 2),
+    dubSub: "dub" as const,
+    soundLanguages,
+  });
+  const dubs = await render({
+    streams: [dub(["English"]), dub([]), dub(["Japanese"]), audio("AAC", 2, ["English"])],
+    meta: SHOW,
+    episode: EPISODE,
+    isAnime: true,
+  });
+  try {
+    // A dub in a language nobody named does not draw like an English one. The last was never read.
+    assert.deepEqual(marks(), ["DUB", "DUB · ?", "DUB · ?", "DUB"]);
+  } finally {
+    await dubs.unmount();
   }
   const byImdb = await render({
     streams: [audio("AAC", 2, ["Japanese"]), portuguese],
