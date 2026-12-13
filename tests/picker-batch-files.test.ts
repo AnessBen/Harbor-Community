@@ -171,6 +171,16 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["Shingeki no Kyojin Season 3 - 01 ~ 12 [1080p]", "Shingeki no Kyojin S3 - 05 [1080p].mkv"],
   ["[Group] Kaiju No 8 - 01-12 (1080p)", "[Group] Kaiju No 8 - 09 (1080p).mkv"],
   ["[Group] A Show 2019-2024 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  // After a season's or a part's word, one bare digit that is higher is the last season or part.
+  // The first two are real names, the files under them written for the test.
+  ["The Wire Season 1 - 5 1080p BluRay", "The.Wire.S03E05.1080p.BluRay.mkv"],
+  [
+    "Coupling Season 1 - 4 Complete DVDRip - x264 - MKV by RiddlerA",
+    "Coupling S02E05 DVDRip x264.mkv",
+  ],
+  ["[Group] A Show Season 1 - 3 [1080p]", "[Group] A Show S02E05 [1080p].mkv"],
+  ["A Show Part 1 - 2 [BD 1080p]", "A Show Part 2 [BD 1080p].mkv"],
+  ["A Show Vol. 1 - 6 [DVD]", "A Show - 05 [DVD].mkv"],
   // An OVA that comes with the season is no single episode.
   ["[Group] A Show Season 1 (with OVA) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 [OVA included] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
@@ -319,6 +329,8 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show 2 - 05 [1080p]", "[Group] A Show 2 - 05 [1080p].mkv"],
   ["[Group] A Show 05 - 05 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Season 3 - 12 [1080p]", "[Group] A Show S3 - 12 [1080p].mkv"],
+  ["[Group] A Show Season 3 - 2 [1080p]", "[Group] A Show Season 3 - 2 [1080p].mkv"],
+  ["[Group] A Show Season 2 - 2 [1080p]", "[Group] A Show Season 2 - 2 [1080p].mkv"],
   ["[Group] A Show S3 – 12 [1080p]", "[Group] A Show S3 – 12 [1080p].mkv"],
   ["[Group] A Show 86 - 05 [1080p]", "[Group] A Show 86 - 05 [1080p].mkv"],
   // An OVA, an OAD, an episode numbered the same at both ends.
