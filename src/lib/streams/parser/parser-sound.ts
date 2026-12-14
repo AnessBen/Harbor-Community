@@ -84,7 +84,9 @@ const DUB_WORDS: Record<string, string[]> = {
 // The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
 // The word after "Dual" or "Multi" that names the sound: "Dual Audio", "MultiLang".
-const SEVERAL_OF = String.raw`[ .-]?(?:audio|dub|lang(?:uage)?s?)`;
+const SOUND = String.raw`audio|dub`;
+const LANGUAGES = String.raw`lang(?:uage)?s?`;
+const SEVERAL_OF = String.raw`[ .-]?(?:${SOUND}|${LANGUAGES})`;
 const DUAL_RX = new RegExp(String.raw`\bdual(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
 const MULTI_RX = new RegExp(String.raw`\bmulti(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
 // Codes that are also words or names count only in capitals: "Chainsaw Man", "Dan Da Dan".
@@ -136,6 +138,12 @@ const PICTURE_RX = /(?!\p{RI})(?:\p{Emoji_Presentation}|[\u{1F000}-\u{1FAFF}])|\
 // "Multi" or "Dual" alone can be how many the subtitles are, so the word after it has to say.
 const SOUND_AFTER_SUBS_RX = new RegExp(
   String.raw`\b(?:dual|multi)${SEVERAL_OF}|${DUBBED_IN_RX.source}|${DUB_RX.source}`,
+  "i",
+);
+// Right after the label, many languages are how many the subtitles are: "Subs: Multi-Language".
+// Not before the sound's own word: "Subs: Multi-Language Audio".
+const MANY_LANGUAGES_RX = new RegExp(
+  String.raw`^${SUBS_GAP}(?:dual|multi)[ .-]?${LANGUAGES}\b(?![ .-](?:${SOUND}))`,
   "i",
 );
 const LATIN_AMERICA_RX = /-(?:LA|MX|AR|CO|CL|PE|419)$/;
@@ -209,7 +217,10 @@ function takeLists(line: string): { rest: string; audio: string[] } {
     const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
     let list = upTo(PICTURE_RX, line.slice(from, Math.min(other?.index ?? line.length, close)));
     if (isAudio(label)) audio.push(list);
-    else list = upTo(SOUND_AFTER_SUBS_RX, list);
+    else {
+      const many = MANY_LANGUAGES_RX.exec(list)?.[0].length ?? 0;
+      list = list.slice(0, many) + upTo(SOUND_AFTER_SUBS_RX, list.slice(many));
+    }
     rest += line.slice(done, from);
     done = from + list.length;
   }

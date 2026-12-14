@@ -1577,6 +1577,57 @@ test("a list of subtitles ends at a word of sound", () => {
   }
 });
 
+test("many languages right after the label are how many the subtitles are", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  for (const subtitles of [
+    "Subs: Multi-Language",
+    "Subtitles: Dual Language",
+    "[Subs:MultiLang]",
+    "Subs: (Multi-Language)",
+    "Subs: Multi.Langs",
+    "Multi-Subs: Multi-Language",
+    "Subtitles: Multi-Language, English",
+  ]) {
+    assert.deepEqual(
+      of(`A Show - 05 [1080p] ${subtitles}`),
+      { dubSub: "sub", soundLanguages: [] },
+      subtitles,
+    );
+  }
+  // Under an add-on's list of audio, which still names the sound.
+  assert.deepEqual(
+    read({
+      name: "Addon",
+      description: "🎧 Audio: Japanese | 📄 Subtitles: Multi-Language, English",
+    }),
+    { dubSub: "sub", soundLanguages: ["Japanese"] },
+  );
+  // The list goes on after it, to the word that does say the sound.
+  assert.deepEqual(of("A Show - 05 [1080p] Subs: Multi-Language Dual Audio"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("A Show - 05 [1080p] Subs: Multi-Language German Dub"), {
+    dubSub: "dub",
+    soundLanguages: ["German"],
+  });
+  // "Audio" or "Dub" after it is never how many the subtitles are.
+  for (const sound of [
+    "Subs: Multi Audio",
+    "Subs: Dual Dub",
+    "Subs: Multi-Language Audio",
+    "Subs: Multi-Languages Audio",
+    "Subs: Multi-Lang.Dub",
+    "Subs: Dual-Language-Dubbed",
+  ]) {
+    assert.deepEqual(
+      of(`A Show - 05 [1080p] ${sound}`),
+      { dubSub: "dual", soundLanguages: [] },
+      sound,
+    );
+  }
+});
+
 test("a list ends at the next picture, where an add-on starts another field", () => {
   const of = (description: string) => read({ name: "Addon", description });
   assert.deepEqual(of("📝 Subtitles: English · 🗣️ Languages: Japanese, English"), {
