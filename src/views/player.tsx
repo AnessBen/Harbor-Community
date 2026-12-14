@@ -26,7 +26,6 @@ import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { hasPlaybackStartedForStallCheck, stallWaitMs } from "@/lib/player/stall-wait";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
-import { HdrAutoScope } from "./player/hdr-auto-scope";
 import { useFullscreen } from "./player/hooks/use-fullscreen";
 import { useSvpGuard } from "./player/hooks/use-svp-guard";
 import { usePlayerCast } from "./player/hooks/use-player-cast";
@@ -123,7 +122,6 @@ import { useVideoFill } from "./player/hooks/use-video-fill";
 import { useLivePictureEq } from "./player/hooks/use-live-picture-eq";
 import { smartPictureOn, useAnime4k } from "./player/hooks/use-anime4k";
 import { useSmartPicture } from "./player/hooks/use-smart-picture";
-import { useHdrStage } from "./player/hooks/use-hdr-stage";
 import { useSdrBoostGate } from "./player/hooks/use-sdr-boost-gate";
 import { PlayerOverlayLayers, type PlayerOverlayLayersProps } from "./player/player-overlay-layers";
 import { StillWatchingPrompt } from "./player/still-watching-prompt";
@@ -131,7 +129,6 @@ import { SourceErrorCard } from "./player/source-error-card";
 import { EndScreen } from "./player/end-screen";
 import { useEndScreen } from "./player/hooks/use-end-screen";
 import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
-import { HdrStageBridge } from "./player/hdr-stage-bridge";
 import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
 import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
@@ -150,15 +147,11 @@ import { dismissChatHistory } from "@/lib/together/chat-history-dismiss";
 
 const InPlayerLayoutEditor = lazy(() => import("./settings/player-layout-panel/in-player-editor"));
 
-let hdrFallbackNoticeShown = false;
-
 export function PlayerView({ src }: { src: PlayerSrc }) {
   return src.officialBroadcast ? (
     <EmbeddedBroadcastPlayer src={src} stream={src.officialBroadcast} />
   ) : (
-    <HdrAutoScope>
-      <NativePlayerView src={src} />
-    </HdrAutoScope>
+    <NativePlayerView src={src} />
   );
 }
 
@@ -416,7 +409,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     binding: screenLockBinding,
     lock: lockScreen,
     unlock: unlockScreen,
-    wakeControls: wakeScreenLockControls,
   } = usePlayerInteractionLock();
 
   const { adjacent, swappingEp, goToEpisode } = useEpisodeNavigation({
@@ -1332,7 +1324,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         }
       : undefined;
 
-  // Set below once the HDR stage is known; the panel only mounts on the plain full player.
   const shortcutsAvailableRef = useRef(false);
   const canShowShortcuts = useCallback(() => shortcutsAvailableRef.current, []);
   const {
@@ -1626,24 +1617,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     enabled: settings.mpvTweaks?.["inverse-tone-mapping"] === "yes",
   });
 
-  const { requested: hdrStageRequested, confirmed: hdrStageActive } = useHdrStage({
-    sourceKey: src.url,
-    engine,
-    embedActive,
-    hdrGamma: snap.hdrGamma,
-    playerHdrStage: docked ? "off" : settings.playerHdrStage,
-    playerHdrToSdr: settings.playerHdrToSdr,
-    onFallback: () => {
-      if (hdrFallbackNoticeShown) return;
-      hdrFallbackNoticeShown = true;
-      showSyncToast(
-        "error",
-        t("For reliable HDR on this display, switch to True HDR, separate window in Settings."),
-      );
-    },
-  });
   // Mirrors where StageOverlays renders the panel, so it never sits open while hidden.
-  const shortcutsAvailable = !docked && !pipMode && !hdrStageActive;
+  const shortcutsAvailable = !docked && !pipMode;
   shortcutsAvailableRef.current = shortcutsAvailable;
   const closeShortcuts = shortcuts.close;
   useEffect(() => {
@@ -1956,7 +1931,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onSyncPlayPause: playPauseToggle,
     avoidTopLock:
       !docked &&
-      !hdrStageActive &&
       screenLockEnabled &&
       !(screenLocked && !!streamPillVariant && !switcherOpen) &&
       (screenLocked
@@ -2068,7 +2042,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           }}
         />
       )}
-      {!docked && !hdrStageActive && <PlayerOverlayLayers {...overlayProps} />}
+      {!docked && <PlayerOverlayLayers {...overlayProps} />}
       {layoutEditorOpen && (
         <Suspense fallback={null}>
           <InPlayerLayoutEditor theme={chromeTheme} onClose={() => setLayoutEditorOpen(false)} />
@@ -2100,7 +2074,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           onDismiss={endScreen.dismiss}
         />
       )}
-      {!docked && !hdrStageActive && ((!streamPillVariant && !switcherOpen) || screenLocked) && (
+      {!docked && ((!streamPillVariant && !switcherOpen) || screenLocked) && (
         <PlayerInteractionLockControls
           enabled={screenLockEnabled}
           locked={screenLocked}
@@ -2138,53 +2112,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         />
       )}
       {!tenFoot && <LeaveConfirmModal />}
-      <HdrStageBridge
-        active={hdrStageRequested}
-        payload={{
-          snap,
-          src,
-          shellId: settings.playerShellId,
-          engine,
-          visible: showChrome,
-          fullscreen,
-          resolvedImdbId,
-          tmdbKey: settings.tmdbKey ?? null,
-          canChangeEpisode,
-          hasPrevEp: hasPrevEpisodeNow,
-          hasNextEp: hasNextEpisodeNow,
-          pipMode,
-          screenLocked,
-          screenLockEnabled,
-          screenLockControlsVisible,
-          hotkeys: settings.hotkeys,
-        }}
-        handlers={{
-          playPause: playPauseToggle,
-          fullscreen: toggleFullscreen,
-          seek: seekTo,
-          seekStep,
-          rememberSub: rememberSubChoice,
-          setSubtitleTrack: (id) => bridgeRef.current?.setSubtitleTrack(id),
-          setSecondarySubtitleTrack: (id) => bridgeRef.current?.setSecondarySubtitleTrack(id),
-          addSubtitle: (url, lang, title, select, metadata) =>
-            bridgeRef.current?.addSubtitle(url, lang, title, select, metadata) ??
-            Promise.resolve(false),
-          pip: togglePipMode,
-          cast: () => cast.openCastMenu(null),
-          back: backFromPlayer,
-          prevEp: playPrev,
-          nextEp: playNext,
-          pickAnother: pickAnotherOrGuide,
-          screenshot: () => frameGrab.trigger(),
-          menuOpen: setAnyMenuOpen,
-          activity: () => {
-            wakeChrome();
-            if (screenLocked) wakeScreenLockControls();
-          },
-          lock: lockScreen,
-          unlock: unlockScreen,
-        }}
-      />
     </main>
   );
 }

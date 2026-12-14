@@ -11,7 +11,6 @@ export function isWeb(): boolean {
 export type OsClass = "linux" | "macos" | "windows" | "android" | "web";
 
 function detectOs(): OsClass {
-  if (!isTauri()) return "web";
   const platform = nativePlatform();
   if (platform === "linux") return "linux";
   if (platform === "macos") return "macos";
@@ -23,7 +22,10 @@ function detectOs(): OsClass {
 let cachedOs: OsClass | null = null;
 
 export function osClass(): OsClass {
-  if (cachedOs === null) cachedOs = detectOs();
+  if (cachedOs !== null) return cachedOs;
+  // Settings can load before the OS plugin. Don't cache that early fallback.
+  if (!isTauri() || !("__TAURI_OS_PLUGIN_INTERNALS__" in window)) return "web";
+  cachedOs = detectOs();
   return cachedOs;
 }
 

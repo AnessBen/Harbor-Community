@@ -11,7 +11,6 @@ const read = (path: string) => readFileSync(at(path), "utf8");
 const hotkeys = read("src/lib/hotkeys.ts");
 const lockHook = read("src/views/player/hooks/use-player-interaction-lock.ts");
 const player = read("src/views/player.tsx");
-const hdrOverlay = read("src/views/hdr-overlay-app.tsx");
 const mediaSession = read("src/lib/media-session.ts");
 const html5Bridge = read("src/lib/player/html5/bridge.ts");
 const keyboardShortcuts = read("src/views/player/hooks/use-keyboard-shortcuts.ts");
@@ -39,11 +38,8 @@ test("locked playback captures pointer and keyboard input while preserving unloc
   assert.match(keyboardShortcuts, /if \(isPlayerInteractionLocked\(\)\)/);
 });
 
-test("screen lock covers TV navigation, media keys, HTML5 media session, and HDR chrome", () => {
+test("screen lock covers TV navigation, media keys and HTML5 media session", () => {
   assert.match(player, /settings\.playerTvNavigation && !screenLocked/);
   assert.match(mediaSession, /isPlayerInteractionLocked\(\)/);
   assert.match(html5Bridge, /if \(isPlayerInteractionLocked\(\)\) return/);
-  assert.match(hdrOverlay, /usePlayerInteractionBlocker/);
-  assert.match(hdrOverlay, /PlayerInteractionLockControls/);
-  assert.match(hdrOverlay, /screenLockControlsVisible/);
 });

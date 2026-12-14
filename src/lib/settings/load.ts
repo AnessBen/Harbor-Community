@@ -1,3 +1,4 @@
+import { isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_THEME,
   FONT_PAIRS,
@@ -204,6 +205,9 @@ export function parseStoredSettings(raw: string | null): {
       _mpvEmbedV2?: boolean;
       _mpvEmbedV3?: boolean;
       _mpvEmbedV4?: boolean;
+      playerHdrStage?: string;
+      playerHdrAuto?: boolean;
+      playerHdrOpaqueWindow?: boolean;
       _mpvBufferSizeV1?: boolean;
       _anime4kIndicatorOffV1?: boolean;
       _pickerLayoutStremio?: boolean;
@@ -344,6 +348,18 @@ export function parseStoredSettings(raw: string | null): {
       parsed.playerMpvEmbed = true;
       parsed._mpvEmbedV4 = true;
     }
+    if (isWindowsDesktop()) {
+      // The old factory profile stored SDR with stage "auto". Explicitly
+      // selecting Tonemap to SDR stored "off" and should keep forcing SDR.
+      if (parsed.playerHdrStage === "auto" && parsed.playerHdrAuto === false) {
+        parsed.playerHdrToSdr = false;
+      }
+      if (parsed.playerHdrOpaqueWindow === true) parsed.playerMpvEmbed = false;
+    }
+    delete parsed.playerHdrStage;
+    delete parsed.playerHdrAuto;
+    delete parsed.playerHdrOpaqueWindow;
+    if (typeof parsed.playerHdrToSdr !== "boolean") parsed.playerHdrToSdr = DEFAULT.playerHdrToSdr;
     if (!parsed._mpvBufferSizeV1) {
       if (parsed.mpvBufferBoost) parsed.mpvBufferSize = "large";
       parsed._mpvBufferSizeV1 = true;

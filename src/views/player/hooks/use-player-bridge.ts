@@ -15,7 +15,7 @@ import { generalShaderKey, shaderCompanionOptions } from "@/lib/player/shader-ch
 import type { PlayerSrc } from "@/lib/view";
 import type { Settings } from "@/lib/settings";
 import { setPlaybackClock, setPlaybackStatus } from "@/lib/player/playback-clock";
-import { isLinuxDesktop, isMacDesktop, isWindowsDesktop } from "@/lib/platform";
+import { isLinuxDesktop, isMacDesktop } from "@/lib/platform";
 import { mpvWindowPolicy } from "@/lib/player/mpv-window-policy";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { readEmbedRect } from "@/lib/player/embed-rect";
@@ -91,7 +91,7 @@ export function usePlayerBridge(params: {
     embed: embedActive,
     linuxHdrWindow,
     linuxHdrEmbedded,
-  } = mpvWindowPolicy(settings, isLinuxDesktop(), isWindowsDesktop(), linuxHdrAvailable === true);
+  } = mpvWindowPolicy(settings, isLinuxDesktop(), linuxHdrAvailable === true);
   const anime4kWanted = anime4kWantedFor(settings, src);
   // mpv only compiles a shader chain whose files it can open, and it drops the
   // rest without a word. Presets that name a kernel the installed pack predates

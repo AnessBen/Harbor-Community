@@ -123,7 +123,6 @@
       (function () {
         try {
           var p = new URLSearchParams(window.location.search);
-          var hdrOverlay = p.get("harbor-overlay") === "1";
           if (p.get("harbor-dj") === "1") {
             var bar = document.createElement("div");
             bar.id = "harbor-boot-chrome";
@@ -143,12 +142,9 @@
               document.body.appendChild(bar);
             });
           }
-          if (p.get("harbor-modal") === "1" || hdrOverlay) {
+          if (p.get("harbor-modal") === "1") {
             var s = document.createElement("style");
             s.textContent = "#harbor-boot{display:none !important}";
-            if (hdrOverlay) {
-              s.textContent += "html,body,#root{background:transparent !important}";
-            }
             document.head.appendChild(s);
           }
         } catch (e) {}

@@ -1693,31 +1693,24 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         (mpvOptions?.linuxEmbeddedHdr || (mpvOptions?.embed === false && !on))
       )
         return;
-      const properties: Array<[string, string]> = on
-        ? [
-            ["tone-mapping", "spline"],
-            ["gamut-mapping-mode", "perceptual"],
-            ["hdr-compute-peak", "yes"],
-            ["hdr-contrast-recovery", "0.30"],
-            ["hdr-peak-percentile", "99.995"],
-            ["dither-depth", "auto"],
-            ["target-trc", "bt.1886"],
-            ["target-prim", "bt.709"],
-            ["target-contrast", isOled ? "inf" : "auto"],
-          ]
-        : [
-            ["tone-mapping", "auto"],
-            ["gamut-mapping-mode", "auto"],
-            ["hdr-compute-peak", "auto"],
-            ["hdr-contrast-recovery", "0"],
-            ["hdr-peak-percentile", "0"],
-            ["dither-depth", "auto"],
-            ["target-trc", "auto"],
-            ["target-prim", "auto"],
-            ["target-contrast", "auto"],
-          ];
-      if (isWindowsDesktop() || isMacDesktop()) {
-        properties.push(["target-colorspace-hint", "yes"]);
+      const windows = isWindowsDesktop();
+      const tune = windows || on;
+      const properties: Array<[string, string]> = [
+        ["tone-mapping", tune ? "spline" : "auto"],
+        ["gamut-mapping-mode", tune ? "perceptual" : "auto"],
+        ["hdr-compute-peak", tune ? "yes" : "auto"],
+        ["hdr-contrast-recovery", tune ? "0.30" : "0"],
+        ["hdr-peak-percentile", tune ? "99.995" : "0"],
+        ["dither-depth", "auto"],
+        ["target-trc", on ? "bt.1886" : "auto"],
+        ["target-prim", on ? "bt.709" : "auto"],
+        ["target-contrast", tune && isOled ? "inf" : "auto"],
+      ];
+      if (windows || isMacDesktop()) {
+        properties.push([
+          "target-colorspace-hint",
+          windows && !on && !mpvOptions?.rtxHdr ? "auto" : "yes",
+        ]);
       }
       const advanced = mpvExtraOptionKeys(mpvOptions?.advancedOptions);
       for (const [name, value] of properties) {

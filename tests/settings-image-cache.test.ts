@@ -17,6 +17,7 @@ function fixture() {
   const storage = { getItem: (key: string) => data.get(key) ?? null };
   const identity = (value: unknown) => value;
   const dependencies: Record<string, unknown> = {
+    "@/lib/platform": { isWindowsDesktop: () => false },
     "@/lib/theme": {
       DEFAULT_THEME: { preset: "cool-grey", fontPair: "sentient-switzer", backgroundDim: 0.65 },
       FONT_PAIRS: { "sentient-switzer": {} },

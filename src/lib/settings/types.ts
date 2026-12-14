@@ -600,7 +600,6 @@ export type Settings = {
   speedDownStep: number;
   speedUpStep: number;
   shareWatchPresence: boolean;
-  playerHdrOpaqueWindow: boolean;
   playerEscExitsFullscreen: boolean;
   playerConfirmLeave: boolean;
   tvNavigation: boolean;
@@ -625,14 +624,6 @@ export type Settings = {
    * every desktop window a crop margin it never had.
    */
   bigPictureOverscan: number | null;
-  playerHdrStage: "auto" | "off" | "always";
-  /**
-   * Windows: the HDR choice "Automatic, match the display". True HDR while
-   * the display the video is on has HDR turned on, tone mapping while it has
-   * not. Only counts with playerHdrToSdr and playerHdrOpaqueWindow off; see
-   * src/lib/player/hdr-mode.ts.
-   */
-  playerHdrAuto: boolean;
   opensubtitlesApiKey: string;
   wyzieApiKey: string;
   theIntroDbKey: string;

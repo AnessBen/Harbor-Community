@@ -240,22 +240,14 @@ export function usePlayerMedia(params: {
     prepareLiveSync,
   ]);
 
-  // Whether the video actually renders inside Harbor's webview. This mirrors the
-  // `embedActive` value the player bridge sends to mpv (use-player-bridge.ts):
-  // embedded only when mpv is set to embed AND HDR is not forcing its own opaque
-  // window. "True HDR, separate window" keeps playerMpvEmbed on but moves the
-  // video to a separate VO window, so keying only off playerMpvEmbed drew the
-  // HTML subtitle overlay on the Harbor window while mpv played elsewhere.
   const videoInHarborWebview = engine === "mpv" && params.embedActive;
   const subEmbed = engine === "mpv" && videoInHarborWebview;
   const mpvNativeWindow = engine === "mpv" && !videoInHarborWebview;
   const hdrNativeSurface =
-    engine === "mpv" &&
+    mpvNativeWindow &&
     isWindowsDesktop() &&
     !settings.playerHdrToSdr &&
-    HDR_NATIVE_GAMMAS.has(snap.hdrGamma) &&
-    (settings.playerHdrOpaqueWindow ||
-      (settings.playerMpvEmbed && settings.playerHdrStage !== "off"));
+    HDR_NATIVE_GAMMAS.has(snap.hdrGamma);
   const selectedSubTrack = snap.subtitleTracks.find((t) => t.selected) ?? null;
   const subAssOverridden = settings.subAssOverride !== "no" && settings.subAssOverride !== "scale";
   const selectedAssSub = isAssTrack(selectedSubTrack);
@@ -267,11 +259,7 @@ export function usePlayerMedia(params: {
   // the HTML cue overlay cannot interpret those options.
   const customNativeSubStyle = subEmbed && hasCustomMpvSubtitleStyle(settings.mpvExtraOptions);
   const subNativeRender =
-    hdrNativeSurface ||
-    subAssNative ||
-    mpvNativeWindow ||
-    customNativeSubStyle ||
-    (subEmbed && selectedImageSub);
+    subAssNative || mpvNativeWindow || customNativeSubStyle || (subEmbed && selectedImageSub);
   const assNativeActive = selectedAssSub && (subNativeRender || !subEmbed);
   const imageNativeActive = selectedImageSub && (subNativeRender || !subEmbed);
   const assNormalizeScale = useAssNormalize({
@@ -316,13 +304,12 @@ export function usePlayerMedia(params: {
   });
   const captionsPopout = useCaptionsPopoutOpen();
   useEffect(() => {
-    if (!subEmbed && !hdrNativeSurface && !mpvNativeWindow) return;
+    if (!subEmbed && !mpvNativeWindow) return;
     if (!bridgeReady) return;
     bridgeRef.current?.setSubVisible(subNativeRender && !captionsPopout);
   }, [
     subEmbed,
     mpvNativeWindow,
-    hdrNativeSurface,
     subNativeRender,
     selectedSubTrack?.id,
     bridgeReady,

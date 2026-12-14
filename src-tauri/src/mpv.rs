@@ -841,43 +841,37 @@ fn apply_pre_init(
         if !has_user("target-peak") {
             opt("target-peak", "10000");
         }
-    } else if hdr_to_sdr && !has_user("target-trc") && !has_user("target-prim") {
-        if !has_user("tone-mapping") {
-            opt("tone-mapping", "spline");
+    } else {
+        // On Windows mpv chooses the display target. Keep Harbor's mapping
+        // curve available for HDR sources that exceed that target.
+        if (hdr_to_sdr || cfg!(windows)) && !has_user("target-trc") && !has_user("target-prim") {
+            if !has_user("tone-mapping") {
+                opt("tone-mapping", "spline");
+            }
+            if !has_user("gamut-mapping-mode") {
+                opt("gamut-mapping-mode", "perceptual");
+            }
+            opt("hdr-compute-peak", "yes");
+            opt("hdr-contrast-recovery", "0.30");
+            opt("hdr-peak-percentile", "99.995");
+            opt("dither-depth", "auto");
+            if hdr_to_sdr {
+                opt("target-trc", "bt.1886");
+                opt("target-prim", "bt.709");
+            }
         }
-        if !has_user("gamut-mapping-mode") {
-            opt("gamut-mapping-mode", "perceptual");
-        }
-        opt("hdr-compute-peak", "yes");
-        opt("hdr-contrast-recovery", "0.30");
-        opt("hdr-peak-percentile", "99.995");
-        opt("dither-depth", "auto");
-        opt("target-trc", "bt.1886");
-        opt("target-prim", "bt.709");
         #[cfg(any(windows, target_os = "macos"))]
         if !has_user("target-colorspace-hint") {
-            opt("target-colorspace-hint", "yes");
+            let hint = if cfg!(windows) && !hdr_to_sdr {
+                "auto"
+            } else {
+                "yes"
+            };
+            opt("target-colorspace-hint", hint);
         }
-        // VSR still needs the D3D11 backend even while tonemapping HDR to SDR.
         #[cfg(windows)]
-        if rtx_vsr {
+        if (embed_hwnd.is_some() && !hdr_to_sdr) || rtx_vsr {
             opt("gpu-api", "d3d11");
-        }
-    } else {
-        #[cfg(windows)]
-        {
-            if !has_user("target-colorspace-hint") {
-                opt("target-colorspace-hint", "yes");
-            }
-            if embed_hwnd.is_some() || rtx_vsr {
-                opt("gpu-api", "d3d11");
-            }
-        }
-        #[cfg(target_os = "macos")]
-        {
-            if !has_user("target-colorspace-hint") {
-                opt("target-colorspace-hint", "yes");
-            }
         }
     }
 
@@ -1710,8 +1704,6 @@ pub async fn mpv_start(
         want_embed,
         args.mac_edr.unwrap_or(false).then(|| advanced_keys.clone()),
         #[cfg(windows)]
-        hdr_monitor,
-        #[cfg(windows)]
         hdr_script_seen.clone(),
     );
 
@@ -1770,13 +1762,6 @@ pub async fn mpv_start(
     #[cfg(not(windows))]
     let _ = embed_hwnd;
     Ok(())
-}
-
-#[cfg(windows)]
-fn reassert_hdr_colorspace(mpv: &Arc<Mpv>) {
-    let _ = mpv.set_property("target-peak", "10000");
-    std::thread::sleep(Duration::from_millis(60));
-    let _ = mpv.set_property("target-peak", "auto");
 }
 
 /// Whether this session may have turned Windows HDR on: the display was SDR
@@ -2530,7 +2515,6 @@ fn spawn_event_loop(
     embedded: bool,
     // Some(Advanced keys) when macOS EDR is on; EDR leaves those keys alone.
     mac_edr: Option<HashSet<String>>,
-    #[cfg(windows)] hdr_monitor: Option<isize>,
     #[cfg(windows)] hdr_script_seen: Arc<std::sync::atomic::AtomicBool>,
 ) {
     std::thread::spawn(move || {
@@ -2607,15 +2591,11 @@ fn spawn_event_loop(
         }
         #[cfg(windows)]
         let mut last_clock_check = clock_start;
-        #[cfg(windows)]
-        let reassert_gen = Arc::new(std::sync::atomic::AtomicU64::new(0));
         #[cfg(not(windows))]
         let _ = embedded;
         #[cfg(not(target_os = "macos"))]
         let _ = mac_edr;
         let mut error_backoff = EventErrorBackoff::default();
-        #[cfg(windows)]
-        let mut last_hdr_status: Option<String> = None;
         // A throttled time-pos is held, not dropped; a paused seek or frame step sends no later update to replace it.
         let mut pending_timepos: Option<Value> = None;
         loop {
@@ -2893,17 +2873,8 @@ fn spawn_event_loop(
                         resume_observed.update(name, change, std::time::Instant::now());
                         if *name == HDR_STATUS_OBSERVED_PROP.0 {
                             phase.store(7, std::sync::atomic::Ordering::Relaxed);
-                            let status = match change {
-                                PropertyData::Str(value) if !value.is_empty() => Some(*value),
-                                _ => None,
-                            };
-                            if status != last_hdr_status.as_deref() {
-                                last_hdr_status = status.map(str::to_owned);
-                                if let Some(status) = status {
-                                    hdr_script_seen
-                                        .store(true, std::sync::atomic::Ordering::Relaxed);
-                                    let _ = app.emit("hdr-stage://display-status", status);
-                                }
+                            if matches!(change, PropertyData::Str(value) if !value.is_empty()) {
+                                hdr_script_seen.store(true, std::sync::atomic::Ordering::Relaxed);
                             }
                             // Internal observation only, not an mpv frontend event.
                             continue;
@@ -3045,42 +3016,6 @@ fn spawn_event_loop(
                             eprintln!("{message}");
                             if let Some(log) = &log {
                                 let _ = log.try_send(message);
-                            }
-                        }
-                    }
-                    #[cfg(windows)]
-                    if embedded {
-                        if let Event::PropertyChange { name, .. } = &event {
-                            if *name == "video-params/gamma" {
-                                let gen = reassert_gen
-                                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-                                    + 1;
-                                let gen_arc = reassert_gen.clone();
-                                let mpv2 = mpv_keepalive.clone();
-                                std::thread::spawn(move || {
-                                    std::thread::sleep(Duration::from_millis(250));
-                                    if gen_arc.load(std::sync::atomic::Ordering::Relaxed) != gen {
-                                        return;
-                                    }
-                                    let gamma = mpv2
-                                        .get_property::<String>("video-params/gamma")
-                                        .unwrap_or_default();
-                                    if gamma != "pq" && gamma != "hlg" {
-                                        return;
-                                    }
-                                    let hdr = hdr_monitor
-                                        .map(|raw| {
-                                            monitor_hdr_active(
-                                                windows::Win32::Graphics::Gdi::HMONITOR(
-                                                    raw as *mut _,
-                                                ),
-                                            )
-                                        })
-                                        .unwrap_or(false);
-                                    if hdr {
-                                        reassert_hdr_colorspace(&mpv2);
-                                    }
-                                });
                             }
                         }
                     }
@@ -4272,13 +4207,6 @@ pub fn mpv_export_log(app: AppHandle) -> Result<String, String> {
 pub async fn mpv_force_below(_app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
-        if MPV_HDR_STAGE.load(std::sync::atomic::Ordering::Relaxed)
-            && _app
-                .get_webview_window(crate::hdr_overlay::HDR_OVERLAY_LABEL)
-                .is_some()
-        {
-            return Ok(());
-        }
         use windows::Win32::Foundation::{HWND, LPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{
             EnumChildWindows, GetClassNameW, SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE,
@@ -4330,20 +4258,6 @@ pub async fn mpv_force_below(_app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-pub async fn mpv_set_hdr_stage(_app: AppHandle, active: bool) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        MPV_HDR_STAGE.store(active, std::sync::atomic::Ordering::Relaxed);
-        if let Ok(mut guard) = MPV_POS_LAST_RECT.lock() {
-            *guard = None;
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = active;
-    Ok(())
-}
-
 /// The monitor a session's video lands on. Embedded mpv is a child of "main"; a
 /// separate window goes to the chosen display, or "main"'s when the setting is
 /// Automatic or the monitor is gone.
@@ -4362,37 +4276,6 @@ fn session_target_monitor(
         main()
     } else {
         crate::monitors::resolve_or_default(separate_display).or_else(main)
-    }
-}
-
-/// Whether HDR is turned on for the display a session's video lands on. With no
-/// arguments that is the display of Harbor's own window.
-#[tauri::command]
-pub async fn display_hdr_active(
-    _app: AppHandle,
-    embed: Option<bool>,
-    separate_display: Option<crate::monitors::MonitorInfo>,
-) -> Result<bool, String> {
-    #[cfg(windows)]
-    {
-        let target =
-            session_target_monitor(&_app, embed.unwrap_or(true), separate_display.as_ref())
-                .map(|m| m.hmon.0 as isize);
-        let Some(hmon_raw) = target else {
-            return Ok(false);
-        };
-        // The player asks this every few seconds while "Automatic, match the
-        // display" is chosen, so the DXGI walk stays off the async workers.
-        return Ok(tokio::task::spawn_blocking(move || {
-            monitor_hdr_active(windows::Win32::Graphics::Gdi::HMONITOR(hmon_raw as *mut _))
-        })
-        .await
-        .unwrap_or(false));
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (embed, separate_display);
-        Ok(false)
     }
 }
 
@@ -5859,9 +5742,6 @@ static MPV_POS_LAST_RECT: std::sync::Mutex<Option<(isize, i32, i32, u32, u32)>> 
     std::sync::Mutex::new(None);
 
 #[cfg(windows)]
-static MPV_HDR_STAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(windows)]
 fn set_embedded_mpv_children_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM};
@@ -5918,16 +5798,12 @@ fn position_embedded_mpv_child(app: &AppHandle, css: MpvGeometry) -> Result<(), 
     use windows::Win32::Graphics::Gdi::{
         RedrawWindow, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW,
     };
-    use windows::Win32::UI::Shell::{RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::Shell::SetWindowSubclass;
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumChildWindows, GetClassNameW, GetWindowLongW, GetWindowTextW, SetWindowLongW,
-        SetWindowPos, GWL_EXSTYLE, HWND_BOTTOM, HWND_TOP, SWP_HIDEWINDOW, SWP_NOACTIVATE,
-        SWP_SHOWWINDOW, WS_EX_TRANSPARENT,
+        SetWindowPos, GWL_EXSTYLE, HWND_BOTTOM, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+        WS_EX_TRANSPARENT,
     };
-    let hdr_stage = MPV_HDR_STAGE.load(std::sync::atomic::Ordering::Relaxed)
-        && app
-            .get_webview_window(crate::hdr_overlay::HDR_OVERLAY_LABEL)
-            .is_some();
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "main window missing".to_string())?;
@@ -6046,54 +5922,27 @@ fn position_embedded_mpv_child(app: &AppHandle, css: MpvGeometry) -> Result<(), 
         let first_position = prev_rect.map(|r| r.0) != Some(first);
         let target = HWND(first as *mut _);
         ensure_mpv_size_guard(target);
-        let z = if hdr_stage { HWND_TOP } else { HWND_BOTTOM };
         unsafe {
             if first_position {
                 let cur_ex = GetWindowLongW(target, GWL_EXSTYLE);
-                let want_ex = if hdr_stage {
-                    cur_ex & !(WS_EX_TRANSPARENT.0 as i32)
-                } else {
-                    cur_ex | WS_EX_TRANSPARENT.0 as i32
-                };
+                let want_ex = cur_ex | WS_EX_TRANSPARENT.0 as i32;
                 if cur_ex != want_ex {
                     SetWindowLongW(target, GWL_EXSTYLE, want_ex);
                 }
-                if hdr_stage {
-                    let _ = RemoveWindowSubclass(
-                        target,
-                        Some(mpv_subclass_proc),
-                        HARBOR_MPV_SUBCLASS_ID,
-                    );
-                } else {
-                    let _ = SetWindowSubclass(
-                        target,
-                        Some(mpv_subclass_proc),
-                        HARBOR_MPV_SUBCLASS_ID,
-                        0,
-                    );
-                }
-                let _ = SetWindowPos(
-                    target,
-                    Some(z),
-                    x,
-                    y,
-                    w as i32,
-                    h as i32,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-            } else {
-                // mpv can resize its child to the parent during a window resize.
-                // Reapply the requested viewport even if our last request was identical.
-                let _ = SetWindowPos(
-                    target,
-                    Some(z),
-                    x,
-                    y,
-                    w as i32,
-                    h as i32,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
+                let _ =
+                    SetWindowSubclass(target, Some(mpv_subclass_proc), HARBOR_MPV_SUBCLASS_ID, 0);
             }
+            // mpv can resize its child to the parent during a window resize.
+            // Reapply the requested viewport even if our last request was identical.
+            let _ = SetWindowPos(
+                target,
+                Some(HWND_BOTTOM),
+                x,
+                y,
+                w as i32,
+                h as i32,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
             let _ = RedrawWindow(
                 Some(target),
                 None,

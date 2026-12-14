@@ -629,69 +629,6 @@ function migrateLegacyStremioAuth(profiles: Profile[]): void {
 
 const Ctx = createContext<ProfilesValue | null>(null);
 
-// Auxiliary player windows follow the selected profile. They must never run the
-// application's launch selection, migration or roster persistence a second time.
-export function CompanionProfilesProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(readState);
-  useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY || event.key === null) setState(readState());
-    };
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, []);
-  const value = useMemo<ProfilesValue>(() => {
-    const mainWindowOnly = (): never => {
-      throw new Error("Profile changes must be made in the main Harbor window");
-    };
-    const isNuvio = isNuvioProviderActive();
-    const nuvioState = isNuvio ? loadNuvioState() : null;
-    const activeNuvio = nuvioState
-      ? nuvioState.profiles.find((p) => p.profile_index === (nuvioState.activeProfileIndex || 1)) ||
-        nuvioState.profiles[0] ||
-        null
-      : null;
-    const effectiveActiveProfile = isNuvio
-      ? activeNuvio
-        ? nuvioProfileToHarborProfile(activeNuvio)
-        : defaultNuvioHarborProfile(1)
-      : (state.profiles.find((p) => p.id === state.activeId) ?? null);
-    const effectiveProfiles = isNuvio
-      ? nuvioState && nuvioState.profiles.length > 0
-        ? [...nuvioState.profiles]
-            .sort((a, b) => a.profile_index - b.profile_index)
-            .map(nuvioProfileToHarborProfile)
-        : [defaultNuvioHarborProfile(1)]
-      : state.profiles;
-    const effectiveActiveId = isNuvio
-      ? activeNuvio
-        ? `nuvio-${activeNuvio.profile_index}`
-        : "nuvio-1"
-      : state.activeId;
-
-    return {
-      ...state,
-      profiles: effectiveProfiles,
-      activeId: effectiveActiveId,
-      activeProfile: effectiveActiveProfile,
-      pickerOpen: false,
-      pickerView: { kind: "list" },
-      sessionUnlockedIds: new Set(),
-      openPicker: mainWindowOnly,
-      setPickerView: mainWindowOnly,
-      closePicker: mainWindowOnly,
-      selectProfile: mainWindowOnly,
-      createProfile: mainWindowOnly,
-      updateProfile: mainWindowOnly,
-      deleteProfile: mainWindowOnly,
-      setPrimary: mainWindowOnly,
-      isCurrentProfileLocked: () => false,
-      clearSessionUnlocks: mainWindowOnly,
-    };
-  }, [state]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
-}
-
 export function ProfilesProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ProfilesState>(() => {
     const loaded = readState();

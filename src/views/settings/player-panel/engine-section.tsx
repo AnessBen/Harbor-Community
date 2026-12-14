@@ -20,10 +20,9 @@ export function PlayerEnginePanel() {
   const t = useT();
   const [mpvProbe, setMpvProbe] = useState<MpvProbe | null>(null);
   const linuxEmbeddedHdrAvailable = mpvProbe?.linux_embedded_hdr_experimental === true;
-  const { hdrWindow, linuxHdrWindow, linuxHdrEmbedded } = mpvWindowPolicy(
+  const { linuxHdrWindow, linuxHdrEmbedded } = mpvWindowPolicy(
     settings,
     isLinuxDesktop(),
-    isWindowsDesktop(),
     linuxEmbeddedHdrAvailable,
   );
 
@@ -118,7 +117,7 @@ export function PlayerEnginePanel() {
               value={linuxHdrEmbedded || (settings.playerMpvEmbed && !linuxHdrWindow)}
               onChange={(v) => update({ playerMpvEmbed: v })}
               lockReason={
-                hdrWindow
+                linuxHdrWindow
                   ? t(
                       "True HDR, separate window is selected. That mode always plays in its own window, so mpv cannot be embedded. Choose a different HDR mode to change this.",
                     )
@@ -127,7 +126,7 @@ export function PlayerEnginePanel() {
                     : undefined
               }
             />
-            {(!settings.playerMpvEmbed || hdrWindow) && !linuxHdrWindow && !linuxHdrEmbedded && (
+            {!settings.playerMpvEmbed && !linuxHdrWindow && !linuxHdrEmbedded && (
               <>
                 <DisplayPickerRow
                   label={t("Separate window display")}

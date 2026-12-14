@@ -1,3 +1,4 @@
+import { isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
@@ -291,7 +292,7 @@ export const DEFAULT: Settings = {
   autoPreDownloadNextEpisode: false,
   autoPreDownloadNotifications: true,
   autoPreDownloadNextEpisodeEnabledAt: 0,
-  playerHdrToSdr: true,
+  playerHdrToSdr: !isWindowsDesktop(),
   playerLinuxEmbeddedHdr: false,
   playerRtxHdr: false,
   playerRtxVsr: false,
@@ -480,7 +481,6 @@ export const DEFAULT: Settings = {
   speedDownStep: 0.25,
   speedUpStep: 0.25,
   shareWatchPresence: false,
-  playerHdrOpaqueWindow: false,
   playerEscExitsFullscreen: true,
   playerConfirmLeave: true,
   tvNavigation: true,
@@ -493,8 +493,6 @@ export const DEFAULT: Settings = {
   bigPictureBackdropZoom: true,
   tabHotkeys: true,
   bigPictureOverscan: null,
-  playerHdrStage: "auto",
-  playerHdrAuto: false,
   opensubtitlesApiKey: "",
   wyzieApiKey: "",
   theIntroDbKey: "",

@@ -15,8 +15,6 @@ import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install"
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
 import { CaptionsApp } from "@/views/captions-app";
 import { ModalOverlayApp } from "@/views/modal-overlay-app";
-import { HdrOverlayApp } from "@/views/hdr-overlay-app";
-import { hdrOverlayEmitAction } from "@/lib/hdr-overlay";
 import { PipApp } from "@/views/pip";
 import { VideoPipApp } from "@/views/video-pip";
 import { bundledAwardsReady } from "@/lib/awards-history-eager";
@@ -100,19 +98,9 @@ function detectCaptions(): boolean {
   return false;
 }
 
-function detectHdrOverlay(): boolean {
-  if (new URLSearchParams(window.location.search).get("harbor-overlay") === "1") return true;
-  try {
-    const w = getCurrentWindow();
-    if (w.label === "harbor-hdr-overlay") return true;
-  } catch {}
-  return false;
-}
-
 const isPip = detectPipMode();
 const isVideoPip = detectVideoPip();
 const isModal = detectModalOverlay();
-const isHdrOverlay = detectHdrOverlay();
 const isCaptions = detectCaptions();
 const isDjDeck = detectDjDeck();
 if (isDjDeck) {
@@ -132,7 +120,7 @@ if (isRemote) {
   document.body.style.userSelect = "auto";
   document.body.style.cursor = "auto";
 }
-if (isModal || isHdrOverlay || isVideoPip) {
+if (isModal || isVideoPip) {
   document.documentElement.style.background = "transparent";
   document.body.style.background = "transparent";
   document.body.style.backgroundColor = "transparent";
@@ -148,8 +136,6 @@ if (import.meta.env.DEV)
     isPip,
     "modal =",
     isModal,
-    "hdr =",
-    isHdrOverlay,
     "remote =",
     isRemote,
     "label =",
@@ -161,7 +147,7 @@ if (import.meta.env.DEV)
       }
     })(),
   );
-if (import.meta.env.DEV && !isPip && !isVideoPip && !isModal && !isHdrOverlay && !isRemote) {
+if (import.meta.env.DEV && !isPip && !isVideoPip && !isModal && !isRemote) {
   void import("./lib/streams/__fixtures__/verify").then((m) => m.logVerificationReport());
 }
 function revealRoot() {
@@ -274,10 +260,10 @@ function BootRoot({ secretsUnavailable }: { secretsUnavailable: boolean }) {
   return <BootRecovery onContinue={continueBoot} onSplashReady={startRecovery} />;
 }
 
-/** PIP, modal, captions, HDR overlay, DJ deck and the detached player all load this same
+/** PIP, modal, captions, DJ deck and the detached player all load this same
  *  index.html and share its localStorage. Opening one must not evict caches the main window
  *  is in the middle of using. */
-const isAuxWindow = isPip || isVideoPip || isModal || isHdrOverlay || isCaptions || isDjDeck;
+const isAuxWindow = isPip || isVideoPip || isModal || isCaptions || isDjDeck;
 
 function CompanionCursor() {
   useEffect(() => observeStoredHarborCursor(window), []);
@@ -336,7 +322,6 @@ async function mount() {
   const musicEnabled = getInstallFeatures().music;
   if (
     "__TAURI_INTERNALS__" in window &&
-    !isHdrOverlay &&
     !isModal &&
     !isCaptions &&
     !isPip &&
@@ -347,8 +332,7 @@ async function mount() {
     returnPreferencesReady = completeBetaReturnPreferences(__APP_VERSION__);
     startupMarkOnce("boot.beta-return-done");
   }
-  const musicStartup =
-    musicEnabled && !isHdrOverlay && !isModal && !isCaptions && !isPip && !isVideoPip;
+  const musicStartup = musicEnabled && !isModal && !isCaptions && !isPip && !isVideoPip;
   if (musicStartup) startupMarkOnce("boot.music-start");
   const musicPromise = withBootWatchdog(
     "music",
@@ -383,19 +367,16 @@ async function mount() {
   if (!isAuxWindow && !isRemote) restoreStremioSessions();
   startupMarkOnce("boot.critical-done");
   // Retry queued Refract watches only from the regular app window.
-  if (!isHdrOverlay && !isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck && !isRemote) {
+  if (!isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck && !isRemote) {
     void import("@/lib/refract/sync").then(({ startRefractSync }) => startRefractSync());
   }
-  if (!isHdrOverlay && !isModal && !isCaptions && !isDjDeck) void initSubtitleCache();
-  if (!isHdrOverlay && !isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck)
-    startTaskbarProgress();
+  if (!isModal && !isCaptions && !isDjDeck) void initSubtitleCache();
+  if (!isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck) startTaskbarProgress();
   startupMarkOnce("boot.services-started");
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       {isAuxWindow && <CompanionCursor />}
-      {isHdrOverlay ? (
-        <HdrOverlayApp />
-      ) : isDjDeck ? (
+      {isDjDeck ? (
         musicEnabled ? (
           <Suspense fallback={null}>
             <DjDeckApp />
@@ -418,10 +399,5 @@ async function mount() {
   startupMarkOnce("boot.render-called");
 }
 void mount().catch(() => {
-  if (isHdrOverlay) {
-    void hdrOverlayEmitAction("hdr-stage://dead", {
-      stageId: new URLSearchParams(window.location.search).get("stageId"),
-    });
-  }
   console.error("[harbor] application startup failed");
 });

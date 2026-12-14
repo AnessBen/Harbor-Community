@@ -12,13 +12,10 @@ import {
   AlertTriangle,
   AlertCircle,
   Lock,
-  ArrowRight,
 } from "lucide-react";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { isWindowsDesktop } from "@/lib/platform";
-import { HDR_MODE_FLAGS, hdrModeOf } from "@/lib/player/hdr-mode";
-import { RowNote, Section, useSettingsActiveContext } from "../shared";
+import { RowNote, Section } from "../shared";
 import {
   compileMpvOptions,
   validateMpvOptions,
@@ -33,23 +30,8 @@ const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 export function AdvancedMpvSection() {
   const { settings, update } = useSettings();
   const t = useT();
-  const { openPage } = useSettingsActiveContext();
 
   const isLocked = settings.playerEngine === "html5";
-
-  const hdrMode = hdrModeOf(settings);
-  const isDefaultHdr = hdrMode === "default";
-
-  const currentHdrLabel =
-    hdrMode === "hdrWindow"
-      ? t("True HDR, separate window")
-      : hdrMode === "sdr"
-        ? t("Tonemap to SDR")
-        : hdrMode === "auto"
-          ? t("Automatic, match the display")
-          : hdrMode === "hdrEmbedded"
-            ? t("True HDR, embedded")
-            : t("Default");
 
   // Collapsible toggle states
   const [showMpvCompiled, setShowMpvCompiled] = useState(false);
@@ -315,62 +297,6 @@ export function AdvancedMpvSection() {
         aria-disabled={isLocked}
         inert={isLocked ? true : undefined}
       >
-        {/* Caution & Redirect: Default HDR with mpv.conf and Shaders (Windows only) */}
-        {isWindowsDesktop() && (
-          <div className="flex flex-col gap-3 rounded-[10px] border border-edge-soft bg-elevated px-4 py-3.5">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                size={18}
-                strokeWidth={2.2}
-                className="mt-[2px] shrink-0 text-amber-400"
-              />
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15.5px] font-semibold text-ink">
-                    {t("Caution: HDR Configuration with Custom Directives & Shaders")}
-                  </span>
-                  {isDefaultHdr ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 ring-1 ring-edge-soft">
-                      <Check size={11} strokeWidth={2.5} />
-                      {t("Default HDR Active")}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-400 ring-1 ring-edge-soft">
-                      <AlertTriangle size={11} strokeWidth={2.5} />
-                      {t("Override Active: {mode}", { mode: currentHdrLabel })}
-                    </span>
-                  )}
-                </div>
-                <p className="max-w-[76ch] text-[13.5px] leading-relaxed text-ink-muted">
-                  {t(
-                    'When configuring custom HDR directives in mpv.conf (such as target-peak, tone-mapping, or inverse-tone-mapping) or loading custom GLSL shaders (such as HDR-Toys or custom tone-mappers), ensure your HDR mode is set to "Default" under Player & quality → Player engine rather than "Tonemap to SDR" or "True HDR". Harbor\'s built-in tonemapping and HDR window modes inject automated color management flags that will override, conflict with, or double-process your custom shaders and directives. Selecting "Default" lets vanilla mpv hand full, unhindered control to your custom configuration.',
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 pl-[30px]">
-              <button
-                type="button"
-                onClick={() => openPage("player", "engine")}
-                className="inline-flex items-center gap-1.5 rounded-[8px] bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink ring-1 ring-edge-soft transition hover:bg-surface/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <span>{t("Go to HDR Settings")}</span>
-                <ArrowRight size={14} className="shrink-0 text-ink-muted" />
-              </button>
-              {!isDefaultHdr && (
-                <button
-                  type="button"
-                  onClick={() => update(HDR_MODE_FLAGS.default)}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink ring-1 ring-edge-soft transition hover:bg-surface/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  <Check size={14} className="shrink-0 text-emerald-400" />
-                  <span>{t("Switch HDR to Default Now")}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* ------------------------------------------------------------- */}
         {/* 1. ENGINE DIRECTIVES (mpv.conf)                               */}
         {/* ------------------------------------------------------------- */}

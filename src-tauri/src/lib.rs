@@ -111,8 +111,6 @@ mod fullscreen;
 mod games;
 #[cfg(desktop)]
 mod harbor_lan;
-#[cfg(desktop)]
-mod hdr_overlay;
 mod install_features;
 #[cfg(desktop)]
 mod installer_handoff;
@@ -1120,7 +1118,6 @@ pub fn run() {
                     "main",
                     "harbor-ytmusic-embed",
                     "harbor-tray-menu",
-                    "harbor-hdr-overlay",
                     "harbor-cf-solver",
                 ])
                 .with_state_flags(
@@ -1313,22 +1310,6 @@ pub fn run() {
 
             if window.label() != "main" {
                 return;
-            }
-            #[cfg(windows)]
-            if matches!(
-                event,
-                tauri::WindowEvent::Moved(_)
-                    | tauri::WindowEvent::Resized(_)
-                    | tauri::WindowEvent::ScaleFactorChanged { .. }
-            ) && window
-                .app_handle()
-                .get_webview_window(hdr_overlay::HDR_OVERLAY_LABEL)
-                .is_some()
-            {
-                let app = window.app_handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = hdr_overlay::hdr_overlay_sync(app).await;
-                });
             }
             #[cfg(windows)]
             match event {
@@ -2262,8 +2243,6 @@ pub fn run() {
             mpv::mpv_set_geometry,
             mpv::mpv_force_below,
             mpv::mpv_export_log,
-            mpv::mpv_set_hdr_stage,
-            mpv::display_hdr_active,
             webview_helpers::webview_reapply_transparency,
             mpv::mpv_on_pip_changed,
             mpv::mpv_screenshot_data_url,
@@ -2284,13 +2263,6 @@ pub fn run() {
             modal_overlay::modal_overlay_emit_action,
             modal_overlay::modal_overlay_sync,
             modal_overlay::modal_overlay_get_pending,
-            hdr_overlay::hdr_overlay_open,
-            hdr_overlay::hdr_overlay_show,
-            hdr_overlay::hdr_overlay_close,
-            hdr_overlay::hdr_overlay_hide,
-            hdr_overlay::hdr_overlay_sync,
-            hdr_overlay::hdr_overlay_emit_props,
-            hdr_overlay::hdr_overlay_emit_action,
             mpv::mpv_sub_add,
             mpv::mpv_sub_remove,
             mpv::sub_download,

@@ -1,3 +1,4 @@
+import hdrAuto from "./en/hdr-auto";
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import playOrders from "./en/play-orders";
@@ -510,6 +511,7 @@ const en: Record<string, string> = {
   ...playOrders,
   ...ebookPdf,
   ...readerTools,
+  ...hdrAuto,
 };
 
 export default en;

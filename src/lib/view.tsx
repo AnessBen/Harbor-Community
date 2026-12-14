@@ -1786,15 +1786,8 @@ export type PlayerNavigation = Pick<
   ViewValue,
   "openMeta" | "exitPlayer" | "openPicker" | "replacePlayerSrc"
 >;
-const PlayerNavigationContext = createContext<PlayerNavigation | null>(null);
-export const PlayerNavigationProvider = PlayerNavigationContext.Provider;
-
 export function usePlayerNavigation(): PlayerNavigation {
-  const forwarded = useContext(PlayerNavigationContext);
-  const main = useContext(Ctx);
-  const navigation = forwarded ?? main;
-  if (!navigation) throw new Error("Player navigation provider is missing");
-  return navigation;
+  return useView();
 }
 
 export function useView() {
