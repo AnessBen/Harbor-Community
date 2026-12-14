@@ -1381,6 +1381,18 @@ test("with no room for the audio column its mark stands next to the name", async
   } finally {
     await dubs.unmount();
   }
+  const old = await render({
+    streams: [audio("AAC", 2, ["Japanese", "Spanish"])],
+    meta: SHOW,
+    episode: EPISODE,
+    isAnime: true,
+  });
+  try {
+    // The languages a source that was never read came with can be those of its subtitles.
+    assert.deepEqual(marks(), ["SUB"]);
+  } finally {
+    await old.unmount();
+  }
   const byImdb = await render({
     streams: [audio("AAC", 2, ["Japanese"]), portuguese],
     meta: BY_IMDB,

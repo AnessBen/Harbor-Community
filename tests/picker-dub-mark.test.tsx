@@ -179,6 +179,16 @@ test("the Stremio row does not draw a dub in a language nobody named like an Eng
   assert.deepEqual(await mark({ dubSub: undefined, audioLanguages: ["English"] }), ["DUB"]);
 });
 
+test("the Stremio row names no language beside the mark of a source that was never read", async () => {
+  // The languages such a source came with can be those of its subtitles.
+  const old = anime({
+    dubSub: undefined,
+    soundLanguages: undefined,
+    audioLanguages: ["Japanese", "Spanish"],
+  });
+  assert.deepEqual(await marksOf(STREMIO, old), ["SUB"]);
+});
+
 for (const [name, look] of Object.entries(FLAGGED)) {
   test(`${name}, which has room for flags, leaves a dub nobody named with its bare mark`, async () => {
     const unnamed = anime({ dubSub: "dub", soundLanguages: [], audioLanguages: ["English"] });

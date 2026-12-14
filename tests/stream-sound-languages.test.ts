@@ -753,6 +753,15 @@ test("words of dubbing and subtitles in other tongues and shapes", () => {
     dubSub: "sub",
     soundLanguages: [],
   });
+  // Two languages are no list of three: only the word before their brackets says what they are.
+  assert.deepEqual(of("[Erai-raws] Show - 05 [1080p][Multiple Subtitle] [ENG][POR-BR]"), {
+    dubSub: "sub",
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("Show - 05 [1080p] (Multi-Subs) (ENG, SPA)"), {
+    dubSub: "sub",
+    soundLanguages: [],
+  });
   // "ESub" names its own language, English: what comes before it is the sound.
   assert.deepEqual(of("Show S01E05 1080p Hindi ESub"), {
     dubSub: "dub",
@@ -786,6 +795,12 @@ test("a dub's own word names its language where no other is named", () => {
     assert.deepEqual(of(`A Show - 05 [1080p] ${none}`), { dubSub: null, soundLanguages: [] }, none);
   }
   assert.deepEqual(of("A Show - 05 [1080p] No Lektor [Dubbed]"), dub());
+  assert.deepEqual(of("A Show - 05 - Inferno Lektor [1080p]"), dub("Polish"), "no 'No'");
+  // An add-on's list of audio can hold the word as well.
+  assert.deepEqual(
+    of("A Show - 05 [1080p]\n🎧 Audio: Lektor | 📄 Subtitles: English"),
+    dub("Polish"),
+  );
 });
 
 test("a dub's own word names its language beside Japanese, an anime's own sound", () => {
@@ -1078,6 +1093,12 @@ test("a release that says it has no subtitles or no dub", () => {
   });
 });
 
+test("a group of subtitles marks its release from the file's line too", () => {
+  const pack = (group: string) => `A Show S01 [1080p]\n${group} A Show - 05 (1080p).mkv${STATS}`;
+  assert.deepEqual(sound(pack("[SubsPlease]")), { dubSub: "sub", soundLanguages: [] });
+  assert.deepEqual(sound(pack("[Judas]")), { dubSub: null, soundLanguages: [] });
+});
+
 test("brackets of languages side by side are one list", () => {
   const apart = sound(`[Group] A Show - 05 [1080p][ESP][LAT][ENG]${STATS}`);
   assert.deepEqual(apart, sound(`[Group] A Show - 05 [1080p][ESP-LAT-ENG]${STATS}`));
@@ -1166,9 +1187,20 @@ test("one flag beside a dub is its language when the subtitles are only said to 
     unnamed,
   );
   assert.deepEqual(sound(`A Show - 05 [Dubbed][Multi-Subs: GER][1080p]${STATS}${line}`), unnamed);
+  assert.deepEqual(sound(`A Show - 05 [Dubbed][Multi-Subs - GER][1080p]${STATS}${line}`), unnamed);
   assert.deepEqual(sound(`A Show - 05 [1080p] Dubbed Ger Sub${STATS}${line}`), unnamed);
   assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.RomSubs-GRP${STATS}${line}`), unnamed);
+  // "ESub" names its language, English, and two of subtitles are not many.
+  assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.ESub-GRP${STATS}${line}`), unnamed);
+  assert.deepEqual(sound(`A Show - 05 [1080p][Dubbed][Dual-Subs]${STATS}${line}`), unnamed);
   assert.deepEqual(sound(`[PuyaSubs!] A Show - 05 [1080p][Dubbed]${STATS}${line}`), unnamed);
+  // The group can be the file's, on a line of its own under the torrent's name.
+  assert.deepEqual(
+    sound(`A Show S01 [1080p][Dubbed]\n[PuyaSubs!] A Show - 05 [1080p].mkv${STATS}${line}`),
+    unnamed,
+  );
+  // Saying that there are none is no word of subtitles.
+  assert.deepEqual(sound(`A Show - 05 [1080p][Dubbed][No Subs]${STATS}${line}`), german);
   // Of two sounds, one flag does not say which. A real row, listed for My Hero Academia S1E1.
   assert.deepEqual(
     sound(
@@ -1381,6 +1413,11 @@ test("where a list of audio names the sound, no other word of the source does", 
     of("A.Show.S01E05.1080p.ITA.ENG.WEB-DL.mkv\n🔊 Audio: EAC3 5.1 | Subtitles: German"),
     { dubSub: "dual", soundLanguages: ["Italian", "English"] },
   );
+  // A word of sound in a list of audio is part of that list.
+  assert.deepEqual(
+    of("[Group] A Show - 05 [JPN][1080p]\n🎧 Audio: English Dub | 📄 Subtitles: Spanish"),
+    { dubSub: "dub", soundLanguages: ["English"] },
+  );
 });
 
 test("a list of subtitles in a bracket ends with its bracket", () => {
@@ -1400,6 +1437,20 @@ test("a list of subtitles in a bracket ends with its bracket", () => {
   assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN, ENG][Subs: ENG, SPA]"), {
     dubSub: "dual",
     soundLanguages: ["Japanese", "English"],
+  });
+  // What stands further on is the sound, with no word of sound to say so.
+  assert.deepEqual(of("[Group] A Show - 05 [Subs: ENG] [1080p] [JPN]"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: ENG, SPA][BD][JPN+GER]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "German"],
+  });
+  // The bracket itself stays whole: at a name's start it is no part of the name.
+  assert.deepEqual(of("[Subs: ENG] A Show - 05 [1080p] Dubbed"), {
+    dubSub: "dub",
+    soundLanguages: [],
   });
 });
 
@@ -1432,6 +1483,7 @@ test("a list of subtitles ends at a word of sound", () => {
   assert.deepEqual(of("[Group] A Show - 05 [1080p] Subs: ENG [Dual Audio]"), dual);
   assert.deepEqual(of("[Group] A Show - 05 [1080p] Subtitles: ENG (Multi-Audio)"), dual);
   assert.deepEqual(of("A Show - 05 Subs: Eng Dual Dub 1080p"), dual);
+  assert.deepEqual(of("A Show - 05 Subs: Eng Dual.Audio 1080p"), dual);
   // In the list's own bracket too.
   assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: Eng, Dual Audio]"), dual);
   // A dub, with the language that stands before it or with none.
