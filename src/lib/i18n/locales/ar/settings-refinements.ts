@@ -859,6 +859,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "اقترنت هذه الحواسيب مع Harbor هذا ويمكنها إرسال عناوين إليه عبر Play on.",
   "No computer has paired with this Harbor yet.": "لم يقترن أي حاسوب مع Harbor هذا بعد.",
+  "Review theme script": "مراجعة البرنامج النصي للمظهر",
+  "{name} includes JavaScript.": "يتضمن {name} كود JavaScript.",
+  "Import with script off": "استيراد مع تعطيل البرنامج النصي",
+  "Import and run script": "استيراد وتشغيل البرنامج النصي",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "حظر Harbor هذا البرنامج النصي لأن المظهر يحتوي على كود غير آمن.",
   "This theme's script is turned off": "البرنامج النصي لهذا المظهر متوقف",
   "This theme's script is running": "البرنامج النصي لهذا المظهر يعمل",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

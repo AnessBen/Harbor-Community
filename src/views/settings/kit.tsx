@@ -51,7 +51,7 @@ export function SettingsWorkbench({
 
 const CTL_FOCUS =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-const CTL_BASE = `harbor-press-pop flex h-11 shrink-0 items-center gap-2 rounded-[8px] border px-4 text-[15px] font-semibold ${CTL_FOCUS}`;
+const CTL_BASE = `harbor-press-pop flex min-h-11 max-w-full shrink-0 items-center justify-center gap-2 rounded-[8px] border px-4 py-2 text-[15px] [overflow-wrap:anywhere] font-semibold ${CTL_FOCUS}`;
 
 export function InfoTip({ text, sub }: { text: string; sub?: string }) {
   return (
@@ -125,7 +125,7 @@ export function OptionScale<T extends string | number>({
       {caption && <span className="harbor-settings-label shrink-0">{caption}</span>}
       <span
         onKeyDown={stripArrowKeys(btnRefs, (i) => onChange(options[i]))}
-        className="flex min-w-0 items-center gap-0.5 rounded-[10px] bg-canvas p-1"
+        className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md bg-canvas p-1"
       >
         {options.map((o, i) => (
           <button
@@ -136,7 +136,7 @@ export function OptionScale<T extends string | number>({
             type="button"
             aria-pressed={o === value}
             onClick={() => onChange(o)}
-            className={`h-11 min-w-[48px] rounded-[6px] px-3 text-[15px] font-semibold tabular-nums transition-colors ${
+            className={`min-h-11 min-w-[48px] grow rounded-sm px-3 text-[15px] font-semibold tabular-nums transition-colors ${
               o === value ? "bg-ink text-canvas" : "text-ink-subtle hover:text-ink"
             }`}
           >
@@ -286,7 +286,9 @@ function SettingsModalBody({
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">{children}</div>
-      {actions && <div className="flex items-center justify-end gap-2.5 px-6 pb-6">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 pb-6">{actions}</div>
+      )}
     </ModalShell>
   );
 }

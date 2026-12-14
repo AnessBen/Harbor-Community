@@ -791,6 +791,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "这些电脑已与此 Harbor 配对，可以通过 Play on 向它发送作品。",
   "No computer has paired with this Harbor yet.": "还没有电脑与此 Harbor 配对。",
+  "Review theme script": "审查主题脚本",
+  "{name} includes JavaScript.": "{name} 包含 JavaScript。",
+  "Import with script off": "导入并禁用脚本",
+  "Import and run script": "导入并运行脚本",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "此主题包含不安全的代码，Harbor 已阻止运行该脚本。",
   "This theme's script is turned off": "此主题的脚本已关闭",
   "This theme's script is running": "此主题的脚本正在运行",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

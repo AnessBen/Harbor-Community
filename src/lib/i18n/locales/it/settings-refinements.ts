@@ -852,6 +852,12 @@ const settingsRefinements: Record<string, string> = {
     "Questi computer sono associati a questo Harbor e possono inviargli titoli con Play on.",
   "No computer has paired with this Harbor yet.":
     "Nessun computer è ancora associato a questo Harbor.",
+  "Review theme script": "Esamina lo script del tema",
+  "{name} includes JavaScript.": "{name} include JavaScript.",
+  "Import with script off": "Importa con lo script disattivato",
+  "Import and run script": "Importa ed esegui lo script",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor ha bloccato questo script perché il tema contiene codice non sicuro.",
   "This theme's script is turned off": "Lo script di questo tema è disattivato",
   "This theme's script is running": "Lo script di questo tema è in esecuzione",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

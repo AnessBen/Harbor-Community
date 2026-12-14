@@ -1523,7 +1523,7 @@ function EBookBrowseDropdown({
                 onSelect(option.id);
                 setOpen(false);
               }}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-[13px] transition-colors hover:bg-elevated ${
+              className={`flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-start text-[13px] transition-colors hover:bg-raised ${
                 option.id === value ? "text-ink" : "text-ink-muted"
               }`}
             >
@@ -2345,7 +2345,7 @@ function EBookChapterSection({
                 type="button"
                 aria-label={value === "list" ? t("List view") : t("Grid view")}
                 onClick={() => setView(value)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
                   view === value ? "bg-elevated text-ink" : "text-ink-subtle hover:text-ink"
                 }`}
               >
@@ -2359,7 +2359,7 @@ function EBookChapterSection({
                 key={value}
                 type="button"
                 onClick={() => setSort(value)}
-                className={`h-9 rounded-lg px-4 text-[13px] font-medium capitalize transition-colors ${
+                className={`h-9 rounded-md px-4 text-[13px] font-medium capitalize transition-colors ${
                   sort === value ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
                 }`}
               >

@@ -839,6 +839,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "Các máy tính này đã ghép nối với Harbor này và có thể gửi nội dung đến nó bằng Play on.",
   "No computer has paired with this Harbor yet.": "Chưa có máy tính nào ghép nối với Harbor này.",
+  "Review theme script": "Xem lại tập lệnh của giao diện",
+  "{name} includes JavaScript.": "{name} có chứa JavaScript.",
+  "Import with script off": "Nhập và tắt tập lệnh",
+  "Import and run script": "Nhập và chạy tập lệnh",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor đã chặn tập lệnh này vì giao diện chứa mã không an toàn.",
   "This theme's script is turned off": "Tập lệnh của chủ đề này đang tắt",
   "This theme's script is running": "Tập lệnh của chủ đề này đang chạy",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

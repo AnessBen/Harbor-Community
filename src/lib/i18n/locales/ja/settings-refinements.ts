@@ -846,6 +846,12 @@ const settingsRefinements: Record<string, string> = {
     "これらのパソコンはこの Harbor とペアリング済みで、Play on でタイトルを送れます。",
   "No computer has paired with this Harbor yet.":
     "この Harbor とペアリングしたパソコンはまだありません。",
+  "Review theme script": "テーマのスクリプトを確認",
+  "{name} includes JavaScript.": "{name} には JavaScript が含まれています。",
+  "Import with script off": "スクリプトを無効にしてインポート",
+  "Import and run script": "インポートしてスクリプトを実行",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "テーマに安全でないコードが含まれているため、Harbor はこのスクリプトをブロックしました。",
   "This theme's script is turned off": "このテーマのスクリプトはオフです",
   "This theme's script is running": "このテーマのスクリプトは実行中です",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

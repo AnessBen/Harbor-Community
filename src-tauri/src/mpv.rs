@@ -664,11 +664,6 @@ fn apply_pre_init(
     #[cfg(not(target_os = "linux"))]
     let hdr_to_sdr = args.hdr_to_sdr.unwrap_or(false);
 
-    let rtx = cfg!(windows) && args.rtx_hdr.unwrap_or(false);
-    let rtx_vsr = cfg!(windows) && args.rtx_vsr.unwrap_or(false);
-    // RTX Video HDR and RTX Video Super Resolution both need native D3D11
-    // hardware frames for mpv's d3d11vpp filter.
-    let rtx_video = rtx || rtx_vsr;
     let on_mac_embed = cfg!(target_os = "macos") && embed_hwnd.is_some();
     #[cfg(target_os = "macos")]
     let macos_major = objc2_foundation::NSProcessInfo::processInfo()
@@ -690,10 +685,9 @@ fn apply_pre_init(
         } else {
             set("force-window", "yes");
         }
-    } else if cfg!(windows) {
-        set("hwdec", if rtx_video { "d3d11va" } else { "auto-safe" });
-        set("force-window", "immediate");
     } else {
+        // RTX filters need a D3D11 context, but mpv can upload frames from
+        // other decoders when D3D11VA lacks a profile such as H.264 High 10.
         set("hwdec", "auto-safe");
         set("force-window", "immediate");
     }
@@ -833,7 +827,7 @@ fn apply_pre_init(
         .unwrap_or_default();
     let has_user = |key: &str| all_user_pairs.iter().any(|(k, _)| k.eq_ignore_ascii_case(key));
 
-    if rtx {
+    if cfg!(windows) && args.rtx_hdr.unwrap_or(false) {
         opt("gpu-api", "d3d11");
         if !has_user("target-colorspace-hint") {
             opt("target-colorspace-hint", "yes");
@@ -870,7 +864,7 @@ fn apply_pre_init(
             opt("target-colorspace-hint", hint);
         }
         #[cfg(windows)]
-        if (embed_hwnd.is_some() && !hdr_to_sdr) || rtx_vsr {
+        if (embed_hwnd.is_some() && !hdr_to_sdr) || args.rtx_vsr.unwrap_or(false) {
             opt("gpu-api", "d3d11");
         }
     }

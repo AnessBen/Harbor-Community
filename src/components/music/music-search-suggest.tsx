@@ -187,7 +187,7 @@ export function MusicSearchSuggest({
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => onHover(i)}
                 onClick={() => onPick(item)}
-                className={`flex h-[62px] w-full items-center gap-3 rounded-md px-3 text-start transition-colors duration-150 ease-out ${
+                className={`flex h-[62px] w-full items-center gap-3 rounded-sm px-3 text-start transition-colors duration-150 ease-out ${
                   i === activeIndex ? "bg-raised" : ""
                 }`}
               >

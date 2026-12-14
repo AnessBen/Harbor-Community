@@ -123,7 +123,7 @@ function SingleUpload({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setWarning(null);
-    if (!/^image\//.test(file.type)) {
+    if (!file.type.startsWith("image/")) {
       window.alert(t("Please choose a PNG, SVG, JPG, or WebP image."));
       return;
     }
@@ -214,10 +214,10 @@ function MultiStateUpload({
   const active = states.find((s) => s.id === activeState) ?? states[0];
   if (!active) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <div
         onKeyDown={stripArrowKeys(btnRefs, (i) => setActiveState(states[i].id))}
-        className="flex items-center gap-0.5 rounded-md bg-white/8 p-0.5"
+        className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md bg-white/8 p-0.5"
       >
         {states.map((s, i) => (
           <button
@@ -226,8 +226,9 @@ function MultiStateUpload({
               btnRefs.current[i] = el;
             }}
             type="button"
+            aria-pressed={s.id === active.id}
             onClick={() => setActiveState(s.id)}
-            className={`flex h-11 items-center gap-2 rounded-md px-3 text-[15px] font-medium transition-colors ${
+            className={`flex min-h-11 grow items-center justify-center gap-2 rounded-[8px] px-3 text-[15px] font-medium transition-colors ${
               s.id === active.id ? "bg-white/18 text-white" : "text-white/70 hover:text-white"
             }`}
           >

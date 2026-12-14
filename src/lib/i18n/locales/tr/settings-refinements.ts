@@ -850,6 +850,12 @@ const settingsRefinements: Record<string, string> = {
     "Bu bilgisayarlar bu Harbor ile eşlendi ve Play on ile ona içerik gönderebilir.",
   "No computer has paired with this Harbor yet.":
     "Henüz hiçbir bilgisayar bu Harbor ile eşlenmedi.",
+  "Review theme script": "Tema betiğini incele",
+  "{name} includes JavaScript.": "{name} JavaScript içeriyor.",
+  "Import with script off": "Betik kapalıyken içe aktar",
+  "Import and run script": "İçe aktar ve betiği çalıştır",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Tema güvenli olmayan kod içerdiği için Harbor bu betiği engelledi.",
   "This theme's script is turned off": "Bu temanın betiği kapalı",
   "This theme's script is running": "Bu temanın betiği çalışıyor",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

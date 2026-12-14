@@ -846,6 +846,12 @@ const settingsRefinements: Record<string, string> = {
     "Komputer ini sudah dipasangkan dengan Harbor ini dan dapat mengirim judul dengan Play on.",
   "No computer has paired with this Harbor yet.":
     "Belum ada komputer yang dipasangkan dengan Harbor ini.",
+  "Review theme script": "Tinjau skrip tema",
+  "{name} includes JavaScript.": "{name} menyertakan JavaScript.",
+  "Import with script off": "Impor dengan skrip nonaktif",
+  "Import and run script": "Impor dan jalankan skrip",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor memblokir skrip ini karena tema mengandung kode yang tidak aman.",
   "This theme's script is turned off": "Skrip tema ini dimatikan",
   "This theme's script is running": "Skrip tema ini sedang berjalan",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

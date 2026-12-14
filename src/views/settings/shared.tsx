@@ -651,9 +651,11 @@ export function Segmented<T extends string>({
   onChange,
   label,
   sub,
+  elevated = false,
 }: {
   value: T;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: string; icon?: React.ReactNode; badge?: number }>;
+  elevated?: boolean;
   onChange: (v: T) => void;
   label?: string;
   sub?: string;
@@ -721,19 +723,20 @@ export function Segmented<T extends string>({
       thumb.style.height = `${el.offsetHeight}px`;
     });
     ro.observe(wrap);
+    for (const button of btnRefs.current) if (button) ro.observe(button);
     return () => ro.disconnect();
-  }, [activeIndex]);
+  }, [activeIndex, options.length]);
 
   const control = (
     <div
       ref={wrapRef}
       onKeyDown={stripArrowKeys(btnRefs, (i) => onChange(options[i].value))}
-      className="relative flex w-fit flex-wrap gap-0.5 rounded-[10px] bg-canvas p-1"
+      className={`relative flex w-fit max-w-full flex-wrap gap-0.5 rounded-md p-1 ${elevated ? "bg-elevated ring-1 ring-edge-soft/60 @max-xl:w-full" : "bg-canvas"}`}
     >
       <span
         ref={thumbRef}
         aria-hidden
-        className="pointer-events-none absolute rounded-[6px] bg-ink opacity-0"
+        className="pointer-events-none absolute rounded-sm bg-ink opacity-0"
       />
       {options.map((o, i) => (
         <button
@@ -744,11 +747,17 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`relative z-10 flex h-11 items-center rounded-[6px] px-4 text-[15px] font-semibold tracking-[0.01em] transition-colors duration-200 ${
+          className={`relative z-10 flex min-h-11 min-w-0 grow items-center justify-center gap-1.5 rounded-sm px-4 py-1 @max-xl:px-2 [overflow-wrap:anywhere] text-[15px] font-semibold tracking-[0.01em] transition-colors duration-200 ${
             value === o.value ? "text-canvas" : "text-ink-subtle hover:text-ink"
           }`}
         >
+          {o.icon && <span className="inline-flex shrink-0">{o.icon}</span>}
           {t(o.label)}
+          {o.badge != null && o.badge > 0 && (
+            <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[13px] font-bold tabular-nums text-canvas">
+              {o.badge > 99 ? "99+" : o.badge}
+            </span>
+          )}
         </button>
       ))}
     </div>

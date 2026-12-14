@@ -25,7 +25,7 @@ import { stripArrowKeys } from "../shared";
 const OVERLAY_LABEL = "text-[13px] font-extrabold uppercase leading-[17px] tracking-[0.72px]";
 const OVERLAY_TITLE = "text-[16.5px] font-medium leading-[24px] tracking-[-0.1px] text-white";
 const SEG_BTN =
-  "flex h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-[15px] font-medium transition-colors";
+  "flex min-h-11 grow items-center justify-center rounded-[8px] px-3 [overflow-wrap:anywhere] text-[15px] font-medium transition-colors";
 
 type Props = {
   config: PlayerChromeConfig;
@@ -148,7 +148,7 @@ export function FloatingInspector({
                 onKeyDown={stripArrowKeys(stateRefs, (i) =>
                   onSetPreviewState(selectedId, states[i]),
                 )}
-                className="flex items-center gap-0.5 rounded-md bg-white/8 p-0.5"
+                className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md bg-white/8 p-0.5"
               >
                 {states.map((s, i) => {
                   const active = (previewStates[selectedId] ?? states[0]) === s;
@@ -474,7 +474,7 @@ function VariantPicker({
   return (
     <div
       onKeyDown={stripArrowKeys(btnRefs, (i) => onChange(VARIANT_OPTIONS[i].value))}
-      className="flex items-center gap-0.5 rounded-md bg-white/8 p-0.5"
+      className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md bg-white/8 p-0.5"
     >
       {VARIANT_OPTIONS.map((opt, i) => {
         const active = value === opt.value;

@@ -270,7 +270,7 @@ function AbLoopButton({ ctx }: { ctx: ExtraControlCtx }) {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
           <div className="px-2.5 pb-1.5 pt-1">
             <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
@@ -301,7 +301,7 @@ function AbLoopButton({ ctx }: { ctx: ExtraControlCtx }) {
 }
 
 const MENU_ROW =
-  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] text-ink transition-colors hover:bg-canvas/60 disabled:cursor-not-allowed disabled:text-ink-subtle disabled:hover:bg-transparent";
+  "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-start text-[13px] text-ink transition-colors hover:bg-canvas/60 disabled:cursor-not-allowed disabled:text-ink-subtle disabled:hover:bg-transparent";
 const STEP_BTN =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-canvas/60 text-ink-muted transition-colors hover:bg-canvas hover:text-ink";
 
@@ -400,12 +400,12 @@ function ClipButton({ ctx }: { ctx: ExtraControlCtx }) {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
           <div className="px-2.5 pb-1 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
             {t("Save video clip")}
           </div>
-          <div className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-ink">
+          <div className="flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[13px] text-ink">
             <span className="min-w-0 flex-1 truncate">{t("Clip length")}</span>
             <button
               type="button"
