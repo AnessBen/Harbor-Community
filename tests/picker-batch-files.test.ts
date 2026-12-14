@@ -256,10 +256,12 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Saison 1 et OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
   ["[Group] A Show Saison 1 avec OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
   ["[Group] A Show Saison 1 + 2 OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show Saison 1 + 13 OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
   ["[Group] A Show OAV 1 et 2 VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
   ["[Group] A Show OAV 1 à 3 VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
   ["[Group] A Show - Les OAV VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
   ["[Group] A Show - Les 3 OAV VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - Les 12 OAV VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
   ["[Group] A Show - Intégrale des OAV [1080p]", "[Group] A Show OAV 2 [1080p].mkv"],
   ["[Group] A Show OAV (2 épisodes) VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
   ["[Group] A Show - 01 à 12 VOSTFR [1080p]", "[Group] A Show - 05 VOSTFR [1080p].mkv"],
@@ -469,6 +471,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 05 - 100 Girlfriends [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 01 - 100 Girlfriends [1080p]", "[Group] A Show - 01 [1080p].mkv"],
   ["[Group] A Show - 5 - 12 Angry Men [1080p]", "[Group] A Show - 5 [1080p].mkv"],
+  ["[Group] A Show - 5 - 12 Endless Summer [1080p]", "[Group] A Show - 5 [1080p].mkv"],
   ["[Group] A Show - 05 - 1st Contact [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12.5 Special [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"],
@@ -693,15 +696,22 @@ test("lines that an add-on labels with a picture are not read as torrent and fil
 });
 
 test("a picture on either line means the lines are not torrent and file", () => {
-  const read = (description: string) =>
+  const read = (description: string, filename?: string) =>
     parseStream({
       name: "Other\n1080p",
       description,
       infoHash: "a".repeat(40),
+      behaviorHints: filename ? { filename } : undefined,
     } as Parameters<typeof parseStream>[0]).fromBatch;
   assert.equal(read("🎬 A Show S03\nA.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), false, "first");
   assert.equal(read("A Show S03\n📄 A.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), false, "second");
   assert.equal(read("A Show S03\nA.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), true, "neither");
+  // The line counts before a file name the add-on gives beside it.
+  assert.equal(
+    read("A Show S03\n📄 A.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB", "A Show S03E05.mkv"),
+    false,
+    "second, with a file name",
+  );
 });
 
 test("two such lines of a source that is not a torrent do not make a batch", () => {
@@ -791,6 +801,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 05 - 100 Girlfriends [1080p]",
     "[Group] A Show - 01 - 100 Girlfriends [1080p]",
     "[Group] A Show - 5 - 12 Angry Men [1080p]",
+    "[Group] A Show - 5 - 12 Endless Summer [1080p]",
     "[Group] A Show - 05 - 12.5 Special [1080p]",
     "[Group] A Show - 05 - 12, The Return [1080p]",
     "[Group] A Show - 05 - 7 Deadly Sins [1080p]",
