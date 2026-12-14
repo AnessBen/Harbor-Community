@@ -190,9 +190,11 @@ function takeLists(line: string): { rest: string; audio: string[] } {
   for (const label of labels) {
     if (label.index < done) continue;
     const from = label.index + label[0].length;
+    const close = groupEnd(line, from);
+    // "[Audio: JPN]" is one more bracket of a name, read where it stands.
+    if (isAudio(label) && close < line.length) continue;
     const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
-    const to = other?.index ?? line.length;
-    let list = upTo(PICTURE_RX, line.slice(from, isAudio(label) ? to : groupEnd(line, from, to)));
+    let list = upTo(PICTURE_RX, line.slice(from, Math.min(other?.index ?? line.length, close)));
     if (isAudio(label)) audio.push(list);
     else list = upTo(SOUND_AFTER_SUBS_RX, list);
     rest += line.slice(done, from) + " ".repeat(list.length);
@@ -206,14 +208,14 @@ function upTo(rx: RegExp, text: string): string {
   return at < 0 ? text : text.slice(0, at);
 }
 
-/** Where the bracket that is open at `from` closes, or `to` when none is. */
-function groupEnd(line: string, from: number, to: number): number {
+/** Where the bracket that is open at `from` closes, or the line's end when none is. */
+function groupEnd(line: string, from: number): number {
   let depth = 0;
-  for (let at = from; at < to; at++) {
+  for (let at = from; at < line.length; at++) {
     if (line[at] === "[" || line[at] === "(") depth++;
     else if ((line[at] === "]" || line[at] === ")") && depth-- === 0) return at;
   }
-  return to;
+  return line.length;
 }
 
 function readable(line: string): string {

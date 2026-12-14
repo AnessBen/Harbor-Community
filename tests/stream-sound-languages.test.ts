@@ -1353,10 +1353,26 @@ test("a list of subtitles in a bracket ends with its bracket", () => {
     dubSub: "dual",
     soundLanguages: ["Japanese", "English"],
   });
-  // A list of audio does not: what follows its bracket still names the sound.
-  assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN][ENG Dub]"), {
+});
+
+test("a label of audio in a bracket of a name is one more bracket of sound", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  const dual = { dubSub: "dual", soundLanguages: ["Japanese", "English"] };
+  // It can name no language, and it is not the whole of the sound: the other brackets count.
+  assert.deepEqual(of("A Show - 05 [JPN] [Audio: AAC 2.0] [ENG]"), dual);
+  assert.deepEqual(of("[Group] A Show - 05 [JPN][Audio: AAC][ENG Dub]"), dual);
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN][ENG Dub]"), dual);
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][ENG Dub][Audio: JPN]"), {
     dubSub: "dual",
-    soundLanguages: ["Japanese", "English"],
+    soundLanguages: ["English", "Japanese"],
+  });
+  assert.deepEqual(of("A Show - 05 (Audio: JPN, Subs: ENG) [German Dub]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "German"],
+  });
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Audio: JPN][Multi-Subs: ENG, SPA, POR]"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
   });
 });
 
