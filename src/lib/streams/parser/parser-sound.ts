@@ -203,7 +203,7 @@ function takeLists(line: string): { rest: string; audio: string[] } {
     let list = upTo(PICTURE_RX, line.slice(from, Math.min(other?.index ?? line.length, close)));
     if (isAudio(label)) audio.push(list);
     else list = upTo(SOUND_AFTER_SUBS_RX, list);
-    rest += line.slice(done, from) + " ".repeat(list.length);
+    rest += line.slice(done, from);
     done = from + list.length;
   }
   return { rest: rest + line.slice(done), audio };
