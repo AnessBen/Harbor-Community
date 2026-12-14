@@ -209,3 +209,19 @@ test("seekrTilesNear centres on the target and reports its place in the window",
     restore();
   }
 });
+
+test("seekrTilesNear starts on the nearest cue when the time falls in a gap", async () => {
+  // Cues run 0-20 and 100-120, leaving the gap the test hovers into.
+  const restore = await activateSeekr([0, 10, 100, 110]);
+  try {
+    const early = seekrTilesNear(25, 4);
+    assert.equal(early.tiles[early.index].url, "https://sprites.test/cue-10.jpg");
+    const late = seekrTilesNear(95, 4);
+    assert.equal(late.tiles[late.index].url, "https://sprites.test/cue-100.jpg");
+    // An exact tie picks the following cue, matching the thumbnail cache.
+    const tie = seekrTilesNear(60, 4);
+    assert.equal(tie.tiles[tie.index].url, "https://sprites.test/cue-100.jpg");
+  } finally {
+    restore();
+  }
+});

@@ -204,7 +204,18 @@ export function seekrTilesNear(timeSec: number, count = 20): SeekrWindow {
   if (state.status !== "active" || cues.length === 0 || count <= 0) return EMPTY_WINDOW;
   const sourceTime = timeSec / (scale > 0 ? scale : 1);
   let center = cues.findIndex((cue) => sourceTime >= cue.start && sourceTime < cue.end);
-  if (center < 0) center = sourceTime < cues[0].start ? 0 : cues.length - 1;
+  if (center < 0) {
+    // A time in a gap between cues starts on the closest one, not the end of the
+    // list; a tie picks the following cue, like the thumbnail cache.
+    const next = cues.findIndex((cue) => sourceTime < cue.start);
+    if (next < 0) center = cues.length - 1;
+    else if (next === 0) center = 0;
+    else {
+      const before = cues[next - 1];
+      const after = cues[next];
+      center = sourceTime - before.end < after.start - sourceTime ? next - 1 : next;
+    }
+  }
   const length = Math.min(Math.floor(count), cues.length);
   const start = Math.max(0, Math.min(center - Math.floor(length / 2), cues.length - length));
   return {
