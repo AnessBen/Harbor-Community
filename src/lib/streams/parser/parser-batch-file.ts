@@ -27,8 +27,9 @@ const ADDED_RX =
 const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und)\b|[ey]\s|incl)/i;
 const KIND_TAG_RX = /^\[(?:ova|oad|oav)\]/i;
 // "01 - 08": the number before a dash's episode starts a range, unless it is a season's or
-// a part's ("Season 1 - 12", "Part 1 - 05").
-const NUMBER_BEFORE_RX = /(?:^|[^a-z0-9])((?:season|part|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;
+// a part's ("Season 1 - 12", "Part 1 - 05", "Saison 1 - 05", "Staffel 1 - 05").
+const NUMBER_BEFORE_RX =
+  /(?:^|[^a-z0-9])((?:season|saison|temporada|stagione|staffel|part|partie|parte|teil|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;
 // What makes one episode the first of several: "E01-E12", "- 01 ~ 12", "E01+E02", "1 thru 13",
 // the French "1 à 3".
 const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through|à)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
