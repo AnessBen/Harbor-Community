@@ -1550,6 +1550,34 @@ test("a list ends at the next picture, where an add-on starts another field", ()
     dubSub: "sub",
     soundLanguages: [],
   });
+  // The first picture ends a list, whatever comes after it.
+  assert.deepEqual(of("🎧 Audio: Japanese 🌐 English, Spanish 💾 1.2 GB"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+});
+
+test("a sign ends a list only where it is drawn as a picture", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  // A star is one by itself, a gear with the selector after it, and a speaking head comes
+  // without its selector too.
+  for (const picture of ["\u2B50", "\u2699\uFE0F", "\u{1F5E3}"]) {
+    assert.deepEqual(
+      of(`🎧 Audio: Japanese ${picture} English, Spanish`),
+      { dubSub: "sub", soundLanguages: ["Japanese"] },
+      picture,
+    );
+  }
+  // A sign of a name or an arrow is drawn as text, and the list goes on after it.
+  const dual = { dubSub: "dual", soundLanguages: ["English", "Japanese"] };
+  assert.deepEqual(of("🎧 Audio: English (Dolby®), Japanese | 📄 Subtitles: Spanish"), dual);
+  assert.deepEqual(of("🎧 Audio: English (DTS-HD MA™), Japanese | 📄 Subtitles: Spanish"), dual);
+  assert.deepEqual(of("🎧 Audio: English \u25B6 Japanese | 📄 Subtitles: Spanish"), dual);
+  // With the selector the same arrow is a picture.
+  assert.deepEqual(of("🎧 Audio: English \u25B6\uFE0F Japanese | 📄 Subtitles: Spanish"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
 });
 
 test("a label inside a list is part of that list", () => {

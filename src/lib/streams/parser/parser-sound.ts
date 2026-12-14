@@ -127,7 +127,9 @@ const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // can say one or more: "Subtitle(s):".
 const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\))?\s?:/gi;
 // A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
-const PICTURE_RX = /\p{Extended_Pictographic}/u;
+// A flag is none, and neither is a sign that is drawn as text: "Dolby®", "DTS-HD MA™". An older
+// sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").
+const PICTURE_RX = /(?!\p{RI})(?:\p{Emoji_Presentation}|[\u{1F000}-\u{1FAFF}])|\uFE0F/u;
 // What says the sound after a list of subtitles: "Subs: Eng Dual Audio", "Sub: Spa English Dub".
 // "Multi" or "Dual" alone can be how many the subtitles are.
 const SOUND_AFTER_SUBS_RX = new RegExp(
