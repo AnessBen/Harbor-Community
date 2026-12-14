@@ -1288,6 +1288,36 @@ test("the label of a list of subtitles in its other spellings", () => {
   });
 });
 
+test("a label takes the word before it that says how many", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  for (const label of [
+    "Multi-Subs",
+    "Multi Subs",
+    "Multi.Subs",
+    "MultiSubs",
+    "Dual-Subs",
+    "Dual Subtitles",
+  ]) {
+    assert.deepEqual(
+      of(`Audio: Japanese | ${label}: English, Spanish`),
+      { dubSub: "sub", soundLanguages: ["Japanese"] },
+      label,
+    );
+  }
+  // Before a list of audio the word still counts.
+  assert.deepEqual(of("📝 Subtitles: English | Dual Audio: Yes"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+});
+
+test("a label can stand a space before its colon", () => {
+  assert.deepEqual(
+    read({ name: "Addon", description: `Audio : English | Subtitles : ${SUBTITLES}` }),
+    { dubSub: "dub", soundLanguages: ["English"] },
+  );
+});
+
 test("where a list of audio names the sound, no other word of the source does", () => {
   const of = (description: string) => read({ name: "Addon", description });
   // An episode's own name.
