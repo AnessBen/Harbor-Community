@@ -232,28 +232,6 @@ function dismissProgressRatio(item: LibraryItem): number {
   return Math.min(1, Math.max(item.state?.timeOffset ?? 0, resumeMs) / duration);
 }
 
-// A dismissal is lifted only by moving forward. An entry reporting an earlier episode
-// than the one dismissed - a stale tracker copy, or a sibling entry sharing the same id -
-// is not new progress, so it must stay hidden instead of resurfacing.
-function isEpisodeAhead(
-  current: { season?: number; episode?: number },
-  dismissed: { season?: number; episode?: number },
-): boolean | null {
-  const { season: cs, episode: ce } = current;
-  const { season: ds, episode: de } = dismissed;
-  if (cs == null || ce == null || ds == null || de == null) return null;
-  if (
-    !Number.isFinite(cs) ||
-    !Number.isFinite(ce) ||
-    !Number.isFinite(ds) ||
-    !Number.isFinite(de)
-  ) {
-    return null;
-  }
-  if (cs !== ds) return cs > ds;
-  return ce > de;
-}
-
 // A title can arrive with more than one provider id; a dismissal of any of them
 // must keep the same card hidden when the source changes.
 function itemIds(item: LibraryItem): string[] {
@@ -309,36 +287,13 @@ function furthestCheckpoint(
 function isDismissedCheckpoint(
   item: LibraryItem,
   dismissedAt: number,
-  dismissedVid: string | undefined,
-  pos: DismissCheckpoint | undefined,
   ahead: readonly number[] = [],
 ): boolean {
-  const { season, episode } = resolveEpisode(item);
-  // Only real playback can lift a checkpoint dismissal. `_mtime` also moves for
-  // library maintenance (name repair, cloud re-save, server clock skew), and
-  // treating that as new progress is what made dismissed cards return.
-  if (activityStamps(item, pos == null).some((at) => at > dismissedAt && !ahead.includes(at))) {
+  // A dismissal covers the content until genuine newer playback or watched
+  // activity arrives. `_mtime`, derived next-up targets, a new season/episode,
+  // and a larger ratio from a stale copy are not playback evidence.
+  if (activityStamps(item, false).some((at) => at > dismissedAt && !ahead.includes(at))) {
     return false;
-  }
-  const curVid = item.state?.video_id;
-  // Further-ahead position on the same episode un-dismisses even when its timestamp
-  // predates the dismissal (e.g. dismissed after watching elsewhere).
-  if (pos != null && dismissProgressRatio(item) > pos.p + 0.01) {
-    if (season === pos.s && episode === pos.e) return false;
-  }
-  if (dismissedVid && typeof curVid === "string" && curVid) {
-    if (dismissedVid !== curVid) {
-      const ahead = isEpisodeAhead(
-        episodeFromVideoId(curVid) ?? {},
-        episodeFromVideoId(dismissedVid) ?? {},
-      );
-      if (ahead === null || ahead) return false;
-    }
-  } else if (pos != null) {
-    if (season !== pos.s || episode !== pos.e) {
-      const ahead = isEpisodeAhead({ season, episode }, { season: pos.s, episode: pos.e });
-      if (ahead === null || ahead) return false;
-    }
   }
   return true;
 }
@@ -354,26 +309,15 @@ function isGroupedCheckpointDismissed(item: LibraryItem): boolean {
   ];
   const sourceKeys = ids.map((id) => groupedSourceDismissalKey(source, id));
   let dismissedAt = -1;
-  let dismissedVideo: string | undefined;
-  let pos: { s?: number; e?: number; p: number } | undefined;
   const ahead: number[] = [];
   for (const key of [...exactKeys, ...sourceKeys]) {
     const at = dismissed.get(key);
     if (at == null || at < dismissedAt) continue;
     ahead.push(...(dismissedAhead.get(key) ?? []));
-    if (at > dismissedAt) {
-      dismissedAt = at;
-      dismissedVideo = dismissedVid.get(key);
-      pos = dismissedPos.get(key);
-    } else {
-      // Exact and source keys are written together; prefer whichever carries
-      // the richer checkpoint when they share the dismissal timestamp.
-      dismissedVideo ??= dismissedVid.get(key);
-      pos ??= dismissedPos.get(key);
-    }
+    if (at > dismissedAt) dismissedAt = at;
   }
   if (dismissedAt < 0) return false;
-  return isDismissedCheckpoint(item, dismissedAt, dismissedVideo, pos, ahead);
+  return isDismissedCheckpoint(item, dismissedAt, ahead);
 }
 
 export function isCwDismissed(item: LibraryItem): boolean {
@@ -391,13 +335,67 @@ export function isCwDismissed(item: LibraryItem): boolean {
     }
   }
   if (dismissedAt < 0) return false;
-  return isDismissedCheckpoint(
-    item,
-    dismissedAt,
-    dismissedVid.get(dismissedId),
-    dismissedPos.get(dismissedId),
-    dismissedAhead.get(dismissedId),
-  );
+  return isDismissedCheckpoint(item, dismissedAt, dismissedAhead.get(dismissedId));
+}
+
+/** Latest local dismissal time covering an id or its common aliases. */
+export function cwDismissedAt(id: string): number {
+  loadDismissed();
+  const cleanId = id.replace(/^(series|movie|tmdb):/, "").trim();
+  let at = -1;
+  for (const key of new Set([
+    id,
+    cleanId,
+    `tmdb:${cleanId}`,
+    `series:${cleanId}`,
+    `nuvio|${id}`,
+    `nuvio|${cleanId}`,
+  ])) {
+    const value = dismissed.get(key);
+    if (value != null && value > at) at = value;
+  }
+  return at;
+}
+
+/**
+ * Whether a local dismissal still hides content when playback/watch evidence is
+ * dated `activityAt`. Uses the same clock-skew and grouped-record rules as the
+ * display filter, across every source spelling.
+ */
+export function cwDismissalCoversEvidence(id: string, activityAt: number): boolean {
+  if (!id) return false;
+  loadDismissed();
+  const clean = id.replace(/^(series|movie|tmdb):/, "").trim();
+  const aliases = [
+    ...new Set([clean, clean && `tmdb:${clean}`, clean && `series:${clean}`]),
+  ].filter((value): value is string => !!value && value !== id);
+  const stamp = new Date(activityAt > 0 ? activityAt : 0).toISOString();
+  for (const variant of [
+    { external: undefined, local: false },
+    { external: "nuvio" as const, local: false },
+    { external: "simkl" as const, local: false },
+    { external: "trakt" as const, local: false },
+    { external: "publicmetadb" as const, local: false },
+    { external: undefined, local: true },
+  ]) {
+    if (
+      isCwDismissed({
+        _id: id,
+        altIds: aliases,
+        type: "series",
+        name: "",
+        removed: false,
+        temp: false,
+        _ctime: stamp,
+        _mtime: stamp,
+        ...variant,
+        state: { timeOffset: 0, duration: 0, lastWatched: stamp },
+      })
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 type CleanupOptions = { acknowledged?: boolean };

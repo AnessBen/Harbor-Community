@@ -175,8 +175,10 @@ function item(external?: "trakt" | "simkl" | "publicmetadb"): LibraryItem {
   };
 }
 
+const freshAt = () => new Date(Date.now() + 60_000).toISOString();
+
 for (const source of [undefined, "trakt", "simkl"] as const) {
-  test(`dismissed ${source ?? "library"} progress stays hidden until it advances`, () => {
+  test(`dismissed ${source ?? "library"} progress stays hidden until newer playback arrives`, () => {
     const h = harness();
     const value = item(source);
     h.api.dismissCw(value, null);
@@ -187,6 +189,14 @@ for (const source of [undefined, "trakt", "simkl"] as const) {
     );
     assert.equal(
       h.api.isCwDismissed({ ...value, state: { ...value.state!, timeOffset: 300 } }),
+      true,
+      "a larger stale ratio without new activity must not lift the dismissal",
+    );
+    assert.equal(
+      h.api.isCwDismissed({
+        ...value,
+        state: { ...value.state!, timeOffset: 300, lastWatched: freshAt() },
+      }),
       false,
     );
   });
@@ -205,8 +215,16 @@ test("a mapped PMDB entry inherits the old TMDB dismissal", () => {
   assert.equal(h.api.isCwDismissed(mapped), true);
   assert.equal(
     h.api.isCwDismissed({ ...mapped, state: { ...mapped.state!, timeOffset: 600 } }),
+    true,
+    "a stale larger ratio does not lift the old dismissal",
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...mapped,
+      state: { ...mapped.state!, timeOffset: 600, lastWatched: freshAt() },
+    }),
     false,
-    "newer progress still lifts the old dismissal",
+    "newer playback lifts the old dismissal",
   );
 });
 
@@ -237,18 +255,33 @@ test("dismissing a mapped entry also covers its alias", () => {
       ...alias,
       state: { ...alias.state!, timeOffset: 300 },
     }),
-    false,
+    true,
+    "stale progress on the alias stays hidden",
   );
   assert.equal(
     restored.api.isCwDismissed({
       ...alias,
       state: { ...alias.state!, episode: 3, video_id: "tmdb:tv:1396:1:3" },
     }),
+    true,
+    "a derived later episode without newer activity stays hidden",
+  );
+  assert.equal(
+    restored.api.isCwDismissed({
+      ...alias,
+      state: {
+        ...alias.state!,
+        episode: 3,
+        video_id: "tmdb:tv:1396:1:3",
+        lastWatched: freshAt(),
+      },
+    }),
     false,
+    "newer playback on a later episode lifts the dismissal",
   );
 });
 
-test("a mapped movie dismissal also lifts when its alias gains progress", () => {
+test("a mapped movie dismissal lifts only when its alias gains newer playback", () => {
   const h = harness();
   const mapped: LibraryItem = {
     ...item("publicmetadb"),
@@ -264,6 +297,13 @@ test("a mapped movie dismissal also lifts when its alias gains progress", () => 
     h.api.isCwDismissed({
       ...alias,
       state: { ...alias.state!, timeOffset: 300 },
+    }),
+    true,
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...alias,
+      state: { ...alias.state!, timeOffset: 300, lastWatched: freshAt() },
     }),
     false,
   );
@@ -285,6 +325,13 @@ test("library maintenance timestamps cannot resurrect unchanged dismissed progre
   assert.equal(h.api.isCwDismissed(refreshed), true);
   assert.equal(
     h.api.isCwDismissed({ ...refreshed, state: { ...value.state!, timeOffset: 300 } }),
+    true,
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, timeOffset: 300, lastWatched: freshAt() },
+    }),
     false,
   );
 });
@@ -391,14 +438,21 @@ test("playback after a far-ahead dismissal still brings the movie back", () => {
   );
 });
 
-test("an older tracker episode cannot undo dismissal, while later episodes and fresh rewatches can", () => {
+test("an older tracker episode cannot undo dismissal; a later episode needs newer playback", () => {
   const h = harness();
   const current = item("simkl");
   h.api.dismissCw(current, null);
   const older = { ...current, state: { ...current.state!, episode: 1, video_id: "tt-test:1:1" } };
   assert.equal(h.api.isCwDismissed(older), true);
   const later = { ...current, state: { ...current.state!, episode: 3, video_id: "tt-test:1:3" } };
-  assert.equal(h.api.isCwDismissed(later), false);
+  assert.equal(h.api.isCwDismissed(later), true);
+  assert.equal(
+    h.api.isCwDismissed({
+      ...later,
+      state: { ...later.state!, lastWatched: freshAt() },
+    }),
+    false,
+  );
   h.setResume(older, 100, Date.now() + 1000);
   assert.equal(h.api.isCwDismissed(older), false);
 });
@@ -415,16 +469,31 @@ test("external dismissal clears resume and persists its progress checkpoint", ()
   assert.equal(reloaded.api.isCwDismissed(value), true);
   assert.equal(
     reloaded.api.isCwDismissed({ ...value, state: { ...value.state!, timeOffset: 600 } }),
+    true,
+    "a stale ratio without new activity stays hidden after reload",
+  );
+  assert.equal(
+    reloaded.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, timeOffset: 600, lastWatched: freshAt() },
+    }),
     false,
   );
 });
 
-test("a different episode resurfaces and legacy dismissal records remain readable", () => {
+test("legacy dismissal records stay readable and require newer activity to lift", () => {
   const h = harness(JSON.stringify({ "tt-test": { t: Date.now(), v: "tt-test:1:2" } }));
   assert.equal(h.api.isCwDismissed(item()), true);
   const value = item();
   value.state = { ...value.state!, episode: 3, video_id: "tt-test:1:3" };
-  assert.equal(h.api.isCwDismissed(value), false);
+  assert.equal(h.api.isCwDismissed(value), true);
+  assert.equal(
+    h.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, lastWatched: freshAt() },
+    }),
+    false,
+  );
 });
 
 // Keep the real hook's stored advancement results across renders. Episode fetching
@@ -560,8 +629,8 @@ test("dismissing a deduped anime card hides every source and clears its progress
       ...displayed,
       state: { ...displayed.state!, episode: 6, video_id: "mal:101:1:6" },
     }),
-    false,
-    "a later episode follows normal resurfacing semantics",
+    true,
+    "a derived later episode without newer activity stays hidden",
   );
   h.setResume(mal, 500, Date.now() + 1000);
   assert.equal(
@@ -673,8 +742,21 @@ test("a grouped dismissal keeps an earlier stale checkpoint hidden", () => {
       ...early,
       state: { ...early.state!, video_id: "mal:101:1:6", episode: 6 },
     }),
+    true,
+    "a later episode without newer activity stays hidden",
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...early,
+      state: {
+        ...early.state!,
+        video_id: "mal:101:1:6",
+        episode: 6,
+        lastWatched: freshAt(),
+      },
+    }),
     false,
-    "a later episode still resurfaces",
+    "newer playback on a later episode lifts the dismissal",
   );
 });
 
@@ -755,7 +837,14 @@ for (const kind of ["advanced", "resurfaced"] as const) {
     const newer = { ...visible, state: { ...visible.state!, episode: 4, video_id: "tt-test:1:4" } };
     if (kind === "advanced") advanced.set(newer._id, newer);
     else extra[0] = newer;
-    assert.deepEqual(render(inputs), [newer], "a later episode is not permanently hidden");
+    assert.deepEqual(render(inputs), [], "a derived later episode stays hidden");
+    const watchedNewer = {
+      ...newer,
+      state: { ...newer.state!, lastWatched: freshAt() },
+    };
+    if (kind === "advanced") advanced.set(newer._id, watchedNewer);
+    else extra[0] = watchedNewer;
+    assert.deepEqual(render(inputs), [watchedNewer], "newer playback is not permanently hidden");
   });
 }
 
@@ -859,8 +948,16 @@ test("private-store migration preserves old dismissals only for profiles that ex
   h.setPrivateProfile("alice");
   assert.equal(
     h.api.isCwDismissed(advanced),
+    true,
+    "migrated dismissals also stay ahead of derived later episodes",
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...advanced,
+      state: { ...advanced.state!, lastWatched: freshAt() },
+    }),
     false,
-    "migration retains episode progress for resurfacing",
+    "migrated dismissals lift on genuinely newer playback",
   );
 });
 
