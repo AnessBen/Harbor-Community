@@ -1500,6 +1500,11 @@ test('a label can end with the "(s)" of one or more', () => {
     dubSub: "dub",
     soundLanguages: ["English"],
   });
+  // A list of audio names the sound over the name's own brackets.
+  assert.deepEqual(read({ name: "Addon", title: "[JPN] A Show - 05 [1080p] Audio(s): English" }), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
 });
 
 test("where a list of audio names the sound, no other word of the source does", () => {
@@ -1677,6 +1682,8 @@ test("many languages right after the label are how many the subtitles are", () =
     "Subs: Multi-Languages Audio",
     "Subs: Multi-Lang.Dub",
     "Subs: Dual-Language-Dubbed",
+    // In a list of audio it is the sound.
+    "Audio: Multi-Language | Subs: English",
   ]) {
     assert.deepEqual(
       of(`A Show - 05 [1080p] ${sound}`),
