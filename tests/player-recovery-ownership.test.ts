@@ -1087,3 +1087,17 @@ test("a switched transcode rescue is not applied twice to its own output", async
     "the rescue output is not transcoded recursively",
   );
 });
+
+test("an already-transcoded original source is not transcoded again", async () => {
+  const h = recoveryHarness();
+  const url = "http://127.0.0.1:11470/hlsv2/id/master.m3u8";
+  h.render({ src: { ...h.params.src, url } });
+  h.fail();
+  h.cycle();
+  await settle();
+  assert.equal(h.probes.length, 0);
+  assert.equal(
+    h.bridge.loads.some((load: { url: string }) => load.url.startsWith("transcode:")),
+    false,
+  );
+});

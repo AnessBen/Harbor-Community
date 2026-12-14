@@ -622,9 +622,11 @@ export function useAutoRetry(params: {
       }
     }
     const switched = loadStateRef?.current.committed === true;
-    const alreadyTranscoded = switched
-      ? rescueScopeRef.current === rescueScope || src.url.includes("/hlsv2/")
-      : transcodedTriedRef.current || transcodedUrl != null;
+    const alreadyTranscoded =
+      src.url.includes("/hlsv2/") ||
+      (switched
+        ? rescueScopeRef.current === rescueScope
+        : transcodedTriedRef.current || transcodedUrl != null);
     if (
       stremioServerTranscode &&
       (!isP2pEngine || engineFailure) &&

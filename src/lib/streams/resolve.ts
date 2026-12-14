@@ -98,7 +98,6 @@ const SERVICE_FAILURE_CODES = new Set([
   "no-id",
   "no-link",
   "no-result",
-  "not-cached",
   "parse-error",
   "pm-error",
   "provider-failure",
@@ -160,7 +159,7 @@ function knownProviderCode(code: string | undefined): string | undefined {
   const trimmed = code.trim();
   if (TRUSTED_PROVIDER_CODES.has(trimmed)) return trimmed;
   if (/^http-\d{3}$/.test(trimmed)) return trimmed;
-  if (/^status-[A-Za-z0-9_-]{1,24}$/.test(trimmed)) return trimmed;
+  if (/^status-\d{1,3}$/.test(trimmed)) return trimmed;
   return undefined;
 }
 

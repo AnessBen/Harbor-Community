@@ -148,3 +148,14 @@ test("a saved series exact file without expected still has to name the episode",
   };
   assert.equal(restoredSelectionCoversEpisode(movie, { season: 2, episode: 5 }), true);
 });
+
+test("a provider-id-only series selection cannot claim an episode", () => {
+  const providerOnly: SelectionContext = {
+    mediaKind: "series",
+    scope: "file",
+    provenance: "manual",
+    file: { infoHash: "abc", provider: "tb", providerFileId: "123" },
+  };
+  assert.equal(restoredSelectionCoversEpisode(providerOnly, { season: 2, episode: 6 }), false);
+  assert.equal(restoredSelectionCoversEpisode(providerOnly, { season: 2, episode: 5 }), false);
+});

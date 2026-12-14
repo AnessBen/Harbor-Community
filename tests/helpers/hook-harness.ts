@@ -97,13 +97,18 @@ export function hookHarness(
             if (!hint || hint.season == null || hint.episode == null) return true;
             if (selection?.mediaKind !== "series") return true;
             const expected = selection.expected;
-            if (!expected) return true;
-            const last = expected.episodeEnd ?? expected.episode;
-            return (
-              expected.season === hint.season &&
-              hint.episode >= expected.episode &&
-              hint.episode <= last
-            );
+            if (expected) {
+              const last = expected.episodeEnd ?? expected.episode;
+              return (
+                expected.season === hint.season &&
+                hint.episode >= expected.episode &&
+                hint.episode <= last
+              );
+            }
+            const name = selection.file?.torrentPath ?? selection.file?.name ?? "";
+            if (!name) return false;
+            const match = /S(\d{1,3})[ ._-]*E(\d{1,4})/i.exec(name);
+            return !!match && Number(match[1]) === hint.season && Number(match[2]) === hint.episode;
           },
         };
       if (name === "@/lib/streams/selection") {

@@ -214,7 +214,9 @@ export function restoredSelectionCoversEpisode(
     );
   }
   const name = selection.file?.torrentPath ?? selection.file?.name ?? "";
-  if (!name) return true;
+  // A provider-id-only series selection proves nothing about which episode its
+  // file is, so a request with coordinates must not reuse it.
+  if (!name) return false;
   return episodeFileMatch(name, hint.season, hint.episode) === "match";
 }
 

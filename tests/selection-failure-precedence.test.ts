@@ -604,3 +604,73 @@ test("stalled and mixed source failures do not count as a debrid outage", async 
   assert.equal(mixed.code, "provider-error");
   assert.equal(isDebridFailure(mixed.code, mixed.tried), false);
 });
+
+test("prefixed opaque status tokens are rejected as code and cause", async () => {
+  const h = harness({
+    ok: false,
+    code: "status-SUPERSECRET",
+    status: 0,
+    cause: "status-SUPERSECRET",
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.code, "provider-error");
+  assert.equal(result.diagnostics[0].code, "provider-error");
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
+
+  const link = harness({
+    ok: false,
+    code: "link-failure",
+    status: 0,
+    cause: "status-SUPERSECRET",
+  });
+  const linked = await link.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(linked.code, "link-failure");
+  assert.equal(linked.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(linked).includes("SUPERSECRET"));
+});
+
+test("mixed source failures with uncached or stalled stay source failures; timeout stays an outage", async () => {
+  const mixed = async (firstCode: string, secondCode: string) => {
+    const debrids = [
+      {
+        slug: "tb",
+        name: "TorBox",
+        playableUrl: async () => ({ ok: false, code: firstCode, status: 0 }),
+      },
+      {
+        slug: "rd",
+        name: "Real-Debrid",
+        playableUrl: async () => ({ ok: false, code: secondCode, status: 0 }),
+      },
+    ] as unknown as DebridStore[];
+    return resolveStream(
+      { infoHash: "ABC", cached: { tb: true, rd: true } } as ParsedStream,
+      debrids,
+      new AbortController().signal,
+      true,
+      false,
+      { season: 2, episode: 5 },
+      false,
+      false,
+      episodeSelection,
+    );
+  };
+  for (const [firstCode, secondCode] of [
+    ["dead", "not-cached"],
+    ["dead", "stalled"],
+  ]) {
+    const result = await mixed(firstCode, secondCode);
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "provider-error");
+    assert.equal(isDebridFailure(result.code, result.tried), false);
+  }
+  const timeout = await mixed("dead", "timeout");
+  assert.equal(timeout.ok, false);
+  assert.equal(timeout.code, "provider-failure");
+  assert.equal(isDebridFailure(timeout.code, timeout.tried), true);
+});
