@@ -372,6 +372,8 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[SubsPlease] Kaiju No 8 - 12 (1080p)", "[SubsPlease] Kaiju No 8 - 12 (1080p) [A1B2C3D4].mkv"],
   ["[Group] A Show Part 2 - 10 [1080p]", "[Group] A Show Part 2 - 10 [1080p].mkv"],
   ["[Group] A Show Vol. 2 - 10 [1080p]", "[Group] A Show Vol. 2 - 10 [1080p].mkv"],
+  ["[Group] A Show Vol. 1 - 05 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show OVA – 02 [1080p]", "[Group] A Show OVA 02 [1080p].mkv"],
   [
     "[Erai-raws] Shingeki no Kyojin - The Final Season Part 1 - 05 [1080p]",
     "[Erai-raws] Shingeki no Kyojin - The Final Season Part 1 - 05 [1080p].mkv",
@@ -798,6 +800,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show Teil 1 - 05 [GerSub]",
     "[Group] A Show 2 - 05 [1080p]",
     "[Group] A Show Part 2 - 10 [1080p]",
+    "[Group] A Show Vol. 1 - 05 [1080p]",
     "[Group] A Show Vol. 2 - 10 [1080p]",
     "[SubsPlease] Kaiju No 8 - 12 (1080p)",
     "[Group] A Show - 05 - 7.1 1080p",
