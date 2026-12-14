@@ -788,6 +788,23 @@ test("a dub's own word names its language where no other is named", () => {
   assert.deepEqual(of("A Show - 05 [1080p] No Lektor [Dubbed]"), dub());
 });
 
+test("a dub's own word names its language beside Japanese, an anime's own sound", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  assert.deepEqual(of("A Show - 05 [JPN] Doblado [1080p]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "Spanish"],
+  });
+  assert.deepEqual(of("A Show - 05 [1080p] Japanese + Lektor"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "Polish"],
+  });
+  // Beside any other language the word adds none.
+  assert.deepEqual(of("A Show - 05 [JPN][ENG] Lektor [1080p]"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+});
+
 test("a flag of no known language adds nothing", () => {
   assert.deepEqual(read({ name: "Addon", title: "Show S01E05 DUBBED 1080p\n🇦🇶 / 🇬🇧" }), {
     dubSub: "dub",
