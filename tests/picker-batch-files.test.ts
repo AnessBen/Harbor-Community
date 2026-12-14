@@ -278,6 +278,14 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA (3 Folgen) [GerSub]", "[Group] A Show OVA 2 [GerSub].mkv"],
   ["[Group] A Show Temporada 1 com OVA [Legendado]", "[Group] A Show - 05 [Legendado].mkv"],
   ["[Group] A Show OVA (3 episódios) [Legendado]", "[Group] A Show OVA 2 [Legendado].mkv"],
+  // In Italian and Portuguese a lone "e" between two numbers is "and", not an episode's letter.
+  ["[Group] A Show OVA 1 e 2 [SUB ITA]", "[Group] A Show OVA 2 [SUB ITA].mkv"],
+  ["[Group] A Show OAV 1 e 2 [Legendado]", "[Group] A Show OAV 2 [Legendado].mkv"],
+  ["[Group] A Show Stagione 1 e 2 [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show Temporadas 1 e 2 [Legendado]", "[Group] A Show - 05 [Legendado].mkv"],
+  ["[Group] A Show Stagione 1 e 2 + OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["A Show 1ª e 2ª Temporada Completa 720p Dublado", "A.Show.S02E05.720p.Dublado.mkv"],
+  ["[Group]_A_Show_Stagione_1_e_2_[ITA]", "[Group]_A_Show_-_05_[ITA].mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -419,6 +427,9 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["A Show Ep05v2 [1080p]", "A Show Ep05v2 [1080p].mkv"],
   ["A Show Ep. 5 [1080p]", "A Show Ep. 5 [1080p].mkv"],
   ["A Show E12.5 [1080p]", "A Show E12.5 [1080p].mkv"],
+  ["A Show E.05 [1080p]", "A Show E.05 [1080p].mkv"],
+  ["A Show E. 05 [1080p]", "A Show E. 05 [1080p].mkv"],
+  ["A Show T03 E07 720p", "A Show T03 E07 720p.mkv"],
   // One episode's code outweighs a word for several in its title.
   ["A Show S01E05 Mission Complete 1080p WEB-DL", "A.Show.S01E05.1080p.mkv"],
   ["A Show S01E05 1080p [Complete Subs]", "A.Show.S01E05.1080p.mkv"],

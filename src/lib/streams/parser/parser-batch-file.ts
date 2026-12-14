@@ -9,8 +9,9 @@ const LABELLED_RX = /^\p{Extended_Pictographic}/u;
 const EPISODE_CODE_RX = /(?:^|[^a-z0-9])(?:s(\d{1,3})[ ._-]*e(\d{1,4})|(\d{1,2})x(\d{1,3}))/gi;
 // "- 52", "– 52", "_-_52_", "- 52v2". A year after the dash is not an episode.
 const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|[\s_[(.])/g;
-// "E05", "Ep 5", "Ep. 5", "Ep_05", "Episode 5".
-const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:episode|ep|e)(?:\.\s?|[ _])?(\d{1,4})/gi;
+// "E05", "E.05", "Ep 5", "Ep. 5", "Ep_05", "Episode 5". A lone "e" touches its number or its
+// dot: before a space it is the Italian and Portuguese "and" ("Stagione 1 e 2").
+const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:(?:episode|ep)(?:\.\s?|[ _])?|e(?:\.\s?)?)(\d{1,4})/gi;
 // "[05]", "[05v2]": Chinese groups write the episode in brackets of its own.
 const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/g;
 // "OVA", "OVA 2", "OVA - 04", "OAD", the French "OAV". Not "OVAs", "OVA's", "OVA Collection" or
