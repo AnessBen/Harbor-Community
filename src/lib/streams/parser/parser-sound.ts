@@ -36,10 +36,13 @@ const ITEM = String.raw`(?:(?:${WORD})(?:-(?!(?:${CODE})(?![a-z]))${COUNTRY})?|(
 const SUB_ITEM = String.raw`(?!(?:DUBLADO|VFF|VFQ)(?![a-z]))${ITEM}(?![ .-]?dub)`;
 const SUB = String.raw`sub(?:s|bed|titles?|titled|french)?`;
 const OTHER_SUB_WORDS = String.raw`subtitulad[oa]s?|subt[ií]tulos|legendad[oa]s?|legendas?|napisy|vost(?:fr|a)?`;
+const LANGUAGES = String.raw`lang(?:uage)?s?`;
+// Between "Dual" or "Multi" and the subtitles they count: "Multi-Subs", "Dual Language Subs".
+const COUNT_GAP = String.raw`[ .-]?(?:${LANGUAGES}[ .-])?`;
 // "multi" before "VOSTFR" is the sound: "MULTi.VOSTFR+FRENCH". "Dual Subs" is two of subtitles.
-const SUBTITLED = String.raw`(?:(?:multi(?:ple)?[ .-]?|dual[ .-]?|soft|hard|fan|[em])?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
+const SUBTITLED = String.raw`(?:(?:multi(?:ple)?${COUNT_GAP}|dual${COUNT_GAP}|soft|hard|fan|[em])?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
 // "ESub" and "MSubs" name their own languages, English and many: "Hindi ESub" speaks Hindi.
-const SUBTITLED_AFTER_LANGUAGE = String.raw`(?:(?:soft|hard|fan|dual[ .-]?)?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
+const SUBTITLED_AFTER_LANGUAGE = String.raw`(?:(?:soft|hard|fan|dual${COUNT_GAP})?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
 // "Subs", "Multi-Subs", "ESub", "KORSUB", "PLSUB", "Legendado", "Napisy". Not "Subaru".
 const SUB_WORD_RX = new RegExp(
   String.raw`(?:(?<![a-z])|(?<=${ITEM}))(?:${SUBTITLED})(?![a-z])`,
@@ -50,7 +53,7 @@ const SUBS_GAP = String.raw`[\s:.()[\]-]*`;
 // Subtitles in many languages, with none of them named after it: "Multi-Subs", "MSubs", the
 // add-on's "Multi Subs". Not "Multi-Subs: GER".
 const MANY_SUBS_RX = new RegExp(
-  String.raw`(?<![a-z])(?:multi(?:ple)?[ .-]?|m)${SUB}(?![a-z])(?!${SUBS_GAP}${SUB_ITEM}(?![a-z]))`,
+  String.raw`(?<![a-z])(?:multi(?:ple)?${COUNT_GAP}|m)${SUB}(?![a-z])(?!${SUBS_GAP}${SUB_ITEM}(?![a-z]))`,
   "gi",
 );
 // A fansub group: "[SubsPlease]", "[PuyaSubs!]".
@@ -85,10 +88,11 @@ const DUB_WORDS: Record<string, string[]> = {
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
 // The word after "Dual" or "Multi" that names the sound: "Dual Audio", "MultiLang".
 const SOUND = String.raw`audio|dub`;
-const LANGUAGES = String.raw`lang(?:uage)?s?`;
 const SEVERAL_OF = String.raw`[ .-]?(?:${SOUND}|${LANGUAGES})`;
-const DUAL_RX = new RegExp(String.raw`\bdual(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
-const MULTI_RX = new RegExp(String.raw`\bmulti(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
+// Before subtitles the two say how many those are: "Dual Subs", "Multi-Language Subs".
+const NOT_OF_SUBS = String.raw`(?!${COUNT_GAP}sub)`;
+const DUAL_RX = new RegExp(String.raw`\bdual(?:${SEVERAL_OF})?\b${NOT_OF_SUBS}`, "i");
+const MULTI_RX = new RegExp(String.raw`\bmulti(?:${SEVERAL_OF})?\b${NOT_OF_SUBS}`, "i");
 // Codes that are also words or names count only in capitals: "Chainsaw Man", "Dan Da Dan".
 const ALSO_WORDS = new Set([
   "MAN",
@@ -129,7 +133,10 @@ const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
 // A label can end a word ("Softsubs:"), takes the word that says how many ("Multi-Subs:") and
 // can say one or more: "Subtitle(s):".
-const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\))?\s*:/gi;
+const LIST_LABEL_RX = new RegExp(
+  String.raw`(?:(?:multi|dual)${COUNT_GAP})?(audio|sub(?:s|titles?)?)(?:\(s\))?\s*:`,
+  "gi",
+);
 // A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
 // A flag is none, and neither is a sign that is drawn as text: "Dolby®", "DTS-HD MA™". An older
 // sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").

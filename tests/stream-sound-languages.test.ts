@@ -1040,6 +1040,50 @@ test("dual subtitles are subtitles", () => {
   }
 });
 
+test("subtitles in many languages are subtitles", () => {
+  const of = (words: string) => sound(`A Show S01E05 1080p ${words}${STATS}`);
+  for (const words of [
+    "[Multi-Language Subs]",
+    "[Dual Language Subs]",
+    "Multi-Lang.Subs",
+    "Multi Languages-Subbed",
+    "Multi-Language Subtitles",
+    // Before the label of a list, and after a list, which ends at these words.
+    "Multi-Language Subs: ENG, GER",
+    "Subs: ENG, Dual Language Subs",
+    // With their languages after them, or the one before them.
+    "Multi-Language Subs (ENG, GER)",
+    "[Dual Language Subs ENG+JPN]",
+    "Multi-Languages.Subs.ENG.GER-GRP",
+    "Subs: ENG Multi-Language Subs GER",
+    "ENG Dual Language Subs",
+  ]) {
+    assert.deepEqual(of(words), { dubSub: "sub", soundLanguages: [] }, words);
+  }
+  // A language before "Multi" is the sound, as it is before "Multi-Subs".
+  for (const words of ["English Multi-Language Subs (GER, FRE)", "English Multi-Language Subs"]) {
+    assert.deepEqual(of(words), { dubSub: "dub", soundLanguages: ["English"] }, words);
+  }
+  // A dub beside them is the only sound.
+  assert.deepEqual(of("[Multi-Language Subs][ENG Dub]"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+  // They are the sound with a word of sound, another word or a sign before the subtitles, and
+  // where "Subs" is joined on, which is no word of subtitles.
+  for (const words of [
+    "Dual Audio Subs",
+    "Multi Dub Subs",
+    "Multi-Language ESubs",
+    "Dual Language, Subs",
+    "[Multi-Language] [Subs]",
+    "[Multi-Language] [Subs ENG]",
+    "Multi-LangSubs",
+  ]) {
+    assert.deepEqual(of(words), { dubSub: "dual", soundLanguages: [] }, words);
+  }
+});
+
 test("short codes that are words count only in capitals or beside another language", () => {
   assert.deepEqual(sound(`A Show S01E05 Por Favor 1080p${STATS}`), {
     dubSub: null,
@@ -1176,7 +1220,15 @@ test("one flag beside a dub is its language when the subtitles are only said to 
   const line = "\nDubbed / Multi Subs / 🇩🇪";
   assert.deepEqual(sound(`A Show - 05 [1080p]${STATS}${line}`), german);
   assert.deepEqual(sound(`A Show - 05 [1080p][Dubbed][Multi-Subs]${STATS}${line}`), german);
-  for (const many of ["MSubs", "MultiSubs", "Multi.Subs", "Multi-Subs", "Multiple.Subtitle"]) {
+  for (const many of [
+    "MSubs",
+    "MultiSubs",
+    "Multi.Subs",
+    "Multi-Subs",
+    "Multiple.Subtitle",
+    "Multi-Language.Subs",
+    "Multiple.Languages.Subtitle",
+  ]) {
     assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.${many}-GRP${STATS}${line}`), german);
   }
   // A group's name that starts like a language is no language of the subtitles.
@@ -1196,6 +1248,10 @@ test("one flag beside a dub is its language when the subtitles are only said to 
   );
   assert.deepEqual(sound(`A Show - 05 [Dubbed][Multi-Subs: GER][1080p]${STATS}${line}`), unnamed);
   assert.deepEqual(sound(`A Show - 05 [Dubbed][Multi-Subs - GER][1080p]${STATS}${line}`), unnamed);
+  assert.deepEqual(
+    sound(`A Show - 05 [Dubbed][Multi-Language Subs GER][1080p]${STATS}${line}`),
+    unnamed,
+  );
   assert.deepEqual(sound(`A Show - 05 [1080p] Dubbed Ger Sub${STATS}${line}`), unnamed);
   assert.deepEqual(sound(`A.Show.S01E05.DUBBED.1080p.WEB.RomSubs-GRP${STATS}${line}`), unnamed);
   // "ESub" names its language, English, and two of subtitles are not many.
@@ -1401,6 +1457,8 @@ test("a label takes the word before it that says how many", () => {
     "MultiSubs",
     "Dual-Subs",
     "Dual Subtitles",
+    "Multi-Language Subs",
+    "Dual Language Subtitles",
   ]) {
     assert.deepEqual(
       of(`Audio: Japanese | ${label}: English, Spanish`),
@@ -1626,6 +1684,11 @@ test("many languages right after the label are how many the subtitles are", () =
       sound,
     );
   }
+  // "Multi-Language Audio:" is the label of a list of audio, as "Multi-Audio:" is.
+  assert.deepEqual(of("A Show - 05 [1080p] Subs: Multi-Language Audio: English"), {
+    dubSub: "dual",
+    soundLanguages: ["English"],
+  });
 });
 
 test("a list ends at the next picture, where an add-on starts another field", () => {
