@@ -97,7 +97,7 @@ function markerNamesOne(release: string): boolean {
   // "Gundam 00 - 05". After a season's or a part's word, one bare digit that is higher is the
   // last season or part: "Season 1 - 3", "Vol. 1 - 6". With a version on it, it is an episode:
   // "Season 1 - 3v2".
-  const versioned = /v\d$/i.test(release.slice(first.at, first.end));
+  const versioned = /v/i.test(release.slice(first.at, first.end));
   if (
     start &&
     Number(start[2]) > 0 &&
