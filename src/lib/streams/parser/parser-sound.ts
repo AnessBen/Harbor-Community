@@ -83,8 +83,10 @@ const DUB_WORDS: Record<string, string[]> = {
 };
 // The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
-const DUAL_RX = /\bdual(?:[ .-]?(?:audio|dub))?\b(?![ .-]?sub)/i;
-const MULTI_RX = /\bmulti(?:[ .-]?(?:audio|dub|lang(?:uage)?s?))?\b(?![ .-]?sub)/i;
+// The word after "Dual" or "Multi" that names the sound: "Dual Audio", "MultiLang".
+const SEVERAL_OF = String.raw`[ .-]?(?:audio|dub|lang(?:uage)?s?)`;
+const DUAL_RX = new RegExp(String.raw`\bdual(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
+const MULTI_RX = new RegExp(String.raw`\bmulti(?:${SEVERAL_OF})?\b(?![ .-]?sub)`, "i");
 // Codes that are also words or names count only in capitals: "Chainsaw Man", "Dan Da Dan".
 const ALSO_WORDS = new Set([
   "MAN",
@@ -131,9 +133,9 @@ const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\
 // sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").
 const PICTURE_RX = /(?!\p{RI})(?:\p{Emoji_Presentation}|[\u{1F000}-\u{1FAFF}])|\uFE0F/u;
 // What says the sound after a list of subtitles: "Subs: Eng Dual Audio", "Sub: Spa English Dub".
-// "Multi" or "Dual" alone can be how many the subtitles are.
+// "Multi" or "Dual" alone can be how many the subtitles are, so the word after it has to say.
 const SOUND_AFTER_SUBS_RX = new RegExp(
-  String.raw`\b(?:dual|multi)[ .-]?(?:audio|dub)\b|${DUBBED_IN_RX.source}|${DUB_RX.source}`,
+  String.raw`\b(?:dual|multi)${SEVERAL_OF}|${DUBBED_IN_RX.source}|${DUB_RX.source}`,
   "i",
 );
 const LATIN_AMERICA_RX = /-(?:LA|MX|AR|CO|CL|PE|419)$/;

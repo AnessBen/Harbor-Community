@@ -771,6 +771,11 @@ test("words of dubbing and subtitles in other tongues and shapes", () => {
     dubSub: "sub",
     soundLanguages: [],
   });
+  // "Dual" takes the words "Multi" takes after it, joined on too.
+  assert.deepEqual(of("A.Show.S01E05.1080p.WEB.DualLanguages-GRP"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
 });
 
 test("a dub's own word names its language where no other is named", () => {
@@ -1506,6 +1511,24 @@ test("a list of subtitles ends at a word of sound", () => {
   assert.deepEqual(of("A Show - 05 Subs: Eng Dual.Audio 1080p"), dual);
   // In the list's own bracket too.
   assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: Eng, Dual Audio]"), dual);
+  // Every word that makes "Dual" or "Multi" the sound where no list stands does it here.
+  // The word can go on: "Dual Audios".
+  for (const several of [
+    "Multi-Lang",
+    "Multi-Language",
+    "Multi Langs",
+    "Dual Language",
+    "Dual Audios",
+    "MultiAudio",
+    "DualDub",
+  ]) {
+    assert.deepEqual(of(`A Show - 05 [1080p] Subs: ENG ${several}`), dual, several);
+  }
+  // It starts a word of its own: "Individual Audio" is none.
+  assert.deepEqual(of("A Show - 05 [1080p] Subs: Eng, Individual Audio Commentary"), {
+    dubSub: "sub",
+    soundLanguages: [],
+  });
   // A dub, with the language that stands before it or with none.
   assert.deepEqual(of("A Show - 05 [1080p] Sub: Spanish English Dub"), {
     dubSub: "dub",
