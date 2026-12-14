@@ -181,6 +181,9 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 1 - 3 [1080p]", "[Group] A Show S02E05 [1080p].mkv"],
   ["A Show Part 1 - 2 [BD 1080p]", "A Show Part 2 [BD 1080p].mkv"],
   ["A Show Vol. 1 - 6 [DVD]", "A Show - 05 [DVD].mkv"],
+  // A second version of the whole torrent, or of a range's last episode.
+  ["[Group] A Show Season 1 - 3 [v2] [1080p]", "[Group] A Show S02E05 [1080p].mkv"],
+  ["[Group] A Show 01 - 12v2 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   // An OVA that comes with the season is no single episode.
   ["[Group] A Show Season 1 (with OVA) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 [OVA included] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
@@ -367,6 +370,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 3 - 12 [1080p]", "[Group] A Show S3 - 12 [1080p].mkv"],
   ["[Group] A Show Season 3 - 2 [1080p]", "[Group] A Show Season 3 - 2 [1080p].mkv"],
   ["[Group] A Show Season 2 - 2 [1080p]", "[Group] A Show Season 2 - 2 [1080p].mkv"],
+  ["[Group] A Show Season 1 - 3v2 [1080p]", "[Group] A Show Season 1 - 3v2 [1080p].mkv"],
   ["[Group] A Show S3 – 12 [1080p]", "[Group] A Show S3 – 12 [1080p].mkv"],
   ["[Group] A Show 86 - 05 [1080p]", "[Group] A Show 86 - 05 [1080p].mkv"],
   // An OVA, an OAD, an episode numbered the same at both ends.

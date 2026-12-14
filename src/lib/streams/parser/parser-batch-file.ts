@@ -93,12 +93,14 @@ function markerNamesOne(release: string): boolean {
   const start = first.dash ? NUMBER_BEFORE_RX.exec(release.slice(0, first.at)) : null;
   // Not a sequel's number or the show's own: "Bungou Stray Dogs 5 - 10", "Kaiju No 8 - 12",
   // "Gundam 00 - 05". After a season's or a part's word, one bare digit that is higher is the
-  // last season or part: "Season 1 - 3", "Vol. 1 - 6".
+  // last season or part: "Season 1 - 3", "Vol. 1 - 6". With a version on it, it is an episode:
+  // "Season 1 - 3v2".
+  const versioned = /v\d$/i.test(release.slice(first.at, first.end));
   if (
     start &&
     Number(start[2]) > 0 &&
     Number(start[2]) < episode &&
-    (start[1] ? first.written.length === 1 : alike(start[2], first.written))
+    (start[1] ? first.written.length === 1 && !versioned : alike(start[2], first.written))
   ) {
     return false;
   }
