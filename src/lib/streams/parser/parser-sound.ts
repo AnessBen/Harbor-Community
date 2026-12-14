@@ -176,6 +176,8 @@ function readableName(name: string): string {
 }
 
 function speaksOfSound(inner: string): boolean {
+  // "[Audio: JPN]": a label says it.
+  if (inner.search(LIST_LABEL_RX) >= 0) return true;
   // "[RUS(int)]": a sound inside the file.
   const words = inner.replace(/\((?:int|ext)\)/gi, " ");
   return [ONLY_LANGUAGES_RX, SUB_WORD_RX, DUB_RX, DUAL_RX, MULTI_RX].some((rx) => rx.test(words));

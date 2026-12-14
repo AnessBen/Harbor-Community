@@ -1485,6 +1485,14 @@ test("a label of audio in a bracket of a name is one more bracket of sound", () 
     dubSub: "sub",
     soundLanguages: ["Japanese"],
   });
+  // Before the episode too, where only a bracket that speaks of sound is read.
+  assert.deepEqual(of("[Audio: JPN, ENG] A Show - 05 [1080p]"), dual);
+  assert.deepEqual(of("[Group] A Show (Audio: JPN, ENG) - 05 [1080p]"), dual);
+  assert.deepEqual(of("[Group] A Show [Audio: Japanese 2.0, English 5.1] - 05 [1080p]"), dual);
+  assert.deepEqual(of("[AUDIO : JPN] A Show - 05 [1080p]"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
 });
 
 test("a list of subtitles ends at a word of sound", () => {
