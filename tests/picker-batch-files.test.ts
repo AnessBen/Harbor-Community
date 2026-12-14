@@ -119,6 +119,8 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show 100 - 01 ~ 12 [1080p]", "[Group] A Show 100 - 05 [1080p].mkv"],
   ["A Show E01~E12 1080p", "A.Show.E05.1080p.mkv"],
   ["A Show E01 to E12 1080p", "A.Show.E05.1080p.mkv"],
+  // A long show's episode has four digits after its word too.
+  ["A Show Episode 1072 ~ 1075 1080p", "A.Show.E1073.1080p.mkv"],
   ["A Show S01E01E02E03 1080p", "A.Show.S01E02.1080p.mkv"],
   // A picture's size is no episode.
   ["A Show Season 1 720x480 DVDRip", "A.Show.S01E05.DVDRip.mkv"],
@@ -313,6 +315,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 1090v2 (1080p)", "[Group] A Show - 1090v2 (1080p) [70834558].mkv"],
   ["A Show Episode 5 1080p WEB-DL", "a.show.e05.1080p.mkv"],
   ["A.Show.E05.1080p.WEB-DL", "a.show.e05.1080p.mkv"],
+  ["Episode 05 [1080p]", "Episode 05 [1080p].mkv"],
   ["A Show 3x05 1080p WEB-DL", "a.show.3x05.1080p.mkv"],
   ["A Show S00E16 (OVA) [1080p WEB]", "A Show - OVA [1080p WEB].mkv"],
   ["A Show S03E05 (52) [1080p]", "A Show - 52 [1080p].mkv"],
@@ -338,6 +341,9 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show 2019-2024 - 05 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Part 2 - 05 [1080p]", "[Group] A Show Part 2 - 05 [1080p].mkv"],
   ["[Group] A Show Vol 2 - 05 [1080p]", "[Group] A Show Vol 2 - 05 [1080p].mkv"],
+  // The number of a season written "S1" belongs to its letter: it starts no range.
+  ["[Group] A Show S1 - 05 [1080p]", "[Group] A Show S1 - 05 [1080p].mkv"],
+  ["[Group] A Show S01 - 05 [1080p]", "[Group] A Show S01 - 05 [1080p].mkv"],
   // The first season or part in French, Spanish and Portuguese, Italian and German.
   ["[Group] A Show Saison 1 - 05 VOSTFR", "[Group] A Show Saison 1 - 05 VOSTFR.mkv"],
   ["[Group] A Show Temporada 1 - 05 [1080p]", "[Group] A Show Temporada 1 - 05 [1080p].mkv"],
@@ -770,6 +776,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "A Show Ep 01 - 12 VOSTFR [1080p]",
     "A Show Ep 9 - Ep 12 [1080p]",
     "A Show Ep 01 [1080p] (01~12)",
+    "A Show Episode 1072 ~ 1075 1080p",
   ];
   // parseSeasonPack reads any two rising numbers around a dash as a range.
   const readAsPack = [
