@@ -149,11 +149,12 @@ export function parseFromBatch(stream: Stream, seeders: number | null): boolean 
   // get the file's name without its folders, so a folder named like the torrent is missed.
   const hint = stream.behaviorHints?.filename;
   const mayBeCut = release.length === CUT_AT || release.length === CUT_AT - 1;
-  const picked =
+  // Read only where no file line decides: it costs as much as reading the torrent's name.
+  const picked = () =>
     hint && !mayBeCut && oneSpace(hint).includes(oneSpace(release)) && namesOneEpisode(hint)
       ? hint
       : undefined;
-  const file = line && isPlayableVideoPath(line) ? line : picked;
+  const file = line && isPlayableVideoPath(line) ? line : picked();
   if (!file || LABELLED_RX.test(file)) return false;
   return !namesOneEpisode(release);
 }
