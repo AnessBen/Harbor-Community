@@ -393,6 +393,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 2 - 2 [1080p]", "[Group] A Show Season 2 - 2 [1080p].mkv"],
   ["[Group] A Show Season 01 - 05 [1080p]", "[Group] A Show Season 01 - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 - 3v2 [1080p]", "[Group] A Show Season 1 - 3v2 [1080p].mkv"],
+  ["[Group] A Show Season 1 - 3V2 [1080p]", "[Group] A Show Season 1 - 3V2 [1080p].mkv"],
   ["[Group] A Show S3 – 12 [1080p]", "[Group] A Show S3 – 12 [1080p].mkv"],
   ["[Group] A Show 86 - 05 [1080p]", "[Group] A Show 86 - 05 [1080p].mkv"],
   // An OVA, an OAD, an episode numbered the same at both ends.
@@ -433,6 +434,8 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   // Written with an en dash, a version, a dot and a space.
   ["[Group] A Show S3 – 05 [1080p]", "[Group] A Show S3 – 05 [1080p] [70834558].mkv"],
   ["[Group] A Show – 05 [1080p]", "[Group] A Show – 05 [1080p] [70834558].mkv"],
+  ["[Group] A Show - 05V2 [1080p]", "[Group] A Show - 05V2 [1080p].mkv"],
+  ["[Group] A Show [05V2][1080p]", "[Group] A Show [05V2][1080p].mkv"],
   ["A Show E05v2 1080p WEB-DL", "A.Show.E05v2.1080p.mkv"],
   ["A Show Ep05v2 [1080p]", "A Show Ep05v2 [1080p].mkv"],
   ["A Show Ep. 5 [1080p]", "A Show Ep. 5 [1080p].mkv"],
