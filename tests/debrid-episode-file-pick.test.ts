@@ -537,3 +537,16 @@ test("fan-suffix and delimited absolute numbers survive a season-0 special", () 
     assert.deepEqual(pick(files, 0, 1, 5), { ok: true, file: files[0] }, name);
   }
 });
+
+test("ambiguous whitespace numbers like decimals or years do not qualify", () => {
+  const decimal = [
+    { name: "Show 5.1 AAC.mkv", size: 1 },
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(decimal, 0, 1, 5), { ok: false, code: "episode-unconfirmed" });
+  const year = [
+    { name: "Show 2024.mkv", size: 1 },
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(year, 0, 1, 2024), { ok: false, code: "episode-unconfirmed" });
+});

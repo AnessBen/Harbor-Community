@@ -89,6 +89,8 @@ export function useAutoRetry(params: {
   loadStateRef?: RefObject<{ token: number; switching: boolean; committed: boolean }>;
   /** Records a switched source's transcode URL so reload/cast/wake follow it. */
   onSwitchedTranscode?: (url: string) => void;
+  /** Committed base URL of the active source, before any rescue transcode. */
+  activeBaseUrl?: string;
 }) {
   const {
     bridgeRef,
@@ -107,6 +109,7 @@ export function useAutoRetry(params: {
     activeSrcRef,
     loadStateRef,
     onSwitchedTranscode,
+    activeBaseUrl,
   } = params;
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
@@ -114,11 +117,26 @@ export function useAutoRetry(params: {
   // The source this render belongs to, and the load generation that produced it.
   const active = activeSrc();
   const renderLoadToken = loadStateRef?.current.token ?? 0;
+  const openingKey = JSON.stringify([
+    playerLoadIdentity(src, src.url, src.episode?.season, src.episode?.episode),
+    src.continuation?.id,
+  ]);
+  // The committed transport URL stays stable while a switched rescue replaces
+  // the active URL with its transcode, so that change does not reset budgets.
+  const baseUrl = activeBaseUrl ?? active.url;
+  // One rescue attempt per committed load generation (and per opening).
+  const rescueScope =
+    loadStateRef?.current.committed === true ? `switch:${renderLoadToken}` : `open:${openingKey}`;
   // Recovery-only budgets and timers belong to one load: a switched source must
   // not inherit the first source's countdowns or first-frame guards.
   const recoveryKey = JSON.stringify([
-    playerLoadIdentity(active, active.url, active.episode?.season, active.episode?.episode),
-    active.url,
+    playerLoadIdentity(
+      { ...active, url: baseUrl },
+      baseUrl,
+      active.episode?.season,
+      active.episode?.episode,
+    ),
+    baseUrl,
     renderLoadToken,
   ]);
   // A same-source reload targets what is playing now (a manual swap or transcode); src headers belong to src.url only.
@@ -128,10 +146,6 @@ export function useAutoRetry(params: {
   };
   const isLocal = isLocalUrl(src.url);
   const isLive = src.meta.id.startsWith("iptv:");
-  const openingKey = JSON.stringify([
-    playerLoadIdentity(src, src.url, src.episode?.season, src.episode?.episode),
-    src.continuation?.id,
-  ]);
   const ENGINE_FIRST_FRAME_GRACE_MS = 20_000;
   /**
    * The engine now fails a stream request after ~12 s without a byte from the
@@ -173,6 +187,7 @@ export function useAutoRetry(params: {
 
   const autoRetriedRef = useRef(false);
   const transcodedTriedRef = useRef(false);
+  const rescueScopeRef = useRef<string | null>(null);
   const sameUrlRetriedRef = useRef(false);
   const proxyRetriedRef = useRef(false);
   const transcodeRescueRef = useRef(false);
@@ -607,24 +622,28 @@ export function useAutoRetry(params: {
       }
     }
     const switched = loadStateRef?.current.committed === true;
+    const alreadyTranscoded = switched
+      ? rescueScopeRef.current === rescueScope || src.url.includes("/hlsv2/")
+      : transcodedTriedRef.current || transcodedUrl != null;
     if (
       stremioServerTranscode &&
       (!isP2pEngine || engineFailure) &&
-      !transcodedTriedRef.current &&
-      snap.errorCode === "decode" &&
-      (switched || transcodedUrl == null)
+      !alreadyTranscoded &&
+      snap.errorCode === "decode"
     ) {
-      transcodedTriedRef.current = true;
+      if (switched) rescueScopeRef.current = rescueScope;
+      else transcodedTriedRef.current = true;
       void probeStremioServer()
         .then((ok) => {
           if (!current()) return;
           if (ok) {
-            console.warn("[player] decode error — retrying via p2p transcoding");
+            console.warn("[player] decode error - retrying via p2p transcoding");
             if (switched) {
               // A switched source has no useBridgeLoad entry for this URL; keep
               // its transcode on the recovery load path with its own metadata and
-              // resume position, and record the URL for reload/cast/wake.
-              const transcoded = buildTranscodedUrl(src.url);
+              // resume position, and record the URL for reload/cast/wake. Build
+              // it from the committed base so a retry cannot transcode output.
+              const transcoded = buildTranscodedUrl(baseUrl);
               const positionSec = getPlaybackPosition();
               void recoveryBridge.load({
                 url: transcoded,
@@ -665,6 +684,8 @@ export function useAutoRetry(params: {
     loadStateRef,
     renderLoadToken,
     onSwitchedTranscode,
+    rescueScope,
+    baseUrl,
   ]);
 
   // Distinguishes a genuine re-truncation after reload from the same EOF re-emitted:

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pickEpisodeFile } from "../src/lib/streams/episode-file.ts";
+import {
+  pickEpisodeFile,
+  restoredSelectionCoversEpisode,
+} from "../src/lib/streams/episode-file.ts";
 import { resolveStream } from "../src/lib/streams/resolve.ts";
 import { selectionForRestoredStream, type SelectionContext } from "../src/lib/streams/selection.ts";
 import type { DebridStore } from "../src/lib/debrid/types.ts";
@@ -131,4 +134,17 @@ test("a restored selection is only reused for the episode it names", () => {
   assert.equal(selectionForRestoredStream(saved, stream("abc"), fallback, same), saved);
   const pack = { ...saved, expected: { season: 2, episode: 1, episodeEnd: 5 } };
   assert.equal(selectionForRestoredStream(pack, stream("abc"), fallback, same), pack);
+});
+
+test("a saved series exact file without expected still has to name the episode", () => {
+  const noExpected = { ...saved, expected: undefined };
+  assert.equal(restoredSelectionCoversEpisode(noExpected, { season: 2, episode: 6 }), false);
+  assert.equal(restoredSelectionCoversEpisode(noExpected, { season: 2, episode: 5 }), true);
+  const movie: SelectionContext = {
+    mediaKind: "movie",
+    scope: "file",
+    provenance: "manual",
+    file: { infoHash: "abc", name: "Movie.mkv" },
+  };
+  assert.equal(restoredSelectionCoversEpisode(movie, { season: 2, episode: 5 }), true);
 });

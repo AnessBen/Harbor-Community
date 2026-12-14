@@ -83,22 +83,88 @@ const ACTIONABLE_PROVIDER_CODES = new Set([
 ]);
 
 /**
- * Provider codes are short machine tokens (`dead`, `http-503`,
- * `MAGNET_INVALID_URI`); those are kept as-is so dead/stalled sources stay
- * non-debrid failures. Free-form response text (spaces, slashes, query
- * punctuation) is what can carry a signed URL or provider body, so anything
- * outside that shape becomes `provider-error` -- neither actionable nor part
- * of the picker's debrid-outage set.
+ * Codes that describe a service/transport problem rather than one dead or
+ * uncached source. Only mixed provider attempts containing at least one of
+ * these count as a debrid outage; a mix of source-level failures does not.
  */
-const PROVIDER_CODE_SHAPE = /^[A-Za-z0-9_-]{1,48}$/;
+const SERVICE_FAILURE_CODES = new Set([
+  "all-debrids-failed",
+  "delayed-error",
+  "error",
+  "link-failure",
+  "magnet-error",
+  "missing",
+  "network-error",
+  "no-id",
+  "no-link",
+  "no-result",
+  "not-cached",
+  "parse-error",
+  "pm-error",
+  "provider-failure",
+  "rate-limited",
+  "still-downloading",
+  "stub-or-error-video",
+  "timeout",
+  "traffic-limit",
+  "unauthorized",
+  "upstream-unavailable",
+  "not-premium",
+]);
+
+/**
+ * Trusted provider machine codes. Adapter response text is not a code: an
+ * arbitrary short token (an opaque credential, a 32-char hash) is not safe to
+ * keep. Recognized source/actionable codes and constrained families
+ * (`http-NNN`, `status-...`) pass; everything else becomes `provider-error`,
+ * which is neither actionable nor part of the picker's debrid-outage set.
+ */
+const TRUSTED_PROVIDER_CODES = new Set([
+  "aborted",
+  "ad-error",
+  "all-debrids-failed",
+  "dead",
+  "delayed-error",
+  "episode-unconfirmed",
+  "error",
+  "exact-file-unavailable",
+  "link-failure",
+  "MAGNET_INVALID_URI",
+  "magnet-error",
+  "missing",
+  "network-error",
+  "no-id",
+  "no-link",
+  "no-result",
+  "no-video-file",
+  "not-cached",
+  "not-premium",
+  "parse-error",
+  "pm-error",
+  "provider-error",
+  "provider-failure",
+  "rate-limited",
+  "stalled",
+  "still-downloading",
+  "stub-or-error-video",
+  "timeout",
+  "traffic-limit",
+  "unauthorized",
+  "upstream-unavailable",
+  "virus",
+  "web-page",
+]);
 
 function knownProviderCode(code: string | undefined): string | undefined {
   if (typeof code !== "string") return undefined;
   const trimmed = code.trim();
-  return PROVIDER_CODE_SHAPE.test(trimmed) ? trimmed : undefined;
+  if (TRUSTED_PROVIDER_CODES.has(trimmed)) return trimmed;
+  if (/^http-\d{3}$/.test(trimmed)) return trimmed;
+  if (/^status-[A-Za-z0-9_-]{1,24}$/.test(trimmed)) return trimmed;
+  return undefined;
 }
 
-/** Provider text outside the machine-token shape is replaced, never kept. */
+/** Provider text outside trusted codes is replaced, never kept. */
 function safeProviderCode(code: string | undefined): string {
   return knownProviderCode(code) ?? "provider-error";
 }
@@ -146,9 +212,18 @@ export function chooseResolveFailure(
   }
 
   // A provider's own code is more useful than the generic wrapper when it is
-  // the only explanation. Mixed provider codes have no single best answer.
+  // the only explanation. Mixed provider codes have no single best answer; a
+  // mix made only of source-level failures is not a debrid outage.
   const providerCodes = [...new Set(providerDiagnostics.map((d) => d.code))];
   if (providerCodes.length === 1) return providerCodes[0];
+  if (
+    providerDiagnostics.length > 0 &&
+    providerDiagnostics.every(
+      (d) => !ACTIONABLE_PROVIDER_CODES.has(d.code) && !SERVICE_FAILURE_CODES.has(d.code),
+    )
+  ) {
+    return "provider-error";
+  }
   return "provider-failure";
 }
 

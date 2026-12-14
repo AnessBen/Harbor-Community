@@ -453,7 +453,6 @@ const DEBRID_FAIL_CODES = new Set([
   "provider-failure",
   "link-failure",
   "timeout",
-  "stalled",
   "error",
   "still-downloading",
 ]);

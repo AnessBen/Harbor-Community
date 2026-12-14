@@ -93,6 +93,18 @@ export function hookHarness(
               : { season, episode, episodeEnd: episode },
           verifiedPlaybackFileName: (via: string, filename?: string | null) =>
             via === "direct" || via === "youtube" ? undefined : (filename ?? undefined),
+          restoredSelectionCoversEpisode: (selection: any, hint: any) => {
+            if (!hint || hint.season == null || hint.episode == null) return true;
+            if (selection?.mediaKind !== "series") return true;
+            const expected = selection.expected;
+            if (!expected) return true;
+            const last = expected.episodeEnd ?? expected.episode;
+            return (
+              expected.season === hint.season &&
+              hint.episode >= expected.episode &&
+              hint.episode <= last
+            );
+          },
         };
       if (name === "@/lib/streams/selection") {
         const mediaKindForMetaType = (type: any) =>

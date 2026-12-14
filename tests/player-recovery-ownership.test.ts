@@ -1045,3 +1045,45 @@ test("a failed switch leaves a decode rescue on the original path", async () => 
     "nothing committed, so the transcode stays on the original loader",
   );
 });
+
+test("a switched transcode rescue is not applied twice to its own output", async () => {
+  const h = recoveryHarness();
+  const base = "http://127.0.0.1:11470/b";
+  const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
+  const switched = { ...h.params.src, url: base };
+  const activeSrcRef = { current: switched };
+  const loadStateRef = { current: { token: 1, switching: false, committed: true } };
+  const onSwitchedTranscode = (url: string) => {
+    activeSrcRef.current = { ...switched, url };
+  };
+  const render = () =>
+    h.render({
+      src: original,
+      activeSrcRef,
+      loadStateRef,
+      activeBaseUrl: base,
+      onSwitchedTranscode,
+    });
+  render();
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1);
+  h.probes[0].resolve(true);
+  await settle();
+  assert.equal(h.probes.length, 1);
+  assert.equal(
+    h.bridge.loads.filter((load: { url: string }) => load.url.startsWith("transcode:")).length,
+    1,
+  );
+  // Fail the rescued stream itself: it must not be transcoded again.
+  render();
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.fail();
+  await settle();
+  assert.equal(h.probes.length, 1, "no second transcode probe for the same load");
+  assert.equal(
+    h.bridge.loads.filter((load: { url: string }) => load.url.startsWith("transcode:")).length,
+    1,
+    "the rescue output is not transcoded recursively",
+  );
+});

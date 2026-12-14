@@ -167,7 +167,10 @@ function hasAbsoluteEpisodeEvidence(name: string, episode: number): boolean {
   if (new RegExp(`(?:^|[ ._])-+[ ._-]*${number}(?![0-9a-z])`, "i").test(base)) return true;
   // A numbered token after `#` (`Show #05`) or whitespace (`Show 05 [1080p]`).
   if (new RegExp(`(?:^|[^a-z0-9])#${number}(?![0-9a-z])`, "i").test(base)) return true;
-  return new RegExp(` ${number}(?=$|[ ._\\[])`, "i").test(base);
+  // A bare year (`Show 2024`) or a decimal (`Show 5.1 AAC`) is metadata, not
+  // episode syntax; the delimiter must be whitespace/bracket, never a dot.
+  if (episode >= 1900 && episode <= 2099) return false;
+  return new RegExp(` ${number}(?=$|[ _\\[])`, "i").test(base);
 }
 
 export type EpisodeFileMatch = "match" | "mismatch" | "unknown";
@@ -191,6 +194,28 @@ export function episodeFileMatch(
     return explicit.season === season && explicit.episode === episode ? "match" : "mismatch";
   }
   return "unknown";
+}
+
+/**
+ * A restored exact-file selection for a series must prove it covers the
+ * episode being opened; a pack hash is shared by every episode. Movies keep
+ * their unconstrained restore.
+ */
+export function restoredSelectionCoversEpisode(
+  selection: SelectionContext,
+  hint: EpisodeHint | undefined,
+): boolean {
+  if (!isSeriesHint(hint) || selection.mediaKind !== "series") return true;
+  const expected = selection.expected;
+  if (expected) {
+    const last = expected.episodeEnd ?? expected.episode;
+    return (
+      expected.season === hint.season && hint.episode >= expected.episode && hint.episode <= last
+    );
+  }
+  const name = selection.file?.torrentPath ?? selection.file?.name ?? "";
+  if (!name) return true;
+  return episodeFileMatch(name, hint.season, hint.episode) === "match";
 }
 
 function namesOtherEpisode(name: string, season: number, episode: number): boolean {

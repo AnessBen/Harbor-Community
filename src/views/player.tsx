@@ -514,6 +514,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady, liveSubtitles, liveTranscode],
   );
   activeSrcRef.current = activeMediaSrc;
+  // Same-URL switches still differ from the originally opened source; the memo
+  // returns `src` only when no switch replaced the live source or stream ref.
+  const isSwitchedActive = activeMediaSrc !== src;
   const isP2pEngine =
     (isBundledEngineUrl(activeMediaSrc.url) || isLocalEngineUrl(activeMediaSrc.url)) &&
     !activeMediaSrc.url.includes("/hlsv2/") &&
@@ -543,9 +546,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     activeSrcRef,
     loadStateRef: mediaLoadRef,
     onSwitchedTranscode: setLiveTranscode,
+    activeBaseUrl: liveUrl,
   });
-  activeUrlRef.current =
-    liveUrl !== src.url ? (liveTranscode ?? liveUrl) : (transcodedUrl ?? src.url);
+  activeUrlRef.current = isSwitchedActive ? activeMediaSrc.url : (transcodedUrl ?? src.url);
   useEffect(() => {
     const isLive = activeMediaSrc.isLive || !!activeMediaSrc.meta.id?.startsWith("iptv:");
     const isHls = activeMediaSrc.url.includes("/hlsv2/");
@@ -583,10 +586,10 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   useEffect(() => resetExternalAudio, [liveUrl]);
   const castSource = useMemo(
     () =>
-      liveUrl === src.url && transcodedUrl
+      !isSwitchedActive && transcodedUrl
         ? { ...activeMediaSrc, url: transcodedUrl }
         : activeMediaSrc,
-    [activeMediaSrc, liveUrl, src.url, transcodedUrl],
+    [activeMediaSrc, isSwitchedActive, transcodedUrl],
   );
   const cast = usePlayerCast({ src: castSource, debrids, snapRef, bridgeRef, settings });
   const returnTargetRef = useRef(activeMediaSrc);
@@ -1251,8 +1254,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const reloadSource = useCallback(() => {
     const b = bridgeRef.current;
     if (!b || reloadBusyRef.current) return;
-    const swapped = liveUrl !== src.url;
-    const url = swapped ? (liveTranscode ?? liveUrl) : (transcodedUrl ?? src.url);
+    const url = isSwitchedActive ? activeMediaSrc.url : (transcodedUrl ?? src.url);
     if (!url) return;
     reloadBusyRef.current = true;
     const wasPlaying = snapRef.current.status === "playing";
@@ -1261,11 +1263,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     void b
       .load({
         url,
-        startupProfile: playbackStartupProfile(liveStreamRef ?? src.streamRef),
-        subtitles: src.subtitles,
-        notWebReady: src.notWebReady,
+        startupProfile: playbackStartupProfile(activeMediaSrc.streamRef ?? src.streamRef),
+        subtitles: activeMediaSrc.subtitles,
+        notWebReady: activeMediaSrc.notWebReady,
         isLive: isLiveLike,
-        headers: swapped ? undefined : src.headers,
+        headers: activeMediaSrc.headers,
         startAtSec: resumeAt > 5 ? resumeAt : undefined,
       })
       .then(() => {
@@ -1278,16 +1280,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         reloadBusyRef.current = false;
       });
   }, [
+    activeMediaSrc,
     bridgeRef,
     isLiveLike,
-    liveStreamRef,
-    liveUrl,
-    liveTranscode,
+    isSwitchedActive,
     showSyncToast,
-    src.headers,
-    src.notWebReady,
     src.streamRef,
-    src.subtitles,
     src.url,
     t,
     transcodedUrl,
@@ -1315,14 +1313,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         showSyncToast("error", t("The streaming server didn't come back up."));
         return;
       }
-      const url = liveUrl !== src.url ? liveUrl : (transcodedUrl ?? src.url);
+      const url = isSwitchedActive ? activeMediaSrc.url : (transcodedUrl ?? src.url);
       if (isBundledEngineUrl(url) || isLocalEngineUrl(url)) {
         reloadSource();
         return;
       }
       showSyncToast("ok", t("Streaming server restarted."));
     })();
-  }, [liveUrl, reloadSource, showSyncToast, src.url, t, transcodedUrl]);
+  }, [activeMediaSrc, isSwitchedActive, reloadSource, showSyncToast, src.url, t, transcodedUrl]);
 
   const cycleAudio = useCallback(
     (direction: 1 | -1) => {

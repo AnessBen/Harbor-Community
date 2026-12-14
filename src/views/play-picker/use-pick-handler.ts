@@ -1,5 +1,9 @@
 import { selectionContextForMetaType, selectionForRestoredStream } from "@/lib/streams/selection";
-import { playbackEpisodeSpan, verifiedPlaybackFileName } from "@/lib/streams/episode-file";
+import {
+  playbackEpisodeSpan,
+  restoredSelectionCoversEpisode,
+  verifiedPlaybackFileName,
+} from "@/lib/streams/episode-file";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -248,12 +252,16 @@ export function usePickHandler({
         ? { season: episode.season ?? null, episode: episode.episode ?? null }
         : undefined;
       const allowP2pFallback = streamMode !== "addons" || !!stream.infoHash;
-      const selection = selectionForRestoredStream(
+      const restoredSelection = selectionForRestoredStream(
         continuation?.source?.selection,
         stream,
-        selectionContextForMetaType(meta.type, stream, hint),
+        undefined,
         hint,
       );
+      const selection =
+        restoredSelection && restoredSelectionCoversEpisode(restoredSelection, hint)
+          ? restoredSelection
+          : selectionContextForMetaType(meta.type, stream, hint);
       const r = await resolveStream(
         stream,
         debrids,
