@@ -118,6 +118,14 @@ const LABELLED_RX = /^\p{Extended_Pictographic}/u;
 const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
 const LIST_LABEL_RX = /(audio|sub(?:s|titles?)?):/gi;
+// A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
+const PICTURE_RX = /\p{Extended_Pictographic}/u;
+// What says the sound after a list of subtitles: "Subs: Eng Dual Audio", "Sub: Spa English Dub".
+// "Multi" or "Dual" alone can be how many the subtitles are.
+const SOUND_AFTER_SUBS_RX = new RegExp(
+  String.raw`\b(?:dual|multi)[ .-]?(?:audio|dub)\b|${DUBBED_IN_RX.source}|${DUB_RX.source}`,
+  "i",
+);
 const LATIN_AMERICA_RX = /-(?:LA|MX|AR|CO|CL|PE|419)$/;
 const LATIN_AMERICA_FLAGS = new Set(["MX", "AR", "CO", "CL", "PE", "VE"]);
 const LEADING_GROUP_RX = /^\s*[[(][^\])]*[\])]/;
@@ -167,8 +175,8 @@ function speaksOfSound(inner: string): boolean {
 
 /**
  * A line without its labelled lists, and its lists of audio. A list runs to the other kind's
- * label or the line's end, and one of subtitles ends with the bracket its label stands in:
- * "[Subs: ENG][Dual Audio]".
+ * label, to the next picture or to the line's end. One of subtitles also ends with the bracket
+ * its label stands in and at a word of sound: "[Subs: ENG][Dual Audio]", "Subs: Eng Dual Audio".
  */
 function takeLists(line: string): { rest: string; audio: string[] } {
   const audio: string[] = [];
@@ -182,13 +190,19 @@ function takeLists(line: string): { rest: string; audio: string[] } {
     if (label.index < done) continue;
     const from = label.index + label[0].length;
     const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
-    let end = other?.index ?? line.length;
-    if (isAudio(label)) audio.push(line.slice(from, end));
-    else end = groupEnd(line, from, end);
-    rest += line.slice(done, from) + " ".repeat(end - from);
-    done = end;
+    const to = other?.index ?? line.length;
+    let list = upTo(PICTURE_RX, line.slice(from, isAudio(label) ? to : groupEnd(line, from, to)));
+    if (isAudio(label)) audio.push(list);
+    else list = upTo(SOUND_AFTER_SUBS_RX, list);
+    rest += line.slice(done, from) + " ".repeat(list.length);
+    done = from + list.length;
   }
   return { rest: rest + line.slice(done), audio };
+}
+
+function upTo(rx: RegExp, text: string): string {
+  const at = text.search(rx);
+  return at < 0 ? text : text.slice(0, at);
 }
 
 /** Where the bracket that is open at `from` closes, or `to` when none is. */

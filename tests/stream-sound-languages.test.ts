@@ -1330,6 +1330,62 @@ test("a list of subtitles in a bracket ends with its bracket", () => {
   });
 });
 
+test("a list of subtitles ends at a word of sound", () => {
+  const of = (title: string) => read({ name: "Addon", title });
+  const dual = { dubSub: "dual", soundLanguages: [] };
+  assert.deepEqual(of("A Show - 05 Subs: Eng Dual Audio 1080p"), dual);
+  assert.deepEqual(of("A Show - 05 [1080p] multisubs:eng fre por spa Dual Audio"), dual);
+  assert.deepEqual(of("[Group] A Show - 05 [1080p] Subs: ENG [Dual Audio]"), dual);
+  assert.deepEqual(of("[Group] A Show - 05 [1080p] Subtitles: ENG (Multi-Audio)"), dual);
+  assert.deepEqual(of("A Show - 05 Subs: Eng Dual Dub 1080p"), dual);
+  // In the list's own bracket too.
+  assert.deepEqual(of("[Group] A Show - 05 [1080p][Subs: Eng, Dual Audio]"), dual);
+  // A dub, with the language that stands before it or with none.
+  assert.deepEqual(of("A Show - 05 [1080p] Sub: Spanish English Dub"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+  assert.deepEqual(of("A Show - 05 [1080p] Subs: Eng (SDH), Spa | Dubbed"), {
+    dubSub: "dub",
+    soundLanguages: [],
+  });
+  // "Multi" or "Dual" alone says how many the subtitles are, and "No Dub" names no sound.
+  for (const subtitles of ["Subs: Multi", "Subtitles: Dual", "Subs: Eng, Spa No Dub"]) {
+    assert.deepEqual(
+      of(`A Show - 05 [1080p] ${subtitles}`),
+      { dubSub: "sub", soundLanguages: [] },
+      subtitles,
+    );
+  }
+});
+
+test("a list ends at the next picture, where an add-on starts another field", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  assert.deepEqual(of("📝 Subtitles: English · 🗣️ Languages: Japanese, English"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  assert.deepEqual(of("📝 Subtitles: English, Spanish · 🗣️ Languages: Japanese"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  // A list of audio that names no language before the picture leaves the sound to the names.
+  assert.deepEqual(of("[Group] A Show - 05 [JPN][1080p]\n🔊 Audio: AAC 2.0 · 🌐 English"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  // One that does is the sound, and what a later picture labels is not.
+  assert.deepEqual(of("🎧 Audio: Japanese 📄 English, Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  // A flag is no picture of a field.
+  assert.deepEqual(of("📝 Subtitles: 🇬🇧 English, 🇪🇸 Spanish"), {
+    dubSub: "sub",
+    soundLanguages: [],
+  });
+});
+
 test("a label inside a list is part of that list", () => {
   const of = (description: string) => read({ name: "Addon", description });
   assert.deepEqual(of("📄 Subtitles: English (Subs: Signs), Spanish (- Spanish[LAT])"), {
