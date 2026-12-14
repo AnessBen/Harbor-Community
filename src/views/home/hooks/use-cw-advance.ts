@@ -648,13 +648,25 @@ export function useCwAdvance(
       : null;
   const simklSession = useSyncExternalStore(subscribeSession, getSimklSession, getSimklSession);
   const simklEnabled = settings.cwSources.simkl;
+  // Stable account identities keep a snapshot usable across token rotation and
+  // session object rebuilds while still separating real account switches.
+  const simklIdentity = simklSession
+    ? simklSession.username?.trim().toLowerCase() ||
+      `token:${cwDisplayOwnerKey(["simkl", simklSession.accessToken ?? ""]).slice(0, 16)}`
+    : null;
   const profileId = activeProfile?.id ?? null;
   const stremioSourceId = stremioSourceProfileId(activeProfile, profiles);
   const stremioAuthKey = readActiveStremioAuthKey();
   const nuvioSlot = getNuvioActiveSlot();
   // Same slot can be a different Nuvio account after a re-login; it owns CW data.
   const nuvioAccountId = getNuvioAccountId();
-  const traktIdentity = `${settings.traktUsername ?? ""}|${settings.traktAccessToken ?? ""}`;
+  const traktUser = settings.traktUsername?.trim().toLowerCase() ?? "";
+  const traktTokenKey = settings.traktAccessToken
+    ? traktUser
+      ? "1"
+      : `token:${cwDisplayOwnerKey(["trakt", settings.traktAccessToken]).slice(0, 16)}`
+    : "";
+  const traktIdentity = `${traktUser}|${traktTokenKey}`;
   const sourceKey = [
     settings.cwSources.library,
     settings.cwSources.trakt,
@@ -675,7 +687,7 @@ export function useCwAdvance(
     accountProvider: settings.accountProvider,
     tmdbKey,
     sources: sourceKey,
-    simklSession,
+    simklSession: simklIdentity,
     simklEnabled,
   });
   const [advanced, setAdvanced] = useState<Map<string, LibraryItem>>(new Map());
@@ -695,9 +707,8 @@ export function useCwAdvance(
     nuvioSlot,
     nuvioAccountId,
     settings.accountProvider,
-    tmdbKey,
     sourceKey,
-    simklSession,
+    simklIdentity,
     simklEnabled,
     animeMode,
     episodeHiding,
@@ -789,7 +800,7 @@ export function useCwAdvance(
     stremioSourceId,
     stremioAuthKey,
     traktIdentity,
-    simklSession,
+    simklSession: simklIdentity,
     simklEnabled,
     accountProvider: settings.accountProvider,
     nuvioSlot,
@@ -1992,7 +2003,7 @@ export function useCwAdvance(
           accountProvider: settings.accountProvider,
           tmdbKey,
           sources: sourceKey,
-          simklSession,
+          simklSession: simklIdentity,
           simklEnabled,
         };
         // A new owner object is a React state change on every pass, even when
@@ -2122,7 +2133,7 @@ export function useCwAdvance(
     resolvedOwner.accountProvider !== settings.accountProvider ||
     resolvedOwner.tmdbKey !== tmdbKey ||
     resolvedOwner.sources !== sourceKey ||
-    resolvedOwner.simklSession !== simklSession ||
+    resolvedOwner.simklSession !== simklIdentity ||
     resolvedOwner.simklEnabled !== simklEnabled
   )
     return sortCwFinal(

@@ -74,24 +74,50 @@ function activityOf(i: LibraryItem): number {
   return Number.isFinite(m) ? m : 0;
 }
 
+function sameSourceAccount(
+  previous: { username?: string | null } | null,
+  next: { username?: string | null } | null,
+): boolean {
+  if (previous === next) return true;
+  if (!previous || !next) return false;
+  const a = previous.username?.trim().toLowerCase() ?? "";
+  const b = next.username?.trim().toLowerCase() ?? "";
+  return !!a && a === b;
+}
+
+function sourceOwnerKey(session: { username?: string | null } | null): unknown {
+  if (!session) return null;
+  const username = session.username?.trim().toLowerCase();
+  return username ? `user:${username}` : session;
+}
+
 function mergeItem(existing: LibraryItem, incoming: LibraryItem): LibraryItem {
   const isExistingNuvio = existing.external === "nuvio";
   const isIncomingNuvio = incoming.external === "nuvio";
+  const pickFlags = (winner: LibraryItem): Record<string, unknown> => ({
+    upNext: winner.upNext,
+    caughtUp: winner.caughtUp,
+    waitingForAir: winner.waitingForAir,
+    nextAirDate: winner.nextAirDate,
+    keptForTimer: (winner as Record<string, unknown>).keptForTimer,
+  });
+  const mergedState = (base: LibraryItem, winner: LibraryItem): LibraryItem["state"] => ({
+    ...base.state,
+    ...winner.state,
+    video_id: winner.state?.video_id ?? base.state?.video_id,
+    season: winner.state?.season ?? base.state?.season,
+    episode: winner.state?.episode ?? base.state?.episode,
+    timeOffset: winner.state?.timeOffset ?? base.state?.timeOffset ?? 0,
+    duration: winner.state?.duration ?? base.state?.duration ?? 0,
+    lastWatched: winner.state?.lastWatched ?? base.state?.lastWatched,
+  });
 
   if (isExistingNuvio && !isIncomingNuvio) {
     if (activityOf(incoming) > activityOf(existing)) {
       return {
         ...existing,
-        state: {
-          ...existing.state,
-          ...incoming.state,
-          video_id: incoming.state?.video_id ?? existing.state?.video_id,
-          season: incoming.state?.season ?? existing.state?.season,
-          episode: incoming.state?.episode ?? existing.state?.episode,
-          timeOffset: incoming.state?.timeOffset ?? existing.state?.timeOffset ?? 0,
-          duration: incoming.state?.duration ?? existing.state?.duration ?? 0,
-          lastWatched: incoming.state?.lastWatched ?? existing.state?.lastWatched,
-        },
+        state: mergedState(existing, incoming),
+        ...pickFlags(incoming),
         _mtime: incoming._mtime ?? existing._mtime,
       };
     }
@@ -102,16 +128,8 @@ function mergeItem(existing: LibraryItem, incoming: LibraryItem): LibraryItem {
     if (activityOf(existing) > activityOf(incoming)) {
       return {
         ...incoming,
-        state: {
-          ...incoming.state,
-          ...existing.state,
-          video_id: existing.state?.video_id ?? incoming.state?.video_id,
-          season: existing.state?.season ?? incoming.state?.season,
-          episode: existing.state?.episode ?? incoming.state?.episode,
-          timeOffset: existing.state?.timeOffset ?? incoming.state?.timeOffset ?? 0,
-          duration: existing.state?.duration ?? incoming.state?.duration ?? 0,
-          lastWatched: existing.state?.lastWatched ?? incoming.state?.lastWatched,
-        },
+        state: mergedState(incoming, existing),
+        ...pickFlags(existing),
         _mtime: existing._mtime ?? incoming._mtime,
       };
     }
@@ -265,6 +283,33 @@ export function externalCwConnected(): boolean {
   );
 }
 
+type CwSourceName = "trakt" | "simkl" | "publicmetadb" | "nuvio";
+
+/** Per-source disk caches for currently enabled, connected sources. */
+function cachedExternalItems(only?: ReadonlySet<CwSourceName>): LibraryItem[][] {
+  const lists: LibraryItem[][] = [];
+  const want = (source: CwSourceName) => sourceMask[source] && (!only || only.has(source));
+  if (want("trakt") && typeof readCachedTraktPlaybackItems === "function" && getTraktSession()) {
+    try {
+      const cached = readCachedTraktPlaybackItems();
+      if (cached?.length) lists.push(cached);
+    } catch {}
+  }
+  if (want("simkl") && typeof readCachedSimklPlaybackItems === "function" && getSimklSession()) {
+    try {
+      const cached = readCachedSimklPlaybackItems();
+      if (cached?.length) lists.push(cached);
+    } catch {}
+  }
+  if (want("nuvio") && isNuvioSignedIn() && isNuvioProviderActive()) {
+    try {
+      const cached = getCachedNuvioItemsForSlot(resolveNuvioProfileIndex());
+      if (cached?.length) lists.push(cached);
+    } catch {}
+  }
+  return lists;
+}
+
 export function setExternalCwSources(mask: {
   trakt: boolean;
   simkl: boolean;
@@ -300,41 +345,12 @@ export function setExternalCwSources(mask: {
     }
   }
 
-  // Pre-load cached items synchronously from enabled sources if currently missing
-  const hasTraktInItems = nextItems.some((i) => i.external === "trakt");
-  const hasSimklInItems = nextItems.some((i) => i.external === "simkl");
-  const hasNuvioInItems = nextItems.some((i) => i.external === "nuvio");
-
-  const toAdd: LibraryItem[][] = [];
-  if (
-    sourceMask.trakt &&
-    !hasTraktInItems &&
-    typeof readCachedTraktPlaybackItems === "function" &&
-    getTraktSession()
-  ) {
-    try {
-      const c = readCachedTraktPlaybackItems();
-      if (c && c.length > 0) toAdd.push(c);
-    } catch {}
+  // Pre-load cached items synchronously from enabled sources if currently missing.
+  const missing = new Set<CwSourceName>();
+  for (const source of ["trakt", "simkl", "publicmetadb", "nuvio"] as const) {
+    if (sourceMask[source] && !nextItems.some((i) => i.external === source)) missing.add(source);
   }
-  if (
-    sourceMask.simkl &&
-    !hasSimklInItems &&
-    typeof readCachedSimklPlaybackItems === "function" &&
-    getSimklSession()
-  ) {
-    try {
-      const c = readCachedSimklPlaybackItems();
-      if (c && c.length > 0) toAdd.push(c);
-    } catch {}
-  }
-  if (sourceMask.nuvio && !hasNuvioInItems && isNuvioSignedIn() && isNuvioProviderActive()) {
-    try {
-      const slot = resolveNuvioProfileIndex();
-      const c = getCachedNuvioItemsForSlot(slot);
-      if (c && c.length > 0) toAdd.push(c);
-    } catch {}
-  }
+  const toAdd = cachedExternalItems(missing);
   if (toAdd.length > 0) {
     nextItems = merge([nextItems, ...toAdd]);
   }
@@ -471,9 +487,9 @@ type RefreshCause = "owner" | "data";
 
 function refreshOwner(): unknown[] {
   return [
-    getSimklSession(),
-    getTraktSession(),
-    getPmdbSession(),
+    sourceOwnerKey(getSimklSession()),
+    sourceOwnerKey(getTraktSession()),
+    sourceOwnerKey(getPmdbSession()),
     isNuvioSignedIn() && isNuvioProviderActive() ? resolveNuvioProfileIndex() : null,
     isNuvioSignedIn() && isNuvioProviderActive() ? getNuvioAccountId() : null,
     sourceMask.trakt,
@@ -585,23 +601,19 @@ let lastTrakt = getTraktSession();
 let lastPmdb = getPmdbSession();
 let lastNuvio = isNuvioSignedIn() && isNuvioProviderActive();
 let lastNuvioAccount = lastNuvio ? getNuvioAccountId() : null;
+let lastNuvioSlot = lastNuvio ? resolveNuvioProfileIndex() : null;
 
-function onSessionChange(): void {
-  slotCwMemoryCache.clear();
+function reconcileTrackerOwners(base: LibraryItem[]): { items: LibraryItem[]; changed: boolean } {
   sourceMask.nuvio = isNuvioProviderActive();
   const simkl = getSimklSession();
   const trakt = getTraktSession();
   const pmdb = getPmdbSession();
-  const nuvio = isNuvioSignedIn() && isNuvioProviderActive();
-  const nuvioAccount = nuvio ? getNuvioAccountId() : null;
-  if (
-    simkl === lastSimkl &&
-    trakt === lastTrakt &&
-    pmdb === lastPmdb &&
-    nuvio === lastNuvio &&
-    nuvioAccount === lastNuvioAccount
-  )
-    return;
+  const simklChanged = !sameSourceAccount(lastSimkl, simkl);
+  const traktChanged = !sameSourceAccount(lastTrakt, trakt);
+  const pmdbChanged = pmdb !== lastPmdb;
+  if (!simklChanged && !traktChanged && !pmdbChanged) {
+    return { items: base, changed: false };
+  }
   const previousSimklUser = lastSimkl?.username?.trim().toLowerCase() ?? null;
   const nextSimklUser = simkl?.username?.trim().toLowerCase() ?? null;
   if (previousSimklUser && previousSimklUser !== nextSimklUser)
@@ -610,21 +622,55 @@ function onSessionChange(): void {
   const nextTraktUser = trakt?.username?.trim().toLowerCase() ?? null;
   if (previousTraktUser && previousTraktUser !== nextTraktUser)
     clearCachedTraktPlaybackItems(previousTraktUser);
-  setItems(
-    items.filter(
-      (i) =>
-        (i.external !== "simkl" || simkl === lastSimkl) &&
-        (i.external !== "trakt" || trakt === lastTrakt) &&
-        (i.external !== "publicmetadb" || pmdb === lastPmdb) &&
-        (i.external !== "nuvio" || (nuvio === lastNuvio && nuvioAccount === lastNuvioAccount)),
-    ),
+
+  let next = base.filter(
+    (i) =>
+      (i.external !== "simkl" || !simklChanged) &&
+      (i.external !== "trakt" || !traktChanged) &&
+      (i.external !== "publicmetadb" || !pmdbChanged),
   );
+  // Sessions arrive after first paint (secrets.json is async). Hydrate the disk
+  // cache of a newly available source before its network request settles.
+  const changed = new Set<CwSourceName>();
+  if (simklChanged && simkl) changed.add("simkl");
+  if (traktChanged && trakt) changed.add("trakt");
+  const hydrated = changed.size > 0 ? cachedExternalItems(changed) : [];
+  if (hydrated.length > 0) next = merge([next, ...hydrated]);
+
+  // A blended Nuvio row may carry a tracker's winning checkpoint; rebuild it
+  // from Nuvio's own cache when tracker ownership changes.
+  if (sourceMask.nuvio && isNuvioSignedIn() && isNuvioProviderActive()) {
+    const nonNuvio = next.filter((i) => i.external !== "nuvio");
+    const cachedNuvio = cachedExternalItems(new Set(["nuvio"]));
+    next = merge([nonNuvio, ...cachedNuvio]);
+  }
   lastSimkl = simkl;
   lastTrakt = trakt;
   lastPmdb = pmdb;
+  return { items: next, changed: true };
+}
+
+function onSessionChange(): void {
+  const tracker = reconcileTrackerOwners(items);
+  const nuvio = isNuvioSignedIn() && isNuvioProviderActive();
+  const nuvioAccount = nuvio ? getNuvioAccountId() : null;
+  const nuvioSlot = nuvio ? resolveNuvioProfileIndex() : null;
+  const nuvioChanged =
+    nuvio !== lastNuvio || nuvioAccount !== lastNuvioAccount || nuvioSlot !== lastNuvioSlot;
+  if (!tracker.changed && !nuvioChanged) return;
+
+  let next = tracker.items;
+  if (nuvioChanged) {
+    clearNuvioCwMemoryCache();
+    const nonNuvio = next.filter((i) => i.external !== "nuvio");
+    const hydrated = nuvio ? cachedExternalItems(new Set(["nuvio"])) : [];
+    next = nuvio ? merge([nonNuvio, ...hydrated]) : nonNuvio;
+  }
   lastNuvio = nuvio;
   lastNuvioAccount = nuvioAccount;
+  lastNuvioSlot = nuvioSlot;
   fetchedAt = 0;
+  setItems(next);
   if (!externalCwConnected()) {
     cancelRetry();
     setItems(EMPTY);
@@ -636,33 +682,36 @@ function onSessionChange(): void {
 }
 
 function onProfileChange(): void {
-  sourceMask.nuvio = isNuvioProviderActive();
-  lastSimkl = getSimklSession();
-  lastTrakt = getTraktSession();
-  lastPmdb = getPmdbSession();
-  lastNuvio = isNuvioSignedIn() && isNuvioProviderActive();
-  const nuvioAccount = lastNuvio ? getNuvioAccountId() : null;
-  if (nuvioAccount !== lastNuvioAccount) clearNuvioCwMemoryCache();
-  lastNuvioAccount = nuvioAccount;
-  fetchedAt = 0;
-
-  if (isNuvioSignedIn() && sourceMask.nuvio && isNuvioProviderActive()) {
-    const currentSlot = resolveNuvioProfileIndex();
-    const cached = getCachedNuvioItemsForSlot(currentSlot);
-    if (cached.length > 0) {
-      setItems(cached);
-    } else {
-      const built = readCachedNuvioPlaybackItems(currentSlot);
-      if (built.length > 0) {
-        slotCwMemoryCache.set(currentSlot, built);
-        setItems(built);
-      } else {
-        setItems(EMPTY);
+  const tracker = reconcileTrackerOwners(items);
+  const nuvio = isNuvioSignedIn() && isNuvioProviderActive();
+  const nuvioAccount = nuvio ? getNuvioAccountId() : null;
+  const nuvioSlot = nuvio ? resolveNuvioProfileIndex() : null;
+  const nuvioChanged =
+    nuvio !== lastNuvio || nuvioAccount !== lastNuvioAccount || nuvioSlot !== lastNuvioSlot;
+  if (nuvioChanged) {
+    clearNuvioCwMemoryCache();
+    const nonNuvio = tracker.items.filter((i) => i.external !== "nuvio");
+    if (nuvio) {
+      const currentSlot = nuvioSlot!;
+      let cached = getCachedNuvioItemsForSlot(currentSlot);
+      if (cached.length === 0) {
+        const built = readCachedNuvioPlaybackItems(currentSlot);
+        if (built.length > 0) {
+          slotCwMemoryCache.set(currentSlot, built);
+          cached = built;
+        }
       }
+      setItems(merge([cached, nonNuvio]));
+    } else {
+      setItems(nonNuvio);
     }
-  } else {
-    setItems(items.filter((i) => i.external !== "nuvio"));
+  } else if (tracker.changed) {
+    setItems(tracker.items);
   }
+  lastNuvio = nuvio;
+  lastNuvioAccount = nuvioAccount;
+  lastNuvioSlot = nuvioSlot;
+  fetchedAt = 0;
 
   // Profile/source changes are all in the owner snapshot; skip a duplicate
   // fetch when the same owner is already being fetched.
