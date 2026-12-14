@@ -13,14 +13,14 @@ const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|
 const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:episode|ep|e)(?:\.\s?|[ _])?(\d{1,4})/gi;
 // "[05]", "[05v2]": Chinese groups write the episode in brackets of its own.
 const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/g;
-// "OVA", "OVA 2", "OVA - 04", "OAD", the French "OAV". Not "OVAs", "OVA's" or "OVA Collection",
-// or an OVA that comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies", "OVA & Movie",
-// "OVA [1080p] + Movie", "[OVA included]", "+ 2 OAV"), or the kind tag a tracker gives a
-// torrent of every OVA ("[OVA] [2 из 2]"). French, Italian, Spanish, German and Portuguese
-// names join one in their own words ("Saison 1 et OAV", "avec OAV", "OAV e Film", "OVA 1 y 2",
-// "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV").
+// "OVA", "OVA 2", "OVA - 04", "OAD", the French "OAV". Not "OVAs", "OVA's", "OVA Collection" or
+// "OVA.Collections", or an OVA that comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies",
+// "OVA & Movie", "OVA [1080p] + Movie", "[OVA included]", "+ 2 OAV"), or the kind tag a tracker
+// gives a torrent of every OVA ("[OVA] [2 из 2]"). French, Italian, Spanish, German and
+// Portuguese names join one in their own words ("Saison 1 et OAV", "avec OAV", "OAV e Film",
+// "OVA 1 y 2", "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV").
 const OVA_RX =
-  /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|\s+collection\b)/gi;
+  /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|[\s._-]+collection)/gi;
 const ADDED_RX =
   /(?:[+&,]|\b(?:and|with|et|avec|e|con|com|y|und|mit|les|des|gli))[\s[(]*(?:\d+\s*)?$/i;
 const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und)\b|[ey]\s|incl)/i;
