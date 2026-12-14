@@ -1398,6 +1398,18 @@ test("a label can stand a space before its colon", () => {
   );
 });
 
+test('a label can end with the "(s)" of one or more', () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  assert.deepEqual(of("Audio: Japanese | Subtitle(s): English, Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  assert.deepEqual(of("🎧 Audio(s): English | 📄 Subtitle(s): Arabic, Spanish"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+});
+
 test("where a list of audio names the sound, no other word of the source does", () => {
   const of = (description: string) => read({ name: "Addon", description });
   // An episode's own name.

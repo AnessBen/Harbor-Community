@@ -123,8 +123,9 @@ const ADDON_LINE_RX = /^(?:(?:Dubbed|Multi Audio|Dual Audio|Multi Subs|\p{RI}{2}
 const LABELLED_RX = /^\p{Extended_Pictographic}/u;
 const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
-// A label can end a word ("Softsubs:") and takes the word that says how many: "Multi-Subs:".
-const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)\s?:/gi;
+// A label can end a word ("Softsubs:"), takes the word that says how many ("Multi-Subs:") and
+// can say one or more: "Subtitle(s):".
+const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\))?\s?:/gi;
 // A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
 const PICTURE_RX = /\p{Extended_Pictographic}/u;
 // What says the sound after a list of subtitles: "Subs: Eng Dual Audio", "Sub: Spa English Dub".
