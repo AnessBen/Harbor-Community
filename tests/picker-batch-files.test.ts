@@ -243,6 +243,7 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["A.Show.OVA.Collection.1080p.BluRay.x264", "A.Show.OVA.2.1080p.BluRay.x264.mkv"],
   ["[Group] A Show OVA_Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
   ["[Group] A Show OVA - Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA – Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
   ["[Group] A Show OVA (1-12) [1080p]", "[Group] A Show OVA 5 [1080p].mkv"],
   ["[Group] A Show - 05 (Complete Season)", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 26 [Complete Series] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
