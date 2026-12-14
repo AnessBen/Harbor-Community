@@ -45,10 +45,12 @@ const SUB_WORD_RX = new RegExp(
   String.raw`(?:(?<![a-z])|(?<=${ITEM}))(?:${SUBTITLED})(?![a-z])`,
   "i",
 );
+// The signs between a word of subtitles and the languages after it: "Subs: GER", "Sub (Rus".
+const SUBS_GAP = String.raw`[\s:.()[\]-]*`;
 // Subtitles in many languages, with none of them named after it: "Multi-Subs", "MSubs", the
 // add-on's "Multi Subs". Not "Multi-Subs: GER".
 const MANY_SUBS_RX = new RegExp(
-  String.raw`(?<![a-z])(?:multi(?:ple)?[ .-]?|m)${SUB}(?![a-z])(?![\s:.()[\]-]*${SUB_ITEM}(?![a-z]))`,
+  String.raw`(?<![a-z])(?:multi(?:ple)?[ .-]?|m)${SUB}(?![a-z])(?!${SUBS_GAP}${SUB_ITEM}(?![a-z]))`,
   "gi",
 );
 // A fansub group: "[SubsPlease]", "[PuyaSubs!]".
@@ -61,7 +63,7 @@ const listOf = (item: string) => String.raw`${item}(?:[\s,.+&/|()[\]-]{1,4}${ite
 const LIST = listOf(ITEM);
 // "Sub (Rus Eng)", "Multiple Subtitle] [ENG][POR-BR]", "multisubs:eng fre": the languages after it.
 const SUBS_AFTER_RX = new RegExp(
-  String.raw`(?:${SUBTITLED})[\s:.()[\]-]*${listOf(SUB_ITEM)}(?![a-z])`,
+  String.raw`(?:${SUBTITLED})${SUBS_GAP}${listOf(SUB_ITEM)}(?![a-z])`,
   "gi",
 );
 // "Eng Sub", "English Subtitles", "PT-BR Legendado": the language before it.
