@@ -35,7 +35,7 @@ test("the jump key flashes the marks and the seek bar and chrome follow them", (
 
 test("the 0-9 frames are pinned when the source opens, and the grid can ask for a missing one", () => {
   const hook = read("src/views/player/hooks/use-trickplay.ts");
-  assert.match(hook, /trickplayPin\(jumpTargets\(dur\)\)/);
+  assert.match(hook, /trickplayPin\(jumpTimes\(dur\)\)/);
   assert.match(read("src/views/player.tsx"), /pinJumpTargets: jumpDigitsShown/);
   assert.match(read("src/lib/trickplay.ts"), /invoke\("thumbs_pin", \{ session, times \}\)/);
   assert.match(read("src-tauri/src/thumbs.rs"), /pub async fn thumbs_pin/);

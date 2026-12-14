@@ -217,6 +217,59 @@ test("torrent frame requests stay inside the buffered window", async () => {
   }
 });
 
+test("a hover during the first request parks the grid instead of waiting out the timer", async () => {
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "mid-hover-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("mid-hover");
+    trickplayRequestFrames([10]);
+    await flush();
+    assert.deepEqual(requested, [10]);
+    // The queue was asked for more work while the first request was in flight.
+    trickplayRequestFrames([60]);
+    setSeekHovering(true);
+    await flush();
+    setSeekHovering(false);
+    await flush();
+    assert.deepEqual(requested, [10, 10], "the parked target resumes after the hover");
+    await emit("thumb-ready", { session: "mid-hover-session", bucket: 5, uri: "frame-5" });
+    await flush();
+    assert.deepEqual(requested, [10, 10, 60]);
+  } finally {
+    setSeekHovering(false);
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
 test("queued frame requests yield to the seek bar and resume after its hover", async () => {
   const originalWindow = globalThis.window;
   Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
@@ -267,6 +320,63 @@ test("queued frame requests yield to the seek bar and resume after its hover", a
     assert.deepEqual(requested, [10, 10, 60]);
   } finally {
     setSeekHovering(false);
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
+test("a frame that never answers is dropped after a few tries so the rest load", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "stuck-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("stuck");
+    trickplayRequestFrames([10, 60]);
+    await flush();
+    assert.deepEqual(requested, [10]);
+    // The frame never arrives; timeout makes the queue retry.
+    t.mock.timers.tick(8000);
+    await flush();
+    assert.deepEqual(requested, [10, 10]);
+    t.mock.timers.tick(8000);
+    await flush();
+    assert.deepEqual(requested, [10, 10, 10]);
+    t.mock.timers.tick(8000);
+    await flush();
+    assert.deepEqual(requested, [10, 10, 10, 60], "a stuck target gives up and lets the rest load");
+    await emit("thumb-ready", { session: "stuck-session", bucket: 30, uri: "frame-30" });
+    await flush();
+    assert.deepEqual(requested, [10, 10, 10, 60]);
+  } finally {
+    t.mock.timers.reset();
     await trickplayStop();
     clearMocks();
     Object.assign(globalThis, { window: originalWindow });

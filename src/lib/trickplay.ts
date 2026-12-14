@@ -160,6 +160,7 @@ export async function trickplayGet(timeSec: number): Promise<string | null> {
 }
 
 const REQUEST_TIMEOUT_MS = 8000;
+const MAX_REQUEST_ATTEMPTS = 3;
 /** Extra seconds of buffer the seek bar and the jump grid treat as reachable. */
 export const BUFFER_PAD_SEC = 4;
 let requestQueue: number[] = [];
@@ -167,6 +168,7 @@ let requestBucket: number | null = null;
 let requestStop: (() => void) | null = null;
 let requestTimer: ReturnType<typeof setTimeout> | null = null;
 let seekWatchStop: (() => void) | null = null;
+let requestAttempts = new Map<number, number>();
 
 function stopActiveRequest(): void {
   requestStop?.();
@@ -183,6 +185,7 @@ function stopSeekWatch(): void {
 
 function clearRequests(): void {
   requestQueue = [];
+  requestAttempts.clear();
   stopActiveRequest();
   stopSeekWatch();
 }
@@ -192,14 +195,19 @@ export function trickplayCancelRequests(): void {
   clearRequests();
 }
 
-// The seek bar sends its own thumbs_get while hovered, and that request replaces
-// ours. Keep the active target queued so it resumes when the hover ends.
+// thumbs_get serves one target at a time, so the seek bar's live preview and the
+// grid's queue keep replacing each other. While the bar is hovered it owns the
+// call: the grid parks its in-flight bucket at the front of the queue and
+// resumes once the hover ends.
 function pauseForSeekHover(): void {
   if (requestBucket == null) return;
+  const attempts = requestAttempts.get(requestBucket);
+  if (attempts != null) requestAttempts.set(requestBucket, Math.max(0, attempts - 1));
   requestQueue.unshift(requestBucket);
   stopActiveRequest();
 }
 
+/** Wakes the queue when the seek bar's hover ends; sleeps while it owns thumbs_get. */
 function ensureSeekWatch(): void {
   if (seekWatchStop) return;
   seekWatchStop = subscribeSeekHovering(() => {
@@ -217,7 +225,16 @@ function pumpRequests(): void {
       return;
     }
     const bucket = requestQueue.shift()!;
-    if (thumbCacheGet(bucket) !== undefined) continue;
+    if (thumbCacheGet(bucket) !== undefined) {
+      requestAttempts.delete(bucket);
+      continue;
+    }
+    const attempts = (requestAttempts.get(bucket) ?? 0) + 1;
+    if (attempts > MAX_REQUEST_ATTEMPTS) {
+      requestAttempts.delete(bucket);
+      continue;
+    }
+    requestAttempts.set(bucket, attempts);
     requestBucket = bucket;
     const started = generation;
     const finish = (requeueMissing: boolean) => {
@@ -225,13 +242,17 @@ function pumpRequests(): void {
       stopActiveRequest();
       if (started !== generation) {
         requestQueue = [];
+        requestAttempts.clear();
         stopSeekWatch();
         return;
       }
-      if (requeueMissing && active != null && thumbCacheGet(active) === undefined) {
+      const missing = requeueMissing && active != null && thumbCacheGet(active) === undefined;
+      if (missing) {
         requestQueue.unshift(active);
+      } else if (active != null) {
+        requestAttempts.delete(active);
       }
-      if (requestQueue.length === 0) stopSeekWatch();
+      if (requestQueue.length === 0 && requestBucket == null) stopSeekWatch();
       pumpRequests();
     };
     requestStop = subscribeThumbnails((ready) => {
@@ -242,7 +263,7 @@ function pumpRequests(): void {
     void trickplayGet(bucket * 2);
     return;
   }
-  stopSeekWatch();
+  if (requestBucket == null) stopSeekWatch();
 }
 
 /** Asks for several frames (the jump grid) without letting each request cancel the previous one. */

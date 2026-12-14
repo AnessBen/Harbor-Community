@@ -21,7 +21,7 @@ import { useT } from "@/lib/i18n";
 import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
-import { jumpPreviewTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
+import { jumpTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
 import {
   subscribeThumbnails,
   thumbCacheNearest,
@@ -605,7 +605,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
             {t("Jump through video 0-9")}
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1">
-            {jumpPreviewTimes(Math.floor(dur)).map((at, d) => (
+            {jumpTimes(Math.floor(dur)).map((at, d) => (
               <button
                 key={d}
                 type="button"
