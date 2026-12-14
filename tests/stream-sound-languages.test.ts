@@ -805,6 +805,32 @@ test("a dub's own word names its language beside Japanese, an anime's own sound"
   });
 });
 
+test("beside a dub's own word, the add-on's flags only say which kind of its language", () => {
+  const of = (line: string) =>
+    read({
+      name: "Torrentio\n1080p",
+      title: `A Show S01E05 1080p Doblado\n👤 4 💾 700 MB\n${line}`,
+    });
+  const dub = (...soundLanguages: string[]) => ({ dubSub: "dub", soundLanguages });
+  assert.deepEqual(of("Dubbed / 🇲🇽"), dub("Spanish (Latin America)"));
+  assert.deepEqual(of("Dubbed / Multi Subs / 🇲🇽"), dub("Spanish (Latin America)"));
+  assert.deepEqual(of("Dubbed / 🇪🇸 / 🇲🇽"), dub("Spanish", "Spanish (Latin America)"));
+  // A flag of another language is not the dub's.
+  assert.deepEqual(of("Dubbed / 🇬🇧"), dub("Spanish"));
+  assert.deepEqual(of("Dubbed / 🇬🇧 / 🇲🇽"), dub("Spanish (Latin America)"));
+  // Flags that are held back stay so.
+  assert.deepEqual(of("Dubbed / Multi Subs / 🇬🇧 / 🇲🇽"), dub("Spanish"));
+  // A real row, listed for Dune: Part Two.
+  assert.deepEqual(
+    read({
+      name: "Torrentio\n720p",
+      title:
+        "Dune Part Two 2024 [720p.WEB-DL.XviD.AC3-azjatycki] [Lektor PL]\n👤 0 💾 3.72 GB ⚙️ BestTorrents\n🇬🇧 / 🇵🇱",
+    }),
+    dub("Polish"),
+  );
+});
+
 test("a flag of no known language adds nothing", () => {
   assert.deepEqual(read({ name: "Addon", title: "Show S01E05 DUBBED 1080p\n🇦🇶 / 🇬🇧" }), {
     dubSub: "dub",

@@ -72,9 +72,13 @@ const SUBS_BEFORE_RX = new RegExp(
 // "EngDub", "English Dub", "JP-Dub": a dub in that language. A Japanese one is an anime's own sound.
 const DUBBED_IN_RX = new RegExp(String.raw`(?<![a-z])(${ITEM})[ .-]?dub(?:bed|s)?(?![a-z])`, "gi");
 const DUB_RX = /(?<!\bno[ .-]?)\b(?:dub(?:bed|bing|s|lado)?|doblado|lektor|[mda]vo)\b/i;
-// Two of those words say the dub's language where the name gives none but Japanese.
+// Two of those words say the dub's language where the name gives none but Japanese. Of an
+// add-on's flags, only the kinds of that language count then: "Doblado" beside 🇲🇽 is Latino.
 const DUB_WORD_RX = /(?<!\bno[ .-]?)\b(doblado|lektor)\b/i;
-const DUB_WORDS: Record<string, string> = { doblado: "Spanish", lektor: "Polish" };
+const DUB_WORDS: Record<string, string[]> = {
+  doblado: ["Spanish", "Spanish (Latin America)"],
+  lektor: ["Polish"],
+};
 // The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
 const DUAL_RX = /\bdual(?:[ .-]?(?:audio|dub))?\b(?![ .-]?sub)/i;
@@ -303,8 +307,10 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   const listed = found.filter(([at]) => at < audio.length);
   const said = (listed.length > 0 ? listed : found).sort((a, b) => a[0] - b[0]);
   const named = [...new Set(said.map(([, language]) => language))];
+  const unnamed = named.length === 0;
   const dubWord = named.every((language) => language === "Japanese") && DUB_WORD_RX.exec(text);
-  if (dubWord) named.push(DUB_WORDS[dubWord[1].toLowerCase()]);
+  const kinds = dubWord ? DUB_WORDS[dubWord[1].toLowerCase()] : undefined;
+  if (kinds) named.push(kinds[0]);
   if (!dual && !dubbed && named.length === 0) {
     dual = /\b(?:Dual|Multi) Audio\b/.test(addon);
     dubbed = addon.includes("Dubbed");
@@ -319,8 +325,9 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   // Subtitles that are only said to be many name no language that a flag could be.
   const onlyManySubs = () => !subGroup && !SUB_WORD_RX.test(whole.replace(MANY_SUBS_RX, blank));
   const flagsSay =
-    named.length === 0 &&
+    unnamed &&
     (dual || dubbed) &&
     (subbed ? !dual && flags.length === 1 && onlyManySubs() : flags.length <= (dual ? 2 : 3));
-  return { dubSub, soundLanguages: flagsSay ? flags : named };
+  const flagged = flagsSay ? flags.filter((flag) => !kinds || kinds.includes(flag)) : [];
+  return { dubSub, soundLanguages: flagged.length > 0 ? flagged : named };
 }
