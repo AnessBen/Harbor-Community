@@ -9,6 +9,7 @@ import {
 import type { SelectionContext } from "../src/lib/streams/selection.ts";
 import type { ParsedStream } from "../src/lib/streams/types.ts";
 import type { DebridStore } from "../src/lib/debrid/types.ts";
+import { isDebridFailure } from "../src/views/play-picker/picker-utils.ts";
 
 const diagnostic = (over: Partial<AttemptDiagnostic>): AttemptDiagnostic => ({
   slug: "tb",
@@ -246,11 +247,24 @@ test("provider response text never reaches diagnostics or the result code", asyn
     behaviorHints: { filename: "Show.S02E05.mkv" },
   });
   assert.equal(result.ok, false);
-  assert.equal(result.code, "provider-failure");
-  assert.equal(result.diagnostics[0].code, "provider-failure");
+  assert.equal(result.code, "provider-error");
+  assert.equal(result.diagnostics[0].code, "provider-error");
   assert.equal(result.diagnostics[0].status, 502);
   assert.equal(result.diagnostics[0].cause, undefined);
   assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
+});
+
+test("dead source codes stay machine codes and do not count as a debrid outage", async () => {
+  for (const code of ["dead", "virus", "MAGNET_INVALID_URI", "http-503"]) {
+    const h = harness({ ok: false, code, status: 503 });
+    const result = await h.resolve(episodeSelection, {
+      behaviorHints: { filename: "Show.S02E05.mkv" },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, code);
+    assert.equal(result.diagnostics[0].code, code);
+    assert.equal(isDebridFailure(code, result.tried), false, `${code} is a source failure`);
+  }
 });
 
 test("a link-failure cause keeps a known machine code and drops provider text", async () => {

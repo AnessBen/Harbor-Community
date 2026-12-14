@@ -156,15 +156,18 @@ function hasNumberedEpisodeEvidence(name: string): boolean {
 function hasAbsoluteEpisodeEvidence(name: string, episode: number): boolean {
   if (!Number.isInteger(episode) || episode <= 0) return false;
   const base = baseName(name).replace(/\.[a-z0-9]{2,4}$/i, "");
-  const number = `0*${episode}`;
-  // The whole basename is the episode number (`05`, `E05`).
+  const number = `0*${episode}(?:v\\d{1,2})?`;
+  // The whole basename is the episode number (`05`, `E05`, `05v2`).
   if (new RegExp(`^(?:e|ep|episode)?[ ._-]*${number}$`, "i").test(base)) return true;
-  // An explicit episode token (`Show.E05.mkv`, `Show Episode 5`).
+  // An explicit episode token (`Show.E05.mkv`, `Show Episode 5`, `E05v2`).
   if (new RegExp(`(?:^|[^a-z0-9])(?:e|ep|episode)[ ._-]*${number}(?![0-9a-z])`, "i").test(base))
     return true;
-  // A batch's ` - 05` suffix (`[Grp] Show - 05.mkv`); a parenthesised or
-  // embedded number is not episode syntax.
-  return new RegExp(`(?:^|[ ._])-+[ ._-]*${number}(?![0-9a-z])`, "i").test(base);
+  // A batch's ` - 05` suffix (`[Grp] Show - 05.mkv`, `- 05v2`); a
+  // parenthesised or embedded number is not episode syntax.
+  if (new RegExp(`(?:^|[ ._])-+[ ._-]*${number}(?![0-9a-z])`, "i").test(base)) return true;
+  // A numbered token after `#` (`Show #05`) or whitespace (`Show 05 [1080p]`).
+  if (new RegExp(`(?:^|[^a-z0-9])#${number}(?![0-9a-z])`, "i").test(base)) return true;
+  return new RegExp(` ${number}(?=$|[ ._\\[])`, "i").test(base);
 }
 
 export type EpisodeFileMatch = "match" | "mismatch" | "unknown";

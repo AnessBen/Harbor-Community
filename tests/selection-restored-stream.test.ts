@@ -123,3 +123,12 @@ test("a restored exact-file request bypasses an otherwise playable row URL", asy
   assert.equal(result.ok, false);
   assert.equal(result.code, "exact-file-unavailable");
 });
+
+test("a restored selection is only reused for the episode it names", () => {
+  const later = { season: 2, episode: 6 };
+  const same = { season: 2, episode: 5 };
+  assert.equal(selectionForRestoredStream(saved, stream("abc"), fallback, later), fallback);
+  assert.equal(selectionForRestoredStream(saved, stream("abc"), fallback, same), saved);
+  const pack = { ...saved, expected: { season: 2, episode: 1, episodeEnd: 5 } };
+  assert.equal(selectionForRestoredStream(pack, stream("abc"), fallback, same), pack);
+});

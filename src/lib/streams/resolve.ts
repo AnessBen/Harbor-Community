@@ -83,49 +83,24 @@ const ACTIONABLE_PROVIDER_CODES = new Set([
 ]);
 
 /**
- * Only machine codes cross into diagnostics and resolve results. Provider
- * adapters may surface a human-readable response `detail` as their code, and
- * that text can quote a signed URL; anything outside this set becomes the
- * generic provider failure so provider bodies never ride along.
+ * Provider codes are short machine tokens (`dead`, `http-503`,
+ * `MAGNET_INVALID_URI`); those are kept as-is so dead/stalled sources stay
+ * non-debrid failures. Free-form response text (spaces, slashes, query
+ * punctuation) is what can carry a signed URL or provider body, so anything
+ * outside that shape becomes `provider-error` -- neither actionable nor part
+ * of the picker's debrid-outage set.
  */
-const KNOWN_PROVIDER_CODES = new Set([
-  "aborted",
-  "all-debrids-failed",
-  "delayed-error",
-  "episode-unconfirmed",
-  "error",
-  "exact-file-unavailable",
-  "link-failure",
-  "magnet-error",
-  "missing",
-  "network-error",
-  "no-id",
-  "no-link",
-  "no-result",
-  "no-video-file",
-  "not-cached",
-  "not-premium",
-  "parse-error",
-  "pm-error",
-  "provider-error",
-  "provider-failure",
-  "rate-limited",
-  "still-downloading",
-  "stub-or-error-video",
-  "timeout",
-  "traffic-limit",
-  "unauthorized",
-  "upstream-unavailable",
-  "web-page",
-]);
+const PROVIDER_CODE_SHAPE = /^[A-Za-z0-9_-]{1,48}$/;
 
 function knownProviderCode(code: string | undefined): string | undefined {
-  return code && KNOWN_PROVIDER_CODES.has(code) ? code : undefined;
+  if (typeof code !== "string") return undefined;
+  const trimmed = code.trim();
+  return PROVIDER_CODE_SHAPE.test(trimmed) ? trimmed : undefined;
 }
 
-/** Unknown provider text becomes the generic code the UI and retry logic know. */
+/** Provider text outside the machine-token shape is replaced, never kept. */
 function safeProviderCode(code: string | undefined): string {
-  return knownProviderCode(code) ?? "provider-failure";
+  return knownProviderCode(code) ?? "provider-error";
 }
 
 /**

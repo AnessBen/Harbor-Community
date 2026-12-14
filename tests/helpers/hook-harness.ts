@@ -110,10 +110,26 @@ export function hookHarness(
             const mediaKind = mediaKindForMetaType(type);
             return mediaKind ? build(mediaKind, stream, hint, opts) : undefined;
           },
-          selectionForRestoredStream: (saved: any, stream: any, fallback: any) => {
+          selectionForRestoredStream: (
+            saved: any,
+            stream: any,
+            fallback: any,
+            episode?: { season?: number | null; episode?: number | null },
+          ) => {
             const savedHash = saved?.file?.infoHash?.trim().toLowerCase();
             const streamHash = stream?.infoHash?.trim().toLowerCase();
-            return saved && savedHash && streamHash && savedHash === streamHash ? saved : fallback;
+            if (!saved || !savedHash || !streamHash || savedHash !== streamHash) return fallback;
+            const expected = saved.expected;
+            if (expected && episode?.season != null && episode?.episode != null) {
+              const last = expected.episodeEnd ?? expected.episode;
+              if (
+                expected.season !== episode.season ||
+                episode.episode < expected.episode ||
+                episode.episode > last
+              )
+                return fallback;
+            }
+            return saved;
           },
         };
       }

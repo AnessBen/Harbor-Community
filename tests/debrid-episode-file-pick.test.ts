@@ -522,3 +522,18 @@ test("actionable provider codes are not treated as retryable outages", () => {
     assert.equal(isDebridFailure(code, [{ slug: "tb", code: "timeout" }]), false);
   }
 });
+
+test("fan-suffix and delimited absolute numbers survive a season-0 special", () => {
+  for (const name of [
+    "[Grp] Show - 05v2.mkv",
+    "Show.E05v2.1080p.mkv",
+    "[Grp] Show 05 [1080p].mkv",
+    "Show #05.mkv",
+  ]) {
+    const files = [
+      { name, size: 1 },
+      { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+    ];
+    assert.deepEqual(pick(files, 0, 1, 5), { ok: true, file: files[0] }, name);
+  }
+});

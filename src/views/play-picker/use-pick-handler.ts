@@ -252,6 +252,7 @@ export function usePickHandler({
         continuation?.source?.selection,
         stream,
         selectionContextForMetaType(meta.type, stream, hint),
+        hint,
       );
       const r = await resolveStream(
         stream,

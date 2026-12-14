@@ -62,6 +62,7 @@ export function useStreamSwitcher(params: {
   const [liveStreamRef, setLiveStreamRef] = useState(src.streamRef);
   const [liveNotWebReady, setLiveNotWebReady] = useState<boolean | undefined>(src.notWebReady);
   const [liveSubtitles, setLiveSubtitles] = useState<PlayerSrc["subtitles"]>(src.subtitles);
+  const [liveTranscode, setLiveTranscode] = useState<string | null>(null);
   const swapAcRef = useRef<AbortController | null>(null);
   const swapRequestSeqRef = useRef(0);
   const pendingRequestsRef = useRef<Set<AbortController>>(new Set());
@@ -73,6 +74,7 @@ export function useStreamSwitcher(params: {
     setLiveStreamRef(src.streamRef);
     setLiveNotWebReady(src.notWebReady);
     setLiveSubtitles(src.subtitles);
+    setLiveTranscode(null);
     // A new item/episode is a committed source of its own: cancel any swap that
     // belonged to the old one and mark the new source unswitched.
     swapRequestSeqRef.current += 1;
@@ -258,6 +260,7 @@ export function useStreamSwitcher(params: {
         setLiveHistoryUrl(r.data.url);
         setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
         setLiveSubtitles(r.data.subtitles);
+        setLiveTranscode(null);
         if (loadStateRef && loadStateRef.current.token === loadToken) {
           loadStateRef.current.switching = false;
           loadStateRef.current.committed = true;
@@ -349,6 +352,8 @@ export function useStreamSwitcher(params: {
     liveStreamRef,
     liveNotWebReady,
     liveSubtitles,
+    liveTranscode,
+    setLiveTranscode,
     pickAnother,
     onSwitchStream,
   };

@@ -250,8 +250,22 @@ export function selectionForRestoredStream(
   saved: SelectionContext | undefined,
   stream: ParsedStream | ScoredStream,
   fallback: SelectionContext | undefined,
+  episode?: EpisodeHint,
 ): SelectionContext | undefined {
   const savedHash = saved?.file?.infoHash?.trim().toLowerCase();
   const streamHash = stream.infoHash?.trim().toLowerCase();
-  return saved && savedHash && streamHash && savedHash === streamHash ? saved : fallback;
+  if (!saved || !savedHash || !streamHash || savedHash !== streamHash) return fallback;
+  // A season pack has one hash for every episode: the saved selection must
+  // also cover the episode being opened.
+  const expected = saved.expected;
+  if (expected && episode && episode.season != null && episode.episode != null) {
+    const last = expected.episodeEnd ?? expected.episode;
+    if (
+      expected.season !== episode.season ||
+      episode.episode < expected.episode ||
+      episode.episode > last
+    )
+      return fallback;
+  }
+  return saved;
 }

@@ -52,7 +52,7 @@ test("a fully downloaded local file is reported as cached immediately, not buffe
   const source = readFileSync(new URL("../src/views/player.tsx", import.meta.url), "utf8");
 
   const p2pBranchAt = source.indexOf("if (isP2pEngine) {");
-  const localBranchAt = source.indexOf("} else if (isLocalSrc) {");
+  const localBranchAt = source.indexOf("} else if (isLocalActive) {");
   const genericBufferBranchAt = source.indexOf(
     "setPlaybackDownloaded(dur > 0 ? Math.min(1, (snap.positionSec + snap.bufferedSec) / dur) : 0);",
   );

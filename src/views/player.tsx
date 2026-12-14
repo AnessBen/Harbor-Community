@@ -482,6 +482,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     liveStreamRef,
     liveNotWebReady,
     liveSubtitles,
+    liveTranscode,
+    setLiveTranscode,
     pickAnother,
     onSwitchStream,
   } = useStreamSwitcher({
@@ -497,7 +499,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         ? src
         : {
             ...src,
-            url: liveUrl,
+            url: liveTranscode ?? liveUrl,
             historyUrl: liveHistoryUrl,
             streamRef: liveStreamRef,
             notWebReady: liveNotWebReady ?? src.notWebReady,
@@ -509,7 +511,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
             proxySessionId: undefined,
             homeServer: undefined,
           },
-    [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady, liveSubtitles],
+    [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady, liveSubtitles, liveTranscode],
   );
   activeSrcRef.current = activeMediaSrc;
   const isP2pEngine =
@@ -540,11 +542,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     activeUrlRef,
     activeSrcRef,
     loadStateRef: mediaLoadRef,
+    onSwitchedTranscode: setLiveTranscode,
   });
-  activeUrlRef.current = liveUrl !== src.url ? liveUrl : (transcodedUrl ?? src.url);
+  activeUrlRef.current =
+    liveUrl !== src.url ? (liveTranscode ?? liveUrl) : (transcodedUrl ?? src.url);
   useEffect(() => {
-    const isLive = src.isLive || !!src.meta.id?.startsWith("iptv:");
-    const isHls = src.url.includes("/hlsv2/");
+    const isLive = activeMediaSrc.isLive || !!activeMediaSrc.meta.id?.startsWith("iptv:");
+    const isHls = activeMediaSrc.url.includes("/hlsv2/");
+    const isLocalActive = isLocalUrl(activeMediaSrc.url);
     setPlaybackDownloadedFromP2p(isP2pEngine);
     if (isP2pEngine) {
       setPlaybackDownloaded(
@@ -554,7 +559,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           streamLen: engineStats?.streamLen ?? 0,
         }),
       );
-    } else if (isLocalSrc) {
+    } else if (isLocalActive) {
       setPlaybackDownloaded(1);
     } else if (!isLive && !isHls) {
       const dur = snap.durationSec || 0;
@@ -565,11 +570,10 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   }, [
     engineStats?.streamProgress,
     engineStats?.streamLen,
-    src.url,
+    activeMediaSrc.url,
     isP2pEngine,
-    isLocalSrc,
-    src.isLive,
-    src.meta.id,
+    activeMediaSrc.isLive,
+    activeMediaSrc.meta.id,
     snap.positionSec,
     snap.bufferedSec,
     snap.durationSec,
@@ -1248,7 +1252,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     const b = bridgeRef.current;
     if (!b || reloadBusyRef.current) return;
     const swapped = liveUrl !== src.url;
-    const url = swapped ? liveUrl : (transcodedUrl ?? src.url);
+    const url = swapped ? (liveTranscode ?? liveUrl) : (transcodedUrl ?? src.url);
     if (!url) return;
     reloadBusyRef.current = true;
     const wasPlaying = snapRef.current.status === "playing";
@@ -1278,6 +1282,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     isLiveLike,
     liveStreamRef,
     liveUrl,
+    liveTranscode,
     showSyncToast,
     src.headers,
     src.notWebReady,

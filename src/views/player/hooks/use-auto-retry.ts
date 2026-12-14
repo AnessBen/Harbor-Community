@@ -87,6 +87,8 @@ export function useAutoRetry(params: {
   activeSrcRef?: RefObject<PlayerSrc | null>;
   /** Shared with the switcher: a new load owns the bridge from its token on. */
   loadStateRef?: RefObject<{ token: number; switching: boolean; committed: boolean }>;
+  /** Records a switched source's transcode URL so reload/cast/wake follow it. */
+  onSwitchedTranscode?: (url: string) => void;
 }) {
   const {
     bridgeRef,
@@ -104,6 +106,7 @@ export function useAutoRetry(params: {
     activeUrlRef,
     activeSrcRef,
     loadStateRef,
+    onSwitchedTranscode,
   } = params;
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
@@ -619,12 +622,18 @@ export function useAutoRetry(params: {
             console.warn("[player] decode error — retrying via p2p transcoding");
             if (switched) {
               // A switched source has no useBridgeLoad entry for this URL; keep
-              // its transcode on the recovery load path with its own metadata.
+              // its transcode on the recovery load path with its own metadata and
+              // resume position, and record the URL for reload/cast/wake.
+              const transcoded = buildTranscodedUrl(src.url);
+              const positionSec = getPlaybackPosition();
               void recoveryBridge.load({
-                url: buildTranscodedUrl(src.url),
+                url: transcoded,
                 subtitles: src.subtitles,
                 notWebReady: true,
+                headers: src.headers,
+                startAtSec: positionSec > 1 ? positionSec : undefined,
               });
+              onSwitchedTranscode?.(transcoded);
             } else {
               // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
               setTranscodedUrl(buildTranscodedUrl(src.url));
@@ -655,6 +664,7 @@ export function useAutoRetry(params: {
     inRoom,
     loadStateRef,
     renderLoadToken,
+    onSwitchedTranscode,
   ]);
 
   // Distinguishes a genuine re-truncation after reload from the same EOF re-emitted:

@@ -981,18 +981,26 @@ test("a decode retry for a switched source loads its own transcode", async () =>
   const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
   const switched = { ...h.params.src, url: "http://127.0.0.1:11470/b" };
   const loadStateRef = { current: { token: 1, switching: false, committed: true } };
-  h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
+  const rescued: string[] = [];
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    loadStateRef,
+    onSwitchedTranscode: (url: string) => rescued.push(url),
+  });
   h.fail();
   h.cycle();
   assert.equal(h.probes.length, 1);
+  h.clock(42);
   h.probes[0].resolve(true);
   await settle();
   assert.equal(h.render().transcodedUrl, null, "the original source owns no transcode here");
-  assert.deepEqual(h.bridge.loads.at(-1), {
-    url: "transcode:http://127.0.0.1:11470/b",
-    subtitles: [],
-    notWebReady: true,
-  });
+  const load = h.bridge.loads.at(-1);
+  assert.equal(load.url, "transcode:http://127.0.0.1:11470/b");
+  assert.deepEqual(load.subtitles, []);
+  assert.equal(load.notWebReady, true);
+  assert.equal(load.startAtSec, 42, "the rescue resumes where playback was");
+  assert.deepEqual(rescued, ["transcode:http://127.0.0.1:11470/b"]);
 });
 
 test("a same-url switch keeps its own subtitles through a decode rescue", async () => {
@@ -1013,11 +1021,10 @@ test("a same-url switch keeps its own subtitles through a decode rescue", async 
   assert.equal(h.probes.length, 1, "committed ownership, not the URL, identifies the switch");
   h.probes[0].resolve(true);
   await settle();
-  assert.deepEqual(h.bridge.loads.at(-1), {
-    url: `transcode:${url}`,
-    subtitles,
-    notWebReady: true,
-  });
+  const load = h.bridge.loads.at(-1);
+  assert.equal(load.url, `transcode:${url}`);
+  assert.deepEqual(load.subtitles, subtitles);
+  assert.equal(load.notWebReady, true);
 });
 
 test("a failed switch leaves a decode rescue on the original path", async () => {
