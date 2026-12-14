@@ -236,6 +236,32 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Saison 1 + OAV VOSTFR [1080p]", "[Group] A Show - 05 VOSTFR [1080p].mkv"],
   ["[Group] A Show OAVs VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
   ["A Show [OAV] [2 sur 2] [VOSTFR]", "A Show - OAV1.mkv"],
+  // The words a French name joins an OAV with, or says several of them in.
+  ["[Group] A Show Saison 1 et OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show Saison 1 avec OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show Saison 1 + 2 OAV VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show OAV 1 et 2 VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
+  ["[Group] A Show OAV 1 à 3 VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
+  ["[Group] A Show - Les OAV VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - Les 3 OAV VOSTFR [1080p]", "[Group] A Show OAV 2 VOSTFR [1080p].mkv"],
+  ["[Group] A Show - Intégrale des OAV [1080p]", "[Group] A Show OAV 2 [1080p].mkv"],
+  ["[Group] A Show OAV (2 épisodes) VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
+  ["[Group] A Show - 01 à 12 VOSTFR [1080p]", "[Group] A Show - 05 VOSTFR [1080p].mkv"],
+  // The same words in Italian, Spanish, German and Portuguese.
+  ["[Group] A Show Stagione 1 e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show Stagione 1 con OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show OAV e Film [SUB ITA]", "[Group] A Show OAV [SUB ITA].mkv"],
+  ["[Group] A Show - Tutti gli OAV [SUB ITA]", "[Group] A Show OAV 2 [SUB ITA].mkv"],
+  ["[Group] A Show OAV (3 episodi) [SUB ITA]", "[Group] A Show OAV 2 [SUB ITA].mkv"],
+  ["[Group] A Show Temporada 1 y OVA [Sub Español]", "[Group] A Show - 05 [Sub Español].mkv"],
+  ["[Group] A Show OVA 1 y 2 [Sub Español]", "[Group] A Show OVA 2 [Sub Español].mkv"],
+  ["[Group] A Show OVA (3 episodios) [Sub Español]", "[Group] A Show OVA 2 [Sub Español].mkv"],
+  ["[Group] A Show Staffel 1 und OVA [GerSub]", "[Group] A Show - 05 [GerSub].mkv"],
+  ["[Group] A Show Staffel 1 mit OVA [GerSub]", "[Group] A Show - 05 [GerSub].mkv"],
+  ["[Group] A Show OVA 1 und 2 [GerSub]", "[Group] A Show OVA 2 [GerSub].mkv"],
+  ["[Group] A Show OVA (3 Folgen) [GerSub]", "[Group] A Show OVA 2 [GerSub].mkv"],
+  ["[Group] A Show Temporada 1 com OVA [Legendado]", "[Group] A Show - 05 [Legendado].mkv"],
+  ["[Group] A Show OVA (3 episódios) [Legendado]", "[Group] A Show OVA 2 [Legendado].mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -429,6 +455,13 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OAV [1080p]", "[Group] A Show OAV [1080p].mkv"],
   ["Steins.Gate.0.OAV01.VOSTFR.1080p", "Steins.Gate.0.OAV01.VOSTFR.1080p.mkv"],
   ["[Group] A Show - OAV 2 VOSTFR [1080p]", "[Group] A Show - OAV 2 VOSTFR [1080p].mkv"],
+  // A letter or a word beside an OVA that joins nothing to it.
+  ["[Group] A Show OVA E-Sub [1080p]", "[Group] A Show OVA E-Sub [1080p].mkv"],
+  ["[Group] A Show OVA Yuri Edition [1080p]", "[Group] A Show OVA Yuri Edition [1080p].mkv"],
+  ["[Group] A Show Anime OVA [1080p]", "[Group] A Show Anime OVA [1080p].mkv"],
+  ["[Group] A Show OAV Etoile VOSTFR", "[Group] A Show OAV Etoile VOSTFR.mkv"],
+  ["[Group] A Show OAV (épisode 2) VOSTFR", "[Group] A Show OAV (épisode 2) VOSTFR.mkv"],
+  ["[Group] A Show OVA (1 episodio) [Sub Español]", "[Group] A Show OVA [Sub Español].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {

@@ -15,25 +15,30 @@ const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:episode|ep|e)(?:\.\s?|[ _])?(\d{1,4})
 const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/g;
 // "OVA", "OVA 2", "OVA - 04", "OAD", the French "OAV". Not "OVAs", "OVA's" or "OVA Collection",
 // or an OVA that comes with more ("+ OVA", "(with OVA)", "TV, OVA, Movies", "OVA & Movie",
-// "OVA [1080p] + Movie", "[OVA included]"), or the kind tag a tracker gives a torrent of every
-// OVA ("[OVA] [2 из 2]").
+// "OVA [1080p] + Movie", "[OVA included]", "+ 2 OAV"), or the kind tag a tracker gives a
+// torrent of every OVA ("[OVA] [2 из 2]"). French, Italian, Spanish, German and Portuguese
+// names join one in their own words ("Saison 1 et OAV", "avec OAV", "OAV e Film", "OVA 1 y 2",
+// "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV").
 const OVA_RX =
   /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|\s+collection\b)/gi;
-const ADDED_RX = /(?:[+&,]|\band|\bwith)[\s[(]*$/i;
-const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|and\b|incl)/i;
+const ADDED_RX =
+  /(?:[+&,]|\b(?:and|with|et|avec|e|con|com|y|und|mit|les|des|gli))[\s[(]*(?:\d+\s*)?$/i;
+const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und)\b|[ey]\s|incl)/i;
 const KIND_TAG_RX = /^\[(?:ova|oad|oav)\]/i;
 // "01 - 08": the number before a dash's episode starts a range, unless it is a season's or
 // a part's ("Season 1 - 12", "Part 1 - 05").
 const NUMBER_BEFORE_RX = /(?:^|[^a-z0-9])((?:season|part|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;
-// What makes one episode the first of several: "E01-E12", "- 01 ~ 12", "E01+E02", "1 thru 13".
-const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
+// What makes one episode the first of several: "E01-E12", "- 01 ~ 12", "E01+E02", "1 thru 13",
+// the French "1 à 3".
+const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through|à)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
 // After a dash, a bare end stands alone ("- 12 END", "- 12 [1080p]").
 const ALONE_AFTER_RX = /^\s*(?:$|[[\]()\d]|end\b)/i;
 // A title can start with a count of time: "- 24 Hours", "- 3 Days Later".
 const TIME_AFTER_RX = /^\s+(?:second|minute|hour|day|night|week|month|year)/i;
-// "[Batch]", "(Complete)", "(Complete Season)", "12 episodes" say several; "[Complete Subs]" or
-// "[Batch Fix]" don't.
-const SEVERAL_RX = /[[(](?:batch|complete(?:\s(?:season|series))?)[\])]|\b\d+\s+episodes\b/i;
+// "[Batch]", "(Complete)", "(Complete Season)", "12 episodes", "2 épisodes", "3 Folgen" say
+// several; "[Complete Subs]" or "[Batch Fix]" don't.
+const SEVERAL_RX =
+  /[[(](?:batch|complete(?:\s(?:season|series))?)[\])]|\b\d+\s+(?:[eé]pisodes|epis[oó]dios|episodi|folgen)\b/i;
 // Two numbers that rise, after the episode a name gives first: "(Episodes 63-70)", "(01-06)",
 // "2006-2012". Not a date ("2024-01-15"), sound ("5.1-7.1", "AC3-5") or a size ("720-1080p").
 const LATER_RANGE_RX = /(?<![a-z\d.-])(\d{1,4})\s?[-–~]\s?(\d{1,4})(?![a-z\d-])/gi;
