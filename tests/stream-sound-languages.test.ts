@@ -834,9 +834,12 @@ test("beside a dub's own word, the add-on's flags only say which kind of its lan
   const dub = (...soundLanguages: string[]) => ({ dubSub: "dub", soundLanguages });
   assert.deepEqual(of("Dubbed / 🇲🇽"), dub("Spanish (Latin America)"));
   assert.deepEqual(of("Dubbed / Multi Subs / 🇲🇽"), dub("Spanish (Latin America)"));
+  // Two flags of its language come in the add-on's order.
   assert.deepEqual(of("Dubbed / 🇪🇸 / 🇲🇽"), dub("Spanish", "Spanish (Latin America)"));
+  assert.deepEqual(of("Dubbed / 🇲🇽 / 🇪🇸"), dub("Spanish (Latin America)", "Spanish"));
   // A flag of another language is not the dub's.
   assert.deepEqual(of("Dubbed / 🇬🇧"), dub("Spanish"));
+  assert.deepEqual(of("Dubbed / 🇧🇷"), dub("Spanish"));
   assert.deepEqual(of("Dubbed / 🇬🇧 / 🇲🇽"), dub("Spanish (Latin America)"));
   // Flags that are held back stay so.
   assert.deepEqual(of("Dubbed / Multi Subs / 🇬🇧 / 🇲🇽"), dub("Spanish"));
@@ -1204,8 +1207,14 @@ test("one flag beside a dub is its language when the subtitles are only said to 
     sound(`A Show S01 [1080p][Dubbed]\n[PuyaSubs!] A Show - 05 [1080p].mkv${STATS}${line}`),
     unnamed,
   );
-  // Saying that there are none is no word of subtitles.
+  // Saying that there are none is no word of subtitles, and takes no other one away.
   assert.deepEqual(sound(`A Show - 05 [1080p][Dubbed][No Subs]${STATS}${line}`), german);
+  assert.deepEqual(sound(`[PuyaSubs!] A Show - 05 [1080p][Dubbed][RAW]${STATS}${line}`), unnamed);
+  // A word of a dub after them is no language of the subtitles: "VFF" is the French sound.
+  assert.deepEqual(sound(`Show MSubs VFF - 05 [1080p]${STATS}\nDubbed / Multi Subs / 🇫🇷`), {
+    dubSub: "dub",
+    soundLanguages: ["French"],
+  });
   // Of two sounds, one flag does not say which. A real row, listed for My Hero Academia S1E1.
   assert.deepEqual(
     sound(
@@ -1360,6 +1369,11 @@ test("a labelled list is read wherever it stands, under a picture or not", () =>
     dubSub: "dual",
     soundLanguages: ["Japanese", "English"],
   });
+  // They stay two lines: the end of one and the start of the other are no "Japanese Dub".
+  assert.deepEqual(of("🎬 A Show S01E05\n🔊 Audio:Japanese\n🔊 Audio:Dub"), {
+    dubSub: "dub",
+    soundLanguages: ["Japanese"],
+  });
 });
 
 test("the label of a list of subtitles in its other spellings", () => {
@@ -1370,6 +1384,11 @@ test("the label of a list of subtitles in its other spellings", () => {
   assert.deepEqual(of(`AUDIO: English | subs: ${SUBTITLES}`), {
     dubSub: "dub",
     soundLanguages: ["English"],
+  });
+  // It can end a longer word.
+  assert.deepEqual(of("Audio: Japanese | Softsubs: English, Arabic (Egypt), Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
   });
 });
 
@@ -1393,6 +1412,11 @@ test("a label takes the word before it that says how many", () => {
   assert.deepEqual(of("📝 Subtitles: English | Dual Audio: Yes"), {
     dubSub: "dual",
     soundLanguages: [],
+  });
+  // And what follows is a list of audio.
+  assert.deepEqual(of("MultiAudio: English, Japanese | Subs: Spanish"), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
   });
 });
 
