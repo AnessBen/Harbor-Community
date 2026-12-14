@@ -73,7 +73,7 @@ const SUBS_BEFORE_RX = new RegExp(
 const DUBBED_IN_RX = new RegExp(String.raw`(?<![a-z])(${ITEM})[ .-]?dub(?:bed|s)?(?![a-z])`, "gi");
 const DUB_RX = /(?<!\bno[ .-]?)\b(?:dub(?:bed|bing|s|lado)?|doblado|lektor|[mda]vo)\b/i;
 // Two of those words say the dub's language where the name gives no other.
-const DUB_WORD_RX = /\b(doblado|lektor)\b/i;
+const DUB_WORD_RX = /(?<!\bno[ .-]?)\b(doblado|lektor)\b/i;
 const DUB_WORDS: Record<string, string> = { doblado: "Spanish", lektor: "Polish" };
 // The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
 const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
