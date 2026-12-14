@@ -1082,6 +1082,15 @@ test("subtitles in many languages are subtitles", () => {
   ]) {
     assert.deepEqual(of(words), { dubSub: "dual", soundLanguages: [] }, words);
   }
+  // Subtitles and a dub side by side are both tracks.
+  for (const words of [
+    "Dual Language Sub/Dub",
+    "Dual-Language Sub & Dub",
+    "Multi-Language Subbed & Dubbed",
+    "Dual Sub/Dub",
+  ]) {
+    assert.deepEqual(of(words), { dubSub: "dual", soundLanguages: [] }, words);
+  }
 });
 
 test("short codes that are words count only in capitals or beside another language", () => {

@@ -89,8 +89,9 @@ const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
 // The word after "Dual" or "Multi" that names the sound: "Dual Audio", "MultiLang".
 const SOUND = String.raw`audio|dub`;
 const SEVERAL_OF = String.raw`[ .-]?(?:${SOUND}|${LANGUAGES})`;
-// Before subtitles the two say how many those are: "Dual Subs", "Multi-Language Subs".
-const NOT_OF_SUBS = String.raw`(?!${COUNT_GAP}sub)`;
+// Before subtitles the two say how many those are: "Dual Subs", "Multi-Language Subs". Not
+// before subtitles and a dub, which are both tracks: "Dual Language Sub/Dub".
+const NOT_OF_SUBS = String.raw`(?!${COUNT_GAP}sub(?![a-z]*[ ./&+-]+dub))`;
 const DUAL_RX = new RegExp(String.raw`\bdual(?:${SEVERAL_OF})?\b${NOT_OF_SUBS}`, "i");
 const MULTI_RX = new RegExp(String.raw`\bmulti(?:${SEVERAL_OF})?\b${NOT_OF_SUBS}`, "i");
 // Codes that are also words or names count only in capitals: "Chainsaw Man", "Dan Da Dan".
