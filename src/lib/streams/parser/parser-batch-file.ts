@@ -33,8 +33,16 @@ const NUMBER_BEFORE_RX = /(?:^|[^a-z0-9])((?:season|part|vol|cour|book|movie)[\s
 const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through|à)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
 // After a dash, a bare end stands alone ("- 12 END", "- 12 [1080p]").
 const ALONE_AFTER_RX = /^\s*(?:$|[[\]()\d]|end\b)/i;
-// A title can start with a count of time: "- 24 Hours", "- 3 Days Later".
-const TIME_AFTER_RX = /^\s+(?:second|minute|hour|day|night|week|month|year)/i;
+// A title can start with a count of time: "- 24 Hours", "- 3 Days Later", "- 24 heures". The
+// word is whole: "- 01 - 13 Daybreak Arc" is a range.
+const TIME_WORDS = [
+  "(?:second|minute|hour|day|night|week|month|year)s?|hrs|mins|secs",
+  "secondes|heures|jours|nuits|semaines|mois|ans|années",
+  "segundos|minutos|horas|d[ií]as|noches|noites|semanas|meses|a[ñn]os",
+  "sekunden|minuten|stunden|tage|nächte|wochen|monate|jahre",
+  "secondi|minuti|ore|giorni|notti|settimane|mesi|anni",
+].join("|");
+const TIME_AFTER_RX = new RegExp(String.raw`^\s+(?:${TIME_WORDS})\b`, "i");
 // "[Batch]", "(Complete)", "(Complete Season)", "12 episodes", "2 épisodes", "3 Folgen" say
 // several; "[Complete Subs]" or "[Batch Fix]" don't.
 const SEVERAL_RX =

@@ -210,6 +210,12 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show – 01 – 12 VOSTFR [1080p]", "[Group] A Show – 05 VOSTFR [1080p].mkv"],
   ["[Group] A Show - 01 - 12 & OAV [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["A Show Ep 9 - Ep 12 [1080p]", "A Show Ep 10 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 VOSTFR Night Edition", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show - 01 - 13 Daybreak Arc [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 Yearbook Edition", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 Seconde Saison VOSTFR", "[Group] A Show - 05 VOSTFR.mkv"],
+  ["[Group] A Show - 01 - 12 Anniversary Box [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 Oreshura Box [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   // One episode is named first, and a range or a word for several comes after it. The first
   // three are on Nyaa, the files under them written for the test.
   [
@@ -469,6 +475,26 @@ for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
     assert.equal(torrentio([torrent, file], file).fromBatch, false);
   });
 }
+
+test("a title can start with a count of time in the languages the names are written in", () => {
+  const words = [
+    "Second Minute Hour Day Night Week Month Year Hrs Mins Secs",
+    "secondes heures jours nuits semaines mois ans années",
+    "segundos minutos horas días dias noches noites semanas meses años anos",
+    "Sekunden Minuten Stunden Tage Nächte Wochen Monate Jahre",
+    "secondi minuti ore giorni notti settimane mesi anni",
+  ].flatMap((language) => language.split(" "));
+  for (const word of words) {
+    const file = "[Group] A Show - 05 [1080p].mkv";
+    for (const title of [`24 ${word}`, `24 ${word.toUpperCase()} [1080p]`, `24 ${word}, Part 2`]) {
+      assert.equal(
+        torrentio([`[Group] A Show - 05 - ${title}`, file], file).fromBatch,
+        false,
+        title,
+      );
+    }
+  }
+});
 
 // Listed for Jujutsu Kaisen S3E05 with no file line under the name.
 for (const [name, filename] of [
