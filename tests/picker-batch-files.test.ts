@@ -191,6 +191,7 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA, Movies [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   ["[Group] A Show Season 1 (OVA) & Movie [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA & Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
+  ["[Group] A Show OVA and Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   // A word after a range's end. The first four are French batches on Nyaa, the files under them
   // written for the test.
   [
@@ -213,6 +214,7 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show – 01 – 12 VOSTFR [1080p]", "[Group] A Show – 05 VOSTFR [1080p].mkv"],
   ["[Group] A Show - 01 - 12 & OAV [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["A Show Ep 9 - Ep 12 [1080p]", "A Show Ep 10 [1080p].mkv"],
+  ["[Group] A Show - 7 - 12 [1080p]", "[Group] A Show - 9 [1080p].mkv"],
   ["[Group] A Show - 01 - 12 VOSTFR Night Edition", "[Group] A Show - 05 VOSTFR.mkv"],
   ["[Group] A Show - 01 - 13 Daybreak Arc [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 01 - 12 Yearbook Edition", "[Group] A Show - 05 [1080p].mkv"],
@@ -240,6 +242,7 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["A.Show.OVA.Collection.1080p.BluRay.x264", "A.Show.OVA.2.1080p.BluRay.x264.mkv"],
   ["[Group] A Show OVA_Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
   ["[Group] A Show OVA - Collection [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA (1-12) [1080p]", "[Group] A Show OVA 5 [1080p].mkv"],
   ["[Group] A Show - 05 (Complete Season)", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 26 [Complete Series] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA [1080p] + Movie", "[Group] A Show OVA [1080p].mkv"],
@@ -370,6 +373,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 3 - 12 [1080p]", "[Group] A Show S3 - 12 [1080p].mkv"],
   ["[Group] A Show Season 3 - 2 [1080p]", "[Group] A Show Season 3 - 2 [1080p].mkv"],
   ["[Group] A Show Season 2 - 2 [1080p]", "[Group] A Show Season 2 - 2 [1080p].mkv"],
+  ["[Group] A Show Season 01 - 05 [1080p]", "[Group] A Show Season 01 - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 - 3v2 [1080p]", "[Group] A Show Season 1 - 3v2 [1080p].mkv"],
   ["[Group] A Show S3 – 12 [1080p]", "[Group] A Show S3 – 12 [1080p].mkv"],
   ["[Group] A Show 86 - 05 [1080p]", "[Group] A Show 86 - 05 [1080p].mkv"],
@@ -419,6 +423,8 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["A Show S01E05 Mission Complete 1080p WEB-DL", "A.Show.S01E05.1080p.mkv"],
   ["A Show S01E05 1080p [Complete Subs]", "A.Show.S01E05.1080p.mkv"],
   ["A Show S01 E05 Mission Complete 1080p", "A.Show.S01E05.1080p.mkv"],
+  // After an episode's code, a number that is not higher than the episode is no range's end.
+  ["A Show S05E12 + 10 Minute Preview 1080p", "A.Show.S05E12.1080p.mkv"],
   // The file's own name, written every way the dash's episode can end.
   ["[Group] A Show - 05.mkv", "[Group] A Show - 05 [1080p] [70834558].mkv"],
   ["[Group] A Show - 05(1080p)", "[Group] A Show - 05 [1080p] [70834558].mkv"],
@@ -447,6 +453,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 05 - 1st Contact [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12.5 Special [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 7 Deadly Sins [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   // Two rising numbers after the episode that are no range of episodes: a date, sound, a
   // picture's size, a phone number, numbers written unlike each other.
   ["[Group] A Show - 05 [2024-01-15] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
@@ -601,10 +608,13 @@ test("with no file line, a name longer or shorter than a site cuts at is whole",
 });
 
 test("with no file line, a name cut before a space comes one character shorter", () => {
-  const whole = "[Erai-raws] Mushoku Tensei II - Isekai Ittara Honki Dasu Part 2 - 05 [1080p]";
+  const whole =
+    "[Erai-raws] Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta - 05 [1080p]";
   const cut = whole.slice(0, 64).trim();
   assert.equal(cut.length, 63);
   assert.equal(noFileLine(cut, `${whole}.mkv`, { fileIdx: 0 }), false);
+  // The older reader takes it for no pack either, so the row shows no Batch.
+  assert.equal(torrentio([cut]).seasonPack, false);
 });
 
 test("a file line is found however the lines are written", () => {
@@ -758,6 +768,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 5 - 12 Angry Men [1080p]",
     "[Group] A Show - 05 - 12.5 Special [1080p]",
     "[Group] A Show - 05 - 12, The Return [1080p]",
+    "[Group] A Show - 05 - 7 Deadly Sins [1080p]",
     "[Group] A Show - 05 [DTS-HD MA 5.1-7.1]",
     "[Group] A Show - 05 [AAC 2.0-5.1] [1080p]",
     "[Group] A Show - 05 (1-800-Missing) [1080p]",
