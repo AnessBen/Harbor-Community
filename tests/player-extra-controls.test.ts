@@ -53,6 +53,7 @@ function loadExtras(
       thumbCacheNearest: () => undefined,
       subscribeThumbnails: () => () => {},
       trickplayRequestFrames: () => {},
+      trickplayCancelRequests: () => {},
     },
     "@/lib/seekr": {
       EMPTY_WINDOW: { tiles: [], index: 0 },
@@ -509,17 +510,66 @@ test("a source change empties the jump grid instead of keeping the old frames", 
 
 test("the jump grid asks the cache for frames when Seekr is inactive", async () => {
   const requested: number[] = [];
+  let cancelled = 0;
   const grid = await openJumpGrid({
     "@/lib/trickplay": {
       thumbCacheGet: () => undefined,
       thumbCacheNearest: () => undefined,
       subscribeThumbnails: () => () => {},
       trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => cancelled++,
     },
   });
   try {
     await grid.toggle();
     assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+    await grid.toggle();
+    assert.equal(cancelled, 1, "closing the grid stops its queued frames");
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid asks for its own frame even when a nearby one is cached", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => "frame-0",
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.equal(grid.sprite(1), "frame-0");
+    assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid lets Seekr fill previews while it loads", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/seekr": {
+      EMPTY_WINDOW: { tiles: [], index: 0 },
+      useSeekrState: () => ({ status: "loading", session: 1, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => ({ tiles: [], index: 0 }),
+    },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.deepEqual(requested, []);
   } finally {
     await grid.cleanup();
   }

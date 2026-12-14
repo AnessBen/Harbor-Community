@@ -1,5 +1,11 @@
 import { makeSafeTauriUnlisten } from "./tauri-unlisten";
 import { previewWindow } from "./trickplay-policy";
+import {
+  getPlaybackBuffered,
+  getPlaybackPosition,
+  getSeekHovering,
+  subscribeSeekHovering,
+} from "./player/playback-clock";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
@@ -154,13 +160,15 @@ export async function trickplayGet(timeSec: number): Promise<string | null> {
 }
 
 const REQUEST_TIMEOUT_MS = 8000;
+/** Extra seconds of buffer the seek bar and the jump grid treat as reachable. */
+export const BUFFER_PAD_SEC = 4;
 let requestQueue: number[] = [];
 let requestBucket: number | null = null;
 let requestStop: (() => void) | null = null;
 let requestTimer: ReturnType<typeof setTimeout> | null = null;
+let seekWatchStop: (() => void) | null = null;
 
-function clearRequests(): void {
-  requestQueue = [];
+function stopActiveRequest(): void {
   requestStop?.();
   requestStop = null;
   if (requestTimer != null) clearTimeout(requestTimer);
@@ -168,37 +176,87 @@ function clearRequests(): void {
   requestBucket = null;
 }
 
+function stopSeekWatch(): void {
+  seekWatchStop?.();
+  seekWatchStop = null;
+}
+
+function clearRequests(): void {
+  requestQueue = [];
+  stopActiveRequest();
+  stopSeekWatch();
+}
+
+/** Stops queued jump-grid requests (for example when the grid closes). */
+export function trickplayCancelRequests(): void {
+  clearRequests();
+}
+
+// The seek bar sends its own thumbs_get while hovered, and that request replaces
+// ours. Keep the active target queued so it resumes when the hover ends.
+function pauseForSeekHover(): void {
+  if (requestBucket == null) return;
+  requestQueue.unshift(requestBucket);
+  stopActiveRequest();
+}
+
+function ensureSeekWatch(): void {
+  if (seekWatchStop) return;
+  seekWatchStop = subscribeSeekHovering(() => {
+    if (getSeekHovering()) pauseForSeekHover();
+    else pumpRequests();
+  });
+}
+
 // thumbs_get serves only the latest target, so a burst would drop its own
 // requests. Fetch them one at a time, waiting for each frame before the next.
 function pumpRequests(): void {
   while (requestBucket == null && requestQueue.length > 0) {
+    if (getSeekHovering()) {
+      ensureSeekWatch();
+      return;
+    }
     const bucket = requestQueue.shift()!;
     if (thumbCacheGet(bucket) !== undefined) continue;
     requestBucket = bucket;
     const started = generation;
-    const finish = () => {
-      requestStop?.();
-      requestStop = null;
-      if (requestTimer != null) clearTimeout(requestTimer);
-      requestTimer = null;
-      requestBucket = null;
+    const finish = (requeueMissing: boolean) => {
+      const active = requestBucket;
+      stopActiveRequest();
       if (started !== generation) {
         requestQueue = [];
+        stopSeekWatch();
         return;
       }
+      if (requeueMissing && active != null && thumbCacheGet(active) === undefined) {
+        requestQueue.unshift(active);
+      }
+      if (requestQueue.length === 0) stopSeekWatch();
       pumpRequests();
     };
     requestStop = subscribeThumbnails((ready) => {
-      if (ready < 0 || ready === bucket) finish();
+      if (ready < 0 || ready === bucket) finish(false);
     });
-    requestTimer = setTimeout(finish, REQUEST_TIMEOUT_MS);
+    requestTimer = setTimeout(() => finish(true), REQUEST_TIMEOUT_MS);
+    ensureSeekWatch();
     void trickplayGet(bucket * 2);
+    return;
   }
+  stopSeekWatch();
 }
 
 /** Asks for several frames (the jump grid) without letting each request cancel the previous one. */
 export function trickplayRequestFrames(timesSec: number[]): void {
   for (const time of timesSec) {
+    // A torrent can only render frames inside its buffered window, and fetching
+    // past it would download pieces nothing is watching; the seek bar draws the
+    // same line.
+    if (
+      state.bufferedOnly &&
+      time > getPlaybackPosition() + Math.max(0, getPlaybackBuffered() - BUFFER_PAD_SEC)
+    ) {
+      continue;
+    }
     const bucket = Math.round(time / 2);
     if (thumbCacheGet(bucket) === undefined && !requestQueue.includes(bucket)) {
       requestQueue.push(bucket);

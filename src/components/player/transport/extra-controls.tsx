@@ -22,7 +22,12 @@ import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpPreviewTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
-import { subscribeThumbnails, thumbCacheNearest, trickplayRequestFrames } from "@/lib/trickplay";
+import {
+  subscribeThumbnails,
+  thumbCacheNearest,
+  trickplayCancelRequests,
+  trickplayRequestFrames,
+} from "@/lib/trickplay";
 import { EMPTY_WINDOW, seekrTileAt, seekrTilesNear, useSeekrState } from "@/lib/seekr";
 import {
   BUCKET_SECONDS,
@@ -468,6 +473,7 @@ function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
   const [animationIndex, setAnimationIndex] = useState(0);
   const seekr = useSeekrState();
   const seekrActive = seekr.status === "active";
+  const seekrLoading = seekr.status === "loading";
   const nearby = animate && seekrActive ? seekrTilesNear(time, JUMP_PREVIEW_TILES) : EMPTY_WINDOW;
   const nearbyTiles = nearby.tiles;
   const seekrTile =
@@ -483,12 +489,13 @@ function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
     update();
     // The seek bar used to be the only thing that asked for frames, so a grid
     // opened without scrubbing stayed empty; ask for this target's own frame.
-    trickplayRequestFrames([bucket * BUCKET_SECONDS]);
+    // While Seekr loads it owns the preview, so do not queue frames nobody sees.
+    if (!seekrLoading) trickplayRequestFrames([bucket * BUCKET_SECONDS]);
     return subscribeThumbnails((readyBucket) => {
       // A reset means the cache now belongs to another source.
       if (readyBucket < 0 || Math.abs(readyBucket - bucket) <= NEAREST_WINDOW) update();
     });
-  }, [bucket, seekrActive]);
+  }, [bucket, seekrActive, seekrLoading]);
   useEffect(() => {
     setAnimationIndex(0);
     if (!animate || !seekrActive || nearbyTiles.length < 2) return;
@@ -530,7 +537,12 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
     onMenuOpenChange?.(open);
   }, [open, onMenuOpenChange]);
   useEffect(() => {
-    if (!open) setHoveredFrame(null);
+    if (!open) {
+      setHoveredFrame(null);
+      return;
+    }
+    // Closing the grid should not keep fetching frames for it.
+    return () => trickplayCancelRequests();
   }, [open]);
   useEffect(() => {
     if (!open) return;

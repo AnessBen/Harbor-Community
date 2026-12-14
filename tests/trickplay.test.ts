@@ -14,8 +14,11 @@ import {
   thumbCacheSet,
   thumbCacheNearest,
   subscribeThumbnails,
+  setTrickplayState,
+  trickplayCancelRequests,
   trickplayRequestFrames,
 } from "../src/lib/trickplay";
+import { setPlaybackClock, setSeekHovering } from "../src/lib/player/playback-clock";
 
 test("preview windows follow scrubbing direction and stay inside the title", () => {
   assert.deepEqual(previewWindow(20, 100, 1), [20, 22, 24, 26, 18]);
@@ -158,6 +161,160 @@ test("queued frame requests wait for each frame instead of replacing the target"
     await emit("thumb-ready", { session: "queue-session", bucket: 30, uri: "frame-30" });
     await flush();
     assert.deepEqual(requested, [10, 60, 120]);
+  } finally {
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
+test("torrent frame requests stay inside the buffered window", async () => {
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "torrent-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("torrent");
+    setTrickplayState({ active: true, bufferedOnly: true });
+    setPlaybackClock(100, 20);
+    trickplayRequestFrames([100, 110, 150]);
+    await flush();
+    assert.deepEqual(requested, [100]);
+    await emit("thumb-ready", { session: "torrent-session", bucket: 50, uri: "frame-50" });
+    await flush();
+    assert.deepEqual(requested, [100, 110], "150s lies past the buffered window");
+  } finally {
+    setTrickplayState({ active: false, bufferedOnly: false });
+    setPlaybackClock(0, 0);
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
+test("queued frame requests yield to the seek bar and resume after its hover", async () => {
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "hover-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("hovered");
+    setSeekHovering(true);
+    trickplayRequestFrames([10, 60]);
+    await flush();
+    assert.deepEqual(requested, [], "the seek bar owns thumbs_get while hovered");
+    setSeekHovering(false);
+    await flush();
+    assert.deepEqual(requested, [10]);
+    // A hover that starts mid-request keeps that target queued for later.
+    setSeekHovering(true);
+    await flush();
+    setSeekHovering(false);
+    await flush();
+    assert.deepEqual(requested, [10, 10]);
+    await emit("thumb-ready", { session: "hover-session", bucket: 5, uri: "frame-5" });
+    await flush();
+    assert.deepEqual(requested, [10, 10, 60]);
+  } finally {
+    setSeekHovering(false);
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
+test("cancelling queued frame requests stops the rest of the grid", async () => {
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "cancel-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("cancelled");
+    trickplayRequestFrames([10, 60, 120]);
+    await flush();
+    assert.deepEqual(requested, [10]);
+    trickplayCancelRequests();
+    await emit("thumb-ready", { session: "cancel-session", bucket: 5, uri: "frame-5" });
+    await flush();
+    assert.deepEqual(requested, [10], "a closed grid does not fetch the rest");
+    trickplayRequestFrames([60]);
+    await flush();
+    assert.deepEqual(requested, [10, 60], "a reopened grid can request again");
   } finally {
     await trickplayStop();
     clearMocks();
