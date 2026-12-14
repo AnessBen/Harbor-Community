@@ -127,7 +127,7 @@ const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
 // A label can end a word ("Softsubs:"), takes the word that says how many ("Multi-Subs:") and
 // can say one or more: "Subtitle(s):".
-const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\))?\s?:/gi;
+const LIST_LABEL_RX = /(?:(?:multi|dual)[ .-]?)?(audio|sub(?:s|titles?)?)(?:\(s\))?\s*:/gi;
 // A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
 // A flag is none, and neither is a sign that is drawn as text: "Dolby®", "DTS-HD MA™". An older
 // sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").

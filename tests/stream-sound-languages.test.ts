@@ -1420,10 +1420,15 @@ test("a label takes the word before it that says how many", () => {
   });
 });
 
-test("a label can stand a space before its colon", () => {
+test("a label can stand apart from its colon", () => {
   assert.deepEqual(
     read({ name: "Addon", description: `Audio : English | Subtitles : ${SUBTITLES}` }),
     { dubSub: "dub", soundLanguages: ["English"] },
+  );
+  // Labels that are lined up in a column.
+  assert.deepEqual(
+    read({ name: "Addon", description: "Audio    : Japanese\nSubtitles: English, French" }),
+    { dubSub: "sub", soundLanguages: ["Japanese"] },
   );
 });
 
