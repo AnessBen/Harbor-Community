@@ -130,14 +130,17 @@ const ANCHOR_RX =
 // Torrentio's line of its own: "Dubbed / Multi Subs / 🇬🇧 / 🇮🇹".
 const ADDON_LINE_RX = /^(?:(?:Dubbed|Multi Audio|Dual Audio|Multi Subs|\p{RI}{2})(?: \/ |$))+$/u;
 const LABELLED_RX = /^\p{Extended_Pictographic}/u;
+// A note or a speech bubble opens a list of subtitles too: AIOStreams writes
+// "🌎 Japanese📝 English | Spanish", others "💬 eng,spa".
+const LIST_PICTURE = "📝|💬";
+const LIST_PICTURE_RX = new RegExp(LIST_PICTURE, "u");
 const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
 // An add-on's own lists: "🎧 Audio: English | 📄 Subtitles: Arabic, Spanish (- Spanish[LAT])".
 // A label can end a word ("Softsubs:"), takes the word that says how many ("Multi-Subs:") and
 // can say one or more: "Subtitle(s):".
-const LIST_LABEL_RX = new RegExp(
-  String.raw`(?:(?:multi|dual)${COUNT_GAP})?(audio|sub(?:s|titles?)?)(?:\(s\))?\s*:`,
-  "gi",
-);
+const LABEL = String.raw`(?:(?:multi|dual)${COUNT_GAP})?(audio|sub(?:s|titles?)?)(?:\(s\))?\s*:`;
+// A label of audio right after one of those pictures still opens its own list.
+const LIST_LABEL_RX = new RegExp(String.raw`${LABEL}|(?:${LIST_PICTURE})\uFE0F?`, "giu");
 // A picture starts another field of an add-on's line: "📝 Subtitles: English · 🗣️ Japanese".
 // A flag is none, and neither is a sign that is drawn as text: "Dolby®", "DTS-HD MA™". An older
 // sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").
@@ -208,14 +211,16 @@ function speaksOfSound(inner: string): boolean {
  * label, to the next picture or to the line's end. One of subtitles also ends with the bracket
  * its label stands in and at a word of sound: "[Subs: ENG][Dual Audio]", "Subs: Eng Dual Audio".
  */
-function takeLists(line: string): { rest: string; audio: string[] } {
+function takeLists(line: string): { rest: string; audio: string[]; subs: boolean } {
   const audio: string[] = [];
-  // Most lines hold no colon, and looking for a label costs more than that.
-  if (!line.includes(":")) return { rest: line, audio };
+  // A list of subtitles that names a language says the source has them, also behind a picture.
+  let subs = false;
+  // Most lines hold no colon or picture of a list, and looking for a label costs more than that.
+  if (!line.includes(":") && !LIST_PICTURE_RX.test(line)) return { rest: line, audio, subs };
   let rest = "";
   let done = 0;
   const labels = [...line.matchAll(LIST_LABEL_RX)];
-  const isAudio = (label: RegExpMatchArray) => label[1].toLowerCase() === "audio";
+  const isAudio = (label: RegExpMatchArray) => label[1]?.toLowerCase() === "audio";
   for (const label of labels) {
     if (label.index < done) continue;
     const from = label.index + label[0].length;
@@ -228,11 +233,12 @@ function takeLists(line: string): { rest: string; audio: string[] } {
     else {
       const many = MANY_LANGUAGES_RX.exec(list)?.[0].length ?? 0;
       list = list.slice(0, many) + upTo(SOUND_AFTER_SUBS_RX, list.slice(many));
+      if (list.search(ITEM_RX) >= 0) subs = true;
     }
     rest += line.slice(done, from);
     done = from + list.length;
   }
-  return { rest: rest + line.slice(done), audio };
+  return { rest: rest + line.slice(done), audio, subs };
 }
 
 function upTo(rx: RegExp, text: string): string {
@@ -284,10 +290,10 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
   // A word for subtitles is no show's name, so it is looked for in the whole of the names.
   const whole = lines.join("\n").replace(NO_SUBS_RX, blank);
   const subGroup = lines.some((line) => SUB_GROUP_RX.test(line));
-  const subbed = SUB_WORD_RX.test(whole) || subGroup;
   const saysNoSubs = SAYS_NO_SUBS_RX.test(lines.join("\n"));
   // The lists of audio come first, to tell the languages they name from all the others.
   const lists = lines.map(takeLists);
+  const subbed = SUB_WORD_RX.test(whole) || subGroup || lists.some((line) => line.subs);
   const audio = lists.flatMap((line) => line.audio).join("\n");
   let text = [audio, ...lists.map((line) => readable(line.rest))]
     .join("\n")

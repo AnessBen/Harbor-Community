@@ -1793,3 +1793,32 @@ test("flags only fill in a sound the words name no language for", () => {
     soundLanguages: ["German"],
   });
 });
+
+test("a note or speech bubble with no label opens a list of subtitles", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  const sub = { dubSub: "sub", soundLanguages: ["Japanese"] };
+  // AIOStreams' gdrive line and Easynews++'s, on one line or two, with the selector or not.
+  assert.deepEqual(of("[Erai-raws] A Show - 05 [1080p]\n🌎 Japanese📝 English | Spanish"), sub);
+  assert.deepEqual(of("🌎 Japanese 📝️ English | Spanish"), sub);
+  assert.deepEqual(of("A Show S01E05 1080p\n🌐 jpn\n💬 eng,spa"), sub);
+  assert.deepEqual(of("🌐 jpn 💬 eng,spa"), sub);
+  // The list ends at the next picture, and an English sound before it is a dub.
+  assert.deepEqual(of("🌐 eng 💬 eng,spa 💾 1.2 GB"), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+  // With a label after it, the label says which list it is.
+  assert.deepEqual(of("📝 Audio: Japanese, English"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  // A word of sound still ends the list.
+  assert.deepEqual(of("A Show - 05 [1080p] 💬 eng Dual Audio"), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  // A list of subtitles alone still says the release is subbed.
+  assert.deepEqual(of("📝 English | Spanish"), { dubSub: "sub", soundLanguages: [] });
+  // A speech bubble with no language in it is something else.
+  assert.deepEqual(of("A Show - 05 [1080p] 💬 12"), { dubSub: null, soundLanguages: [] });
+});
