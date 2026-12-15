@@ -199,6 +199,35 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OVA, Specials [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   ["[Group] A Show OVA 1, 2 [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
   ["[Group] A Show OVA 11, 12 [1080p]", "[Group] A Show - OVA 12 [1080p].mkv"],
+  // OAV packs from crazyrabbit0's Nyaa set (the files under them written for the test): a word
+  // for all of them after the OAV, a season joined before it, or two seasons by their codes.
+  ["Dragon.Ball.Z.OAV.Integrale.VOSTFR.DVDRip.XviD.[ARF]", "Dragon.Ball.Z.OAV.01.VOSTFR.avi"],
+  [
+    "[Tsundere-Raws] Saiyuuki Gaiden (OAV) - Intégral VOSTFR [WEB 1080p x264 AAC]",
+    "[Tsundere-Raws] Saiyuuki Gaiden OAV 2 VOSTFR [WEB 1080p].mkv",
+  ],
+  ["[DVD_ISO] Ranma ½ - OAV Series DVD Box Set (US, 2006)", "[DVD_ISO] Ranma ½ - OAV 05.mkv"],
+  // The part of this name crazyrabbit0 cut out is left out.
+  [
+    "Baka to Test to Shoukanjuu S01 + Matsuri OAV VOSTFR [BD 1080p HEVC 10bits AAC]",
+    "Baka to Test to Shoukanjuu - 05 VOSTFR [BD 1080p].mkv",
+  ],
+  [
+    "Noragami OAV - VOSTFR FANSUB DVD 576p x264 AC3 -Fuceo (S1 + S2)",
+    "Noragami OAV 1 - VOSTFR DVD 576p.mkv",
+  ],
+  ["[Group] A Show S01,S02,OAV [1080p]", "[Group] A Show S02E05 [1080p].mkv"],
+  ["[Group] A Show OVA Complete [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA Batch [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA Box Set [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA BoxSet [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA Box.Set [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA Box_Set [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA Box-Set [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show (OVA) Collection [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OAV (Intégrale) VOSTFR", "[Group] A Show OAV 2 VOSTFR.mkv"],
+  ["[Group] A Show OVA Completa [Sub Español]", "[Group] A Show OVA 2 [Sub Español].mkv"],
+  ["[Group] A Show S01 & Matsuri OAV [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 (OVA) & Movie [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA & Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   ["[Group] A Show OVA and Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
@@ -507,6 +536,9 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 05 [1080p] [05-05]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 [1080p] [12-05]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 [1080p] [E-AC3-5]", "[Group] A Show - 05 [1080p].mkv"],
+  // Two season codes on a name with no OVA say nothing about it.
+  ["[Group] Show S2 - 05 (S1 recap) [1080p]", "[Group] Show S2 - 05 [1080p].mkv"],
+  ["Show Name S2 Ep06 DVD-RIP x264-S4L", "Show Name S2 Ep06 DVD-RIP x264-S4L.mkv"],
   // An OVA with nothing added behind its brackets, or with a word that is no collection.
   ["[Group] A Show OVA [1080p] [Dual Audio]", "[Group] A Show OVA [1080p].mkv"],
   ["[Group] A Show OVA (BD 1080p) [FLAC]", "[Group] A Show OVA (BD 1080p).mkv"],
@@ -524,6 +556,7 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OAV Etoile VOSTFR", "[Group] A Show OAV Etoile VOSTFR.mkv"],
   ["[Group] A Show OAV (épisode 2) VOSTFR", "[Group] A Show OAV (épisode 2) VOSTFR.mkv"],
   ["[Group] A Show OVA (1 episodio) [Sub Español]", "[Group] A Show OVA [Sub Español].mkv"],
+  ["Dirty Pair OAV", "Dirty Pair OAV.mkv"],
   // A number after an OVA that is no second one: a year, the sound.
   ["[Group] A Show OVA 2019 [1080p]", "[Group] A Show OVA 2019 [1080p].mkv"],
   ["[Group] A Show OVA 2 5.1 [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
@@ -534,6 +567,11 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["A Show OVA 1 2.0 AAC [1080p]", "A Show OVA 1 [1080p].mkv"],
   ["A Show OVA 1 2K HDR", "A Show OVA 1 2K HDR.mkv"],
   ["[Group] Hellsing Ultimate OVA (2006) 05 [1080p]", "[Group] Hellsing Ultimate OVA 05.mkv"],
+  // A season's code that joins nothing to the OVA, or is a code of something else.
+  ["[Group] A Shows1 + Matsuri OAV [1080p]", "[Group] A Show Matsuri OAV [1080p].mkv"],
+  ["[Group] A Show Matsuri OAV [S2 + extras] [1080p]", "[Group] A Show Matsuri OAV.mkv"],
+  ["[Group] Show S2 OVA [BS11 1080p]", "[Group] Show S2 OVA [BS11 1080p].mkv"],
+  ["[Group] Show S02 OVA (S2 BD) [1080p]", "[Group] Show S02 OVA [1080p].mkv"],
   // A TV word that is no kind beside it, a TV with the OVA's own number after it, or a word
   // that only starts like a kind.
   ["[Group] A Show HDTV OVA [720p]", "[Group] A Show HDTV OVA [720p].mkv"],
@@ -765,6 +803,14 @@ test("an add-on that writes the two lines in its description is read the same wa
   assert.equal(stream.fromBatch, true);
 });
 
+test("a season's code beside an OVA brings it along only when joined to it or to another", () => {
+  const fromBatch = (name: string) => torrentio([name, "[Group] A Show - OVA.mkv"]).fromBatch;
+  assert.equal(fromBatch("[Group] A Show S01 OVA [1080p]"), false);
+  assert.equal(fromBatch("[Group] A Show S2 OVA (S2) [1080p]"), false);
+  assert.equal(fromBatch("[Group] A Show S01 & OVA [1080p]"), true);
+  assert.equal(fromBatch("[Group] A Show OVA (S1 S2) [1080p]"), true);
+});
+
 test("an add-on that keeps the commas in a torrent's name is read by them too", () => {
   const read = (name: string, file: string) =>
     parseStream({
@@ -866,6 +912,11 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 05 [DTS-HD MA 5.1-7.1]",
     "[Group] A Show - 05 [AAC 2.0-5.1] [1080p]",
     "[Group] A Show - 05 (1-800-Missing) [1080p]",
+    // It also reads a season's code with no episode, or two of them, as whole seasons.
+    "[Group] A Show Matsuri OAV [S2 + extras] [1080p]",
+    "[Group] Show S2 OVA [BS11 1080p]",
+    "[Group] Show S02 OVA (S2 BD) [1080p]",
+    "[Group] Show S2 - 05 (S1 recap) [1080p]",
   ];
   const parted: string[] = [];
   for (const [torrent] of [...FILES_FROM_A_BATCH, ...ONE_EPISODE_TORRENTS]) {

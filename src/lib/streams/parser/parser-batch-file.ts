@@ -21,9 +21,16 @@ const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/gi;
 // Portuguese names join one in their own words ("Saison 1 et OAV", "avec OAV", "OAV e Film",
 // "OVA 1 y 2", "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV"). Torrentio
 // makes a run of commas and spaces one space, so "TV, OVA, Movies" and "OVA 1, 2" come as
-// "TV OVA Movies" and "OVA 1 2"; other add-ons keep the commas.
+// "TV OVA Movies" and "OVA 1 2"; other add-ons keep the commas. A word for all of them after it
+// is no single one either: "OAV Intégrale", "(OAV) - Intégral", "OAV Series", "OVA Box Set",
+// "OVA Completa".
 const OVA_RX =
-  /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|[\s._–-]+collection)/gi;
+  /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|[\s._–()-]+(?:collection|int[eé]gral|series|box[\s._-]?set|complet[ae]?|batch))/gi;
+// A season joined before an OVA brings it along: "S01 + Matsuri OAV".
+const SEASON_ADDED_RX = /\bs\d{1,2}\s*[+&]/i;
+// Two seasons by their codes: "S01,S02,OAV", "OAV (S1 + S2)". A code with its episode was read
+// before this, so "S01E05" never comes here.
+const SEASON_CODE_RX = /(?:^|[^a-z0-9])s(\d{1,2})/gi;
 const ADDED_RX =
   /(?:[+&,]|\b(?:and|with|et|avec|e|con|com|y|und|mit|les|des|gli))[\s[(]*(?:\d+\s*)?$/i;
 const ADDED_AFTER_RX =
@@ -93,10 +100,12 @@ function markerNamesOne(release: string): boolean {
   for (const m of release.matchAll(DASH_EPISODE_RX)) take(m, m[1], true);
   for (const m of release.matchAll(WORD_EPISODE_RX)) take(m, m[1]);
   for (const m of release.matchAll(BRACKET_EPISODE_RX)) take(m, m[1]);
+  let seasons: number | undefined;
   for (const m of release.matchAll(OVA_RX)) {
     const before = release.slice(0, m.index + 1);
     const after = release.slice(m.index + m[0].length);
-    if (ADDED_RX.test(before)) continue;
+    seasons ??= new Set([...release.matchAll(SEASON_CODE_RX)].map((s) => Number(s[1]))).size;
+    if (seasons > 1 || ADDED_RX.test(before) || SEASON_ADDED_RX.test(before)) continue;
     if (!m[1] && TV_BEFORE_RX.test(before)) continue;
     const next = m[1] ? NEXT_NUMBER_RX.exec(after) : null;
     if (next && Number(next[1]) === Number(m[1]) + 1) continue;
