@@ -5,6 +5,7 @@ import * as chrome from "../src/lib/player-chrome.ts";
 import * as profiles from "../src/lib/player-chrome-profiles.ts";
 import * as configHelpers from "../src/views/settings/player-layout-panel/config-helpers.ts";
 import { t } from "../src/lib/i18n/index.ts";
+import { snapshotCount } from "../src/lib/snapshots.ts";
 import {
   chars,
   fullStore,
@@ -107,6 +108,27 @@ test("a full store spends only what the save needs", () => {
       "the saved frame is not spent while a cache was enough",
     );
     assert.equal(storage.getItem(FRAME_INDEX_KEY), frameIndex);
+    assert.equal(storage.getItem(WATCHLIST_KEY), WATCHLIST);
+    assert.equal(storage.getItem(MIRROR_KEY), MIRROR);
+  });
+});
+
+test("with no cache left a saved frame makes the room and Settings stops counting it", () => {
+  const frame = `data:image/jpeg;base64,${"f".repeat(5_000)}`;
+  const storage = fullStore([
+    [PROFILE_DB_KEY, savedLayoutDb()],
+    [WATCHLIST_KEY, WATCHLIST],
+    [MIRROR_KEY, MIRROR],
+    [FRAME_KEY, frame],
+    [FRAME_INDEX_KEY, JSON.stringify([{ id: "tt0111161", t: Date.now() }])],
+  ]);
+  withStorage(storage, () => {
+    assert.equal(snapshotCount(), 1);
+    const edited = showEditButton(readPlayerChromeConfig("default"));
+    assert.deepEqual(writePlayerChromeConfig("default", edited), { ok: true });
+    assert.equal(storedEditButton(storage)?.slot, "bottom-left");
+    assert.equal(storage.getItem(FRAME_KEY), null, "the frame made the room");
+    assert.equal(snapshotCount(), 0, "Settings no longer counts the spent frame");
     assert.equal(storage.getItem(WATCHLIST_KEY), WATCHLIST);
     assert.equal(storage.getItem(MIRROR_KEY), MIRROR);
   });

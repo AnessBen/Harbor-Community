@@ -33,7 +33,9 @@ function readIndex(): IndexEntry[] {
   try {
     const raw = localStorage.getItem(INDEX_KEY);
     if (!raw) return [];
-    return JSON.parse(raw) as IndexEntry[];
+    // Anything but a list has no filter, and the catch below reads it as empty. Callers read e.id,
+    // so null entries go; an entry without a frame of its own is dropped by liveIndex.
+    return (JSON.parse(raw) as IndexEntry[]).filter((e) => !!e);
   } catch {
     return [];
   }
@@ -97,6 +99,11 @@ function frameBytes(id: string): number {
   }
 }
 
+/** Storage recovery can delete frames to make room for other saves without updating this index. */
+function liveIndex(): IndexEntry[] {
+  return readIndex().filter((e) => frameBytes(e.id) > 0);
+}
+
 function enforceByteBudget(index: IndexEntry[]): IndexEntry[] {
   let total = 0;
   for (const e of index) total += frameBytes(e.id);
@@ -143,7 +150,7 @@ function tryReadOrphan(id: string): string | null {
 
 export function saveSnapshot(id: string, dataUrl: string): void {
   if (snapshotsDisabled()) return;
-  let index = readIndex().filter((e) => e.id !== id);
+  let index = liveIndex().filter((e) => e.id !== id);
   index = pruneExpired(index);
   index.push({ id, t: Date.now() });
   while (index.length > MAX_ENTRIES) {
@@ -217,7 +224,7 @@ export function clearAllSnapshots(): number {
 }
 
 export function snapshotCount(): number {
-  return readIndex().length;
+  return liveIndex().length;
 }
 
 export function getSnapshotRetentionDays(): number {
