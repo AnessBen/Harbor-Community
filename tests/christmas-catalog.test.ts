@@ -146,6 +146,9 @@ test("a seasonal row leads a rearranged Home until the person places it", () => 
 // English is its own key for a Home row title, as for Home's other built-in rows.
 const HOME_ROW_TITLE = "Christmas Picks";
 
+// A plural form (#one, #few, #many) of a key, for the languages that need more than one.
+const PLURAL_VARIANT = /#(?:one|few|many)$/;
+
 const placeholders = (text: string) =>
   [...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((match) => match[1]).sort();
 
@@ -157,7 +160,20 @@ test("the Christmas and seasonal texts are translated in every language", async 
       const topic: Record<string, string> = (
         await import(`../src/lib/i18n/locales/${code}/christmas.ts`)
       ).default;
-      assert.deepEqual(Object.keys(topic).sort(), keys, code);
+      const variants = Object.keys(topic).filter((key) => PLURAL_VARIANT.test(key));
+      assert.deepEqual(
+        Object.keys(topic)
+          .filter((key) => !PLURAL_VARIANT.test(key))
+          .sort(),
+        keys,
+        code,
+      );
+      for (const variant of variants) {
+        const base = variant.replace(PLURAL_VARIANT, "");
+        assert.ok(english[base], `${code}: ${variant} has no English text`);
+        assert.ok(topic[variant].trim(), `${code}: ${variant}`);
+        assert.deepEqual(placeholders(topic[variant]), placeholders(base), `${code}: ${variant}`);
+      }
       await ensureUiLocale(code);
       setUiLanguage(code);
       for (const key of keys) {
