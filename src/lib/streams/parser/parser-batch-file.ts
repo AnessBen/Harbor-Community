@@ -55,10 +55,10 @@ const RANGE_END_RX = /^([\s_]*(?:[-–~+]|to|thru|through|à)[\s_]*)(ep?[ .]?\s*
 // After a dash, a bare end stands alone: "- 12 END", "- 12 [1080p]", "- 25+OAD",
 // "_-_16-20_[720p]", but not "- 18+".
 const ALONE_AFTER_RX = /^[\s_]*(?:$|[[\]()\d]|\+(?=[a-z])|end\b)/i;
-// A title can start with a count of time: "- 24 Hours", "- 3 Days Later", "- 24 heures". The
-// word is whole: "- 01 - 13 Daybreak Arc" is a range.
+// A title can start with a count of time: "- 24 Hours", "- 3 Days Later", "- 24 heures",
+// "- 11 PM", "- 24 Jikan". The word is whole: "- 01 - 13 Daybreak Arc" is a range.
 const TIME_WORDS = [
-  "(?:second|minute|hour|day|night|week|month|year)s?|hrs|mins|secs",
+  "(?:second|minute|hour|day|night|week|month|year)s?|hrs|mins?|secs?|[ap]m|o['’]clock|jikan",
   "secondes|heures|jours|nuits|semaines|mois|ans|années",
   "segundos|minutos|horas|d[ií]as|noches|noites|semanas|meses|a[ñn]os",
   "sekunden|minuten|stunden|tage|nächte|wochen|monate|jahre",

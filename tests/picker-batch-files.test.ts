@@ -637,7 +637,9 @@ for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
 
 test("a title can start with a count of time in the languages the names are written in", () => {
   const words = [
-    "Second Minute Hour Day Night Week Month Year Hrs Mins Secs",
+    "Second Minute Hour Day Night Week Month Year Hrs Mins Secs Min Sec AM PM O'Clock O’Clock",
+    // The romanised Japanese "hours".
+    "Jikan",
     "secondes heures jours nuits semaines mois ans années",
     "segundos minutos horas días dias noches noites semanas meses años anos",
     "Sekunden Minuten Stunden Tage Nächte Wochen Monate Jahre",
