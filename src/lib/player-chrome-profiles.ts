@@ -42,6 +42,23 @@ const SAFE_PAYLOAD_BYTES = 4_800_000;
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
 let migratedThisSession = false;
+// Only the first try of the move may spend caches and frames; retries on later reads write plainly.
+let legacyMoveTried = false;
+// A failed move is retried on the next read, under the same id, so the active profile stays put.
+const legacyIds: Partial<Record<ThemeId, string>> = {};
+// Old keys whose layout so far lives only in the in-memory list. Every list read carries the moved
+// profiles, so the first write that lands, the move's own or the user's next save, makes them safe
+// to drop.
+let pendingLegacyKeys: string[] = [];
+
+function dropPendingLegacyKeys(): void {
+  for (const key of pendingLegacyKeys) {
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  }
+  pendingLegacyKeys = [];
+}
 
 function emptyDb(): ProfileDb {
   return { profiles: [], active: {} };
@@ -144,7 +161,16 @@ function estimateStorageBytes(): number {
   }
 }
 
-function writeDb(db: ProfileDb): SaveResult {
+function setItemPlain(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function writeDb(db: ProfileDb, rescue = true): SaveResult {
   let json: string;
   try {
     json = JSON.stringify(db);
@@ -163,7 +189,13 @@ function writeDb(db: ProfileDb): SaveResult {
     };
   }
   try {
-    if (setItemWithRecovery(PROFILE_DB_KEY, json)) return { ok: true };
+    const stored = rescue
+      ? setItemWithRecovery(PROFILE_DB_KEY, json)
+      : setItemPlain(PROFILE_DB_KEY, json);
+    if (stored) {
+      dropPendingLegacyKeys();
+      return { ok: true };
+    }
     return {
       ok: false,
       error: t(
@@ -185,7 +217,7 @@ function migrateLegacyOnce(db: ProfileDb): ProfileDb {
   if (migratedThisSession) return db;
   migratedThisSession = true;
   const now = Date.now();
-  let changed = false;
+  const moved: string[] = [];
   for (const [legacyKey, themeId] of [
     [LEGACY_KEY_DEFAULT, "default" as const],
     [LEGACY_KEY_STREMIO, "stremio" as const],
@@ -193,23 +225,25 @@ function migrateLegacyOnce(db: ProfileDb): ProfileDb {
     try {
       const raw = localStorage.getItem(legacyKey);
       if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      const cfg = sanitizeConfig(parsed, themeId);
-      const profile: LayoutProfile = {
-        id: newId(),
+      const id = (legacyIds[themeId] ??= newId());
+      db.profiles.push({
+        id,
         name: t("My layout"),
         themeId,
-        config: cfg,
+        config: sanitizeConfig(JSON.parse(raw), themeId),
         createdAt: now,
         modifiedAt: now,
-      };
-      db.profiles.push(profile);
-      db.active[themeId] = profile.id;
-      localStorage.removeItem(legacyKey);
-      changed = true;
+      });
+      db.active[themeId] = id;
+      moved.push(legacyKey);
     } catch {}
   }
-  if (changed) writeDb(db);
+  if (moved.length === 0) return db;
+  // The old key is the only copy until the list is stored, so it goes only after a write lands.
+  pendingLegacyKeys = moved;
+  const rescue = !legacyMoveTried;
+  legacyMoveTried = true;
+  if (!writeDb(db, rescue).ok) migratedThisSession = false;
   return db;
 }
 
