@@ -190,6 +190,35 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 1 - 3 [v2] [1080p]", "[Group] A Show S02E05 [1080p].mkv"],
   ["[Group] A Show Movie 1 - 3 [1080p]", "[Group] A Show Movie 2 [1080p].mkv"],
   ["[Group] A Show 01 - 12v2 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  // Real "- NN - MM" batches from crazyrabbit0's Nyaa set: a second version on the last
+  // episode before more words, a "+" right after it, a range written tight before a later
+  // "ep11".
+  [
+    "[Valérie] Vanitas no Carte - 01 - 12v2 Fin VOSTFR [1080p].7z",
+    "[Valérie] Vanitas no Carte - 05 VOSTFR [1080p].mkv",
+  ],
+  ["[Animax.mn] Attack On Titan - 01 - 25+OAD", "[Animax.mn] Attack On Titan - 05.mkv"],
+  // A real name with underscores for spaces, from guessit's tests.
+  [
+    "[Hatsuyuki-Kaitou]_Fairy_Tail_2_-_16-20_[720p][10bit]",
+    "[Hatsuyuki-Kaitou]_Fairy_Tail_2_-_17_[720p][10bit].mkv",
+  ],
+  [
+    "Quan Zhi Fa Shi S6 - 1-12 - Full-Time Magister V2 (ep11 replaced)",
+    "Quan Zhi Fa Shi S6 - 05.mkv",
+  ],
+  // The same range written with an en dash or a tilde, and a range between underscores.
+  [
+    "Quan Zhi Fa Shi S6 - 1–12 - Full-Time Magister V2 (ep11 replaced)",
+    "Quan Zhi Fa Shi S6 - 05.mkv",
+  ],
+  [
+    "Quan Zhi Fa Shi S6 - 1~12 - Full-Time Magister V2 (ep11 replaced)",
+    "Quan Zhi Fa Shi S6 - 05.mkv",
+  ],
+  ["[Group]_A_Show_-_01_-_12_[720p]", "[Group]_A_Show_-_05_[720p].mkv"],
+  // A dash's number glued to a word names no episode, so the torrent names none.
+  ["[Group] A Show (Season 1) - 10-bit [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   // An OVA that comes with the season is no single episode.
   ["[Group] A Show Season 1 (with OVA) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show Season 1 [OVA included] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
@@ -539,6 +568,12 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   // Two season codes on a name with no OVA say nothing about it.
   ["[Group] Show S2 - 05 (S1 recap) [1080p]", "[Group] Show S2 - 05 [1080p].mkv"],
   ["Show Name S2 Ep06 DVD-RIP x264-S4L", "Show Name S2 Ep06 DVD-RIP x264-S4L.mkv"],
+  // A number after a dash that starts a word or a title makes no range.
+  ["[Group] Go-toubun - 05 - 5-toubun no Hanayome [1080p]", "[Group] Go-toubun - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 18+ [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12a3 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 05 - 12vs13 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12v Fin [1080p]", "[Group] A Show - 01 [1080p].mkv"],
   // An OVA with nothing added behind its brackets, or with a word that is no collection.
   ["[Group] A Show OVA [1080p] [Dual Audio]", "[Group] A Show OVA [1080p].mkv"],
   ["[Group] A Show OVA (BD 1080p) [FLAC]", "[Group] A Show OVA (BD 1080p).mkv"],
@@ -844,8 +879,8 @@ test("a file from a batch is not turned into a whole pack", () => {
 // readers find one episode or a pack, this one must agree but for the names listed, each a
 // known misread of theirs. A fix on either side shows up here.
 test("the two readers of a torrent's name part only on names one of them is known to misread", () => {
-  // The episode readers take a range's first number, a picture's size, or the first of
-  // several codes as the one episode.
+  // The episode readers take a range's first number, a picture's size, the first of
+  // several codes, or a note's "ep11" as the one episode.
   const readAsOneEpisode = [
     "[Group] A Show (Ep 01 - 12) [1080p]",
     "[Anime Time] Jujutsu Kaisen (Season 1 2 3 & Fixed S03E05 S03E06 + Movie) [BD] [Dual Audio][1080p][HEVC 10bit x265][OPUS][Eng Sub] [Batch]",
@@ -869,6 +904,9 @@ test("the two readers of a torrent's name part only on names one of them is know
     "A Show Ep 9 - Ep 12 [1080p]",
     "A Show Ep 01 [1080p] (01~12)",
     "A Show Episode 1072 ~ 1075 1080p",
+    "Quan Zhi Fa Shi S6 - 1-12 - Full-Time Magister V2 (ep11 replaced)",
+    "Quan Zhi Fa Shi S6 - 1–12 - Full-Time Magister V2 (ep11 replaced)",
+    "Quan Zhi Fa Shi S6 - 1~12 - Full-Time Magister V2 (ep11 replaced)",
   ];
   // parseSeasonPack reads any two rising numbers around a dash as a range.
   const readAsPack = [
@@ -912,6 +950,7 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 05 [DTS-HD MA 5.1-7.1]",
     "[Group] A Show - 05 [AAC 2.0-5.1] [1080p]",
     "[Group] A Show - 05 (1-800-Missing) [1080p]",
+    "[Group] A Show - 05 - 18+ [1080p]",
     // It also reads a season's code with no episode, or two of them, as whole seasons.
     "[Group] A Show Matsuri OAV [S2 + extras] [1080p]",
     "[Group] Show S2 OVA [BS11 1080p]",

@@ -7,8 +7,9 @@ import { isPlayableVideoPath } from "@/lib/media-file";
 const LABELLED_RX = /^\p{Extended_Pictographic}/u;
 // "S03E05" and "3x05". Two digits at most before the "x", or "720x480" is an episode.
 const EPISODE_CODE_RX = /(?:^|[^a-z0-9])(?:s(\d{1,3})[ ._-]*e(\d{1,4})|(\d{1,2})x(\d{1,3}))/gi;
-// "- 52", "– 52", "_-_52_", "- 52v2", "- 52V2". A year after the dash is not an episode.
-const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|[\s_[(.])/gi;
+// "- 52", "– 52", "_-_52_", "- 52v2", "- 52V2", and "- 1-12" that starts a range. A year after
+// the dash is not an episode.
+const DASH_EPISODE_RX = /[\s_][-–][\s_](?!(?:19|20)\d\d)(\d{1,4})(?:v\d)?(?=$|[\s_[(.]|[-–~])/gi;
 // "E05", "E.05", "Ep 5", "Ep. 5", "Ep_05", "Episode 5". A lone "e" touches its number or its
 // dot: before a space it is the Italian and Portuguese "and" ("Stagione 1 e 2").
 const WORD_EPISODE_RX = /(?:^|[^a-z0-9])(?:(?:episode|ep)(?:\.\s?|[ _])?|e(?:\.\s?)?)(\d{1,4})/gi;
@@ -46,10 +47,11 @@ const NEXT_NUMBER_RX = /^\s+(\d{1,2})(?![\d.a-z])/i;
 const NUMBER_BEFORE_RX =
   /(?:^|[^a-z0-9])((?:season|saison|temporada|stagione|staffel|part|partie|parte|teil|vol|cour|book|movie)[\s_.]*)?(\d{1,4})$/i;
 // What makes one episode the first of several: "E01-E12", "- 01 ~ 12", "E01+E02", "1 thru 13",
-// the French "1 à 3".
-const RANGE_END_RX = /^(\s*(?:[-–~+]|to|thru|through|à)\s*)(ep?[ .]?\s*)?(\d{1,4})/i;
-// After a dash, a bare end stands alone ("- 12 END", "- 12 [1080p]").
-const ALONE_AFTER_RX = /^\s*(?:$|[[\]()\d]|end\b)/i;
+// the French "1 à 3", "_-_01_-_12_". The last can have a second version: "- 01 - 12v2".
+const RANGE_END_RX = /^([\s_]*(?:[-–~+]|to|thru|through|à)[\s_]*)(ep?[ .]?\s*)?(\d{1,4})(?:v\d)?/i;
+// After a dash, a bare end stands alone: "- 12 END", "- 12 [1080p]", "- 25+OAD",
+// "_-_16-20_[720p]", but not "- 18+".
+const ALONE_AFTER_RX = /^[\s_]*(?:$|[[\]()\d]|\+(?=[a-z])|end\b)/i;
 // A title can start with a count of time: "- 24 Hours", "- 3 Days Later", "- 24 heures". The
 // word is whole: "- 01 - 13 Daybreak Arc" is a range.
 const TIME_WORDS = [
@@ -97,7 +99,12 @@ function markerNamesOne(release: string): boolean {
       first = { at: m.index, end: m.index + m[0].length, written, dash };
     }
   };
-  for (const m of release.matchAll(DASH_EPISODE_RX)) take(m, m[1], true);
+  for (const m of release.matchAll(DASH_EPISODE_RX)) {
+    const end = m.index + m[0].length;
+    // "- 1-12" counts as the range it starts; "- 5-toubun no Hanayome" names no episode.
+    if (/[-–~]/.test(release.charAt(end)) && !rangeFollows(release.slice(end), m[1])) continue;
+    take(m, m[1], true);
+  }
   for (const m of release.matchAll(WORD_EPISODE_RX)) take(m, m[1]);
   for (const m of release.matchAll(BRACKET_EPISODE_RX)) take(m, m[1]);
   let seasons: number | undefined;
