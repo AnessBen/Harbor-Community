@@ -13,6 +13,7 @@ import * as trackPreferences from "../src/lib/player/track-preferences";
 import * as audioLanguage from "../src/lib/player/audio-language";
 import * as language from "../src/lib/subtitles/language";
 import * as providerLabel from "../src/lib/subtitles/provider-label";
+import * as fileHints from "../src/lib/subtitles/file-hints";
 import * as autoloadRun from "../src/lib/subtitles/autoload-run";
 import { initialPlayerSnapshot } from "../src/lib/player/bridge";
 import type { SubtitleContentContext } from "../src/components/player/subtitle-menu/subtitle-context-store";
@@ -30,6 +31,7 @@ type Fixture = {
 async function fixture(options: {
   movieHash?: { hash: string; size: number } | null;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
+  foundUrls?: string[];
 }): Promise<Fixture> {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
   Object.assign(globalThis, {
@@ -65,11 +67,20 @@ async function fixture(options: {
     "@/lib/subtitles/fetch-into-player": {
       fetchSubtitlesIntoPlayer: async (params: SubFetchParams) => {
         fetches.push(params);
-        return { added: 0, found: 0, hints: {}, selected: null, generated: [] };
+        const foundUrls = options.foundUrls ?? [];
+        return {
+          added: 0,
+          found: foundUrls.length,
+          foundUrls,
+          hints: {},
+          selected: null,
+          generated: [],
+        };
       },
       streamHintsOf: () => ({}),
     },
     "@/lib/subtitles/provider-label": providerLabel,
+    "@/lib/subtitles/file-hints": fileHints,
     "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
     "@/components/player/subtitle-menu/subtitle-context-store": {
       publishSubtitleContext: (ctx: SubtitleContentContext | null) => contexts.push(ctx),
@@ -192,6 +203,74 @@ function movie(
     streamRef,
   };
 }
+
+const addonHash = "8e245d9679d31e12";
+
+test("the first automatic search sends the stream's own file hash and size to subtitle addons", async () => {
+  const f = await fixture({});
+  try {
+    await f.render(movie({ ...labels, videoHash: addonHash, videoSize: 652_174_912 }), true);
+    assert.equal(f.fetches.length, 1);
+    assert.equal(f.fetches[0].videoHash, addonHash);
+    assert.equal(f.fetches[0].videoSize, 652_174_912);
+    assert.equal(f.fetches[0].providers?.addons, undefined, "addons take part in the first search");
+    const published = f.contexts.filter((ctx): ctx is SubtitleContentContext => ctx != null);
+    assert.equal(published.at(-1)?.videoHash, addonHash);
+    assert.equal(published.at(-1)?.videoSize, 652_174_912);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a hash Harbor computes later also goes to subtitle addons", async () => {
+  const f = await fixture({ movieHash: { hash: "0123456789abcdef", size: 700_000_000 } });
+  try {
+    await f.render(movie({ ...labels, size: 9_000_000_000 }, "https://cdn.test/movie"), true);
+    assert.equal(f.fetches.length, 2, "the first search, then the hash stage");
+    assert.equal(f.fetches[0].videoHash, undefined);
+    assert.equal(f.fetches[1].videoHash, "0123456789abcdef");
+    assert.equal(f.fetches[1].videoSize, 700_000_000);
+    assert.notEqual(f.fetches[1].providers?.addons, false, "addons now get the hash");
+    assert.deepEqual(f.hashes, [
+      { url: "https://cdn.test/movie", headers: undefined, size: undefined },
+    ]);
+    const published = f.contexts.filter((ctx): ctx is SubtitleContentContext => ctx != null);
+    assert.equal(published.at(-1)?.videoHash, "0123456789abcdef", "manual searches send it too");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the hash stage adds only subtitles the first search didn't already find", async () => {
+  const f = await fixture({
+    movieHash: { hash: "0123456789abcdef", size: 700_000_000 },
+    foundUrls: ["https://subs.test/first.srt"],
+  });
+  try {
+    await f.render(movie(labels, "https://cdn.test/movie"), true);
+    assert.equal(f.fetches.length, 2);
+    assert.ok(f.fetches[1].skipUrls?.has("https://subs.test/first.srt"));
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the hash stage skips subtitle addons that already got the same hash from the source", async () => {
+  const f = await fixture({ movieHash: { hash: addonHash.toUpperCase(), size: 652_174_912 } });
+  try {
+    await f.render(
+      movie({ ...labels, videoHash: addonHash, videoSize: 652_174_912 }, "https://cdn.test/movie"),
+      true,
+    );
+    assert.equal(f.fetches.length, 2);
+    assert.equal(f.fetches[1].providers?.addons, false);
+    assert.deepEqual(f.hashes, [
+      { url: "https://cdn.test/movie", headers: undefined, size: 652_174_912 },
+    ]);
+  } finally {
+    await f.dispose();
+  }
+});
 
 test("the manual search gets the file's real name and keeps the labels only for ranking", async () => {
   const f = await fixture({});

@@ -2,6 +2,10 @@ import { subtitleSearchLabel } from "@/lib/subtitles/search-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Plus, Search as SearchIcon } from "lucide-react";
 import { isVeryNewRelease } from "@/components/player/subtitle-menu/utils";
+import {
+  playingSubtitleQuery,
+  type SubtitleContentContext,
+} from "@/components/player/subtitle-menu/subtitle-context-store";
 import type { Addon } from "@/lib/addons";
 import { useAuth } from "@/lib/auth";
 import type { SubtitleAddHandler } from "@/lib/player/subtitle-load";
@@ -50,9 +54,8 @@ export type BpSubtitleFindProps = {
   home: BpSubtitleTarget;
   metaTitle: string | null | undefined;
   metaReleaseDate: string | null | undefined;
-  /** Ids the player already resolved, so the search can ask the right addons. */
-  candidateIds?: string[];
-  stremioId?: string;
+  /** What the player published about the playing file, so the search can ask the right addons. */
+  playing?: SubtitleContentContext | null;
   hideHI: boolean;
   forcedOnly: boolean;
   onToggleHideHI: () => void;
@@ -138,8 +141,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
             season: tgt.season,
             episode: tgt.episode,
             langs: settings.preferredSubLangs ?? [],
-            candidateIds: playing ? props.candidateIds : undefined,
-            stremioId: playing ? props.stremioId : undefined,
+            ...(playing ? playingSubtitleQuery(props.playing ?? null) : {}),
           },
           opts,
         );
@@ -150,7 +152,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         if (mine === seq.current) setSearching(false);
       }
     },
-    [addons, home, settings, props.candidateIds, props.stremioId],
+    [addons, home, settings, props.playing],
   );
 
   useEffect(() => {

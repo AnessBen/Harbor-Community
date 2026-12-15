@@ -300,6 +300,107 @@ test("automatic discovery gives slow subtitle addons the full provider timeout",
   assert.equal(timeoutMs, SUBTITLE_PROVIDER_TIMEOUT_MS);
 });
 
+test("a source's own file hash keeps the configured SubDL and SubSource searches", async () => {
+  let extra: { enabled?: Record<string, boolean> } | undefined;
+  let videoHash: string | undefined;
+  await fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://media.test/movie.mkv",
+        meta: { id: "tt789", type: "movie", name: "Movie" },
+      } as never,
+      settings: {
+        subProvidersEnabled: { subdl: true, subsource: true },
+        subdlApiKey: "subdl-key",
+        subsourceApiKey: "subsource-key",
+      } as never,
+      addons: [],
+      langs: ["ar"],
+      searchImdbId: "tt789",
+      candidateIds: ["tt789"],
+      videoHash: "8e245d9679d31e12",
+      videoSize: 652_174_912,
+      durationSec: 120,
+      isActive: () => true,
+    },
+    {
+      search: async (query, options) => {
+        videoHash = query.videoHash;
+        extra = options.extra;
+        return [];
+      },
+    },
+  );
+  assert.equal(videoHash, "8e245d9679d31e12");
+  assert.deepEqual(extra?.enabled, { subdl: true, subsource: true }, "the other sources stay on");
+});
+
+test("a search reports every subtitle it found, added or not", async () => {
+  const rows = Array.from({ length: 3 }, (_, index): SubResult => ({
+    ...top,
+    id: `row-${index}`,
+    url: `https://subs.test/row-${index}.srt`,
+  }));
+  const result = await fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://media.test/movie.mkv",
+        meta: { id: "tt789", type: "movie", name: "Movie" },
+      } as never,
+      settings: { subProvidersEnabled: {} } as never,
+      addons: [],
+      langs: ["en"],
+      searchImdbId: "tt789",
+      candidateIds: ["tt789"],
+      durationSec: 120,
+      autoSelect: false,
+      isActive: () => true,
+    },
+    { search: async () => rows, prepare: async (input) => prepared(input.url) },
+  );
+  assert.deepEqual(
+    result.foundUrls,
+    rows.map((row) => row.url),
+  );
+});
+
+test("a known hash still searches Podnapisi when SubDL and SubSource are off", async () => {
+  let extra: { enabled?: Record<string, boolean> } | undefined;
+  await fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://media.test/movie.mkv",
+        meta: { id: "tt789", type: "movie", name: "Movie" },
+      } as never,
+      settings: { subProvidersEnabled: {}, subdlApiKey: "", subsourceApiKey: "" } as never,
+      addons: [],
+      langs: ["ar"],
+      searchImdbId: "tt789",
+      candidateIds: ["tt789"],
+      videoHash: "0123456789abcdef",
+      videoSize: 700_000_000,
+      deep: true,
+      durationSec: 120,
+      isActive: () => true,
+    },
+    {
+      search: async (_query, options) => {
+        extra = options.extra;
+        return [];
+      },
+    },
+  );
+  assert.deepEqual(extra?.enabled, {
+    podnapisi: true,
+    gestdown: false,
+    subdl: false,
+    subsource: false,
+  });
+});
+
 test("automatic discovery sends providers only a real file name", async () => {
   const filenames: Array<string | undefined> = [];
   const run = (url: string) =>

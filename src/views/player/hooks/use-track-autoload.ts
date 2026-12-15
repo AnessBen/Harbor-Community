@@ -13,6 +13,7 @@ import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { normalizeLang } from "@/lib/subtitles/language";
 import { fetchSubtitlesIntoPlayer, streamHintsOf } from "@/lib/subtitles/fetch-into-player";
 import { subtitleStreamDescriptor, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
+import { subtitleFileQuery } from "@/lib/subtitles/file-hints";
 import { publishSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
 import { publishSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { readPlayerPrefs } from "@/lib/player-prefs";
@@ -279,6 +280,7 @@ export function useTrackAutoload(params: {
   useEffect(() => {
     if (!resolutionSettled) return;
     const searchImdbId = subtitleSearchImdbId(resolvedImdbId, resolvedImdbVerified);
+    const file = subtitleFileQuery(src.streamRef);
     publishSubtitleContext({
       candidateIds: buildStreamIds(
         src.meta.id,
@@ -289,6 +291,8 @@ export function useTrackAutoload(params: {
       stremioId: src.meta.id ?? null,
       filename: subtitleStreamFilename(src) ?? null,
       release: subtitleStreamDescriptor(src.streamRef) ?? null,
+      videoHash: file.videoHash ?? null,
+      videoSize: file.videoSize ?? null,
     });
     return () => publishSubtitleContext(null);
   }, [resolutionSettled, resolvedImdbId, resolvedImdbVerified, src]);
@@ -394,14 +398,19 @@ export function useTrackAutoload(params: {
         : imdbEpAligned
           ? (src.episode?.imdbEpisode ?? src.episode?.episode)
           : src.episode?.episode;
-      publishSubtitleContext({
-        candidateIds,
-        stremioId: src.meta.id ?? null,
-        filename: subtitleStreamFilename(src) ?? null,
-        release: subtitleStreamDescriptor(src.streamRef) ?? null,
-        searchSeason,
-        searchEpisode,
-      });
+      const streamFile = subtitleFileQuery(src.streamRef);
+      const publishContext = (file: { videoHash?: string; videoSize?: number }) =>
+        publishSubtitleContext({
+          candidateIds,
+          stremioId: src.meta.id ?? null,
+          filename: subtitleStreamFilename(src) ?? null,
+          release: subtitleStreamDescriptor(src.streamRef) ?? null,
+          videoHash: file.videoHash ?? null,
+          videoSize: file.videoSize ?? null,
+          searchSeason,
+          searchEpisode,
+        });
+      publishContext(streamFile);
       console.info("[subs/autoload] starting unified stage", {
         imdbId: searchImdbId,
         candidateIds,
@@ -429,6 +438,7 @@ export function useTrackAutoload(params: {
         candidateIds,
         season: searchSeason,
         episode: searchEpisode,
+        ...streamFile,
         durationSec: snapRef.current.durationSec,
         getAudioMap: () => {
           const index = snapRef.current.audioTracks.findIndex((track) => track.selected);
@@ -519,7 +529,7 @@ export function useTrackAutoload(params: {
         );
         const r = await fetchSubtitlesIntoPlayer({
           ...base,
-          ...movieHash,
+          ...subtitleFileQuery(src.streamRef, movieHash),
           bridge,
           deep: true,
           skipUrls,
@@ -532,6 +542,7 @@ export function useTrackAutoload(params: {
       };
       setRefreshReady(true);
       setInitialSearches((count) => count + 1);
+      const firstFound = new Set<string>();
       try {
         const res = await fetchSubtitlesIntoPlayer({
           ...base,
@@ -539,6 +550,7 @@ export function useTrackAutoload(params: {
           shouldAutoSelect,
           isActive,
         });
+        for (const url of res.foundUrls) firstFound.add(url);
         if (isActive() && res.selected) autoSubSourceRef.current = res.selected.url;
         if (isActive()) setGenerated(res.generated);
         console.info(`[subs/autoload] unified stage found ${res.found}, added ${res.added} tracks`);
@@ -549,21 +561,22 @@ export function useTrackAutoload(params: {
         }
       }
 
-      // MovieHash improves exact-file matching, but remote range reads can be slow. Never
-      // make the normal progressive search wait for it. Once ready, query only the built-in
-      // hash-aware providers and merge any new exact matches into the existing track list.
+      // Remote hashing is slow, so the first search never waits for it; once ready, the hash stage adds exact matches to the list.
       if (movieHashPromise) {
         void movieHashPromise
           .then(async ({ videoHash, videoSize }) => {
             if (!videoHash || !isActive()) return;
             console.info("[subs/autoload] moviehash ready", { videoSize });
+            publishContext({ videoHash, videoSize });
             const bridge = bridgeRef.current;
             if (!bridge) return;
-            const skipUrls = new Set(
-              (snapRef.current.subtitleTracks ?? [])
+            // Rows the first search already found were added or passed over; only new matches load.
+            const skipUrls = new Set([
+              ...firstFound,
+              ...(snapRef.current.subtitleTracks ?? [])
                 .map((track) => track.url ?? "")
                 .filter(Boolean),
-            );
+            ]);
             setInitialSearches((count) => count + 1);
             try {
               const result = await fetchSubtitlesIntoPlayer({
@@ -574,7 +587,8 @@ export function useTrackAutoload(params: {
                 providers: {
                   opensubtitles: false,
                   wyzie: false,
-                  addons: false,
+                  // Addons got the source's own hash in the first search; ask again only for another one.
+                  addons: videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase(),
                   extras: true,
                 },
                 shouldAutoSelect: shouldAutoSelectLateHash,
@@ -1245,7 +1259,8 @@ async function resolveVideoHash(
       invoke<{ hash: string; size: number }>("compute_moviehash", {
         url: src.url,
         headers: src.headers,
-        size: src.streamRef?.size ?? undefined,
+        // Only the played file's exact size may seed the hash; a torrent's whole-pack size would not.
+        size: src.streamRef?.videoSize ?? undefined,
       }),
       1800,
     );

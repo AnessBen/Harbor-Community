@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
+import { playbackFileHints } from "../src/lib/subtitles/file-hints.ts";
 
 function switcherHarness() {
   const resolved: any[] = [];
@@ -49,6 +50,7 @@ function switcherHarness() {
       "@/lib/streams/playback-redirect": {
         resolvePlaybackRedirect: async ({ url }: { url: string }) => url,
       },
+      "@/lib/subtitles/file-hints": { playbackFileHints },
     },
     { window: { setTimeout: () => 0, clearTimeout() {} } },
   );
@@ -65,6 +67,20 @@ function switcherHarness() {
   });
   return { harness, params, resolved, saved, resumeReads, loads };
 }
+
+test("a switched stream carries the addon's file hash and size for subtitle addons", async () => {
+  const h = switcherHarness();
+  const api = h.harness.render(h.params(1, 1));
+  await api.onSwitchStream({
+    addonId: "addon",
+    url: "https://cdn.test/next.mkv",
+    title: "Show S01E01",
+    behaviorHints: { videoHash: "8e245d9679d31e12", videoSize: 652_174_912 },
+  });
+  const after = h.harness.render(h.params(1, 1));
+  assert.equal(after.liveStreamRef?.videoHash, "8e245d9679d31e12");
+  assert.equal(after.liveStreamRef?.videoSize, 652_174_912);
+});
 
 test("a stream switch after an in-place episode change resolves and saves the current episode", async () => {
   const h = switcherHarness();

@@ -168,6 +168,9 @@ export type PlayerStreamRef = {
   source?: string | null;
   audioLanguages?: string[] | null;
   size?: number | null;
+  /** The played file's OpenSubtitles hash and exact byte size, for subtitle addons. */
+  videoHash?: string | null;
+  videoSize?: number | null;
   bingeGroup?: string | null;
   cachedSlugs?: string[];
 };

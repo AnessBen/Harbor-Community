@@ -8,6 +8,7 @@ import test from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
 import type { Addon } from "../src/lib/addons.ts";
 import { MANUAL_SUBTITLE_TIMEOUTS, searchSubtitles } from "../src/lib/subtitles/search.ts";
+import { playingSubtitleQuery } from "../src/components/player/subtitle-menu/subtitle-context-store.ts";
 import {
   filterTracksByPreferredLanguage,
   isKnownLanguage,
@@ -50,12 +51,14 @@ const modal = readFileSync(
 );
 
 test("the player subtitle modal passes the playing content ids to addons", () => {
-  assert.match(
-    modal,
-    /candidateIds: playing\?\.candidateIds/,
-    "anime and non-imdb ids must reach addons",
-  );
-  assert.match(modal, /stremioId: playing\?\.stremioId/, "stremioId is the addon fallback id");
+  assert.match(modal, /\.\.\.playingSubtitleQuery\(playing\)/);
+  const ids = playingSubtitleQuery({
+    candidateIds: ["kitsu:1:2"],
+    stremioId: "kitsu:1",
+    filename: null,
+  });
+  assert.deepEqual(ids.candidateIds, ["kitsu:1:2"], "anime and non-imdb ids must reach addons");
+  assert.equal(ids.stremioId, "kitsu:1", "stremioId is the addon fallback id");
 });
 
 test("the modal only reuses playing ids when the target is what is playing", () => {
