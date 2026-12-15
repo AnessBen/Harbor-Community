@@ -82,3 +82,218 @@ test("seven copies of a layout with a big icon fit a store with room", () => {
     assert.equal(listProfiles("default").length, 7);
   });
 });
+
+const {
+  deleteProfile,
+  exportProfileJson,
+  getActiveProfile,
+  importProfileJson,
+  renameProfile,
+  setActiveProfile,
+} = profiles;
+
+test("Save as new and import store a custom icon once, and every profile keeps it", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const config = { ...readPlayerChromeConfig("default"), customIcons: { back: BIG_ICON } };
+    assert.deepEqual(writePlayerChromeConfig("default", config), { ok: true });
+    assert.equal(createProfile("default", "Movie night", config).ok, true);
+    assert.equal(importProfileJson(exportProfileJson(getActiveProfile("default")!.id)!).ok, true);
+    const stored = storage.getItem(profiles.PROFILE_DB_KEY) ?? "";
+    assert.ok(stored.length < BIG_ICON.length + 20_000, String(stored.length));
+    const all = listProfiles("default");
+    assert.equal(all.length, 3);
+    for (const p of all) assert.ok(p.config.customIcons?.back === BIG_ICON, p.name);
+    const exported = JSON.parse(exportProfileJson(all[2].id)!) as {
+      config: chrome.PlayerChromeConfig;
+    };
+    assert.ok(
+      exported.config.customIcons?.back === BIG_ICON,
+      "an export file holds the icon itself",
+    );
+  });
+});
+
+test("different icons stay apart, and a list with icons inline still reads", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const a = icon(1, 4_000);
+    const b = icon(2, 4_000);
+    const config = {
+      ...readPlayerChromeConfig("default"),
+      customIcons: { back: a, volume: b, pip: a },
+    };
+    assert.deepEqual(writePlayerChromeConfig("default", config), { ok: true });
+    assert.deepEqual(getActiveProfile("default")?.config.customIcons, {
+      back: a,
+      volume: b,
+      pip: a,
+    });
+
+    // A list as Harbor stored it before, every icon inline in its profile.
+    const id = getActiveProfile("default")!.id;
+    const inline = {
+      profiles: [{ id, name: "Old", themeId: "default", config, createdAt: 1, modifiedAt: 1 }],
+      active: { default: id },
+    };
+    storage.setItem(profiles.PROFILE_DB_KEY, JSON.stringify(inline));
+    assert.deepEqual(getActiveProfile("default")?.config.customIcons, {
+      back: a,
+      volume: b,
+      pip: a,
+    });
+  });
+});
+
+type StoredList = {
+  profiles: Array<{
+    id: string;
+    name: string;
+    config: { customIcons?: Record<string, string> };
+    iconRefs?: Record<string, { profile: string; slot: string }>;
+  }>;
+  active: Record<string, string>;
+  [field: string]: unknown;
+};
+const storedList = (storage: Storage) =>
+  JSON.parse(storage.getItem(profiles.PROFILE_DB_KEY) ?? "{}") as StoredList;
+const iconsOf = (name: string) =>
+  listProfiles("default").find((p) => p.name === name)?.config.customIcons;
+const withIcon = (customIcons: Record<string, string>) => ({
+  ...readPlayerChromeConfig("default"),
+  customIcons,
+});
+
+test("profiles with different icons keep their own after copies, renames and deletes", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const a = icon(1, 4_000);
+    const b = icon(2, 4_000);
+    const c = icon(3, 4_000);
+    assert.equal(createProfile("default", "A", withIcon({ back: a, volume: c })).ok, true);
+    assert.equal(createProfile("default", "B", withIcon({ back: b, volume: a })).ok, true);
+    assert.equal(createProfile("default", "B copy", withIcon({ back: b, volume: a })).ok, true);
+    assert.deepEqual(iconsOf("A"), { back: a, volume: c });
+    assert.deepEqual(iconsOf("B"), { back: b, volume: a });
+    assert.deepEqual(iconsOf("B copy"), { back: b, volume: a });
+
+    const id = (name: string) => listProfiles("default").find((p) => p.name === name)!.id;
+    assert.deepEqual(renameProfile(id("B"), "Bee"), { ok: true });
+    assert.deepEqual(deleteProfile(id("A")), { ok: true });
+    assert.deepEqual(iconsOf("Bee"), { back: b, volume: a });
+    assert.deepEqual(iconsOf("B copy"), { back: b, volume: a });
+    // The profile that held the pictures goes: the copy now holds them itself.
+    assert.deepEqual(deleteProfile(id("Bee")), { ok: true });
+    assert.deepEqual(iconsOf("B copy"), { back: b, volume: a });
+    assert.equal(storedList(storage).profiles[0].iconRefs, undefined);
+  });
+});
+
+test("a list without repeated icons is stored just like before", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const a = icon(1, 4_000);
+    const b = icon(2, 4_000);
+    assert.equal(createProfile("default", "A", withIcon({ back: a })).ok, true);
+    assert.equal(createProfile("default", "B", withIcon({ back: b })).ok, true);
+    const raw = storage.getItem(profiles.PROFILE_DB_KEY) ?? "";
+    assert.equal(raw.includes("iconRefs"), false);
+    assert.deepEqual(
+      storedList(storage).profiles.map((p) => p.config.customIcons),
+      [{ back: a }, { back: b }],
+    );
+  });
+});
+
+/** What a Harbor without iconRefs does on any save: it reads the list and writes it back. */
+function saveInOlderHarbor(storage: Storage) {
+  const list = storedList(storage);
+  for (const p of list.profiles) {
+    const icons = Object.entries(p.config.customIcons ?? {});
+    p.config.customIcons = Object.fromEntries(icons.filter(([, v]) => v.startsWith("data:image/")));
+  }
+  storage.setItem(profiles.PROFILE_DB_KEY, JSON.stringify(list));
+}
+
+test("an older Harbor shows a copy's icons as default and doesn't lose them", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const config = withIcon({ back: BIG_ICON });
+    assert.equal(createProfile("default", "Main", config).ok, true);
+    assert.equal(createProfile("default", "Copy", config).ok, true);
+    const list = storedList(storage);
+    assert.ok(list.profiles[0].config.customIcons?.back === BIG_ICON, "older Harbor shows Main's");
+    assert.deepEqual(list.profiles[1].config.customIcons, {}, "and the copy's as default");
+
+    saveInOlderHarbor(storage);
+    assert.ok(iconsOf("Main")?.back === BIG_ICON);
+    assert.ok(iconsOf("Copy")?.back === BIG_ICON, "back in this Harbor the copy has its icon");
+  });
+});
+
+test("an icon set inline wins over a pointer, and a pointer to a gone profile is dropped", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const a = icon(1, 4_000);
+    const b = icon(2, 4_000);
+    const base = readPlayerChromeConfig("default");
+    const list = {
+      profiles: [
+        {
+          id: "p1",
+          name: "Main",
+          themeId: "default",
+          config: { ...base, customIcons: { back: a } },
+        },
+        {
+          id: "p2",
+          name: "Copy",
+          themeId: "default",
+          config: { ...base, customIcons: { back: b } },
+          iconRefs: {
+            back: { profile: "p1", slot: "back" },
+            volume: { profile: "p1", slot: "back" },
+            pip: { profile: "gone", slot: "back" },
+          },
+        },
+      ],
+      active: { default: "p2" },
+    };
+    storage.setItem(profiles.PROFILE_DB_KEY, JSON.stringify(list));
+    assert.deepEqual(getActiveProfile("default")?.config.customIcons, { back: b, volume: a });
+  });
+});
+
+test("reading the list writes nothing, and a save keeps fields this Harbor doesn't know", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    assert.equal(createProfile("default", "A", withIcon({ back: icon(1, 4_000) })).ok, true);
+    const id = getActiveProfile("default")!.id;
+    const list = storedList(storage);
+    storage.setItem(profiles.PROFILE_DB_KEY, JSON.stringify({ ...list, fromNewerHarbor: 1 }));
+    const before = storage.getItem(profiles.PROFILE_DB_KEY);
+    const plainSetItem = storage.setItem;
+    let writes = 0;
+    storage.setItem = (key: string, value: string) => {
+      writes++;
+      plainSetItem(key, value);
+    };
+    listProfiles("default");
+    getActiveProfile("default");
+    assert.equal(writes, 0);
+    assert.equal(storage.getItem(profiles.PROFILE_DB_KEY), before);
+    storage.setItem = plainSetItem;
+
+    assert.deepEqual(setActiveProfile("default", id), { ok: true });
+    assert.equal(storedList(storage).fromNewerHarbor, 1);
+  });
+});
+
+test("the size limit counts the stored list, so many copies of one big icon still save", () => {
+  const storage = quotaStorage([], STORE_CHARS);
+  withStorage(storage, () => {
+    const config = withIcon({ back: BIG_ICON });
+    for (let i = 1; i <= 15; i++)
+      assert.equal(createProfile("default", `Copy ${i}`, config).ok, true, `copy ${i}`);
+  });
+});
