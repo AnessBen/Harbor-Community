@@ -1,5 +1,6 @@
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
+import episodeHeatmap from "./hi/episode-heatmap";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
@@ -72,6 +73,7 @@ import gameCompanion from "./hi/game-companion";
 import gameWow from "./hi/game-wow";
 import gameSearch from "./hi/game-search";
 import mediaStart from "./hi/media-start";
+import christmas from "./hi/christmas";
 import spooktober from "./hi/spooktober";
 import listenTogether from "./hi/listen-together";
 import music from "./hi/music";
@@ -113,6 +115,7 @@ const hi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "प्लेबैक शुरू होने पर उम्र की रेटिंग और कॉन्टेंट की जानकारी।",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "गेम",
   "games.explore": "खोजें",
@@ -270,6 +273,7 @@ const hi: Record<string, string> = {
   "games.cache.price": "मौजूदा कीमत देखने के लिए Steam खोलें।",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

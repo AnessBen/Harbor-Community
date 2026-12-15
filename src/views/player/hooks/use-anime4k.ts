@@ -148,6 +148,9 @@ export function fullShaderChain(
   size?: VideoSize,
   known?: SmartPlan | null,
 ): string[] {
+  const custom = (settings.customGlslShaders || [])
+    .filter((s) => s.enabled && s.path?.trim())
+    .map((s) => s.path.replace(/\\/g, "/"));
   const plan = known === undefined ? smartPlanFor(settings, src, choice, size) : known;
   if (plan) {
     const picked = plan.anime4k
@@ -157,10 +160,10 @@ export function fullShaderChain(
           plan.anime4k === "fast" ? "fast" : gatedTier(settings),
         )
       : plan.chain;
-    return [...picked, ...tonemapShaderChain(settings)];
+    return [...picked, ...tonemapShaderChain(settings), ...custom];
   }
   const { before, after } = splitShaderChainAroundUpscaler(settings);
-  return [...before, ...anime4kShadersFor(settings, src, choice, dims), ...after];
+  return [...before, ...anime4kShadersFor(settings, src, choice, dims), ...after, ...custom];
 }
 
 export function useAnime4k(

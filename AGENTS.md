@@ -78,6 +78,7 @@ android-extension-compat/  capstan extension runtime, staged by scripts/capstan-
 tests/               flat Node test suite (see tests/AGENTS.md)
 ```
 
+- Harbor's own backend (`src/lib/config/endpoints.ts`) receives account, social and sync data, update checks, metadata and OAuth proxy calls, bug and crash reports, staff-requested support bundles and crowd subtitle sync. The app uploads watch activity, stats and live watching status only while the profile's `shareActivity` is on and it is not private (`src/lib/social/watch-sharing.ts`, fed by every own-profile read through `own-profile-sink.ts`). Report and bundle text passes through `scrubText` (`src/lib/diagnostics/scrub.ts`), a port of `src-tauri/src/log_privacy.rs` whose Rust vectors run in `tests/backend-privacy.test.ts`. Keep the README Privacy section in step.
 - Navigation is a custom view stack in `src/lib/view.tsx` (`ViewProvider`, `useView`, `useViewActions`, `useScrollMemory`); there is no router and no React Query. Data comes through `safeFetch` (`src/lib/safe-fetch.ts`) and module stores in `src/lib/`.
 - Every HTML entry has its own boot file: `index.html` → `src/main.tsx` (desktop; also the PiP, modal, HDR overlay, DJ deck and captions windows, picked by query or window label), `index-tv.html` → `src/main-tv.tsx` (Android TV, Big Picture only), `tray.html` → `src/tray-main.tsx`, `retro-player.html` → `src/retro-main.tsx`. `main.tsx` must never import `main-tv.tsx`.
 

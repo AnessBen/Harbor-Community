@@ -1,3 +1,4 @@
+import { needsSegmentedUpscale } from "./strip-segments";
 import { MANGA_UPSCALE_MODEL, MODEL_CACHE, PAGE_CACHE } from "./model";
 import { gpuJobs, UpscaleDemand, type WorkPriority } from "./gpu-scheduler";
 import { MangaWorkerClient } from "./worker-client";
@@ -7,6 +8,7 @@ import {
   readUpscaledPage,
   storeUpscaledPage,
   upscaleCacheUsage,
+  removeRetiredColorPages,
 } from "./page-cache";
 
 const worker = new MangaWorkerClient("fast");
@@ -122,11 +124,23 @@ export async function cachedMangaPage(key: string): Promise<Blob | null> {
   return readUpscaledPage(PAGE_CACHE, pageKey(key));
 }
 
+let retiredCleanup: Promise<void> | undefined;
+function retireIllustrationModels(): Promise<void> {
+  return (retiredCleanup ??= (async () => {
+    const cache = storage();
+    if (!cache) return;
+    await cache.delete("harbor.manga.upscale.color.model.v1");
+    await removeRetiredColorPages();
+  })().catch(() => {
+    retiredCleanup = undefined;
+  }));
+}
 export async function mangaUpscaleStatus(): Promise<MangaUpscaleStatus> {
   const cache = storage();
   const provider = worker.activeProvider;
   if (!cache) return { installed: false, pages: 0, bestPages: 0, cacheBytes: 0, provider };
   try {
+    await retireIllustrationModels();
     const model = await (await cache.open(MODEL_CACHE)).match(MANGA_UPSCALE_MODEL.url);
     const usage = await upscaleCacheUsage();
     return {
@@ -184,6 +198,10 @@ export async function upscaleMangaPage(
   background: WorkPriority = false,
   valid = () => true,
 ): Promise<Blob> {
+  if (needsSegmentedUpscale(bitmap.width, bitmap.height)) {
+    bitmap.close();
+    throw new Error("Oversized strip requires segmented upscaling");
+  }
   const cacheKey = pageKey(key);
   const running = inFlight.get(cacheKey);
   if (running) {

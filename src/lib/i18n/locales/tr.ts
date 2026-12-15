@@ -1,5 +1,6 @@
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
+import episodeHeatmap from "./tr/episode-heatmap";
 import reviews from "./tr/reviews";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
@@ -72,6 +73,7 @@ import gameCompanion from "./tr/game-companion";
 import gameWow from "./tr/game-wow";
 import gameSearch from "./tr/game-search";
 import mediaStart from "./tr/media-start";
+import christmas from "./tr/christmas";
 import spooktober from "./tr/spooktober";
 import listenTogether from "./tr/listen-together";
 import music from "./tr/music";
@@ -118,6 +120,7 @@ const tr: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Oynatma başladığında yaş sınırları ve içerik uyarıları.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Oyunlar",
   "games.explore": "Keşfet",
@@ -279,6 +282,7 @@ const tr: Record<string, string> = {
   "games.cache.price": "Güncel fiyatı görmek için Steam’i açın.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "컨트롤 잠금",
+  "Change these in Settings.": "설정에서 변경할 수 있습니다.",
+  "Hide shortcut in tooltip": "툴팁에서 단축키 숨기기",
+  "Show shortcut in tooltip": "툴팁에서 단축키 표시",
+  "Show player shortcuts in tooltips": "플레이어 툴팁에 단축키 표시",
+  "Display player shortcuts in tooltips throughout the player.":
+    "플레이어 전체의 툴팁에 단축키를 표시합니다.",
   "Prefer IMDb IDs for anime": "애니메이션에 IMDb ID 우선 사용",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "검증된 매핑이 있으면 애니메이션 스트림 검색에 IMDb ID를 사용합니다. 없으면 기존 애니메이션 ID를 사용합니다.",
@@ -501,6 +508,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name} 저장 중…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "SUBDL에서 여러 언어의 자막을 검색합니다. API 키가 필요합니다.",
+  "Wyzie API key": "Wyzie API 키",
+  "Paste your Wyzie API key": "Wyzie API 키를 붙여넣으세요",
+  "Wyzie returns nothing until a key is saved here.":
+    "여기에 키를 저장하기 전까지 Wyzie는 결과를 반환하지 않습니다.",
   "Search the Subsource community database. Requires an API key.":
     "Subsource 커뮤니티 데이터베이스를 검색합니다. API 키가 필요합니다.",
   "Secondary copy sits here": "보조 텍스트가 표시됩니다",

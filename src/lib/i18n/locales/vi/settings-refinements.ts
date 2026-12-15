@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Khóa điều khiển",
+  "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
+  "Hide shortcut in tooltip": "Ẩn phím tắt trong chú giải",
+  "Show shortcut in tooltip": "Hiện phím tắt trong chú giải",
+  "Show player shortcuts in tooltips": "Hiện phím tắt của trình phát trong chú giải",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Hiện phím tắt trong các chú giải trên toàn bộ trình phát.",
   "Prefer IMDb IDs for anime": "Ưu tiên ID IMDb cho anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Sử dụng ID IMDb để tìm luồng anime khi có ánh xạ đã xác minh. Nếu không, sử dụng ID anime thông thường.",
@@ -504,6 +511,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Đang lưu {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Tìm phụ đề nhiều ngôn ngữ trên SUBDL. Cần khóa API.",
+  "Wyzie API key": "Khóa API Wyzie",
+  "Paste your Wyzie API key": "Dán khóa API Wyzie của bạn",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie sẽ không trả kết quả cho đến khi bạn lưu khóa tại đây.",
   "Search the Subsource community database. Requires an API key.":
     "Tìm trong cơ sở dữ liệu cộng đồng Subsource. Cần khóa API.",
   "Secondary copy sits here": "Nội dung phụ hiển thị ở đây",

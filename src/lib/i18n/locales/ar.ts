@@ -1,5 +1,6 @@
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
+import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
@@ -80,6 +81,7 @@ import gameCompanion from "./ar/game-companion";
 import gameWow from "./ar/game-wow";
 import gameSearch from "./ar/game-search";
 import mediaStart from "./ar/media-start";
+import christmas from "./ar/christmas";
 import spooktober from "./ar/spooktober";
 import listenTogether from "./ar/listen-together";
 import music from "./ar/music";
@@ -148,6 +150,7 @@ const ar: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
@@ -305,6 +308,7 @@ const ar: Record<string, string> = {
   "games.cache.price": "افتح Steam للتحقق من السعر الحالي.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

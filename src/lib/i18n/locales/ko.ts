@@ -1,5 +1,6 @@
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
+import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
@@ -72,6 +73,7 @@ import gameCompanion from "./ko/game-companion";
 import gameWow from "./ko/game-wow";
 import gameSearch from "./ko/game-search";
 import mediaStart from "./ko/media-start";
+import christmas from "./ko/christmas";
 import spooktober from "./ko/spooktober";
 import listenTogether from "./ko/listen-together";
 import music from "./ko/music";
@@ -118,6 +120,7 @@ const ko: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "재생이 시작될 때 연령 등급과 콘텐츠 안내를 표시합니다.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",
@@ -277,6 +280,7 @@ const ko: Record<string, string> = {
   "games.cache.price": "현재 가격은 Steam에서 확인하세요.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

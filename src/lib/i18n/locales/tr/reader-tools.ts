@@ -1,4 +1,35 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Çok fazla istek. Tekrar denemeden önce bekleyin.",
+  "manga.reader.invalidImage": "Sunucu geçersiz bir görüntü döndürdü.",
+  "manga.reader.timeout": "Görsel isteği zaman aşımına uğradı. Tekrar deneyin.",
+  "manga.reader.decodeFailed": "Harbor görüntünün kodunu çözemedi.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Uygun sayfaları yerel olarak iyileştirir ve sonucu önbelleğe alır. Sayfa renkleri otomatik olarak algılanır.",
+  "Adaptive enhancement": "Uyarlanabilir iyileştirme",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Ekran piksel yoğunluğuna ve sayfanın yumuşaklığına uyum sağlar. Kitap modunda ve telefon kumandasında manuel modeller kullanılabilir.",
+  "Black & white": "Siyah beyaz",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Renkli ve yumuşak gölgeli tek renkli sayfalar, çizimi korumak için Fast kullanır.",
+  "Download missing models in Manga Shaders settings.":
+    "Eksik modelleri manga gölgelendirici ayarlarından indirin.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Orijinal test çizimi, aynı kadrajda gerçek 2× model çıktısıyla karşılaştırılır. Model önizlemesi okuma ayarlarınızı değiştirmez.",
+  "Sample artwork": "Örnek çizim",
+  "Preview model": "Model önizlemesi",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Manga yükseltmeyi etkinleştirmek için Model indirmeleri bölümünden Fast'i indirin.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Siyah beyaz sayfalar için modeli seçin. Renkli sayfalar Fast 2x modelini kullanır.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "MangaJaNai'yi kullanmak için Model indirmeleri bölümünden indirin.",
+  "Lightweight upscaling": "Hafif çözünürlük yükseltme",
+  "Preserves linework and screentones": "Çizgileri ve tram dokularını korur",
+  "Model downloads": "Model indirmeleri",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast, her iki sayfa türü için ve başka model kullanılamadığında kullanılır.",
+  "Download behavior": "İndirme davranışı",
+  "Cache and storage": "Önbellek ve depolama",
   "Read privately": "Gizli oku",
   "Private reading": "Gizli okuma",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
@@ -40,6 +71,22 @@ const readerTools: Record<string, string> = {
   "reader.paper.dark": "Koyu",
   "reader.paper.dim": "Loş",
   "reader.paper.light": "Açık",
+  "Night reading": "Gece okuma",
+  "Page brightness": "Sayfa parlaklığı",
+  "Color warmth": "Renk sıcaklığı",
+  "Invert colors": "Renkleri ters çevir",
+  "Start time": "Başlangıç saati",
+  "End time": "Bitiş saati",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Yalnızca görüntülenen sayfalar değişir. İndirilen ve önbellekteki görseller aynı kalır.",
+  "Toggle night reading while reading manga.": "Manga okurken gece okuma modunu değiştir.",
+  "Reading status": "Okuma durumu",
+  "Caught up": "Güncel",
+  "Mark as completed": "Tamamlandı olarak işaretle",
+  "Mark as reading": "Okunuyor olarak işaretle",
+  "Completed manga": "Tamamlanan mangalar",
+  "Chapter read": "Bölüm okundu",
+  "Mark read up to here": "Buraya kadar okundu olarak işaretle",
 };
 
 export default readerTools;

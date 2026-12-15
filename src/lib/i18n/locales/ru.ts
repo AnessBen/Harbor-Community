@@ -1,5 +1,6 @@
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
+import episodeHeatmap from "./ru/episode-heatmap";
 import reviews from "./ru/reviews";
 import playOrders from "./ru/play-orders";
 import pickerModern from "./ru/picker-modern";
@@ -72,6 +73,7 @@ import gameCompanion from "./ru/game-companion";
 import gameWow from "./ru/game-wow";
 import gameSearch from "./ru/game-search";
 import mediaStart from "./ru/media-start";
+import christmas from "./ru/christmas";
 import spooktober from "./ru/spooktober";
 import listenTogether from "./ru/listen-together";
 import music from "./ru/music";
@@ -144,6 +146,7 @@ const ru: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Возрастной рейтинг и предупреждения о содержании в начале просмотра.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Игры",
   "games.explore": "Обзор",
@@ -305,6 +308,7 @@ const ru: Record<string, string> = {
   "games.cache.price": "Откройте Steam, чтобы узнать текущую цену.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

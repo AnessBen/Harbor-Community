@@ -1,5 +1,6 @@
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
+import episodeHeatmap from "./es/episode-heatmap";
 import reviews from "./es/reviews";
 import playOrders from "./es/play-orders";
 import pickerModern from "./es/picker-modern";
@@ -73,6 +74,7 @@ import gameCompanion from "./es/game-companion";
 import gameWow from "./es/game-wow";
 import gameSearch from "./es/game-search";
 import mediaStart from "./es/media-start";
+import christmas from "./es/christmas";
 import spooktober from "./es/spooktober";
 import listenTogether from "./es/listen-together";
 import music from "./es/music";
@@ -133,6 +135,7 @@ const es: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Clasificaciones por edad y avisos de contenido al iniciar la reproducción.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Juegos",
@@ -297,6 +300,7 @@ const es: Record<string, string> = {
   "games.cache.price": "Abre Steam para consultar el precio actual.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

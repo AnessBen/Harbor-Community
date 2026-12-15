@@ -349,6 +349,12 @@ export function parseStoredSettings(raw: string | null): {
       parsed._mpvBufferSizeV1 = true;
     }
     parsed.mpvBufferSize = sanitizeBufferSize(parsed.mpvBufferSize);
+    // The legacy presentation workaround was previously enabled by default.
+    // Reset old profiles once, then respect any explicit opt-in after migration.
+    if (parsed._lineFreeOptInV1 !== true) {
+      parsed.playerD3d11Flip = false;
+      parsed._lineFreeOptInV1 = true;
+    }
     if (!parsed._anime4kIndicatorOffV1) {
       parsed.playerAnime4kIndicator = false;
       parsed._anime4kIndicatorOffV1 = true;
@@ -436,6 +442,7 @@ export function parseStoredSettings(raw: string | null): {
       };
     }
     const posterCards = normalizePosterCardSettings(parsed);
+    delete (parsed as Record<string, unknown>).mangaColorUpscaleQuality;
     if (parsed.mangaBestEnabled === true) parsed.mangaUpscaleQuality = "best";
     delete parsed.mangaBestEnabled;
     const legacySyncIndicator =
@@ -444,6 +451,10 @@ export function parseStoredSettings(raw: string | null): {
     const settings: Settings = {
       ...DEFAULT,
       ...parsed,
+      playerHotkeyTooltipHidden: Array.isArray(parsed.playerHotkeyTooltipHidden)
+        ? parsed.playerHotkeyTooltipHidden.filter((id): id is string => typeof id === "string")
+        : DEFAULT.playerHotkeyTooltipHidden,
+      playerHotkeyTooltipsEnabled: parsed.playerHotkeyTooltipsEnabled !== false,
       harborCursor: parsed.harborCursor === true,
       harborCursorScale: sanitizeHarborCursorScale(parsed.harborCursorScale),
       anilistSyncIndicator:
@@ -481,6 +492,9 @@ export function parseStoredSettings(raw: string | null): {
       libraryGroupSections: normalizeLibraryGroupSections(parsed.libraryGroupSections),
       spooktoberBanner: ["disabled", "small", "below-hero"].includes(parsed.spooktoberBanner ?? "")
         ? parsed.spooktoberBanner
+        : undefined,
+      christmasBanner: ["disabled", "small", "below-hero"].includes(parsed.christmasBanner ?? "")
+        ? parsed.christmasBanner
         : undefined,
       togetherRelayUrl: migratePublicRelayUrl(
         typeof parsed.togetherRelayUrl === "string"
@@ -593,6 +607,7 @@ export function parseStoredSettings(raw: string | null): {
           : DEFAULT.localSubtitleToastPosition,
       castAlwaysTranscode: parsed.castAlwaysTranscode ?? DEFAULT.castAlwaysTranscode,
       mangaUpscaleQuality: parsed.mangaUpscaleQuality === "best" ? "best" : "fast",
+      mangaAdaptiveEnhancement: parsed.mangaAdaptiveEnhancement === true,
       mangaUpscaleAutoDownload: parsed.mangaUpscaleAutoDownload !== false,
       mangaPreUpscaleDownloads: parsed.mangaPreUpscaleDownloads !== false,
       mangaKeepUpscaledOnly: parsed.mangaKeepUpscaledOnly !== false,

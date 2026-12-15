@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Steuerung sperren",
+  "Change these in Settings.": "Du kannst das in den Einstellungen ändern.",
+  "Hide shortcut in tooltip": "Tastenkürzel im Tooltip ausblenden",
+  "Show shortcut in tooltip": "Tastenkürzel im Tooltip anzeigen",
+  "Show player shortcuts in tooltips": "Player-Tastenkürzel in Tooltips anzeigen",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Player-Tastenkürzel in allen Tooltips des Players anzeigen.",
   "Prefer IMDb IDs for anime": "IMDb-IDs für Anime bevorzugen",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "IMDb-IDs für die Suche nach Anime-Streams verwenden, wenn eine bestätigte Zuordnung vorliegt. Andernfalls werden die üblichen Anime-IDs verwendet.",
@@ -519,6 +526,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name} wird gespeichert…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Suche auf SUBDL nach Untertiteln in mehreren Sprachen. Erfordert einen API-Schlüssel.",
+  "Wyzie API key": "Wyzie-API-Schlüssel",
+  "Paste your Wyzie API key": "Füge deinen Wyzie-API-Schlüssel ein",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie liefert erst Ergebnisse, wenn hier ein Schlüssel gespeichert ist.",
   "Search the Subsource community database. Requires an API key.":
     "Durchsuche die Community-Datenbank von Subsource. Erfordert einen API-Schlüssel.",
   "Secondary copy sits here": "Sekundärer Text steht hier",

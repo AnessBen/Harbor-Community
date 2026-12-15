@@ -1,10 +1,6 @@
 const settingsRefinements: Record<string, string> = {
-  "Temporary seasonal settings for Spooktober.": "Temporary seasonal settings for Spooktober.",
+  "Legacy compatibility option": "Legacy compatibility option",
   "Spooktober banner": "Spooktober banner",
-  "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.":
-    "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.",
-  "Small - Top Right": "Small - Top Right",
-  "Below hero": "Below hero",
   "Prefer IMDb IDs for anime": "Prefer IMDb IDs for anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.",
@@ -511,8 +507,17 @@ const settingsRefinements: Record<string, string> = {
   "Saved {name}.": "Saved {name}.",
   "Saved.": "Saved.",
   "Saving {name}…": "Saving {name}…",
+  "Get a free key at themoviedb.org": "Get a free key at themoviedb.org",
+  "Get a free key at sub.wyzie.io/redeem": "Get a free key at sub.wyzie.io/redeem",
+  "Get a free key at opensubtitles.com": "Get a free key at opensubtitles.com",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Search SUBDL for subtitles in multiple languages. Requires an API key.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Search the Wyzie community subtitle index. Requires an API key.",
+  "Wyzie API key": "Wyzie API key",
+  "Paste your Wyzie API key": "Paste your Wyzie API key",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie returns nothing until a key is saved here.",
   "Search the Subsource community database. Requires an API key.":
     "Search the Subsource community database. Requires an API key.",
   "Secondary copy sits here": "Secondary copy sits here",
