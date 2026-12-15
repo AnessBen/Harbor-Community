@@ -17,6 +17,7 @@ import {
 } from "./player-chrome";
 import { t } from "@/lib/i18n";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { LOCAL_STORAGE_CHARS } from "@/lib/storage-quota";
 
 export type LayoutProfile = {
   id: string;
@@ -36,8 +37,8 @@ export const PROFILE_DB_KEY = "harbor.player.chrome.profiles.v1";
 const LEGACY_KEY_DEFAULT = "harbor.player.chrome.default.v1";
 const LEGACY_KEY_STREMIO = "harbor.player.chrome.stremio.v1";
 
-const ASSUMED_QUOTA_BYTES = 5 * 1024 * 1024;
-const SAFE_PAYLOAD_BYTES = 4_800_000;
+// A list that would leave under a tenth of the store for everything else is refused before trying.
+const MAX_LIST_CHARS = Math.floor(LOCAL_STORAGE_CHARS * 0.9);
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
@@ -146,21 +147,6 @@ function readDbRaw(): ProfileDb {
   }
 }
 
-function estimateStorageBytes(): number {
-  try {
-    let total = 0;
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k) continue;
-      const v = localStorage.getItem(k) ?? "";
-      total += (k.length + v.length) * 2;
-    }
-    return total;
-  } catch {
-    return 0;
-  }
-}
-
 function setItemPlain(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
@@ -177,9 +163,9 @@ function writeDb(db: ProfileDb, rescue = true): SaveResult {
   } catch (err) {
     return { ok: false, error: t("Could not serialize profile (a value may be circular).") };
   }
-  const bytes = json.length * 2;
-  if (bytes > SAFE_PAYLOAD_BYTES) {
-    const mb = (bytes / 1024 / 1024).toFixed(2);
+  if (json.length > MAX_LIST_CHARS) {
+    // Characters, which is about what the same text takes as a file.
+    const mb = (json.length / 1024 / 1024).toFixed(2);
     return {
       ok: false,
       error: t(
@@ -355,11 +341,6 @@ export function deleteProfile(profileId: string): SaveResult {
     else delete db.active[removed.themeId];
   }
   return writeDb(db);
-}
-
-export function storageUsageBytes(): { used: number; quota: number; pct: number } {
-  const used = estimateStorageBytes();
-  return { used, quota: ASSUMED_QUOTA_BYTES, pct: Math.min(1, used / ASSUMED_QUOTA_BYTES) };
 }
 
 export function exportProfileJson(profileId: string): string | null {
