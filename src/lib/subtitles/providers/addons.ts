@@ -117,6 +117,7 @@ async function callOne(
   id: string,
   extra: string,
   timeoutMs: number,
+  keepFallback: (rows: RawAddonSub[]) => void,
 ): Promise<RawAddonSub[]> {
   const base = transportBase(addon.transportUrl);
   const url = addonResourceUrl(base, `subtitles/${type}/${id}${extra}.json`);
@@ -136,15 +137,13 @@ async function callOne(
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
     if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
 
-    // Aggregators can still be matching the file when the fallback starts. Keep
-    // both requests eligible until the shared per-addon deadline in searchAddons.
+    // The file-matched answer wins unless it comes back empty; bare rows stand in if the shared deadline ends the wait.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
-    return Promise.race([
-      hinted.then((rows) => (rows.length ? rows : bare)),
-      bare.then((rows) => (rows.length ? rows : hinted)),
-    ]);
+    void bare.then(keepFallback);
+    const rows = await hinted;
+    return rows.length > 0 ? rows : await bare;
   } catch {
     dlog(`[addons] ${addon.manifest.name} request failed`);
     return [];
@@ -203,20 +202,32 @@ export async function searchAddons(
             (b === id ? -1 : b.startsWith("tt") ? 0 : 1),
         )
         .slice(0, 3);
+      let fallback: RawAddonSub[] = [];
+      const keepFallback = (rows: RawAddonSub[]) => {
+        if (fallback.length === 0) fallback = rows;
+      };
       const deadline = Date.now() + timeoutMs;
-      const result = await withSubtitleTimeout(
-        (async () => {
-          for (const candidate of alternatives) {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) break;
-            const subtitles = await callOne(addon, type, candidate, extra, remaining);
-            if (subtitles.length > 0) return subtitles;
-          }
-          return [];
-        })(),
-        timeoutMs,
-        [],
-      );
+      const result =
+        (await withSubtitleTimeout<RawAddonSub[] | null>(
+          (async () => {
+            for (const candidate of alternatives) {
+              const remaining = deadline - Date.now();
+              if (remaining <= 0) break;
+              const subtitles = await callOne(
+                addon,
+                type,
+                candidate,
+                extra,
+                remaining,
+                keepFallback,
+              );
+              if (subtitles.length > 0) return subtitles;
+            }
+            return [];
+          })(),
+          timeoutMs,
+          null,
+        )) ?? fallback;
       dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
       return result;
     }),
