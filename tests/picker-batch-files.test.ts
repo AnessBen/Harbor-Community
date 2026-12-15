@@ -336,6 +336,14 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 01 à 12 VOSTFR [1080p]", "[Group] A Show - 05 VOSTFR [1080p].mkv"],
   // The same words in Italian, Spanish, German and Portuguese.
   ["[Group] A Show Stagione 1 e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show Stagione e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["A Show 1ª Temporada e OVA [Legendado]", "A Show - 05 [Legendado].mkv"],
+  ["A Show 1ª e OVA [Legendado]", "A Show - 05 [Legendado].mkv"],
+  ["A Show 1ª e 2ª Temporadas e OVA [Legendado]", "A Show - 05 [Legendado].mkv"],
+  ["[Group] A Show Serie TV e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show Serie e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["[Group] A Show - Tutte le Stagioni e OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
+  ["A Show Série e OVA [Legendado]", "A Show - 05 [Legendado].mkv"],
   ["[Group] A Show Stagione 1 con OAV [SUB ITA]", "[Group] A Show - 05 [SUB ITA].mkv"],
   ["[Group] A Show OAV e Film [SUB ITA]", "[Group] A Show OAV [SUB ITA].mkv"],
   ["[Group] A Show - Tutti gli OAV [SUB ITA]", "[Group] A Show OAV 2 [SUB ITA].mkv"],
@@ -612,6 +620,13 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show HDTV OVA [720p]", "[Group] A Show HDTV OVA [720p].mkv"],
   ["[Group] Hunter x Hunter TV OVA 01 [1080p]", "[Group] Hunter x Hunter OVA 01 [1080p].mkv"],
   ["[Group] A Show OVA Moviestar Edition [1080p]", "[Group] A Show OVA [1080p].mkv"],
+  // The Japanese "e" ("to") before an OVA joins nothing to it.
+  [
+    "[Group] Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e OVA [1080p]",
+    "[Group] Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e OVA [1080p].mkv",
+  ],
+  // Nor does an "e" after a word that only ends like a season's.
+  ["A Show Lastagione e OAV [ITA]", "A Show Lastagione e OAV [ITA].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
@@ -856,6 +871,7 @@ test("an add-on that keeps the commas in a torrent's name is read by them too", 
   assert.equal(read("[Group] A Show TV, OVA [1080p]", "[Group] A Show - 05 [1080p].mkv"), true);
   assert.equal(read("[Group] A Show OVA, Movies [1080p]", "[Group] A Show - OVA.mkv"), true);
   assert.equal(read("[Group] A Show OVA 1, 2 [1080p]", "[Group] A Show - OVA 2.mkv"), true);
+  assert.equal(read("A Show 1ª  e OVA [Legendado]", "A Show - 05 [Legendado].mkv"), true);
   // A comma after a dash's number starts a title: one episode.
   assert.equal(
     read("[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"),

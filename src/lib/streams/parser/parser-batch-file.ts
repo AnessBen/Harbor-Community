@@ -32,8 +32,11 @@ const SEASON_ADDED_RX = /\bs\d{1,2}\s*[+&]/i;
 // Two seasons by their codes: "S01,S02,OAV", "OAV (S1 + S2)". A code with its episode was read
 // before this, so "S01E05" never comes here.
 const SEASON_CODE_RX = /(?:^|[^a-z0-9])s(\d{1,2})/gi;
+// A lone "e" is "and" only after a number or a season's word: "Stagione 1 e OAV",
+// "Serie TV e OAV". Elsewhere it can be the Japanese "to":
+// "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e OVA".
 const ADDED_RX =
-  /(?:[+&,]|\b(?:and|with|et|avec|e|con|com|y|und|mit|les|des|gli))[\s[(]*(?:\d+\s*)?$/i;
+  /(?:[+&,]|\b(?:and|with|et|avec|con|com|y|und|mit|les|des|gli)|(?<=(?:\d[ªº°]?|\b(?:stagion[ei]|temporadas?|s[eé]rie|tv))\s+)e)[\s[(]*(?:\d+\s*)?$/i;
 const ADDED_AFTER_RX =
   /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und|movies|films|specials)\b|[ey]\s|incl)/i;
 const KIND_TAG_RX = /^\[(?:ova|oad|oav)\]/i;
