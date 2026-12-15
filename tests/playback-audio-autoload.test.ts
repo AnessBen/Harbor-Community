@@ -72,7 +72,10 @@ async function fixture(remembered = true) {
     },
     "@/lib/subtitles/language": language,
     "@/lib/subtitles/fetch-into-player": {},
-    "@/lib/subtitles/provider-label": { subtitleStreamDescriptor: () => null },
+    "@/lib/subtitles/provider-label": {
+      subtitleStreamDescriptor: () => null,
+      subtitleStreamFilename: () => undefined,
+    },
     "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
     "@/components/player/subtitle-menu/subtitle-context-store": { publishSubtitleContext() {} },
     "@/lib/player-prefs": { readPlayerPrefs: () => ({ audioLang: "eng", subsOff: true }) },

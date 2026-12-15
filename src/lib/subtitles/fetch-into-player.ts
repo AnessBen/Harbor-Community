@@ -8,6 +8,7 @@ import {
   releaseOf,
   subtitleLoadMetadataOf,
   subtitleStreamDescriptor,
+  subtitleStreamFilename,
   subtitleTitleOf,
 } from "./provider-label";
 import {
@@ -330,7 +331,7 @@ export async function fetchSubtitlesIntoPlayer(
       langs: p.langs,
       videoHash: p.videoHash,
       videoSize: p.videoSize,
-      filename: subtitleStreamDescriptor(p.src.streamRef),
+      filename: subtitleStreamFilename(p.src),
     },
     {
       timeoutMs: deep ? DEEP_TIMEOUT_MS : SUBTITLE_PROVIDER_TIMEOUT_MS,

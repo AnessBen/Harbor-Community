@@ -191,3 +191,33 @@ export function subtitleStreamDescriptor(
     .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
+
+const FILE_URL_EXTENSION_RX =
+  /\.(?:mkv|mp4|m4v|mov|avi|wmv|webm|ts|m2ts|mts|mpg|mpeg|flv|ogv|3gp|vob|divx|rmvb)$/i;
+
+function lastPathPart(path: string): string {
+  return path.split(/[\\/]/).pop()?.trim() ?? "";
+}
+
+function videoNameFromUrl(url: string | null | undefined): string | undefined {
+  const last = lastPathPart(url?.split(/[?#]/, 1)[0] ?? "");
+  if (!FILE_URL_EXTENSION_RX.test(last)) return undefined;
+  try {
+    return decodeURIComponent(last).trim() || undefined;
+  } catch {
+    return last || undefined;
+  }
+}
+
+/** The playing file's real name for subtitle providers, which treat it as the exact release; never built from labels. */
+export function subtitleStreamFilename(src: {
+  url?: string | null;
+  historyUrl?: string | null;
+  streamRef?: { resolvedFilename?: string | null } | null;
+}): string | undefined {
+  return (
+    lastPathPart(src.streamRef?.resolvedFilename ?? "") ||
+    videoNameFromUrl(src.historyUrl) ||
+    videoNameFromUrl(src.url)
+  );
+}

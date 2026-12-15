@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth";
 import type { Addon } from "@/lib/addons";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
 import { languageName } from "@/lib/subtitles/language";
-import { subtitleStreamDescriptor } from "@/lib/subtitles/provider-label";
+import { subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { rankSubtitleCandidates, searchSubtitles } from "@/lib/subtitles/search";
 import { resolveAnimeSearchCoords } from "@/lib/subtitles/anime-numbering";
 import type { SubResult } from "@/lib/subtitles/types";
@@ -91,7 +91,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
                 ? (src.episode?.imdbEpisode ?? src.episode?.episode)
                 : src.episode?.episode,
             langs: preferredLangs,
-            filename: subtitleStreamDescriptor(src.streamRef),
+            filename: subtitleStreamFilename(src),
           },
           {
             timeoutMs: 7_000,

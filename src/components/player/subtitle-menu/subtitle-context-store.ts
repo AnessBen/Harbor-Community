@@ -3,7 +3,10 @@ import { useSyncExternalStore } from "react";
 export type SubtitleContentContext = {
   candidateIds: string[];
   stremioId: string | null;
+  /** The playing file's real name; null when only stream labels are known. */
   filename: string | null;
+  /** Release text for ranking and match labels: the file name, else the stream labels. */
+  release?: string | null;
   /**
    * Anime-aware search coordinates for the playing episode: seasonal anime
    * carry season + within-season episode, long-running anime only the
@@ -22,6 +25,7 @@ function same(a: SubtitleContentContext | null, b: SubtitleContentContext | null
   return (
     a.stremioId === b.stremioId &&
     a.filename === b.filename &&
+    a.release === b.release &&
     a.candidateIds.join("|") === b.candidateIds.join("|") &&
     a.searchSeason === b.searchSeason &&
     a.searchEpisode === b.searchEpisode

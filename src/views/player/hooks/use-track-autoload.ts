@@ -12,7 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { normalizeLang } from "@/lib/subtitles/language";
 import { fetchSubtitlesIntoPlayer, streamHintsOf } from "@/lib/subtitles/fetch-into-player";
-import { subtitleStreamDescriptor } from "@/lib/subtitles/provider-label";
+import { subtitleStreamDescriptor, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { publishSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
 import { publishSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { readPlayerPrefs } from "@/lib/player-prefs";
@@ -287,7 +287,8 @@ export function useTrackAutoload(params: {
         src.meta.behaviorHints?.defaultVideoId ?? null,
       ),
       stremioId: src.meta.id ?? null,
-      filename: subtitleStreamDescriptor(src.streamRef) ?? null,
+      filename: subtitleStreamFilename(src) ?? null,
+      release: subtitleStreamDescriptor(src.streamRef) ?? null,
     });
     return () => publishSubtitleContext(null);
   }, [resolutionSettled, resolvedImdbId, resolvedImdbVerified, src]);
@@ -396,7 +397,8 @@ export function useTrackAutoload(params: {
       publishSubtitleContext({
         candidateIds,
         stremioId: src.meta.id ?? null,
-        filename: subtitleStreamDescriptor(src.streamRef) ?? null,
+        filename: subtitleStreamFilename(src) ?? null,
+        release: subtitleStreamDescriptor(src.streamRef) ?? null,
         searchSeason,
         searchEpisode,
       });

@@ -300,6 +300,43 @@ test("automatic discovery gives slow subtitle addons the full provider timeout",
   assert.equal(timeoutMs, SUBTITLE_PROVIDER_TIMEOUT_MS);
 });
 
+test("automatic discovery sends providers only a real file name", async () => {
+  const filenames: Array<string | undefined> = [];
+  const run = (url: string) =>
+    fetchSubtitlesIntoPlayer(
+      {
+        bridge: { addSubtitle: async () => true } as never,
+        src: {
+          url,
+          meta: { id: "tt789", type: "movie", name: "Movie" },
+          streamRef: {
+            title: "Movie 2024",
+            parsedTitle: "Movie",
+            source: "WEB-DL",
+            resolution: "1080p",
+            releaseGroup: "GROUP",
+          },
+        } as never,
+        settings: { subProvidersEnabled: { addons: true } } as never,
+        addons: [],
+        langs: ["ar"],
+        searchImdbId: "tt789",
+        candidateIds: ["tt789"],
+        durationSec: 120,
+        isActive: () => true,
+      },
+      {
+        search: async (query) => {
+          filenames.push(query.filename);
+          return [];
+        },
+      },
+    );
+  await run("https://addon.test/play/opaque");
+  await run("https://cdn.test/Movie.2024.1080p.WEB-DL-GROUP.mkv");
+  assert.deepEqual(filenames, [undefined, "Movie.2024.1080p.WEB-DL-GROUP.mkv"]);
+});
+
 test("automatic discovery progressively exposes 12 tracks and finishes at 15", async () => {
   const candidates = Array.from({ length: 20 }, (_, index): SubResult => ({
     ...top,

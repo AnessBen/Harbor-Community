@@ -143,7 +143,9 @@ export function SearchSection(
   const resultStreamHints = useMemo<StreamHints>(
     () => ({
       release:
-        (isPlayingTarget(target, playingTarget) ? playbackContext?.filename : null) ?? target.title,
+        (isPlayingTarget(target, playingTarget)
+          ? (playbackContext?.release ?? playbackContext?.filename)
+          : null) ?? target.title,
       season: target.season ?? null,
       episode: target.episode ?? null,
     }),
