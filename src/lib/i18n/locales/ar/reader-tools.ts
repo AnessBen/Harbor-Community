@@ -82,6 +82,7 @@ const readerTools: Record<string, string> = {
   "Mark as reading": "تحديد كقيد القراءة",
   "Completed manga": "مانغا مكتملة",
   "Chapter read": "تمت قراءة الفصل",
+  "Mark read up to here": "تحديد ما حتى هنا كمقروء",
 };
 
 export default readerTools;

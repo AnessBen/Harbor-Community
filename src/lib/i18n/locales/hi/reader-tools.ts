@@ -82,6 +82,7 @@ const readerTools: Record<string, string> = {
   "Mark as reading": "पढ़ रहे हैं के रूप में चिह्नित करें",
   "Completed manga": "पूर्ण मंगा",
   "Chapter read": "अध्याय पढ़ा गया",
+  "Mark read up to here": "यहाँ तक पढ़ा हुआ चिह्नित करें",
 };
 
 export default readerTools;

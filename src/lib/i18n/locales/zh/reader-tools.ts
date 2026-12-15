@@ -81,6 +81,7 @@ const readerTools: Record<string, string> = {
   "Mark as reading": "标记为正在阅读",
   "Completed manga": "已读完的漫画",
   "Chapter read": "章节已读",
+  "Mark read up to here": "标记此章及之前章节为已读",
 };
 
 export default readerTools;

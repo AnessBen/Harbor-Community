@@ -292,21 +292,38 @@ export function recordMangaChapterRead(
   chapterId: string,
   silent = false,
 ): void {
-  if (!mangaId || !chapterId) return;
+  recordMangaChaptersRead(pid, mangaId, [chapterId], silent);
+}
+
+/** One storage write and one notification even for hundreds of chapters. */
+export function recordMangaChaptersRead(
+  pid: string,
+  mangaId: string,
+  chapterIds: readonly string[],
+  silent = false,
+): boolean {
+  if (!mangaId) return false;
+  const ids = [...new Set(chapterIds.filter(Boolean))];
+  if (!ids.length) return false;
   try {
     const base = readKeyFor(pid);
     const sharded = isSharded(base);
     const key = sharded ? shardKey(base, mangaId) : base;
     const rec = parseRead(key);
     const prev = Array.isArray(rec[mangaId]) ? rec[mangaId] : [];
-    if (prev.includes(chapterId)) return;
-    rec[mangaId] = [chapterId, ...prev];
+    const known = new Set(prev);
+    const added = ids.filter((id) => !known.has(id));
+    if (!added.length) return true;
+    rec[mangaId] = [...added, ...prev];
     if (sharded) persistCritical(key, JSON.stringify(rec));
     else writeRead(base, rec);
+    const saved = new Set(listReadMangaChapters(pid, mangaId));
+    if (!ids.every((id) => saved.has(id))) return false;
   } catch {
-    return;
+    return false;
   }
   if (!silent) notify();
+  return true;
 }
 
 export function useReadMangaChapterIds(mangaId?: string): Set<string> {
