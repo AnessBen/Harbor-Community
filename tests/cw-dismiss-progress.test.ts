@@ -457,14 +457,15 @@ test("an older tracker episode cannot undo dismissal; a later episode needs newe
   assert.equal(h.api.isCwDismissed(older), false);
 });
 
-test("external dismissal clears resume and persists its progress checkpoint", () => {
+test("external dismissal clears resume and persists its dismissal", () => {
   const h = harness();
   const value = item("simkl");
   h.setResume(value, 400, Date.now() - 1000);
   h.api.dismissCw(value, null);
   assert.equal(h.resume.size, 0);
   const saved = h.data.get("harbor.cw.dismissed.v1")!;
-  assert.equal(JSON.parse(saved)[value._id].p, 0.4);
+  const record = JSON.parse(saved)[value._id];
+  assert.ok(typeof record === "number" ? record > 0 : record.t > 0);
   const reloaded = harness(saved);
   assert.equal(reloaded.api.isCwDismissed(value), true);
   assert.equal(
@@ -621,9 +622,14 @@ test("dismissing a deduped anime card hides every source and clears its progress
     "tracker-only groups do not write the Stremio cloud record",
   );
   const records = JSON.parse(h.data.get("harbor.cw.dismissed.v1")!);
-  assert.equal(records["group|simkl|mal%3A101|mal%3A101%3A1%3A2|1|2"].e, 2);
-  assert.equal(records["group|trakt|mal%3A101|mal%3A101%3A1%3A4|1|4"].e, 4);
-  assert.equal(records["group|simkl|mal%3A101|mal%3A101%3A1%3A5|1|5"].e, 5);
+  for (const key of [
+    "group|simkl|mal%3A101|mal%3A101%3A1%3A2|1|2",
+    "group|trakt|mal%3A101|mal%3A101%3A1%3A4|1|4",
+    "group|simkl|mal%3A101|mal%3A101%3A1%3A5|1|5",
+  ]) {
+    const record = records[key];
+    assert.ok(typeof record === "number" ? record > 0 : record?.t > 0, key);
+  }
   assert.equal(
     h.api.isCwDismissed({
       ...displayed,

@@ -355,6 +355,70 @@ test("disconnecting a tracker strips its blended checkpoint from Nuvio rows", as
   await h.settle();
 });
 
+test("disabling a tracker rebuilds blended Nuvio rows even if the Nuvio fetch fails", async () => {
+  const h = fixture(true, true);
+  const nuvioItem = makeItem(
+    "nuvio",
+    "tt0903747",
+    "Breaking Bad",
+    1,
+    2,
+    "2026-10-22T10:00:00Z",
+    200,
+  );
+  const traktItem = makeItem(
+    "trakt",
+    "tt0903747",
+    "Breaking Bad",
+    1,
+    4,
+    "2026-10-22T11:00:00Z",
+    800,
+  );
+  h.setNuvioItems([nuvioItem]);
+  h.providers.simkl = async () => [];
+  h.providers.trakt = async () => [traktItem];
+  await h.api.refreshExternalCw(true);
+  assert.equal(h.api.listExternalCw()[0].state?.episode, 4);
+
+  h.providers.nuvio = async () => {
+    throw new Error("offline");
+  };
+  h.api.setExternalCwSources({ trakt: false, simkl: true, nuvio: true });
+  const immediate = h.api.listExternalCw();
+  assert.equal(immediate[0].state?.episode, 2, "the disabled tracker state is stripped at once");
+  await h.settle();
+  await h.settle();
+  assert.equal(h.api.listExternalCw()[0].state?.episode, 2);
+});
+
+test("editing the PMDB username with the same API key keeps its CW rows", async () => {
+  const h = fixture(false, false);
+  h.connected.simkl = false;
+  h.connected.trakt = false;
+  h.connected.publicmetadb = false;
+  h.api.setExternalCwSources({ trakt: false, simkl: false, publicmetadb: true, nuvio: false });
+  await h.settle();
+  h.connected.publicmetadb = true;
+  h.sessions.publicmetadb = { apiKey: "pmdb-key", username: "A" } as never;
+  h.providers.publicmetadb = async () => [makeItem("publicmetadb", "tt-pmdb", "PMDB Show", 1, 2)];
+  h.listeners.publicmetadb();
+  await h.settle();
+  await h.settle();
+  assert.deepEqual(
+    h.api.listExternalCw().map((item) => item._id),
+    ["tt-pmdb"],
+  );
+  h.sessions.publicmetadb = { apiKey: "pmdb-key", username: "B" } as never;
+  h.listeners.publicmetadb();
+  assert.deepEqual(
+    h.api.listExternalCw().map((item) => item._id),
+    ["tt-pmdb"],
+    "same API key keeps rows during a PMDB username edit",
+  );
+  await h.settle();
+});
+
 test("Nuvio progress push does not wipe Trakt and Simkl items from externalCw", async () => {
   const h = fixture(true, true);
   const traktShow = makeItem("trakt", "tt11280740", "Severance", 2, 1, "2026-10-22T10:00:00Z");

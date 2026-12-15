@@ -74,21 +74,32 @@ function activityOf(i: LibraryItem): number {
   return Number.isFinite(m) ? m : 0;
 }
 
+type SourceAccount = { username?: string | null; apiKey?: string | null };
+
+function sourceAccountKey(session: SourceAccount | null, field: "username" | "apiKey"): string {
+  const value = session?.[field];
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
 function sameSourceAccount(
-  previous: { username?: string | null } | null,
-  next: { username?: string | null } | null,
+  previous: SourceAccount | null,
+  next: SourceAccount | null,
+  field: "username" | "apiKey" = "username",
 ): boolean {
   if (previous === next) return true;
   if (!previous || !next) return false;
-  const a = previous.username?.trim().toLowerCase() ?? "";
-  const b = next.username?.trim().toLowerCase() ?? "";
+  const a = sourceAccountKey(previous, field);
+  const b = sourceAccountKey(next, field);
   return !!a && a === b;
 }
 
-function sourceOwnerKey(session: { username?: string | null } | null): unknown {
+function sourceOwnerKey(
+  session: SourceAccount | null,
+  field: "username" | "apiKey" = "username",
+): unknown {
   if (!session) return null;
-  const username = session.username?.trim().toLowerCase();
-  return username ? `user:${username}` : session;
+  const value = sourceAccountKey(session, field);
+  return value ? `${field}:${value}` : session;
 }
 
 function mergeItem(existing: LibraryItem, incoming: LibraryItem): LibraryItem {
@@ -326,6 +337,10 @@ export function setExternalCwSources(mask: {
   )
     return;
 
+  const trackerDisabled =
+    (sourceMask.trakt && !mask.trakt) ||
+    (sourceMask.simkl && !mask.simkl) ||
+    (sourceMask.publicmetadb && !pm);
   sourceMask = { trakt: mask.trakt, simkl: mask.simkl, publicmetadb: pm, nuvio };
   fetchedAt = 0;
 
@@ -333,14 +348,21 @@ export function setExternalCwSources(mask: {
   // immediately instead of lingering until the next successful refresh.
   let nextItems = items;
   if (items.length > 0) {
-    const kept = items.filter(
+    let kept = items.filter(
       (i) =>
         (sourceMask.trakt || i.external !== "trakt") &&
         (sourceMask.simkl || i.external !== "simkl") &&
         (sourceMask.publicmetadb || i.external !== "publicmetadb") &&
         (sourceMask.nuvio || i.external !== "nuvio"),
     );
+    // A blended Nuvio row can carry the disabled tracker's checkpoint; rebuild
+    // it from Nuvio's own cache so a failed Nuvio fetch cannot retain it.
+    if (trackerDisabled && sourceMask.nuvio && isNuvioSignedIn() && isNuvioProviderActive()) {
+      kept = kept.filter((i) => i.external !== "nuvio");
+    }
     if (kept.length !== items.length) {
+      nextItems = kept;
+    } else if (kept !== items) {
       nextItems = kept;
     }
   }
@@ -489,7 +511,7 @@ function refreshOwner(): unknown[] {
   return [
     sourceOwnerKey(getSimklSession()),
     sourceOwnerKey(getTraktSession()),
-    sourceOwnerKey(getPmdbSession()),
+    sourceOwnerKey(getPmdbSession(), "apiKey"),
     isNuvioSignedIn() && isNuvioProviderActive() ? resolveNuvioProfileIndex() : null,
     isNuvioSignedIn() && isNuvioProviderActive() ? getNuvioAccountId() : null,
     sourceMask.trakt,
@@ -610,7 +632,7 @@ function reconcileTrackerOwners(base: LibraryItem[]): { items: LibraryItem[]; ch
   const pmdb = getPmdbSession();
   const simklChanged = !sameSourceAccount(lastSimkl, simkl);
   const traktChanged = !sameSourceAccount(lastTrakt, trakt);
-  const pmdbChanged = pmdb !== lastPmdb;
+  const pmdbChanged = !sameSourceAccount(lastPmdb, pmdb, "apiKey");
   if (!simklChanged && !traktChanged && !pmdbChanged) {
     return { items: base, changed: false };
   }
@@ -691,20 +713,8 @@ function onProfileChange(): void {
   if (nuvioChanged) {
     clearNuvioCwMemoryCache();
     const nonNuvio = tracker.items.filter((i) => i.external !== "nuvio");
-    if (nuvio) {
-      const currentSlot = nuvioSlot!;
-      let cached = getCachedNuvioItemsForSlot(currentSlot);
-      if (cached.length === 0) {
-        const built = readCachedNuvioPlaybackItems(currentSlot);
-        if (built.length > 0) {
-          slotCwMemoryCache.set(currentSlot, built);
-          cached = built;
-        }
-      }
-      setItems(merge([cached, nonNuvio]));
-    } else {
-      setItems(nonNuvio);
-    }
+    if (nuvio) setItems(merge([...cachedExternalItems(new Set(["nuvio"])), nonNuvio]));
+    else setItems(nonNuvio);
   } else if (tracker.changed) {
     setItems(tracker.items);
   }

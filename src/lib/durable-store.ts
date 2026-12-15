@@ -73,8 +73,13 @@ export const DURABLE_PREFIXES = [
   "harbor.kids.learn.v1",
 ];
 
-// Exact keys, not prefixes: the profile roster the per-profile keys belong to and the onboarding flags (not harbor.onboarding.bp).
-const DURABLE_KEYS = ["harbor.profiles.v1", "harbor.onboarding"];
+// Exact keys, not prefixes: the profile roster the per-profile keys belong to, the onboarding flags (not harbor.onboarding.bp)
+// and the one-shot CW dismissal migration marker so a WebView wipe cannot re-copy dismissals into other profiles.
+const DURABLE_KEYS = [
+  "harbor.profiles.v1",
+  "harbor.onboarding",
+  "harbor.cw.dismissed.private-migrated.v1",
+];
 
 // Set once this WebView profile has been reconciled with user-data.json; without it the file's keys are restored.
 const MARKER_KEY = "harbor.durable-store.v1";
