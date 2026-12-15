@@ -145,6 +145,12 @@ const LIST_LABEL_RX = new RegExp(String.raw`${LABEL}|(?:${LIST_PICTURE})\uFE0F?`
 // A flag is none, and neither is a sign that is drawn as text: "Dolby®", "DTS-HD MA™". An older
 // sign is a picture by itself ("⭐") or with the selector that makes it one ("⚙️").
 const PICTURE_RX = /(?!\p{RI})(?:\p{Emoji_Presentation}|[\u{1F000}-\u{1FAFF}])|\uFE0F/u;
+// Another field of the line after a "|": "Audio: Japanese | CC: English, Spanish". Not one
+// that names the sound itself: "| Languages: Japanese, English", "| Dub: English", "| Japanese:".
+const FIELD_RX = new RegExp(
+  String.raw`\|\s*(?!(?:${ITEM}|${LANGUAGES}|dub(?:bed|s)?)(?![a-z]))\p{L}[\p{L}\d ()-]{0,30}:`,
+  "iu",
+);
 // What says the sound after a list of subtitles: "Subs: Eng Dual Audio", "Sub: Spa English Dub".
 // "Multi" or "Dual" alone can be how many the subtitles are, so the word after it has to say.
 const SOUND_AFTER_SUBS_RX = new RegExp(
@@ -208,8 +214,9 @@ function speaksOfSound(inner: string): boolean {
 
 /**
  * A line without its labelled lists, and its lists of audio. A list runs to the other kind's
- * label, to the next picture or to the line's end. One of subtitles also ends with the bracket
- * its label stands in and at a word of sound: "[Subs: ENG][Dual Audio]", "Subs: Eng Dual Audio".
+ * label, to the next picture or to the line's end. One of audio also ends at the next field,
+ * one of subtitles with the bracket its label stands in and at a word of sound:
+ * "[Subs: ENG][Dual Audio]", "Subs: Eng Dual Audio".
  */
 function takeLists(line: string): { rest: string; audio: string[]; subs: boolean } {
   const audio: string[] = [];
@@ -229,8 +236,10 @@ function takeLists(line: string): { rest: string; audio: string[]; subs: boolean
     if (isAudio(label) && close < line.length) continue;
     const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
     let list = upTo(PICTURE_RX, line.slice(from, Math.min(other?.index ?? line.length, close)));
-    if (isAudio(label)) audio.push(list);
-    else {
+    if (isAudio(label)) {
+      list = upTo(FIELD_RX, list);
+      audio.push(list);
+    } else {
       const many = MANY_LANGUAGES_RX.exec(list)?.[0].length ?? 0;
       list = list.slice(0, many) + upTo(SOUND_AFTER_SUBS_RX, list.slice(many));
       if (list.search(ITEM_RX) >= 0) subs = true;

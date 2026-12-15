@@ -1822,3 +1822,48 @@ test("a note or speech bubble with no label opens a list of subtitles", () => {
   // A speech bubble with no language in it is something else.
   assert.deepEqual(of("A Show - 05 [1080p] 💬 12"), { dubSub: null, soundLanguages: [] });
 });
+
+test("a list of audio ends at the next field of the line", () => {
+  const of = (description: string) => read({ name: "Addon", description });
+  assert.deepEqual(of("Audio: Japanese | Subtitle Languages: English, Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  for (const label of [
+    "CC",
+    "Captions",
+    "Subtitles (2)",
+    "Subtitle Tracks",
+    "Untertitel",
+    "Sous-titres",
+  ]) {
+    assert.deepEqual(
+      of(`Audio: English | ${label}: English, Spanish`),
+      { dubSub: "dub", soundLanguages: ["English"] },
+      label,
+    );
+  }
+  // Languages split by the same sign are still one list.
+  assert.deepEqual(of("Audio: English | Japanese | Subs: Spanish"), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  // A colon inside the list is no field of its own.
+  assert.deepEqual(of("Audio: English, Japanese (DTS: 5.1) | Subs: Spanish"), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  // Neither is a field that names a sound or a language.
+  const dual = { dubSub: "dual", soundLanguages: ["Japanese", "English"] };
+  assert.deepEqual(of("Audio: AAC 2.0 | Languages: Japanese, English"), dual);
+  assert.deepEqual(of("Audio: Japanese | Dub: English"), dual);
+  // A field whose name only starts like a language still ends the list.
+  assert.deepEqual(of("Audio: Japanese | Encoder: Spanish"), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  assert.deepEqual(of("Audio: English | Japanese: 5.1"), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+});
