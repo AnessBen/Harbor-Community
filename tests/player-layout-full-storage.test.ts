@@ -5,6 +5,14 @@ import * as chrome from "../src/lib/player-chrome.ts";
 import * as profiles from "../src/lib/player-chrome-profiles.ts";
 import * as configHelpers from "../src/views/settings/player-layout-panel/config-helpers.ts";
 import { t } from "../src/lib/i18n/index.ts";
+import {
+  chars,
+  fullStore,
+  quotaStorage,
+  withStorage,
+  type QuotaStorage,
+  type Seed,
+} from "./helpers/quota-storage.ts";
 
 const { readPlayerChromeConfig, writePlayerChromeConfig } = chrome;
 const {
@@ -32,52 +40,6 @@ const MIRROR_KEY = "harbor.nuvio.watched_items.account.slot.1";
 const WATCHLIST = JSON.stringify([{ id: "tt0111161", type: "movie" }]);
 const MIRROR = "w".repeat(20_000);
 
-type Seed = Array<[string, string]>;
-type QuotaStorage = ReturnType<typeof quotaStorage>;
-
-const chars = (seed: Seed) => seed.reduce((n, [k, v]) => n + k.length + v.length, 0);
-
-/**
- * localStorage with Chromium's quota rule (WebView2): a write that grows the store past `limit`
- * characters throws QuotaExceededError, while a write that does not grow its entry always lands.
- */
-function quotaStorage(seed: Seed, limit: number) {
-  const values = new Map(seed);
-  return {
-    values,
-    get length() {
-      return values.size;
-    },
-    key: (index: number) => [...values.keys()][index] ?? null,
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem(key: string, raw: string) {
-      const value = String(raw);
-      const old = values.get(key);
-      const before = old === undefined ? 0 : key.length + old.length;
-      const after = key.length + value.length;
-      if (after > before && chars([...values]) - before + after > limit) {
-        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-      }
-      values.set(key, value);
-    },
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-    clear: () => values.clear(),
-  };
-}
-
-function withStorage<T>(storage: QuotaStorage, run: () => T): T {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  try {
-    return run();
-  } finally {
-    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
-    else Reflect.deleteProperty(globalThis, "localStorage");
-  }
-}
-
 /** The stored profile list of someone who has saved their layout once. */
 function savedLayoutDb(): string {
   const roomy = quotaStorage([], Number.MAX_SAFE_INTEGER);
@@ -87,13 +49,6 @@ function savedLayoutDb(): string {
     });
     return roomy.getItem(PROFILE_DB_KEY) as string;
   });
-}
-
-/** A store filled to the last character, as WebView2 leaves it once caches and mirrors fill it. */
-function fullStore(seed: Seed): QuotaStorage {
-  const storage = quotaStorage(seed, chars(seed));
-  assert.throws(() => storage.setItem("probe", "x"), { name: "QuotaExceededError" });
-  return storage;
 }
 
 /** The edit from the report: drag "Edit player layout" from the hidden tray into bottom-left. */
