@@ -1867,3 +1867,54 @@ test("a list of audio ends at the next field of the line", () => {
     soundLanguages: ["English", "Japanese"],
   });
 });
+
+test("an English sub and dub is an English dub", () => {
+  const english = { dubSub: "dub", soundLanguages: ["English"] };
+  for (const words of [
+    "English Sub & Dub",
+    "Eng Sub+Dub",
+    "English Sub/Dub",
+    "English Subbed & Dubbed",
+    "English Sub - Dub",
+    "English Dub & Sub",
+    "English Sub and Dub",
+  ]) {
+    assert.deepEqual(sound(`[Group] A Show - 05 ${words} [1080p]${STATS}`), english, words);
+  }
+  // Torrentio's row of a file that says it, the way its rows look.
+  assert.deepEqual(
+    sound(
+      "Cowboy Bebop Episode 5 English Sub-Dub\n👤 4 💾 700 MB ⚙️ ThePirateBay\nDubbed / 🇬🇧",
+      "Cowboy Bebop Episode 5 English Sub-Dub.mp4",
+    ),
+    english,
+  );
+  // Without the dub, the language is the subtitles'.
+  const sub = { dubSub: "sub", soundLanguages: [] };
+  assert.deepEqual(sound(`[Group] A Show - 05 English Sub [1080p]${STATS}`), sub);
+  assert.deepEqual(sound(`[Group] A Show - 05 English Subbed [1080p]${STATS}`), sub);
+  assert.deepEqual(sound(`[Group] A Show - 05 Eng Subs Dual Audio [1080p]${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  // A dub of another language after the subtitles is that language's dub.
+  assert.deepEqual(sound(`[Group] A Show - 05 Eng Sub - Dub Ita [1080p]${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Italian"],
+  });
+  assert.deepEqual(
+    sound(`[Group] A Show - 05 ENG SUB / DUBLADO [1080p]\n👤 4 💾 700 MB ⚙️ X\nDubbed / 🇧🇷`),
+    { dubSub: "dub", soundLanguages: ["Portuguese"] },
+  );
+  assert.deepEqual(sound(`[Group] Naruto - 05 English Sub & Dub in Italian [1080p]${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Italian"],
+  });
+  // A word that only starts like a language is no other dub.
+  assert.deepEqual(
+    sound(`[Group] Naruto - 05 English Sub & Dub Itachi Arc [1080p]${STATS}`),
+    english,
+  );
+  // A word that starts like one is no dub.
+  assert.deepEqual(sound(`English Sub - Dublin Murders S01E05 1080p${STATS}`), sub);
+});

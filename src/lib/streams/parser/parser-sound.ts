@@ -69,9 +69,11 @@ const SUBS_AFTER_RX = new RegExp(
   String.raw`(?:${SUBTITLED})${SUBS_GAP}${listOf(SUB_ITEM)}(?![a-z])`,
   "gi",
 );
-// "Eng Sub", "English Subtitles", "PT-BR Legendado": the language before it.
+// "Eng Sub", "English Subtitles", "PT-BR Legendado": the language before it. Not where a dub of
+// no other language follows: "English Sub & Dub" is an English dub, where "Eng Sub / Dublado"
+// and "Eng Sub - Dub Ita" dub into another.
 const SUBS_BEFORE_RX = new RegExp(
-  String.raw`(?<![a-z])${SUB_ITEM}[ .-]?(?:${SUBTITLED_AFTER_LANGUAGE})(?![a-z])`,
+  String.raw`(?<![a-z])${SUB_ITEM}[ .-]?(?:${SUBTITLED_AFTER_LANGUAGE})(?![a-z])(?!\s*(?:[-&+/]|and)\s*dub(?:bed|s)?(?![a-z])(?!${SUBS_GAP}(?:in\s+)?${ITEM}(?![a-z])))`,
   "gi",
 );
 // "EngDub", "English Dub", "JP-Dub": a dub in that language. A Japanese one is an anime's own sound.
