@@ -21,6 +21,8 @@ import {
 } from "@/lib/manga/upscale/best";
 import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
+import { TallStripEnhancement } from "./tall-strip-enhancement";
+import { needsSegmentedUpscale } from "@/lib/manga/upscale/strip-segments";
 import { cachedChapterImage } from "./chapter-image-cache";
 import { ReaderImageError } from "./chapter-image-cache-core";
 import { isSuwayomiServerUrl } from "@/lib/manga/sources/suwayomi/auth-registry";
@@ -367,6 +369,7 @@ export function PageImage({
   useEffect(() => {
     const img = imgRef.current;
     if (!wantUpscaleBytes || status !== "loaded" || !img) return;
+    if (needsSegmentedUpscale(img.naturalWidth, img.naturalHeight)) return;
 
     let timer = 0;
     let near = false;
@@ -808,6 +811,18 @@ export function PageImage({
           style={style}
         />
       )}
+      {loaded &&
+        wantUpscaleBytes &&
+        preserveVerticalGaps &&
+        imgRef.current &&
+        needsSegmentedUpscale(imgRef.current.naturalWidth, imgRef.current.naturalHeight) && (
+          <TallStripEnhancement
+            key={JSON.stringify([cacheId, activeCrop?.objectUrl ?? src])}
+            image={imgRef.current}
+            cacheId={JSON.stringify([cacheId, activeCrop?.info.crop ?? null])}
+            pageKey={cacheId}
+          />
+        )}
       {enhanced && (
         <canvas
           ref={canvasRef}

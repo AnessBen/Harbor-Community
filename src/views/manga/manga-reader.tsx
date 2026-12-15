@@ -1334,7 +1334,12 @@ export function MangaReader({
     const root = scrollRef.current;
     if (!root) return;
     let timer: number | undefined;
-    let localAnchor: { page: number; fraction: number; centerOffset: number } | null = null;
+    let localAnchor: {
+      page: number;
+      fraction: number;
+      centerOffset: number;
+      atStart: boolean;
+    } | null = null;
     let contentExtent = horizontal ? root.scrollWidth : root.scrollHeight;
     let resizeWriting = false;
     const remember = () => {
@@ -1350,7 +1355,12 @@ export function MangaReader({
       const start = horizontal ? b.left : b.top;
       const size = horizontal ? b.width : b.height;
       const fraction = Math.max(0, Math.min(1, (center - start) / Math.max(1, size)));
-      localAnchor = { page: pos.page, fraction, centerOffset: start + size * fraction - center };
+      localAnchor = {
+        page: pos.page,
+        fraction,
+        centerOffset: start + size * fraction - center,
+        atStart: Math.abs(horizontal ? root.scrollLeft : root.scrollTop) <= 2,
+      };
     };
     const measure = () => {
       timer = undefined;
@@ -1420,6 +1430,12 @@ export function MangaReader({
           horizontal ? { left: offset, behavior: "auto" } : { top: offset, behavior: "auto" },
         );
       } else if (layoutChanged && localAnchor && settled.current) {
+        if (localAnchor.atStart) {
+          root.scrollTo(horizontal ? { left: 0, behavior: "auto" } : { top: 0, behavior: "auto" });
+          remember();
+          schedule();
+          return;
+        }
         const el = pageEls.current[localAnchor.page];
         if (el) {
           const a = root.getBoundingClientRect(),
@@ -1604,7 +1620,7 @@ export function MangaReader({
     followRaf.current = requestAnimationFrame(step);
   };
 
-  const remoteUpscaledPageUrls = useRemoteMangaUpscale({
+  const remoteUpscale = useRemoteMangaUpscale({
     mangaId: manga.id,
     chapterId: chapter.id,
     pages,
@@ -1751,7 +1767,8 @@ export function MangaReader({
     doubleSpreads: double || (smartBook && bookLayoutReady) ? spreads : undefined,
     bookWidePages: smartBook && bookLayoutReady ? widePages : undefined,
     pageUrls,
-    upscaledPageUrls: remoteUpscaledPageUrls,
+    upscaledPageUrls: remoteUpscale.urls,
+    upscaledStripSegments: remoteUpscale.segments,
     upscaleMode: settings.mangaUpscaleEnabled ? settings.mangaUpscaleQuality : "off",
 
     upscaleModels,
