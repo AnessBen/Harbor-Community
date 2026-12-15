@@ -94,6 +94,7 @@ test("the manga reader's background choices ask for the papers' own words", asyn
           Check: none,
           Maximize: none,
           Minus: none,
+          Moon: none,
           Plus: none,
           RotateCcw: none,
         },
@@ -108,6 +109,7 @@ test("the manga reader's background choices ask for the papers' own words", asyn
           preferredBestHeight: () => 0,
           bestModelStatus: async () => ({ heights: [] }),
         },
+        "./night-reading-settings": { NightReadingSettings: none },
         "./reader-settings-frame": {
           ReaderSettingsFrame: ({
             categories,
