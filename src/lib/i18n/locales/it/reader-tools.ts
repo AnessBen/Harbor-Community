@@ -77,6 +77,12 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Cambiano solo le pagine visualizzate. Download e immagini in cache restano invariati.",
   "Toggle night reading while reading manga.": "Attiva o disattiva la lettura notturna dei manga.",
+  "Reading status": "Stato di lettura",
+  "Caught up": "In pari",
+  "Mark as completed": "Segna come completato",
+  "Mark as reading": "Segna come in lettura",
+  "Completed manga": "Manga completati",
+  "Chapter read": "Capitolo letto",
 };
 
 export default readerTools;

@@ -76,6 +76,12 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "केवल प्रदर्शित पृष्ठ बदलते हैं। डाउनलोड और कैश की गई छवियाँ मूल रूप में रहती हैं।",
   "Toggle night reading while reading manga.": "मंगा पढ़ते समय रात्रि पठन चालू या बंद करें।",
+  "Reading status": "पढ़ने की स्थिति",
+  "Caught up": "नवीनतम अध्याय तक पढ़ा",
+  "Mark as completed": "पूर्ण के रूप में चिह्नित करें",
+  "Mark as reading": "पढ़ रहे हैं के रूप में चिह्नित करें",
+  "Completed manga": "पूर्ण मंगा",
+  "Chapter read": "अध्याय पढ़ा गया",
 };
 
 export default readerTools;

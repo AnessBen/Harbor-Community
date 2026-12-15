@@ -265,7 +265,13 @@ function writeStored(key: string, value: string): void {
 }
 
 function isCurrentChapter(progress: MangaProgressEntry | undefined, c: MangaChapter): boolean {
-  if (!progress) return false;
+  if (
+    !progress ||
+    progress.completed ||
+    progress.titleStatus === "completed" ||
+    !progress.chapterId
+  )
+    return false;
   return progress.chapterId === c.id;
 }
 
@@ -660,8 +666,9 @@ export function ChapterList({
     overscan: 8,
   });
   const readChapter = (chapter: MangaChapter) => {
-    const index = ascending.findIndex((c) => c.id === chapter.id);
-    onRead(ascending, index >= 0 ? index : 0);
+    const readingList = [...scoped].sort((a, b) => (nums.get(a.id) ?? 0) - (nums.get(b.id) ?? 0));
+    const index = readingList.findIndex((c) => c.id === chapter.id);
+    onRead(readingList, index >= 0 ? index : 0);
   };
   const showMore = () => setVisibleCount((n) => n + PAGE_SIZE);
   const refreshButton = onRefresh && (

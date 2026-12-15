@@ -77,6 +77,12 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Chỉ các trang đang hiển thị thay đổi. Ảnh tải xuống và lưu trong bộ nhớ đệm vẫn giữ nguyên.",
   "Toggle night reading while reading manga.": "Bật hoặc tắt chế độ đọc ban đêm khi đọc manga.",
+  "Reading status": "Trạng thái đọc",
+  "Caught up": "Đã đọc đến chương mới nhất",
+  "Mark as completed": "Đánh dấu đã hoàn thành",
+  "Mark as reading": "Đánh dấu đang đọc",
+  "Completed manga": "Manga đã hoàn thành",
+  "Chapter read": "Đã đọc chương",
 };
 
 export default readerTools;

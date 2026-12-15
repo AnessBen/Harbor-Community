@@ -77,6 +77,12 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Hanya halaman yang ditampilkan yang berubah. Unduhan dan gambar cache tetap asli.",
   "Toggle night reading while reading manga.": "Alihkan mode baca malam saat membaca manga.",
+  "Reading status": "Status baca",
+  "Caught up": "Sudah sampai bab terbaru",
+  "Mark as completed": "Tandai selesai",
+  "Mark as reading": "Tandai sedang dibaca",
+  "Completed manga": "Manga selesai",
+  "Chapter read": "Bab telah dibaca",
 };
 
 export default readerTools;

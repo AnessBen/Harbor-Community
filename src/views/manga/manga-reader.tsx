@@ -102,6 +102,7 @@ import { useSpreadAspects } from "./manga-reader/hooks/use-spread-aspects";
 import { addMangaBookmark, type MangaBookmark } from "@/lib/manga-bookmarks";
 import { chapterSourceOf } from "./manga-reader/reader-source-menu";
 import { chapterGroupKey, resolveReaderChapters } from "@/lib/manga/chapter-identity";
+import { finishedTitleStatus, type MangaCompletionContext } from "@/lib/manga/title-completion";
 import { useMangaRemoteBinding } from "@/lib/remote/use-manga-remote-binding";
 import { useBookTurnQueue } from "./manga-reader/hooks/use-book-turn-queue";
 import {
@@ -137,7 +138,7 @@ export function MangaReader({
 }: {
   chapters: MangaChapter[];
   index: number;
-  manga: { id: string; title: string; cover?: string };
+  manga: { id: string; title: string; cover?: string; completionContext?: MangaCompletionContext };
   startPage?: number;
   startScroll?: number;
   startFraction?: number;
@@ -626,6 +627,8 @@ export function MangaReader({
       page: total,
       totalPages: total,
       completed: true,
+      titleStatus:
+        nextIndex == null ? finishedTitleStatus(chapter, manga.completionContext) : undefined,
       updatedAt: Date.now(),
     });
     recordMangaChapterRead(pid, manga.id, chapter.id);
@@ -1877,9 +1880,12 @@ export function MangaReader({
     exitLocalReader: exitLocalSeq,
   });
 
+  const titleCompleted =
+    atLastChapter && finishedTitleStatus(chapter, manga.completionContext) === "completed";
   const completeCard = (
     <ReaderComplete
       atLastChapter={atLastChapter}
+      titleCompleted={titleCompleted}
       label={chapterLabel(chapter)}
       onNext={() => nextIndex != null && onChangeIndex(nextIndex)}
       onExit={onExit}
@@ -2137,6 +2143,7 @@ export function MangaReader({
         <EndOfChapterHint
           visible={atChapterEnd && !prefs.hideChapterEndHint && !hintDismissed}
           atLastChapter={atLastChapter}
+          titleCompleted={titleCompleted}
           nextLabel={nextIndex != null ? chapterLabel(chapters[nextIndex]) : undefined}
           onNext={() => nextIndex != null && onChangeIndex(nextIndex)}
           onDismiss={() => setHintDismissed(true)}

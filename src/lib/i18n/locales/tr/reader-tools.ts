@@ -77,6 +77,12 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Yalnızca görüntülenen sayfalar değişir. İndirilen ve önbellekteki görseller aynı kalır.",
   "Toggle night reading while reading manga.": "Manga okurken gece okuma modunu değiştir.",
+  "Reading status": "Okuma durumu",
+  "Caught up": "Güncel",
+  "Mark as completed": "Tamamlandı olarak işaretle",
+  "Mark as reading": "Okunuyor olarak işaretle",
+  "Completed manga": "Tamamlanan mangalar",
+  "Chapter read": "Bölüm okundu",
 };
 
 export default readerTools;

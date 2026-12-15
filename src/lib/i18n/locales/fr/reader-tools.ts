@@ -78,6 +78,12 @@ const readerTools: Record<string, string> = {
     "Seules les pages affichées changent. Les téléchargements et les images en cache restent intacts.",
   "Toggle night reading while reading manga.":
     "Activer ou désactiver la lecture nocturne des mangas.",
+  "Reading status": "État de lecture",
+  "Caught up": "À jour",
+  "Mark as completed": "Marquer comme terminé",
+  "Mark as reading": "Marquer comme en cours de lecture",
+  "Completed manga": "Mangas terminés",
+  "Chapter read": "Chapitre lu",
 };
 
 export default readerTools;
