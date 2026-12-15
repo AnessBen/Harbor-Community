@@ -19,13 +19,21 @@ const BRACKET_EPISODE_RX = /\[(?!(?:19|20)\d\d\])(\d{1,4})(?:v\d)?\]/gi;
 // "OVA & Movie", "OVA [1080p] + Movie", "[OVA included]", "+ 2 OAV"), or the kind tag a tracker
 // gives a torrent of every OVA ("[OVA] [2 из 2]"). French, Italian, Spanish, German and
 // Portuguese names join one in their own words ("Saison 1 et OAV", "avec OAV", "OAV e Film",
-// "OVA 1 y 2", "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV").
+// "OVA 1 y 2", "und OVA") and can name them all ("Les OAV", "des OAV", "gli OAV"). Torrentio
+// makes a run of commas and spaces one space, so "TV, OVA, Movies" and "OVA 1, 2" come as
+// "TV OVA Movies" and "OVA 1 2"; other add-ons keep the commas.
 const OVA_RX =
   /(?:^|[^a-z0-9])(?:ova|oad|oav)(?:(?:\s[-–]\s|[ ._-])?(\d{1,2}))?(?![\da-z'’]|[\s._–-]+collection)/gi;
 const ADDED_RX =
   /(?:[+&,]|\b(?:and|with|et|avec|e|con|com|y|und|mit|les|des|gli))[\s[(]*(?:\d+\s*)?$/i;
-const ADDED_AFTER_RX = /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und)\b|[ey]\s|incl)/i;
+const ADDED_AFTER_RX =
+  /^(?:[\s\])]|\[[^\]]*\]|\([^)]*\))*(?:[+&,]|(?:and|et|und|movies|films|specials)\b|[ey]\s|incl)/i;
 const KIND_TAG_RX = /^\[(?:ova|oad|oav)\]/i;
+// Torrentio's "TV, OVA" comes as "TV OVA": a kind beside it, unless the OVA has its number.
+const TV_BEFORE_RX = /\btv\s*$/i;
+// Torrentio's "OVA 1, 2" comes as "OVA 1 2": only the next number up is a second OVA, so
+// "OVA 2 10-bit", "OVA 3 16:9" and "OVA 2 60 fps" stay one.
+const NEXT_NUMBER_RX = /^\s+(\d{1,2})(?![\d.a-z])/i;
 // "01 - 08": the number before a dash's episode starts a range, unless it is a season's or
 // a part's ("Season 1 - 12", "Part 1 - 05", "Saison 1 - 05", "Staffel 1 - 05").
 const NUMBER_BEFORE_RX =
@@ -86,8 +94,13 @@ function markerNamesOne(release: string): boolean {
   for (const m of release.matchAll(WORD_EPISODE_RX)) take(m, m[1]);
   for (const m of release.matchAll(BRACKET_EPISODE_RX)) take(m, m[1]);
   for (const m of release.matchAll(OVA_RX)) {
-    if (ADDED_RX.test(release.slice(0, m.index + 1))) continue;
-    if (ADDED_AFTER_RX.test(release.slice(m.index + m[0].length))) continue;
+    const before = release.slice(0, m.index + 1);
+    const after = release.slice(m.index + m[0].length);
+    if (ADDED_RX.test(before)) continue;
+    if (!m[1] && TV_BEFORE_RX.test(before)) continue;
+    const next = m[1] ? NEXT_NUMBER_RX.exec(after) : null;
+    if (next && Number(next[1]) === Number(m[1]) + 1) continue;
+    if (ADDED_AFTER_RX.test(after)) continue;
     if (!KIND_TAG_RX.test(release.slice(m.index))) take(m, m[1] ?? "0");
   }
   if (!first) return false;

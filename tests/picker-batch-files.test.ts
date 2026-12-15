@@ -4,10 +4,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseStream } from "../src/lib/streams/parser.ts";
 
-const torrentio = (lines: string[], filename?: string) =>
+// Torrentio makes each run of commas and spaces in a torrent's name one space
+// (squash_separators in its stream_info.rs), so "TV, OVA" comes as "TV OVA".
+const squashed = (name: string) => name.replace(/[, ]+/g, " ");
+const torrentio = ([name, ...lines]: string[], filename?: string) =>
   parseStream({
     name: "Torrentio\n1080p",
-    title: [...lines, "👤 35 💾 1.41 GB ⚙️ NyaaSi"].join("\n"),
+    title: [squashed(name), ...lines, "👤 35 💾 1.41 GB ⚙️ NyaaSi"].join("\n"),
     behaviorHints: filename ? { filename } : undefined,
   } as Parameters<typeof parseStream>[0]);
 
@@ -192,6 +195,10 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["[Group] A Show Season 1 [OVA included] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show TV, OVA [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA, Movies [1080p]", "[Group] A Show - OVA [1080p].mkv"],
+  ["[Group] A Show OVA, Films [1080p]", "[Group] A Show - OVA [1080p].mkv"],
+  ["[Group] A Show OVA, Specials [1080p]", "[Group] A Show - OVA [1080p].mkv"],
+  ["[Group] A Show OVA 1, 2 [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA 11, 12 [1080p]", "[Group] A Show - OVA 12 [1080p].mkv"],
   ["[Group] A Show Season 1 (OVA) & Movie [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show OVA & Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
   ["[Group] A Show OVA and Movie [1080p]", "[Group] A Show - OVA [1080p].mkv"],
@@ -487,7 +494,6 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 5 - 12 Endless Summer [1080p]", "[Group] A Show - 5 [1080p].mkv"],
   ["[Group] A Show - 05 - 1st Contact [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 12.5 Special [1080p]", "[Group] A Show - 05 [1080p].mkv"],
-  ["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   ["[Group] A Show - 05 - 7 Deadly Sins [1080p]", "[Group] A Show - 05 [1080p].mkv"],
   // Two rising numbers after the episode that are no range of episodes: a date, sound, a
   // picture's size, a phone number, numbers written unlike each other.
@@ -518,6 +524,21 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show OAV Etoile VOSTFR", "[Group] A Show OAV Etoile VOSTFR.mkv"],
   ["[Group] A Show OAV (épisode 2) VOSTFR", "[Group] A Show OAV (épisode 2) VOSTFR.mkv"],
   ["[Group] A Show OVA (1 episodio) [Sub Español]", "[Group] A Show OVA [Sub Español].mkv"],
+  // A number after an OVA that is no second one: a year, the sound.
+  ["[Group] A Show OVA 2019 [1080p]", "[Group] A Show OVA 2019 [1080p].mkv"],
+  ["[Group] A Show OVA 2 5.1 [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA 2 10-bit [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA 2 10bit [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA 2 60 fps [1080p]", "[Group] A Show OVA 2 [1080p].mkv"],
+  ["A Show OVA 9 1080p WEB-DL", "A Show OVA 9 1080p WEB-DL.mkv"],
+  ["A Show OVA 1 2.0 AAC [1080p]", "A Show OVA 1 [1080p].mkv"],
+  ["A Show OVA 1 2K HDR", "A Show OVA 1 2K HDR.mkv"],
+  ["[Group] Hellsing Ultimate OVA (2006) 05 [1080p]", "[Group] Hellsing Ultimate OVA 05.mkv"],
+  // A TV word that is no kind beside it, a TV with the OVA's own number after it, or a word
+  // that only starts like a kind.
+  ["[Group] A Show HDTV OVA [720p]", "[Group] A Show HDTV OVA [720p].mkv"],
+  ["[Group] Hunter x Hunter TV OVA 01 [1080p]", "[Group] Hunter x Hunter OVA 01 [1080p].mkv"],
+  ["[Group] A Show OVA Moviestar Edition [1080p]", "[Group] A Show OVA [1080p].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
@@ -744,6 +765,29 @@ test("an add-on that writes the two lines in its description is read the same wa
   assert.equal(stream.fromBatch, true);
 });
 
+test("an add-on that keeps the commas in a torrent's name is read by them too", () => {
+  const read = (name: string, file: string) =>
+    parseStream({
+      name: "Other\n1080p",
+      description: `${name}\n${file}\n💾 1.41 GB`,
+      infoHash: "a".repeat(40),
+    } as Parameters<typeof parseStream>[0]).fromBatch;
+  assert.equal(read("[Group] A Show TV, OVA [1080p]", "[Group] A Show - 05 [1080p].mkv"), true);
+  assert.equal(read("[Group] A Show OVA, Movies [1080p]", "[Group] A Show - OVA.mkv"), true);
+  assert.equal(read("[Group] A Show OVA 1, 2 [1080p]", "[Group] A Show - OVA 2.mkv"), true);
+  // A comma after a dash's number starts a title: one episode.
+  assert.equal(
+    read("[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05 [1080p].mkv"),
+    false,
+  );
+  // Torrentio sends that name without its comma, as it sends "- 01 - 12 VOSTFR".
+  assert.equal(
+    torrentio(["[Group] A Show - 05 - 12, The Return [1080p]", "[Group] A Show - 05.mkv"])
+      .fromBatch,
+    true,
+  );
+});
+
 test("a file from a batch is not turned into a whole pack", () => {
   const [torrent, file] = FILES_FROM_A_BATCH[0];
   assert.equal(torrentio([torrent, file], file).seasonPack, false);
@@ -818,7 +862,6 @@ test("the two readers of a torrent's name part only on names one of them is know
     "[Group] A Show - 5 - 12 Angry Men [1080p]",
     "[Group] A Show - 5 - 12 Endless Summer [1080p]",
     "[Group] A Show - 05 - 12.5 Special [1080p]",
-    "[Group] A Show - 05 - 12, The Return [1080p]",
     "[Group] A Show - 05 - 7 Deadly Sins [1080p]",
     "[Group] A Show - 05 [DTS-HD MA 5.1-7.1]",
     "[Group] A Show - 05 [AAC 2.0-5.1] [1080p]",
