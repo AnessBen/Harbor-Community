@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Çok fazla istek. Tekrar denemeden önce bekleyin.",
   "manga.reader.invalidImage": "Sunucu geçersiz bir görüntü döndürdü.",
+  "manga.reader.timeout": "Görsel isteği zaman aşımına uğradı. Tekrar deneyin.",
   "manga.reader.decodeFailed": "Harbor görüntünün kodunu çözemedi.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Uygun sayfaları yerel olarak iyileştirir ve sonucu önbelleğe alır. Sayfa renkleri otomatik olarak algılanır.",

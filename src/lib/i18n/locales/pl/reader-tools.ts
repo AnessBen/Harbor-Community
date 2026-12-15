@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Zbyt wiele żądań. Poczekaj przed ponowną próbą.",
   "manga.reader.invalidImage": "Serwer zwrócił nieprawidłowy obraz.",
+  "manga.reader.timeout": "Upłynął limit czasu pobierania obrazu. Spróbuj ponownie.",
   "manga.reader.decodeFailed": "Harbor nie mógł zdekodować obrazu.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Ulepsza obsługiwane strony lokalnie i zapisuje wynik w pamięci podręcznej. Kolor strony jest wykrywany automatycznie.",

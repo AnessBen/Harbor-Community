@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Too many requests. Wait before trying again.",
   "manga.reader.invalidImage": "The server returned an invalid image.",
+  "manga.reader.timeout": "The image request timed out. Retry to load it again.",
   "manga.reader.decodeFailed": "Harbor could not decode the image.",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",

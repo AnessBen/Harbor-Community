@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "طلبات كثيرة جدًا. انتظر قبل إعادة المحاولة.",
   "manga.reader.invalidImage": "أعاد الخادم صورة غير صالحة.",
+  "manga.reader.timeout": "انتهت مهلة طلب الصورة. حاول مرة أخرى.",
   "manga.reader.decodeFailed": "تعذّر على Harbor فك ترميز الصورة.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "يحسّن الصفحات المناسبة محليًا ويخزّن النتيجة مؤقتًا. يتم اكتشاف ألوان الصفحة تلقائيًا.",

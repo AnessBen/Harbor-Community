@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "요청이 너무 많습니다. 잠시 기다렸다가 다시 시도하세요.",
   "manga.reader.invalidImage": "서버가 유효하지 않은 이미지를 반환했습니다.",
+  "manga.reader.timeout": "이미지 요청 시간이 초과되었습니다. 다시 시도하세요.",
   "manga.reader.decodeFailed": "Harbor에서 이미지를 디코딩하지 못했습니다.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "지원되는 페이지를 로컬에서 개선하고 결과를 캐시에 저장합니다. 페이지 색상은 자동으로 감지됩니다.",

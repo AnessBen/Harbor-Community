@@ -14,7 +14,7 @@ import {
   viewportReadingPosition,
   type ReadingPosition,
 } from "@/lib/manga/reading-position";
-import { adaptivePreloadPlan, ReadingPace } from "@/lib/manga/adaptive-preload";
+import { adaptivePreloadPlan, ReadingPace, stripPreloadCount } from "@/lib/manga/adaptive-preload";
 import { chapterImageStatistics, chapterImageBlob } from "./manga-reader/chapter-image-cache";
 import { pageHeadersFor } from "@/lib/manga/plugins/adapter";
 import { t, useT } from "@/lib/i18n";
@@ -96,7 +96,7 @@ import { ReaderMatchPicker } from "./manga-reader/reader-match-picker";
 import { useReaderProgress } from "./manga-reader/hooks/use-reader-progress";
 import { useReaderPaging } from "./manga-reader/hooks/use-reader-paging";
 import { readerKeyAction, readerScrollTarget } from "./manga-reader/reader-keyboard";
-import { detectWebtoon } from "./manga-reader/reader-utils";
+import { detectWebtoon, knownPageAspect } from "./manga-reader/reader-utils";
 import { buildSpreads, spreadAt, visibleSpreadNumbers } from "@/lib/manga/spread-layout";
 import { useSpreadAspects } from "./manga-reader/hooks/use-spread-aspects";
 import { addMangaBookmark, type MangaBookmark } from "@/lib/manga-bookmarks";
@@ -916,20 +916,43 @@ export function MangaReader({
   planRef.current = plan;
   const nearChapterEnd =
     total > 0 &&
-    lastVisiblePage >= Math.max(0, total - Math.max(5, plan.leadPages), Math.floor(total * 0.45));
+    lastVisiblePage >= Math.max(0, total - Math.max(5, plan.leadPages), Math.floor(total * 0.45)) &&
+    (effMode !== "long" ||
+      knownPageAspect(pages[lastVisiblePage]?.url ?? "") < 6 ||
+      lastVisiblePage >= total - 2);
   useEffect(() => {
     if (loading || failed || !visibleDocument || !pages.length || pagesOverride) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const budget = planRef.current;
-      const next = pages.slice(lastVisiblePage + 1, lastVisiblePage + 1 + budget.pages);
+      const upcoming = pages.slice(lastVisiblePage + 1, lastVisiblePage + 1 + budget.pages);
+      const root = scrollRef.current;
+      const count =
+        effMode === "long" && root
+          ? stripPreloadCount(
+              upcoming.map((p) => knownPageAspect(p.url)),
+              budget.pages,
+              root.clientHeight / Math.max(1, Math.min(root.clientWidth, 880 * prefs.zoom)),
+            )
+          : budget.pages;
+      const next = upcoming.slice(0, count);
       void warmReaderPages(next, budget.maxBytes / 2, () => !cancelled);
     }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [lastVisiblePage, pages, chapterKey, loading, failed, visibleDocument, pagesOverride]);
+  }, [
+    lastVisiblePage,
+    pages,
+    chapterKey,
+    loading,
+    failed,
+    visibleDocument,
+    pagesOverride,
+    effMode,
+    prefs.zoom,
+  ]);
   useEffect(() => {
     if (
       !nearChapterEnd ||
