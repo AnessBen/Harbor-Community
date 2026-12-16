@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Usada nas telas de conexão e carregamento.",
   "artwork.launch": "Logo de inicialização",
   "artwork.launchHint": "Exibido ao abrir o Harbor, inclusive no Big Picture.",
+  "artwork.launchAnimation": "Animação de inicialização",
+  "artwork.launchAnimationHint":
+    "O barco chega navegando ao abrir o Harbor e depois atraca. Desative para o Harbor abrir um pouco mais rápido.",
+  "artwork.launchAnimationCustom": "Seu logo de inicialização aparece no lugar.",
+  "artwork.launchAnimationBigPicture": "O Big Picture abre com a própria introdução.",
+  "artwork.launchAnimationMotion": "Desativada enquanto o movimento reduzido estiver ativado.",
   "artwork.original": "Original do Harbor",
   "artwork.choose": "Escolher arquivo",
   "artwork.saving": "Salvando…",

@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Dùng trên các màn hình kết nối và tải.",
   "artwork.launch": "Logo khởi động",
   "artwork.launchHint": "Hiển thị khi mở Harbor, kể cả Big Picture.",
+  "artwork.launchAnimation": "Hoạt ảnh khởi động",
+  "artwork.launchAnimationHint":
+    "Con thuyền lướt vào khi Harbor mở, rồi cập bến. Khi tắt, Harbor sẽ mở nhanh hơn một chút.",
+  "artwork.launchAnimationCustom": "Logo khởi động của bạn sẽ được hiển thị thay thế.",
+  "artwork.launchAnimationBigPicture": "Big Picture mở với phần giới thiệu riêng.",
+  "artwork.launchAnimationMotion": "Tắt khi đang bật giảm chuyển động.",
   "artwork.original": "Mặc định của Harbor",
   "artwork.choose": "Chọn tệp",
   "artwork.saving": "Đang lưu…",

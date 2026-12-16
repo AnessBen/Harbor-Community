@@ -111,7 +111,7 @@ export function RoyalTopbar() {
               {customMark ? (
                 <img src={customMark} alt="" draggable={false} className="h-7 w-7 object-contain" />
               ) : (
-                <HarborMark className="h-7 w-7" />
+                <HarborMark bootDock className="h-7 w-7" />
               )}
               <span
                 className="hidden text-[18px] font-medium uppercase leading-none tracking-[0.14em] text-ink lg:inline"

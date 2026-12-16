@@ -158,6 +158,7 @@ import { CharacterFavoritesProvider } from "@/lib/character-favorites";
 import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { LocalWatchlistProvider } from "@/lib/local-watchlist";
 import { useSettings } from "@/lib/settings";
+import { updateBootHints } from "@/lib/boot-splash/hints";
 import { mountHarborCursor } from "@/lib/harbor-cursor";
 import { ensureIdentityPack, installIdentityDebug, setIdentityFlags } from "@/lib/identity";
 import {
@@ -1144,6 +1145,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
     }
     enterBigPicture();
   }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid]);
+
+  // The splash runs before settings load: it reads the scale and the autostart from these hints.
+  useEffect(() => {
+    updateBootHints({
+      uiScale: settings.uiScale,
+      bigPicture: shouldAutoStartBigPicture({
+        autoStart: settings.bigPictureAutoStart,
+        alreadyBooted: false,
+        kidProfileActive: kid !== null,
+      }),
+    });
+  }, [settings.uiScale, settings.bigPictureAutoStart, kid]);
 
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !player && !picker && !bigPicture,

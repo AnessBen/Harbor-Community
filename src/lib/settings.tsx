@@ -9,7 +9,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { applyTheme, isKnownPreset, nextColorTheme } from "@/lib/theme";
+import { applyTheme, isKnownPreset, nextColorTheme, resolveTokens } from "@/lib/theme";
+import { updateBootHints } from "@/lib/boot-splash/hints";
 import { applyAppIcon } from "@/lib/app-icon";
 import { getCustomThemes, subscribeCustomThemes } from "@/lib/custom-themes";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
@@ -24,6 +25,7 @@ import { torrentEngineSetEnabled } from "./torrent/local-engine";
 import { loadFontData, saveFontData } from "./font-storage";
 import { isRemovedBuiltinAvatar } from "./avatars/catalog";
 import { isLinuxDesktop } from "@/lib/platform";
+import { setWebviewZoom } from "@/lib/webview-zoom";
 import { svpApply } from "@/lib/svp";
 import { legacyCleanupDeletesActiveCache } from "@/lib/player/disk-cache";
 import {
@@ -335,6 +337,10 @@ export function SettingsProvider({
 
   useEffect(() => {
     applyTheme(settings.theme);
+    // The launch animation paints the saved theme's colors before any module loads (index.html).
+    // Written here and not in applyTheme, which also shows theme previews that are not saved.
+    const tokens = resolveTokens(settings.theme);
+    updateBootHints({ canvas: tokens["--color-canvas"], ink: tokens["--color-ink"] });
   }, [settings.theme]);
 
   useEffect(() => {
@@ -347,9 +353,7 @@ export function SettingsProvider({
       | (HTMLElement & { style: CSSStyleDeclaration & { zoom?: string } })
       | null;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-      void import("@tauri-apps/api/webview")
-        .then(({ getCurrentWebview }) => getCurrentWebview().setZoom(scale))
-        .catch(() => {});
+      void setWebviewZoom(scale).catch(() => {});
       if (root) root.style.zoom = scale !== 1 ? "1" : "";
     } else if (root) {
       root.style.zoom = scale !== 1 ? String(scale) : "";

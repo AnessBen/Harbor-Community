@@ -10190,6 +10190,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["launch logo", "startup", "splash", "boot", "big picture", "custom logo"],
   },
   {
+    label: "artwork.launchAnimation",
+    section: "theme",
+    tab: "logo",
+    anchorTitle: "artwork.title",
+    keywords: [
+      "launch animation",
+      "startup animation",
+      "boot animation",
+      "splash",
+      "intro",
+      "sail in",
+    ],
+  },
+  {
     label: "Wordmark",
     section: "theme",
     tab: "logo",

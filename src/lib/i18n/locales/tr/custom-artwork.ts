@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Bağlantı ve yükleme ekranlarında kullanılır.",
   "artwork.launch": "Açılış logosu",
   "artwork.launchHint": "Big Picture dahil Harbor açılırken gösterilir.",
+  "artwork.launchAnimation": "Açılış animasyonu",
+  "artwork.launchAnimationHint":
+    "Harbor açılırken tekne süzülerek gelir ve ardından yanaşır. Kapalıyken Harbor biraz daha hızlı açılır.",
+  "artwork.launchAnimationCustom": "Bunun yerine açılış logonuz gösterilir.",
+  "artwork.launchAnimationBigPicture": "Big Picture kendi girişiyle açılır.",
+  "artwork.launchAnimationMotion": "Hareket azaltma açıkken kapalıdır.",
   "artwork.original": "Harbor varsayılanı",
   "artwork.choose": "Dosya seç",
   "artwork.saving": "Kaydediliyor…",

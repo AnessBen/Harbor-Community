@@ -50,7 +50,7 @@ export function FloatingTop() {
         {customMark ? (
           <img src={customMark} alt="" draggable={false} className="h-8 w-8 object-contain" />
         ) : (
-          <HarborMark className="h-8 w-8" />
+          <HarborMark bootDock className="h-8 w-8" />
         )}
       </button>
       {showBack && (
