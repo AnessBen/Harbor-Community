@@ -9,6 +9,8 @@ export const ARRIVAL_MS = 1100;
 /** The last tinted copies are gone at frame 76. */
 export const ARRIVAL_END_MS = (76 * ARRIVAL_MS) / 74;
 export const FOLD_MS = 150;
+/** Home is ready during the sail-in: what is left of it plays in this long, gentler than a skip. */
+export const READY_FOLD_MS = 300;
 export const FLIGHT_MS = 520;
 export const SETTLE_MS = 180;
 export const LAND_MS = 90;

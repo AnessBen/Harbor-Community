@@ -6,6 +6,7 @@ import { BootRecovery } from "@/components/boot-recovery";
 import { markBootFallback, withBootWatchdog } from "@/lib/boot-dependencies";
 import { getBootSplash, setBootSplash } from "@/lib/boot-splash/handle";
 import { handOffSplash } from "@/lib/boot-splash/handoff";
+import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
@@ -217,8 +218,9 @@ function StartupReady() {
  * and every background runner starts at once. Revealing during that window shows the user raw
  * loading jank; holding the splash through it means the first frame they see is a settled one.
  * This is the one constant to tune — raise it to hide more of the load, lower it to reach content
- * sooner. The launch animation can hold Home longer: it reveals Home once its sail-in has played
- * (src/lib/boot-splash/), and the startup trace's reveal-called→root-revealed shows by how much.
+ * sooner. The launch animation can hold Home a little longer: what is left of its sail-in plays in
+ * about 300 ms before Home shows (src/lib/boot-splash/), and the startup trace's
+ * reveal-called→root-revealed shows by how much.
  */
 const MIN_BOOT_MS = 300;
 
@@ -260,6 +262,7 @@ function MainRoot() {
       // A running launch animation docks first and reveals Home itself; otherwise today's fade.
       handOffSplash({
         handle: getBootSplash(),
+        rememberColors: rememberHomeColors,
         revealRoot,
         dismissBootSplash,
         markRemoved: () => startupMarkOnce("splash.removed"),

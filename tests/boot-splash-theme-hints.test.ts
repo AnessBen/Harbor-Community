@@ -31,7 +31,7 @@ test("a theme preview leaves the boot hints alone", () => {
   assert.deepEqual(readBootHints(), saved);
 });
 
-test("the saved theme writes its canvas and ink and keeps the other hints", async () => {
+test("the saved theme writes the colors Home is painted in and keeps the other hints", async () => {
   localStorage.removeItem(BOOT_HINTS_KEY);
   updateBootHints({ uiScale: 1.25, bigPicture: false });
   let api: ReturnType<typeof useSettings> | null = null;
@@ -40,7 +40,9 @@ test("the saved theme writes its canvas and ink and keeps the other hints", asyn
     return null;
   };
   const root = createRoot(document.getElementById("root")!);
-  await act(async () => root.render(createElement(SettingsProvider, null, createElement(Probe))));
+  // The main window's shell, as App renders it: the colors are read from what it paints.
+  const shell = createElement("div", { "data-harbor-shell": "" }, createElement(Probe));
+  await act(async () => root.render(createElement(SettingsProvider, null, shell)));
   const tokens = resolveTokens(api!.settings.theme);
   assert.deepEqual(readBootHints(), {
     uiScale: 1.25,
@@ -61,5 +63,18 @@ test("the saved theme writes its canvas and ink and keeps the other hints", asyn
   );
   const { canvas, ink } = readBootHints();
   assert.deepEqual({ canvas, ink }, { canvas: "#fdefe0", ink: "#7d5c4e" });
+
+  // Custom CSS, or an imported theme's CSS, can repaint a token on screen: what Home shows wins
+  // over the theme's own value.
+  document.head.insertAdjacentHTML(
+    "beforeend",
+    "<style>:root { --color-canvas: #123456 !important; }</style>",
+  );
+  await act(async () => api!.update({ theme: { ...api!.settings.theme, preset: "nord" } }));
+  const painted = readBootHints();
+  assert.deepEqual(
+    { canvas: painted.canvas, ink: painted.ink },
+    { canvas: "#123456", ink: "#eceff4" },
+  );
   await act(async () => root.unmount());
 });

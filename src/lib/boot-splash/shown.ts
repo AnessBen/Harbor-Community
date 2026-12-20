@@ -21,7 +21,8 @@ export type ShownDeps = {
  * counts after that. The timeline keeps the first show time, the event comes after every page
  * load: a reloaded page is told apart by its caller. In a browser: the first visible moment.
  * It never answers before the window is on screen: a sail-in started early would be over when the
- * window appears. With no answer, the splash stays still and leaves today's way.
+ * window appears. With no answer nothing starts: index.html fades the still logo in after 3 s, and
+ * Home takes over with today's fade.
  */
 export function waitForWindowShown(deps: ShownDeps): Promise<number> {
   return new Promise((resolve) => {

@@ -11,6 +11,7 @@ import {
   LAND_MS,
   MARK_GAP,
   MARK_W,
+  READY_FOLD_MS,
   ROCK_CYCLE_MS,
   ROCK_KEYFRAMES,
   SETTLE_MS,
@@ -52,6 +53,13 @@ const REST = "translate(0px, 0px) scale(1)";
 
 const fmt = (v: number) => String(Math.round(v * 1000) / 1000 || 0);
 
+/** Every length in a CSS filter, in px, times `factor`. A url() is left as it is. */
+const scalePx = (filter: string, factor: number) =>
+  filter.replace(
+    /url\((?:"(?:\\.|[^"\\])*"|[^)]*)\)|(-?\d*\.?\d+(?:e[-+]?\d+)?)px/gi,
+    (match, n?: string) => (n === undefined ? match : `${fmt(Number(n) * factor)}px`),
+  );
+
 /** The drawn area of an SVG box (the default xMidYMid meet); the box itself without a viewBox. */
 function inkBox(box: Box, viewBox: string | null): Box {
   const size = viewBox
@@ -68,7 +76,12 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
   let state: BootSplashHandle["state"] = "waiting";
   let broken = false;
   let skipped = false;
+  let hurried = false;
   let startAt = 0;
+  // Where the arrival is on its own clock, from the last change of its pace.
+  let pace = { at: 0, done: 0, rate: 1 };
+  // Ends the arrival once. A fold sets an earlier timer for it, in case the finish event is lost.
+  let arrivalEnd = () => {};
   let pendingDock: DockHooks | null = null;
   let dockEnded = () => {};
   let stopPresses = () => {};
@@ -123,11 +136,15 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       fn();
     };
   };
-  /** Runs `fn` when `anim` finishes, or `ms` plus a margin from now if its event is lost. */
+  /**
+   * Runs `fn` when `anim` finishes, or `ms` plus a margin from now if its event is lost. Returns
+   * the guarded `fn`, which a fold sets an earlier timer for.
+   */
   const after = (anim: Animation, ms: number, fn: () => void) => {
     const run = once(fn);
     anim.onfinish = run;
     env.setTimeout(run, ms + LATE_MS);
+    return run;
   };
   const safely = (what: string, fn: () => void) => {
     try {
@@ -164,6 +181,7 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       const atRest = reload || env.restingShown();
       const at = known && atMs >= 0 ? atMs : now;
       startAt = atRest ? now - ARRIVAL_END_MS : Math.min(now, Math.max(at, now - ANCHOR_MAX_MS));
+      pace = { at: startAt, done: 0, rate: 1 };
 
       // The backdrop gets its own layer so it can fade while the logo flies.
       const backdrop = box("hb-backdrop", `${BOX}background:var(--hb-canvas,#0a0a0a)`);
@@ -254,10 +272,13 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
         if (reload) animate(lockup, [{ opacity: 0 }, { opacity: 1 }], { duration: FOLD_MS });
         arrived();
       } else {
-        after(boatArrivals[ink], startAt + ARRIVAL_END_MS - now, arrived);
+        arrivalEnd = after(boatArrivals[ink], startAt + ARRIVAL_END_MS - now, arrived);
       }
     } catch (error) {
       broken = true;
+      // A throw after the arrival began would park a dock that no arrival ends: main.tsx hands
+      // over today's way instead, from today's boat (sail mode hides it).
+      state = "waiting";
       stopPresses();
       for (const el of built) el.remove();
       built.length = 0;
@@ -265,6 +286,7 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       parts = null;
       root.removeAttribute("data-boot-started");
       root.style.removeProperty("background");
+      root.setAttribute("data-boot-mode", "classic");
       env.event("splash.error", { at: "start", message: String(error) });
     }
   }
@@ -287,6 +309,24 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       pendingDock = null;
       dockNow(hooks);
     }
+  }
+
+  /** Plays what is left of the arrival in `ms`; with less than that left, the pace stays. */
+  function fold(ms: number) {
+    const now = env.now();
+    const done = pace.done + (now - pace.at) * pace.rate;
+    const left = ARRIVAL_END_MS - done;
+    // Left in real time at the pace it has now, which an earlier fold may have raised.
+    if (left / pace.rate <= ms) return;
+    pace = { at: now, done, rate: left / ms };
+    // The rate and the start time are both set by hand, the rate first, since its setter moves the
+    // start time. updatePlaybackRate leaves the new start to the browser's next frame, and with the
+    // main thread busy just then the logo jumped back.
+    for (const anim of arrival) {
+      anim.playbackRate = pace.rate;
+      anim.startTime = now - done / pace.rate;
+    }
+    env.setTimeout(arrivalEnd, ms + LATE_MS);
   }
 
   function finish(outcome: Outcome, why: string) {
@@ -386,11 +426,13 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
     ) => {
       // Read before the target is hidden.
       const real = env.ink(target);
-      if (real.pixel !== ink.pixel) {
-        // The chrome's logo is another color: a copy in that color fades in on the way.
+      if (real.pixel !== ink.pixel || real.glow) {
+        // The chrome's logo is another color, or glows: a copy in that color, with that glow,
+        // fades in on the way. The copy is scaled by the flight, so its glow is scaled back.
         const copy = glyph(tint.viewBox, tint.href);
         copy.setAttribute("class", "hb-tint");
         copy.style.cssText = `${BOX}color:${real.color};opacity:0`;
+        if (real.glow) copy.style.filter = scalePx(real.glow, 1 / flip.scale);
         tint.carrier.append(copy);
         fade(copy, 0, 1, FLIGHT_MS);
       }
@@ -398,7 +440,8 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       if (real.opacity < 1) fade(el, 1, real.opacity, FLIGHT_MS, FLIGHT_EASING);
       target.setAttribute("data-boot-hidden", "");
       hidden.push(target);
-      flights.push({ el, target, to, cut: real.opacity * real.alpha < 1 });
+      // A glow is see-through as well: a copy fading over it would add its glow to the real one.
+      flights.push({ el, target, to, cut: real.opacity * real.alpha < 1 || !!real.glow });
       return animate(
         el,
         [
@@ -466,13 +509,22 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       // logo in at the same time would dim it by a quarter halfway (two half-opaque layers).
       // Over a see-through logo the two would add up instead, so there the copy is cut.
       restore();
-      for (const flight of flights) fade(flight.el, flight.cut ? 0 : 1, 0, LAND_MS);
+      let landMs = LAND_MS;
+      try {
+        for (const flight of flights) fade(flight.el, flight.cut ? 0 : 1, 0, LAND_MS);
+      } catch (error) {
+        // The copies must never outlive the dock over the real logo: drop them at once.
+        env.event("splash.error", { at: "land", message: String(error) });
+        outcome = "error";
+        why = "land";
+        landMs = 0;
+      }
       env.setTimeout(() => {
         root.remove();
         stopAll();
         gone();
         finish(outcome, why);
-      }, LAND_MS);
+      }, landMs);
     });
   }
 
@@ -485,8 +537,13 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       if (skipped || state !== "arriving") return;
       skipped = true;
       env.mark("splash.skipped");
-      const left = ARRIVAL_END_MS - (env.now() - startAt);
-      if (left > FOLD_MS) for (const anim of arrival) anim.updatePlaybackRate(left / FOLD_MS);
+      fold(FOLD_MS);
+    },
+    hurry() {
+      if (hurried || skipped || state !== "arriving") return;
+      hurried = true;
+      env.mark("splash.hurried");
+      fold(READY_FOLD_MS);
     },
     dock(hooks) {
       if (state === "docking" || state === "done" || pendingDock) return;

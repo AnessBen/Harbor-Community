@@ -35,7 +35,13 @@ test("without a canvas the color's own text is compared, as a solid color", () =
     },
   ]) {
     const ink = readInk(element, styled("rgb(1, 2, 3)"), paint);
-    assert.deepEqual(ink, { color: "rgb(1, 2, 3)", pixel: "rgb(1, 2, 3)", alpha: 1, opacity: 1 });
+    assert.deepEqual(ink, {
+      color: "rgb(1, 2, 3)",
+      pixel: "rgb(1, 2, 3)",
+      alpha: 1,
+      opacity: 1,
+      glow: "",
+    });
   }
 });
 
@@ -46,6 +52,18 @@ test("the element's own opacity is read, and junk counts as fully shown", () => 
   for (const junk of ["", "none", "2", "-1"]) {
     assert.equal(readInk(element, styled("black", junk), paint).opacity, 1, junk);
   }
+});
+
+test("a logo's filter is its glow, and none is no glow", () => {
+  const paint = () => new Uint8ClampedArray([0, 0, 0, 255]);
+  const glow = "drop-shadow(rgba(136, 192, 208, 0.36) 0px 0px 10px)";
+  const filtered = (filter?: string) => () => ({ color: "black", opacity: "1", filter });
+  assert.equal(readInk(element, filtered(glow), paint).glow, glow);
+  for (const none of ["none", "", undefined]) {
+    assert.equal(readInk(element, filtered(none), paint).glow, "", String(none));
+  }
+  // The glow is the element's own filter: a page without a canvas still has it.
+  assert.equal(readInk(element, filtered(glow), () => null).glow, glow);
 });
 
 test("a page without a 2D canvas gets no painter result", () => {

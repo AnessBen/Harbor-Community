@@ -1,7 +1,13 @@
 import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOOT_HINTS_KEY, readBootHints, updateBootHints } from "../src/lib/boot-splash/hints.ts";
+import { JSDOM } from "jsdom";
+import {
+  BOOT_HINTS_KEY,
+  readBootHints,
+  rememberHomeColors,
+  updateBootHints,
+} from "../src/lib/boot-splash/hints.ts";
 import {
   LAUNCH_ANIMATION_KEY,
   readLaunchAnimation,
@@ -131,4 +137,153 @@ test("a subscriber hears each change once, and another window's change too", () 
   assert.equal(calls, 3);
   dispatchEvent(Object.assign(new Event("storage"), { key: LAUNCH_ANIMATION_KEY }));
   assert.equal(calls, 3, "another window's change is no longer heard either");
+});
+
+test("a hint the storage refuses leaves no old hint to be trusted", () => {
+  localStorage.clear();
+  updateBootHints({ uiScale: 1, bigPicture: false });
+  // Big Picture at start is turned on while the storage is full: reads work, writes fail.
+  const setItem = localStorage.setItem;
+  localStorage.setItem = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  try {
+    updateBootHints({ bigPicture: true });
+  } finally {
+    localStorage.setItem = setItem;
+  }
+  assert.equal(localStorage.getItem(BOOT_HINTS_KEY), null, "the next start keeps today's splash");
+});
+
+test("turning the launch animation off frees cached data when the storage is full", () => {
+  localStorage.clear();
+  // A cache the app can fetch again, filling the store.
+  localStorage.setItem("harbor.omdb.v3", "x".repeat(1000));
+  const setItem = localStorage.setItem;
+  localStorage.setItem = function (key: string, value: string) {
+    if (localStorage.getItem("harbor.omdb.v3") !== null) {
+      throw new DOMException("full", "QuotaExceededError");
+    }
+    setItem.call(localStorage, key, value);
+  };
+  let heard = 0;
+  const stop = subscribeLaunchAnimation(() => (heard += 1));
+  try {
+    writeLaunchAnimation(false);
+  } finally {
+    localStorage.setItem = setItem;
+    stop();
+  }
+  assert.equal(readLaunchAnimation(), false, "the switch stays off");
+  assert.equal(localStorage.getItem("harbor.omdb.v3"), null);
+  assert.equal(heard, 1);
+});
+
+test("with nothing left to free, the switch stays on and no subscriber is told", () => {
+  localStorage.clear();
+  const setItem = localStorage.setItem;
+  localStorage.setItem = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  let heard = 0;
+  const stop = subscribeLaunchAnimation(() => (heard += 1));
+  try {
+    writeLaunchAnimation(false);
+  } finally {
+    localStorage.setItem = setItem;
+    stop();
+  }
+  assert.equal(readLaunchAnimation(), true);
+  assert.equal(heard, 0);
+});
+
+function page(markup: string) {
+  const { window } = new JSDOM(`<!doctype html><html><head></head><body>${markup}</body></html>`);
+  const root = window.document.documentElement;
+  // As applyTheme leaves them: the saved theme's tokens on the page's root.
+  root.style.setProperty("--color-canvas", "#0a0a0a");
+  root.style.setProperty("--color-ink", "#f5f5f5");
+  return window.document;
+}
+
+test("the next start's colors are the ones Home is painted in", () => {
+  localStorage.clear();
+  updateBootHints({ uiScale: 1.25 });
+  rememberHomeColors(page('<div data-harbor-shell=""></div>'));
+  assert.deepEqual(readBootHints(), { uiScale: 1.25, canvas: "#0a0a0a", ink: "#f5f5f5" });
+});
+
+test("Kids mode and custom CSS repaint Home, and the next start follows them", () => {
+  localStorage.clear();
+  const kids = page('<div data-harbor-shell="" data-kids="on"></div>');
+  kids.head.insertAdjacentHTML(
+    "beforeend",
+    '<style>[data-kids="on"] { --color-canvas: #b6dee4; --color-ink: oklch(0.4 0.07 205); }</style>',
+  );
+  rememberHomeColors(kids);
+  assert.deepEqual(readBootHints(), { canvas: "#b6dee4", ink: "oklch(0.4 0.07 205)" });
+  const custom = page('<div data-harbor-shell=""></div>');
+  custom.head.insertAdjacentHTML(
+    "beforeend",
+    "<style>:root { --color-canvas: #123456 !important; }</style>",
+  );
+  rememberHomeColors(custom);
+  assert.deepEqual(readBootHints(), { canvas: "#123456", ink: "#f5f5f5" });
+});
+
+test("colors that come back with spaces around them are saved without", () => {
+  // A custom property can come back with the spaces its declaration had around the value.
+  localStorage.clear();
+  const doc = page('<div data-harbor-shell=""></div>');
+  const view = doc.defaultView!;
+  const computed = view.getComputedStyle.bind(view);
+  view.getComputedStyle = ((el: Element) => {
+    const style = computed(el);
+    return { getPropertyValue: (name: string) => ` ${style.getPropertyValue(name)} ` };
+  }) as typeof view.getComputedStyle;
+  rememberHomeColors(doc);
+  assert.deepEqual(readBootHints(), { canvas: "#0a0a0a", ink: "#f5f5f5" });
+});
+
+test("a page with no colors to read keeps the hints it has", () => {
+  localStorage.clear();
+  updateBootHints({ canvas: "#fdefe0", ink: "#7d5c4e" });
+  const { window } = new JSDOM("<!doctype html><div data-harbor-shell></div>");
+  rememberHomeColors(window.document);
+  assert.deepEqual(readBootHints(), { canvas: "#fdefe0", ink: "#7d5c4e" });
+});
+
+test("half a pair of colors is not saved", () => {
+  // A new canvas under the old ink could leave the logo unreadable.
+  localStorage.clear();
+  updateBootHints({ canvas: "#fdefe0", ink: "#7d5c4e" });
+  const { window } = new JSDOM(
+    '<!doctype html><div data-harbor-shell style="--color-canvas: #123456"></div>',
+  );
+  rememberHomeColors(window.document);
+  assert.deepEqual(readBootHints(), { canvas: "#fdefe0", ink: "#7d5c4e" });
+});
+
+test("with no page to read, the hints stay and nothing throws", () => {
+  // The settings load where there is no document as well.
+  localStorage.clear();
+  updateBootHints({ canvas: "#fdefe0", ink: "#7d5c4e" });
+  assert.equal(typeof document, "undefined");
+  assert.doesNotThrow(() => rememberHomeColors());
+  assert.deepEqual(readBootHints(), { canvas: "#fdefe0", ink: "#7d5c4e" });
+});
+
+test("the keys backup.ts keeps on the device are these two", () => {
+  // backup.ts writes them as literals: its test harnesses only allow the imports they list.
+  assert.equal(BOOT_HINTS_KEY, "harbor.boot-hints.v1");
+  assert.equal(LAUNCH_ANIMATION_KEY, "harbor.launch-animation.v1");
+});
+
+test("a window without Home in it saves no colors (the HDR overlay, the modal overlay)", () => {
+  // Those windows load the settings too, but paint only the theme's own colors: no Kids mode and
+  // no custom CSS.
+  localStorage.clear();
+  updateBootHints({ canvas: "#b6dee4", ink: "oklch(0.4 0.07 205)" });
+  rememberHomeColors(page("<div></div>"));
+  assert.deepEqual(readBootHints(), { canvas: "#b6dee4", ink: "oklch(0.4 0.07 205)" });
 });

@@ -107,6 +107,8 @@ test("main.tsx hands the splash over when Home is ready, instead of ending it it
     assert.equal(freed.length, 1, "the handle is dropped");
     assert.equal(freed[0].arguments[0]?.getText(), "null");
     assert.equal(initializer(options.get("mark"))?.getText(), "startupMarkOnce");
+    // The next start's colors are read from what Home paints, once it is ready.
+    assert.equal(initializer(options.get("rememberColors"))?.getText(), "rememberHomeColors");
   }
   assert.equal(callsTo(root, "revealRoot").length, 0, "MainRoot never reveals Home itself");
   assert.equal(callsTo(root, "dismissBootSplash").length, 0, "nor fades the splash itself");
@@ -141,6 +143,21 @@ test("App saves the boot hints the splash reads before settings load", () => {
   }
 });
 
+test("the element Home paints in, which carries Kids mode, is the one the splash's colors come from", () => {
+  // rememberHomeColors reads [data-harbor-shell]: Kids mode repaints Home there (index.css).
+  const app = parse("src/App.tsx");
+  const attributes = descendants(app).filter(ts.isJsxAttribute);
+  const kids = attributes.filter((attribute) => attribute.name.getText() === "data-kids");
+  assert.equal(kids.length, 1, "one element carries Kids mode");
+  const own = (kids[0].parent as ts.JsxAttributes).properties.map((p) => p.name?.getText());
+  assert.ok(own.includes("data-harbor-shell"), "and it is the shell");
+  assert.equal(
+    attributes.filter((attribute) => attribute.name.getText() === "data-harbor-shell").length,
+    1,
+    "the only one",
+  );
+});
+
 function between(text: string, start: string, end: string): string {
   const from = text.indexOf(start);
   assert.ok(from >= 0, `found ${start}`);
@@ -151,7 +168,9 @@ function between(text: string, start: string, end: string): string {
 
 test("the native side announces the window on screen with the event the splash waits for", () => {
   const rust = read("src-tauri/src/lib.rs");
-  const emit = `.emit(${JSON.stringify(SHOWN_EVENT)}`;
+  // Addressed to the main window, as other main-only events are (fullscreen.rs). PiP, the DJ deck,
+  // captions and the HDR overlay take today's splash and never listen for it.
+  const emit = `.emit_to("main", ${JSON.stringify(SHOWN_EVENT)}`;
   for (const [where, block] of [
     ["at page load", between(rust, ".on_page_load(", ".setup(")],
     ["by the failsafe", between(rust, "fn install_reveal_failsafe", "\n}\n")],
@@ -170,4 +189,9 @@ test("the native side announces the window on screen with the event the splash w
   const body = load.slice(main, load.indexOf("\n            }\n", main));
   assert.ok(body.includes(emit), "the event is sent inside the main webview's block");
   assert.equal(load.split(emit).length, 2, "and nowhere else at page load");
+  assert.equal(
+    rust.split(`.emit(${JSON.stringify(SHOWN_EVENT)}`).length,
+    1,
+    "never as a plain emit",
+  );
 });

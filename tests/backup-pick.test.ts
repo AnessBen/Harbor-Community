@@ -239,3 +239,28 @@ test("failed history replacement preserves destination shards even during legacy
     h.cleanup();
   }
 });
+
+test("the launch animation's switch and hints stay on their device", async () => {
+  const h = historyFixture();
+  try {
+    h.storage.set("harbor.launch-animation.v1", "off");
+    h.storage.set("harbor.boot-hints.v1", '{"uiScale":1.5,"bigPicture":true}');
+    h.storage.set("harbor.example", "kept");
+    const exported = await h.backup.buildBackup(["other"]);
+    assert.equal(exported.data["harbor.example"], "kept");
+    assert.equal(exported.data["harbor.launch-animation.v1"], undefined);
+    assert.equal(exported.data["harbor.boot-hints.v1"], undefined);
+    // A full backup from a device where the switch is on carries no key for it, and an older
+    // file may carry that device's hints: neither touches this device's.
+    await h.backup.applyBackup({
+      ...exported,
+      sections: undefined,
+      data: { "harbor.example": "restored", "harbor.boot-hints.v1": '{"bigPicture":false}' },
+    });
+    assert.equal(h.storage.get("harbor.example"), "restored");
+    assert.equal(h.storage.get("harbor.launch-animation.v1"), "off");
+    assert.equal(h.storage.get("harbor.boot-hints.v1"), '{"uiScale":1.5,"bigPicture":true}');
+  } finally {
+    h.cleanup();
+  }
+});

@@ -9,8 +9,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { applyTheme, isKnownPreset, nextColorTheme, resolveTokens } from "@/lib/theme";
-import { updateBootHints } from "@/lib/boot-splash/hints";
+import { applyTheme, isKnownPreset, nextColorTheme } from "@/lib/theme";
+import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { applyAppIcon } from "@/lib/app-icon";
 import { getCustomThemes, subscribeCustomThemes } from "@/lib/custom-themes";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
@@ -337,10 +337,10 @@ export function SettingsProvider({
 
   useEffect(() => {
     applyTheme(settings.theme);
-    // The launch animation paints the saved theme's colors before any module loads (index.html).
-    // Written here and not in applyTheme, which also shows theme previews that are not saved.
-    const tokens = resolveTokens(settings.theme);
-    updateBootHints({ canvas: tokens["--color-canvas"], ink: tokens["--color-ink"] });
+    // The launch animation paints Home's colors before any module loads (index.html). Saved here
+    // and not in applyTheme, which also shows theme previews that are not saved; main.tsx saves
+    // them again at each start, once Kids mode and custom CSS have painted too.
+    rememberHomeColors();
   }, [settings.theme]);
 
   useEffect(() => {

@@ -13,6 +13,7 @@ import {
   FOLD_MS,
   LAND_MS,
   MARK_GAP,
+  READY_FOLD_MS,
   MARK_W,
   SETTLE_MS,
   arrivalKeyframes,
@@ -30,16 +31,20 @@ type Fake = {
   el: Element;
   frames: Keyframe[];
   opts: KeyframeAnimationOptions;
-  startTime: number | null;
-  rate: number;
+  // The animation's own clock, which is all a compositor is given.
+  startTime: number;
+  playbackRate: number;
+  /** A rate from updatePlaybackRate is still waiting for the next frame. */
+  readonly pending: boolean;
   rateCalls: number[];
-  anchor: number;
-  done: number;
   canceled: boolean;
   fired: boolean;
   onfinish: (() => void) | null;
   updatePlaybackRate(rate: number): void;
+  frame(): void;
   cancel(): void;
+  /** How far in it is at `time`, in its own milliseconds. */
+  at(time: number): number;
   end(): number;
 };
 
@@ -54,6 +59,8 @@ function setup(
     restingShown?: boolean;
     /** Animations the page refuses to start. */
     refuse?: (el: Element, opts: KeyframeAnimationOptions) => boolean;
+    /** How old the page's last frame is when script runs: the document timeline shows its time. */
+    frameAge?: number;
   } = {},
 ) {
   const dom = new JSDOM(html);
@@ -81,41 +88,59 @@ function setup(
 
   const animate = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
     if (options.refuse?.(el, opts)) throw new Error("no animation");
+    // A browser applies a rate from updatePlaybackRate at its next frame, and moves the clock then.
+    let waiting: number | null = null;
     const fake: Fake = {
       el,
       frames,
       opts,
       startTime: now,
-      rate: 1,
+      playbackRate: 1,
+      get pending() {
+        return waiting !== null;
+      },
       rateCalls: [],
-      anchor: now,
-      done: 0,
       canceled: false,
       fired: false,
       onfinish: null,
       updatePlaybackRate(rate: number) {
-        this.done += (now - this.anchor) * this.rate;
-        this.anchor = now;
-        this.rate = rate;
-        this.rateCalls.push(rate);
+        waiting = rate;
+        fake.rateCalls.push(rate);
+      },
+      frame() {
+        if (waiting === null) return;
+        const done = fake.at(now);
+        fake.playbackRate = waiting;
+        waiting = null;
+        fake.startTime = now - done / fake.playbackRate;
       },
       cancel() {
-        this.canceled = true;
+        fake.canceled = true;
       },
+      at: (time: number) => (time - fake.startTime) * fake.playbackRate,
       end() {
-        const iterations = this.opts.iterations ?? 1;
-        if (this.canceled || iterations === Infinity) return Infinity;
-        return this.anchor + ((this.opts.duration as number) * iterations - this.done) / this.rate;
+        const iterations = fake.opts.iterations ?? 1;
+        if (fake.canceled || iterations === Infinity) return Infinity;
+        return fake.startTime + ((fake.opts.duration as number) * iterations) / fake.playbackRate;
       },
     };
-    // The runner may anchor an animation to an earlier moment.
-    Object.defineProperty(fake, "startTimeValue", { value: null, writable: true });
+    // As in a browser: a new rate keeps the animation where the last frame had it, and a start
+    // time applies a rate that was still waiting.
     const proxy = new Proxy(fake, {
       set(target, key, value) {
+        if (key === "playbackRate") {
+          const drawn = now - (options.frameAge ?? 0);
+          const done = target.at(drawn);
+          waiting = null;
+          target.playbackRate = value;
+          target.startTime = drawn - done / value;
+          target.rateCalls.push(value);
+          return true;
+        }
         if (key === "startTime") {
+          if (waiting !== null) target.playbackRate = waiting;
+          waiting = null;
           target.startTime = value;
-          target.anchor = value;
-          target.done = 0;
           return true;
         }
         (target as Record<string | symbol, unknown>)[key] = value;
@@ -128,6 +153,7 @@ function setup(
 
   function advance(ms: number) {
     const until = now + ms;
+    for (const animation of animations) animation.frame();
     for (;;) {
       const nextTimer = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
       const nextAnimation = animations
@@ -174,7 +200,13 @@ function setup(
       return { x: 0, y: 0, width: 0, height: 0 };
     },
     ink: (el: Element) => {
-      const ink = { color: "rgb(245, 245, 245)", alpha: 1, opacity: 1, ...options.ink?.(el) };
+      const ink = {
+        color: "rgb(245, 245, 245)",
+        alpha: 1,
+        opacity: 1,
+        glow: "",
+        ...options.ink?.(el),
+      };
       // As a canvas would: the same color text paints the same pixel.
       return { pixel: `${ink.color} at ${ink.alpha}`, ...ink };
     },
@@ -362,6 +394,42 @@ test("skip folds within 150 ms and docks as soon as Home is ready", () => {
   assert.equal(s.revealed.length, 1);
   assert.ok(s.revealed[0] <= 1000 + 300 + FOLD_MS + 0.001);
   assert.ok(s.marks.includes("splash.skipped"));
+});
+
+test("a fold sets the logo's own clock at once, leaving nothing to the next frame", () => {
+  // updatePlaybackRate leaves the new start to the browser's next frame. With the main thread
+  // busy just then, Chromium's logo jumped back.
+  for (const [fold, ms] of [
+    ["skip", FOLD_MS],
+    ["hurry", READY_FOLD_MS],
+  ] as const) {
+    const s = setup({ frameAge: 12 });
+    s.handle.start();
+    s.advance(300);
+    s.handle[fold]();
+    for (const a of s.arrival()) {
+      assert.equal(a.pending, false, `${fold}: no rate waits for a frame`);
+      assert.ok(Math.abs(a.at(s.now) - 300) < 1e-9, `${fold}: the logo stays where it was`);
+      assert.ok(Math.abs(a.at(s.now + ms) - ARRIVAL_END_MS) < 1e-9, `${fold}: ends ${ms} ms on`);
+    }
+  }
+});
+
+test("a fold of a sail-in anchored to an earlier show time starts from where the logo is", () => {
+  // The window showed 200 ms before the splash could start, so 100 ms later the logo is 300 ms in.
+  const s = setup();
+  s.handle.start(s.now - 200);
+  s.advance(100);
+  s.handle.hurry();
+  for (const a of s.arrival()) {
+    assert.ok(Math.abs(a.at(s.now) - 300) < 1e-9, `the logo jumps to ${a.at(s.now)}`);
+    assert.ok(Math.abs(a.at(s.now + READY_FOLD_MS) - ARRIVAL_END_MS) < 1e-9);
+  }
+  s.handle.dock(s.hooks);
+  s.advance(READY_FOLD_MS - 1);
+  assert.equal(s.revealed.length, 0);
+  s.advance(2);
+  assert.equal(s.revealed.length, 1);
 });
 
 test("skip with Home not ready rests until the dock", () => {
@@ -1072,4 +1140,213 @@ test("a broken lockup falls back to today's fade", () => {
   s.advance(BACKDROP_FADE_MS + 1);
   assert.equal(s.root.isConnected, false);
   assert.equal(s.events.find((e) => e.name === "splash.dock")?.detail.outcome, "error");
+});
+
+test("a start that throws after its arrival began hands Home over today's way", () => {
+  // The reload's fade-in is refused after the state became "arriving": nothing would ever end
+  // that arrival, so a dock parked behind it would keep Home hidden for good.
+  const s = setup({ refuse: (el) => el.id === "hb-lockup" });
+  s.handle.start(-1);
+  assert.equal(s.handle.state, "waiting", "main.tsx takes today's path");
+  s.handle.dock(s.hooks);
+  assert.equal(s.revealed.length, 1, "Home is revealed at once, not parked behind the splash");
+  s.advance(BACKDROP_FADE_MS);
+  assert.equal(s.root.isConnected, false);
+  assert.equal(s.ended.length, 1);
+  assert.deepEqual(s.events.at(-1)?.detail, { outcome: "error", why: "start", skipped: false });
+});
+
+test("a start that fails shows today's boat, not an empty splash", () => {
+  // In sail mode index.html hides today's boat and keeps the still logo hidden for 3 s.
+  for (const refuse of [() => true, (el: Element) => el.id === "hb-lockup"]) {
+    const s = setup({ refuse });
+    s.handle.start(-1);
+    assert.equal(s.root.getAttribute("data-boot-mode"), "classic");
+    const boat = s.document.querySelector("#harbor-boot > svg")!;
+    assert.notEqual(s.document.defaultView!.getComputedStyle(boat).display, "none");
+  }
+});
+
+test("a landing that throws still drops the copies and ends the dock", () => {
+  const s = setup({ refuse: (_el, opts) => opts.duration === LAND_MS });
+  s.handle.start();
+  s.advance(ARRIVAL_END_MS + 10);
+  s.handle.dock(s.hooks);
+  s.advance(FLIGHT_MS + 1);
+  assert.equal(s.root.isConnected, false, "no copy is left over the real logo");
+  assert.equal(s.document.querySelectorAll("[data-boot-hidden]").length, 0);
+  assert.equal(s.ended.length, 1, "the trace is finished and the handle released");
+  assert.equal(s.gone.length, 1);
+  assert.equal(s.events.find((e) => e.name === "splash.error")?.detail.at, "land");
+  assert.deepEqual(s.events.at(-1)?.detail, { outcome: "error", why: "land", skipped: false });
+});
+
+test("a glowing logo: the copy brings that glow in on the way and is cut at the landing", () => {
+  // Dracula, Forest, Nord and the side rail give their mark a drop shadow. Without it on the copy
+  // the glow would pop in at the landing; with it, a copy fading over the real logo would add
+  // its glow to the real one for a moment.
+  const glow = "drop-shadow(rgba(136, 192, 208, 0.36) 0px 0px 10px)";
+  const s = setup({ ink: (el) => (el.id === "tmark" ? { glow } : {}) });
+  s.handle.start();
+  s.advance(ARRIVAL_END_MS + 10);
+  s.handle.dock(s.hooks);
+  const boat = s.root.querySelector<HTMLElement>(".hb-boat:last-of-type")!;
+  const { scale } = parseFlip(
+    String(
+      s.animations.find((a) => a.el === boat && a.opts.duration === FLIGHT_MS)!.frames[1].transform,
+    ),
+  );
+  const tints = boat.querySelectorAll<HTMLElement>(".hb-tint");
+  assert.equal(tints.length, 1, "a copy carries the glow, though the color is the same");
+  // The copy is drawn in the splash's size and scaled down on the way: its blur is scaled up by
+  // as much, so it lands at the real logo's 10 px.
+  const blur = /0px 0px ([\d.]+)px\)$/.exec(tints[0].style.filter);
+  assert.ok(blur, tints[0].style.filter);
+  assert.ok(Math.abs(Number(blur[1]) * scale - 10) < 0.01, `${blur[1]} px at scale ${scale}`);
+  assert.deepEqual(
+    s.animations.filter((a) => a.el === tints[0]).map((a) => a.frames.map((f) => f.opacity)),
+    [[0, 1]],
+  );
+  assert.equal(s.root.querySelectorAll(".hb-clip .hb-tint").length, 0, "the word has no glow");
+  s.advance(FLIGHT_MS + 1);
+  const landings = s.animations.filter((a) => a.opts.duration === LAND_MS);
+  assert.deepEqual(
+    landings.find((a) => a.el === boat)?.frames.map((f) => f.opacity),
+    [0, 0],
+    "the glowing mark's copy is gone in the same frame",
+  );
+  assert.deepEqual(
+    landings.find((a) => a.el === s.root.querySelector(".hb-clip"))?.frames.map((f) => f.opacity),
+    [1, 0],
+  );
+});
+
+test("Home ready during the sail-in folds the rest within 300 ms, and that is no skip", () => {
+  const s = setup();
+  s.handle.start();
+  s.advance(300);
+  s.handle.hurry();
+  s.handle.hurry();
+  for (const a of s.arrival()) {
+    assert.deepEqual(a.rateCalls, [(ARRIVAL_END_MS - 300) / READY_FOLD_MS]);
+  }
+  for (const rock of s.on(".hb-rock"))
+    assert.deepEqual(rock.rateCalls, [], "the rock keeps its pace");
+  s.handle.dock(s.hooks);
+  s.advance(READY_FOLD_MS - 1);
+  assert.equal(s.revealed.length, 0, "the sail-in ends first");
+  s.advance(2);
+  assert.equal(s.revealed.length, 1);
+  assert.equal(s.marks.filter((mark) => mark === "splash.hurried").length, 1);
+  assert.equal(s.marks.includes("splash.skipped"), false);
+  s.advance(FLIGHT_MS + LAND_MS + 10);
+  assert.equal(s.events.at(-1)?.detail.skipped, false);
+});
+
+test("a press after Home's fold still folds the rest within 150 ms", () => {
+  const s = setup({ frameAge: 12 });
+  s.handle.start();
+  s.advance(300);
+  s.handle.hurry();
+  const first = (ARRIVAL_END_MS - 300) / READY_FOLD_MS;
+  s.advance(100);
+  s.press();
+  const left = ARRIVAL_END_MS - 300 - 100 * first;
+  for (const a of s.arrival()) {
+    assert.equal(a.rateCalls.length, 2);
+    assert.ok(Math.abs(a.rateCalls[1] - left / FOLD_MS) < 1e-9, `${a.rateCalls[1]}`);
+    assert.equal(a.pending, false);
+    assert.ok(Math.abs(a.at(s.now) - (ARRIVAL_END_MS - left)) < 1e-9, "no step at the press");
+    assert.ok(Math.abs(a.at(s.now + FOLD_MS) - ARRIVAL_END_MS) < 1e-9);
+  }
+  assert.equal(s.marks.filter((mark) => mark === "splash.skipped").length, 1);
+  s.handle.dock(s.hooks);
+  s.advance(FOLD_MS + 1);
+  assert.equal(s.revealed.length, 1);
+  assert.ok(s.revealed[0] <= 1000 + 400 + FOLD_MS + 0.001);
+});
+
+test("Home's fold changes nothing once less than its 300 ms is left, or after a skip", () => {
+  const late = setup();
+  late.handle.start();
+  late.advance(ARRIVAL_END_MS - 200);
+  late.handle.hurry();
+  for (const a of late.arrival()) assert.deepEqual(a.rateCalls, []);
+  assert.ok(late.marks.includes("splash.hurried"), "Home was still ready during the sail-in");
+  const skipped = setup();
+  skipped.handle.start();
+  skipped.advance(300);
+  skipped.press();
+  skipped.handle.hurry();
+  for (const a of skipped.arrival()) assert.equal(a.rateCalls.length, 1, "the skip's pace stays");
+  assert.equal(
+    skipped.marks.includes("splash.hurried"),
+    false,
+    "a skipped start is no fold of Home's",
+  );
+  const resting = setup();
+  resting.handle.start();
+  resting.advance(ARRIVAL_END_MS + 10);
+  resting.handle.hurry();
+  assert.equal(resting.marks.includes("splash.hurried"), false);
+});
+
+test("a press late in Home's fold never slows the logo down", () => {
+  // Home's fold plays the arrival about three times faster. A press with less than a skip's
+  // 150 ms left at that pace keeps the pace instead of working out a slower one.
+  const s = setup();
+  s.handle.start();
+  s.advance(100);
+  s.handle.hurry();
+  s.advance(240);
+  s.press();
+  for (const a of s.arrival()) assert.equal(a.rateCalls.length, 1, "the fold's pace stays");
+  s.handle.dock(s.hooks);
+  s.advance(READY_FOLD_MS - 240 + 1);
+  assert.equal(s.revealed.length, 1, "Home shows when the fold ends, not later");
+});
+
+test("a lost finish event after Home's fold holds Home 250 ms past the fold's end", () => {
+  const s = setup({ silent: true });
+  s.handle.start();
+  s.advance(300);
+  s.handle.hurry();
+  s.handle.dock(s.hooks);
+  s.advance(READY_FOLD_MS + 249);
+  assert.equal(s.revealed.length, 0, "the timer leaves the logo's own finish its room");
+  s.advance(2);
+  assert.equal(s.revealed.length, 1, "not the full sail-in's end");
+});
+
+test("a glow's fractional, negative and exponent lengths are scaled whole", () => {
+  const glow = "drop-shadow(rgba(0, 0, 0, 0.5) 1e-7px -1.5px 12.5px)";
+  const s = setup({ ink: (el) => (el.id === "tmark" ? { glow } : {}) });
+  s.handle.start();
+  s.advance(ARRIVAL_END_MS + 10);
+  s.handle.dock(s.hooks);
+  const boat = s.root.querySelector<HTMLElement>(".hb-boat:last-of-type")!;
+  const { scale } = parseFlip(
+    String(
+      s.animations.find((a) => a.el === boat && a.opts.duration === FLIGHT_MS)!.frames[1].transform,
+    ),
+  );
+  const filter = boat.querySelector<HTMLElement>(".hb-tint")!.style.filter;
+  const lengths = /\) 0px (-?[\d.]+)px ([\d.]+)px\)$/.exec(filter);
+  assert.ok(lengths, filter);
+  assert.ok(Math.abs(Number(lengths[1]) * scale + 1.5) < 0.01, filter);
+  assert.ok(Math.abs(Number(lengths[2]) * scale - 12.5) < 0.01, filter);
+});
+
+test("a glow that links an SVG filter keeps its link", () => {
+  // The last link has a bracket and a quote of its own inside the quotes.
+  for (const link of ['url("#glow-2px")', "url(#glow-2px)", String.raw`url("#glow(2px)\"-12px")`]) {
+    const glow = `${link} drop-shadow(rgba(0, 0, 0, 0.5) 0px 0px 10px)`;
+    const s = setup({ ink: (el) => (el.id === "tmark" ? { glow } : {}) });
+    s.handle.start();
+    s.advance(ARRIVAL_END_MS + 10);
+    s.handle.dock(s.hooks);
+    const tint = s.root.querySelector<HTMLElement>(".hb-boat:last-of-type .hb-tint")!;
+    assert.ok(tint.style.filter.includes(link), tint.style.filter);
+    assert.ok(!tint.style.filter.includes("0px 0px 10px"), "the shadow is still scaled");
+  }
 });

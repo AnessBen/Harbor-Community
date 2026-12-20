@@ -12,8 +12,10 @@ export type DockHooks = {
 export interface BootSplashHandle {
   /** Plays the sail-in from `atMs` (the window's show time on the performance clock). */
   start(atMs?: number): void;
-  /** Folds what is left of the sail-in into a moment. */
+  /** Folds what is left of the sail-in into a moment (a key, a click). */
   skip(): void;
+  /** Home is ready: plays what is left of the sail-in in `READY_FOLD_MS` (timeline.ts). */
+  hurry(): void;
   /** Hands over to Home: after the sail-in, the logo docks into the chrome's own. */
   dock(hooks: DockHooks): void;
   readonly state: "waiting" | "arriving" | "resting" | "docking" | "done";

@@ -1,7 +1,7 @@
 /**
- * Small facts the splash needs before any module loads: the theme's colors, the UI scale and
- * whether Big Picture opens at start. `index.html` reads the same key in an inline script, so
- * the format is plain JSON and every field is optional.
+ * Small facts the splash needs before any module loads: the colors Home was last painted in, the
+ * UI scale and whether Big Picture opens at start. `index.html` reads the same key in an inline
+ * script, so the format is plain JSON and every field is optional.
  */
 export const BOOT_HINTS_KEY = "harbor.boot-hints.v1";
 
@@ -51,6 +51,35 @@ export function updateBootHints(partial: BootHints): void {
   try {
     localStorage.setItem(BOOT_HINTS_KEY, next);
   } catch {
-    // A full or blocked storage only costs the next start its hints.
+    // A full or blocked storage only costs the next start its hints: the old ones must not stay
+    // behind to be trusted (a sail-in before Big Picture's own intro, a stale scale).
+    try {
+      localStorage.removeItem(BOOT_HINTS_KEY);
+    } catch {
+      // index.html keeps today's splash when it cannot read the hints either.
+    }
+  }
+}
+
+/**
+ * Saves the colors Home is painted in for the next start's splash: the canvas and ink as the
+ * element Home paints in computes them (`data-harbor-shell`, which carries Kids mode), after the
+ * theme, an imported theme's CSS and the user's custom CSS have applied. Never throws.
+ */
+export function rememberHomeColors(doc?: Document): void {
+  try {
+    const page = doc ?? document;
+    const view = page.defaultView;
+    if (!view) return;
+    // Only the main window has it. The overlay windows load the settings too, but paint only the
+    // theme's own colors.
+    const shell = page.querySelector("[data-harbor-shell]");
+    if (!shell) return;
+    const style = view.getComputedStyle(shell);
+    const canvas = style.getPropertyValue("--color-canvas").trim();
+    const ink = style.getPropertyValue("--color-ink").trim();
+    if (canvas && ink) updateBootHints({ canvas, ink });
+  } catch {
+    // No page to read: the next start keeps the colors it has.
   }
 }

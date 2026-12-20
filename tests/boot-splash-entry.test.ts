@@ -50,9 +50,9 @@ type FakeAnimation = {
   options: KeyframeAnimationOptions;
   startTime: number | null;
   rates: number[];
+  playbackRate: number;
   cancelled: boolean;
   onfinish: (() => void) | null;
-  updatePlaybackRate(rate: number): void;
   cancel(): void;
 };
 
@@ -145,11 +145,11 @@ async function bootPage({
       options,
       startTime: null,
       rates: [],
-      cancelled: false,
-      onfinish: null,
-      updatePlaybackRate(rate) {
+      set playbackRate(rate: number) {
         this.rates.push(rate);
       },
+      cancelled: false,
+      onfinish: null,
       cancel() {
         this.cancelled = true;
       },
@@ -280,6 +280,51 @@ test("a modifier key on its own is no skip", async () => {
   for (const animation of p.arrival()) assert.equal(animation.rates.length, 1);
 });
 
+test("a lock, volume or media key, or a held key repeating, is no skip", async () => {
+  // The volume is often turned while Harbor opens, and the Enter that launched it may still be
+  // held. The lock keys and Fn, Hyper, Super and Symbol are modifiers in UI Events' list, and OS
+  // is an older name for the Windows key.
+  const p = await bootPage();
+  for (const key of [
+    "CapsLock",
+    "NumLock",
+    "ScrollLock",
+    "Fn",
+    "FnLock",
+    "Hyper",
+    "Super",
+    "Symbol",
+    "SymbolLock",
+    "OS",
+    "AudioVolumeUp",
+    "AudioVolumeDown",
+    "AudioVolumeMute",
+    "MediaPlayPause",
+    "MediaTrackNext",
+  ]) {
+    p.key(key);
+  }
+  for (const key of ["Enter", "ArrowDown"]) {
+    p.window.document.body.dispatchEvent(
+      new p.window.KeyboardEvent("keydown", { key, repeat: true, bubbles: true }),
+    );
+  }
+  for (const animation of p.arrival()) assert.deepEqual(animation.rates, []);
+  p.key("Enter");
+  assert.ok(p.arrival().length > 0);
+  for (const animation of p.arrival()) assert.equal(animation.rates.length, 1);
+});
+
+test("the sail-in runs on the page's own clock", async () => {
+  const p = await bootPage();
+  assert.ok(p.arrival().length > 0);
+  for (const animation of p.arrival()) {
+    assert.equal(typeof animation.startTime, "number");
+    assert.ok(animation.startTime! <= performance.now(), `${animation.startTime}`);
+    assert.ok(animation.startTime! > performance.now() - 60_000, `${animation.startTime}`);
+  }
+});
+
 test("a click skips the sail-in", async () => {
   const p = await bootPage();
   p.window.document.body.dispatchEvent(new p.window.Event("pointerdown", { bubbles: true }));
@@ -324,7 +369,10 @@ test("the page's listeners are gone once the sail-in is over", async () => {
 
 test("a setup that throws leaves main.tsx no splash to dock", async () => {
   const p = await bootPage({ brokenNavigation: true });
-  assert.equal(p.splash.getAttribute("data-boot-mode"), "sail");
+  // Today's boat comes back: sail mode hides it, and the still logo waits 3 s to fade in.
+  assert.equal(p.splash.getAttribute("data-boot-mode"), "classic");
+  const boat = p.window.document.querySelector("#harbor-boot > svg")!;
+  assert.notEqual(p.window.getComputedStyle(boat).display, "none");
   assert.equal(getBootSplash(), null);
   assert.equal(p.animations.length, 0);
 });

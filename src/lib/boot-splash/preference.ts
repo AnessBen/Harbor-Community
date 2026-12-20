@@ -1,3 +1,5 @@
+import { setItemWithRecovery } from "@/lib/storage-recovery";
+
 /**
  * The Settings switch for the launch animation. It lives in its own key, not in the
  * per-profile settings, because `index.html` must read it before any profile is chosen.
@@ -19,7 +21,8 @@ export function writeLaunchAnimation(on: boolean): void {
   if (readLaunchAnimation() === on) return;
   try {
     if (on) localStorage.removeItem(LAUNCH_ANIMATION_KEY);
-    else localStorage.setItem(LAUNCH_ANIMATION_KEY, "off");
+    // A full store frees cached data and tries again, as other choices do.
+    else if (!setItemWithRecovery(LAUNCH_ANIMATION_KEY, "off")) return;
   } catch {
     return;
   }

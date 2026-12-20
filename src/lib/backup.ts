@@ -283,6 +283,8 @@ function isPortable(key: string): boolean {
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;
+  // The launch animation's switch and its hints describe this device (src/lib/boot-splash/).
+  if (key === "harbor.launch-animation.v1" || key === "harbor.boot-hints.v1") return false;
   return true;
 }
 

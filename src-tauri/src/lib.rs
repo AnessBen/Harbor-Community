@@ -924,7 +924,7 @@ fn install_reveal_failsafe(app: &tauri::AppHandle) {
         );
         let _ = window.show();
         startup_trace::mark_window_shown();
-        let _ = window.emit("harbor://main-window-shown", ());
+        let _ = window.emit_to("main", "harbor://main-window-shown", ());
         let _ = window.unminimize();
         let _ = window.set_focus();
     });
@@ -1184,7 +1184,7 @@ pub fn run() {
                 let _ = webview.window().show();
                 startup_trace::mark_window_shown();
                 // The launch animation starts from this moment (src/lib/boot-splash/shown.ts).
-                let _ = webview.emit("harbor://main-window-shown", ());
+                let _ = webview.emit_to("main", "harbor://main-window-shown", ());
             }
         })
         .setup(move |app| {

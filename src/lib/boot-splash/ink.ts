@@ -1,27 +1,35 @@
 /**
  * How a logo is painted: its color as CSS, the pixel that color paints (one color written two
- * ways, rgba and oklab, compares equal there), that color's alpha, and the element's own opacity.
+ * ways, rgba and oklab, compares equal there), that color's alpha, the element's own opacity, and
+ * its glow (its CSS filter, empty without one).
  */
-export type Ink = { color: string; pixel: string; alpha: number; opacity: number };
+export type Ink = { color: string; pixel: string; alpha: number; opacity: number; glow: string };
 
 export type Painter = (color: string) => ArrayLike<number> | null;
 
 export function readInk(
   element: Element,
-  styleOf: (element: Element) => { color: string; opacity: string },
+  styleOf: (element: Element) => { color: string; opacity: string; filter?: string },
   paint: Painter,
 ): Ink {
   const style = styleOf(element);
   const shown = Number.parseFloat(style.opacity);
   const opacity = shown >= 0 && shown <= 1 ? shown : 1;
+  const glow = !style.filter || style.filter === "none" ? "" : style.filter;
   let rgba: ArrayLike<number> | null = null;
   try {
     rgba = paint(style.color);
   } catch {
     // No canvas: colors are compared as written.
   }
-  if (!rgba) return { color: style.color, pixel: style.color, alpha: 1, opacity };
-  return { color: style.color, pixel: Array.from(rgba).join(","), alpha: rgba[3] / 255, opacity };
+  if (!rgba) return { color: style.color, pixel: style.color, alpha: 1, opacity, glow };
+  return {
+    color: style.color,
+    pixel: Array.from(rgba).join(","),
+    alpha: rgba[3] / 255,
+    opacity,
+    glow,
+  };
 }
 
 const UNSET = "#010203";
