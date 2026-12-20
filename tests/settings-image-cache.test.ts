@@ -4,7 +4,12 @@ import test from "node:test";
 import ts from "typescript";
 import * as seekStep from "../src/lib/seek-step.ts";
 import * as language from "../src/lib/subtitles/language.ts";
-import { sanitizeScreensaverMedia } from "../src/lib/screensaver/media.ts";
+import {
+  newScreensaverBackdrop,
+  sanitizeScreensaverMedia,
+  screensaverMediaSrc,
+  screensaverThumbnailSrc,
+} from "../src/lib/screensaver/media.ts";
 import * as controllerCursor from "../src/lib/gamepad/cursor.ts";
 import * as monitors from "../src/lib/monitors.ts";
 import * as relayVersion from "../src/lib/together/relay-version.ts";
@@ -70,6 +75,7 @@ function fixture() {
     );
     return module.exports;
   }
+  dependencies["./types"] = load("../src/lib/settings/types.ts");
   dependencies["./defaults"] = load("../src/lib/settings/defaults.ts");
   const settings = load(
     "../src/lib/settings/load.ts",
@@ -129,6 +135,84 @@ test("stored local subtitle folders preserve exact paths and reject non-string v
     f.data.set("harbor.settings", f.complete({ localSubtitleFolder: value }));
     assert.equal(f.settings.loadStoredSettings().localSubtitleFolder, "");
   }
+});
+
+test("remote artwork can be saved as an image screensaver without a file URL conversion", () => {
+  const path = "https://image.tmdb.org/t/p/w780/example.jpg";
+  const media = newScreensaverBackdrop(path, "Example Backdrop");
+  assert.equal(media.path, path);
+  assert.equal(media.name, "Example Backdrop");
+  assert.equal(media.kind, "image");
+  assert.ok(media.id);
+  assert.equal(screensaverMediaSrc(path), "https://image.tmdb.org/t/p/original/example.jpg");
+});
+
+test("screensaver thumbnails request TMDB's small rendition only", () => {
+  assert.equal(
+    screensaverThumbnailSrc("https://image.tmdb.org/t/p/w780/backdrop.jpg"),
+    "https://image.tmdb.org/t/p/w300/backdrop.jpg",
+  );
+  assert.equal(
+    screensaverThumbnailSrc("https://image.tmdb.org/t/p/w500/backdrop.jpg"),
+    "https://image.tmdb.org/t/p/w500/backdrop.jpg",
+  );
+  assert.equal(
+    screensaverThumbnailSrc("https://cdn.example.test/backdrop.jpg"),
+    "https://cdn.example.test/backdrop.jpg",
+  );
+});
+
+test("screensaver media ignores duplicate or malformed stored entries", () => {
+  const media = sanitizeScreensaverMedia([
+    { id: "one", path: "C:/media/one.jpg", kind: "image", name: "One" },
+    { id: "one", path: "C:/media/duplicate.jpg", kind: "image", name: "Duplicate" },
+    { id: "two", path: "C:/media/two.jpg", kind: "unexpected" },
+    { id: "three", path: "C:/media/bad.txt", kind: "unexpected" },
+    { path: "C:/media/no-id.jpg", kind: "image" },
+  ]);
+  assert.deepEqual(media, [
+    { id: "one", path: "C:/media/one.jpg", kind: "image", name: "One" },
+    { id: "two", path: "C:/media/two.jpg", kind: "image", name: "two.jpg" },
+  ]);
+});
+
+test("dark screensaver style and its optional clock are restored safely", () => {
+  const f = fixture();
+  f.data.set(
+    "harbor.settings",
+    f.complete({ screensaverStyle: "dark", screensaverDarkClock: true }),
+  );
+  let loaded = f.settings.loadStoredSettings();
+  assert.equal(loaded.screensaverStyle, "dark");
+  assert.equal(loaded.screensaverDarkClock, true);
+
+  f.data.set(
+    "harbor.settings",
+    f.complete({ screensaverStyle: "dark", screensaverDarkClock: "yes" }),
+  );
+  loaded = f.settings.loadStoredSettings();
+  assert.equal(loaded.screensaverStyle, "dark");
+  assert.equal(loaded.screensaverDarkClock, false);
+});
+
+test("custom screensaver rotation accepts only the supported intervals", () => {
+  const f = fixture();
+  for (const interval of [0, 15, 30, 60, 180, 300, 600, 900]) {
+    f.data.set("harbor.settings", f.complete({ screensaverRotationSec: interval }));
+    assert.equal(f.settings.loadStoredSettings().screensaverRotationSec, interval);
+  }
+  for (const value of [90, "30", null, -30]) {
+    f.data.set("harbor.settings", f.complete({ screensaverRotationSec: value }));
+    assert.equal(f.settings.loadStoredSettings().screensaverRotationSec, 0);
+  }
+});
+
+test("custom screensaver shuffle accepts only booleans", () => {
+  const f = fixture();
+  f.data.set("harbor.settings", f.complete({ screensaverShuffle: true }));
+  assert.equal(f.settings.loadStoredSettings().screensaverShuffle, true);
+  f.data.set("harbor.settings", f.complete({ screensaverShuffle: "yes" }));
+  assert.equal(f.settings.loadStoredSettings().screensaverShuffle, false);
 });
 
 test("stored local subtitle pop-up positions preserve supported values and default to top", () => {

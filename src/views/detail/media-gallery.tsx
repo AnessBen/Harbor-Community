@@ -6,6 +6,7 @@ import { saveImageToDisk, saveTrailerToDisk } from "@/lib/download/save-binary";
 import { t } from "@/lib/i18n";
 import type { TmdbDetail } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
+import { toggleScreensaverBackdrop as toggleBackdrop } from "@/lib/screensaver/backdrop-toggle";
 import { clearTitleBackdrop, setTitleBackdrop, useTitleBackdrop } from "@/lib/title-backdrop";
 import { clearTitleLogo, setTitleLogo, useTitleLogo } from "@/lib/title-logo";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
@@ -75,11 +76,12 @@ export function MediaGallery({
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; kind: Tab } | null>(
     null,
   );
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; action?: () => void } | null>(null);
 
-  const flash = useCallback((text: string) => {
-    setToast(text);
-    window.setTimeout(() => setToast((cur) => (cur === text ? null : cur)), 2400);
+  const flash = useCallback((text: string, action?: () => void) => {
+    const next = { text, action };
+    setToast(next);
+    window.setTimeout(() => setToast((cur) => (cur === next ? null : cur)), 2400);
   }, []);
 
   const slug = useMemo(() => baseName(title), [title]);
@@ -115,6 +117,40 @@ export function MediaGallery({
       flash(t("Set as theme backdrop"));
     },
     [settings.theme, update, flash],
+  );
+
+  const toggleScreensaverBackdrop = useCallback(
+    (url: string, index: number) => {
+      const next = toggleBackdrop(
+        settings.screensaverMedia,
+        settings.screensaverMediaId,
+        url,
+        `${title} ${t("Backdrop")} ${index + 1}`,
+      );
+      update({
+        screensaverMedia: next.screensaverMedia,
+        screensaverMediaId: next.screensaverMediaId,
+      });
+      if (!next.added) {
+        flash(t("Removed from screensaver"));
+        return;
+      }
+      flash(
+        t("Added to custom screensavers"),
+        !settings.screensaver || settings.screensaverStyle !== "custom"
+          ? () => update({ screensaver: true, screensaverStyle: "custom" })
+          : undefined,
+      );
+    },
+    [
+      flash,
+      settings.screensaver,
+      settings.screensaverMedia,
+      settings.screensaverMediaId,
+      settings.screensaverStyle,
+      title,
+      update,
+    ],
   );
 
   const pinnedLogo = useTitleLogo(metaId);
@@ -223,6 +259,8 @@ export function MediaGallery({
                 onOpen={() => setLightbox({ images: backdrops, index: i, kind: "backdrops" })}
                 onDownload={() => downloadImage(src, "backdrop", i)}
                 onSetBackdrop={() => setBackdrop(src)}
+                screensaverSaved={settings.screensaverMedia.some((media) => media.path === src)}
+                onToggleScreensaver={() => toggleScreensaverBackdrop(src, i)}
               />
             ))}
           </MediaRail>
@@ -266,6 +304,12 @@ export function MediaGallery({
             onClose={() => setLightbox(null)}
             onDownload={(url, i) => downloadImage(url, lightbox.kind.slice(0, -1), i)}
             onSetBackdrop={lightbox.kind === "backdrops" ? setBackdrop : undefined}
+            isScreensaverSaved={(url) =>
+              settings.screensaverMedia.some((media) => media.path === url)
+            }
+            onToggleScreensaver={
+              lightbox.kind === "backdrops" ? toggleScreensaverBackdrop : undefined
+            }
           />,
           document.body,
         )}
@@ -276,7 +320,16 @@ export function MediaGallery({
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/15 text-accent">
                 <Check size={13} strokeWidth={2.6} />
               </span>
-              <span className="text-[12.5px] font-medium text-ink">{toast}</span>
+              <span className="text-[12.5px] font-medium text-ink">{toast.text}</span>
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={toast.action}
+                  className="pointer-events-auto rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  {t("Use as screensaver")}
+                </button>
+              )}
             </div>
           </div>,
           document.body,

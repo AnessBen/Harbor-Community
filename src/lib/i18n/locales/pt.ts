@@ -1,6 +1,7 @@
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
 import episodeHeatmap from "./pt/episode-heatmap";
+import screensaver from "./pt/screensaver";
 import reviews from "./pt/reviews";
 import playOrders from "./pt/play-orders";
 import pickerModern from "./pt/picker-modern";
@@ -144,6 +145,7 @@ const pt: Record<string, string> = {
     "Classificação etária e avisos de conteúdo no início da reprodução.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Jogos",

@@ -102,6 +102,10 @@ export type StreamPriorityEntry = { key: string; name: string };
 
 export type ScreensaverMediaKind = "image" | "gif" | "video";
 
+export const SCREENSAVER_ROTATION_OPTIONS = [0, 15, 30, 60, 180, 300, 600, 900] as const;
+
+export type ScreensaverRotationSec = (typeof SCREENSAVER_ROTATION_OPTIONS)[number];
+
 export type ScreensaverMedia = {
   id: string;
   name: string;
@@ -259,9 +263,13 @@ export type Settings = {
   navIconAnimations: boolean;
   bigPicturePlayerUi: "tenFoot" | "desktop";
   screensaver: boolean;
-  screensaverStyle: "ambient" | "catBoat" | "halloween" | "custom";
+  screensaverStyle: "ambient" | "catBoat" | "halloween" | "custom" | "dark";
   screensaverMedia: ScreensaverMedia[];
   screensaverMediaId: string | null;
+  /** Seconds between custom screensaver media; 0 keeps the selected item fixed. */
+  screensaverRotationSec: ScreensaverRotationSec;
+  screensaverShuffle: boolean;
+  screensaverDarkClock: boolean;
   screensaverDelayMin: number;
   resumePrompt: boolean;
   resumePlayback: boolean;
