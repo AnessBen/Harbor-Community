@@ -508,3 +508,49 @@ test("video radio continues with unique video requests, respecting cancellation 
   normal.update({ current: { ...normal.get().current!, mediaKind: "video" } });
   assert.equal(normal.c.request(), null);
 });
+
+/** Run the real playQueuedMusic against stand-ins, so a lost leave() call fails here. */
+function playQueuedFixture() {
+  const source = readFileSync(new URL("../src/lib/music/player.ts", import.meta.url), "utf8");
+  const tree = ts.createSourceFile("player.ts", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "playQueuedMusic",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const queue = ["a", "b", "c", "d"].map((id) => song(id));
+  const calls: string[] = [];
+  const scope = {
+    state: { queue, queueIndex: 1 },
+    recommendationContinuation: {},
+    pendingRecommendationEnd: 1,
+    queueTrackKey,
+    musicLeaveTrack: (list: MusicTrack[], index: number) => calls.push(`leave ${list[index].id}`),
+    playMusic: async (
+      track: MusicTrack,
+      _queue: MusicTrack[],
+      _failed?: Set<string>,
+      continuing = false,
+    ) => {
+      calls.push(`play ${track.id}${continuing ? " continuing" : ""}`);
+    },
+  };
+  const exports: { playQueuedMusic?: (track: MusicTrack, queue: MusicTrack[]) => Promise<void> } =
+    {};
+  new Function(...Object.keys(scope), "exports", code)(...Object.values(scope), exports);
+  return { queue, calls, playQueued: exports.playQueuedMusic! };
+}
+
+test("a row picked inside a generated queue leaves the playing song before it plays", async () => {
+  const { queue, calls, playQueued } = playQueuedFixture();
+  await playQueued(queue[3], [...queue]);
+  assert.deepEqual(calls, ["leave b", "play d continuing"]);
+});
+
+test("picking the playing row, or a row from another queue, leaves nothing", async () => {
+  const { queue, calls, playQueued } = playQueuedFixture();
+  await playQueued(queue[1], [...queue]);
+  await playQueued(queue[3], [queue[3]]);
+  assert.deepEqual(calls, ["play b continuing", "play d"]);
+});

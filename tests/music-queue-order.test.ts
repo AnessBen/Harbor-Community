@@ -136,6 +136,268 @@ test("repeat all keeps going past the end of the order", () => {
   assert.ok(plays > QUEUE.length, `only played ${plays}`);
 });
 
+const playLaps = (laps: number, random: () => number, queue = QUEUE) => {
+  const order = new MusicQueueOrder();
+  const played = [queue[0].id];
+  let index = 0;
+  for (let i = 1; i < queue.length * laps; i += 1) {
+    const next = order.next(queue, index, ON_ALL, true, null, random)!;
+    played.push(next.id);
+    index = queue.findIndex((t) => queueTrackKey(t) === queueTrackKey(next));
+  }
+  return played;
+};
+
+test("repeat all with shuffle deals a fresh order for each lap", () => {
+  const played = playLaps(3, seeded(41));
+  const laps = [0, 1, 2].map((lap) => played.slice(lap * QUEUE.length, (lap + 1) * QUEUE.length));
+  for (const lap of laps) assert.equal(new Set(lap).size, QUEUE.length, `a lap repeated: ${lap}`);
+  assert.notDeepEqual(laps[1], laps[0]);
+  assert.notDeepEqual(laps[2], laps[1]);
+  assert.notDeepEqual(laps[2], laps[0]);
+  for (let i = 1; i < played.length; i += 1) {
+    assert.notEqual(played[i], played[i - 1], `the same song twice in a row at ${i}`);
+  }
+});
+
+test("the last songs of a lap stay out of the first songs of the next", () => {
+  for (const size of [6, 10]) {
+    const queue = Array.from({ length: size }, (_, i) => track(`t${i}`));
+    const gap = Math.max(1, Math.min(3, Math.floor((size - 1) / 2)));
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const played = playLaps(3, seeded(seed), queue);
+      for (let lap = 1; lap < 3; lap += 1) {
+        const closing = played.slice(lap * size - gap, lap * size);
+        const opening = played.slice(lap * size, lap * size + gap);
+        assert.deepEqual(
+          opening.filter((id) => closing.includes(id)),
+          [],
+          `size ${size} seed ${seed}: ${closing} then ${opening}`,
+        );
+      }
+    }
+  }
+});
+
+test("laps keep mixing: no fixed halves and no fixed ending", () => {
+  for (const size of [4, 6, 10]) {
+    const queue = Array.from({ length: size }, (_, i) => track(`t${i}`));
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const played = playLaps(10, seeded(seed), queue);
+      const laps = Array.from({ length: 10 }, (_, k) => played.slice(k * size, (k + 1) * size));
+      const firstHalf = (lap: string[]) => String(lap.slice(0, size / 2).sort());
+      const halves = new Set(laps.map(firstHalf));
+      const endings = new Set(laps.map((lap) => lap.at(-1)));
+      assert.ok(halves.size > 1, `size ${size} seed ${seed}: the same songs open every lap`);
+      assert.ok(endings.size > 1, `size ${size} seed ${seed}: the same song closes every lap`);
+    }
+  }
+});
+
+test("Up next after Previous at the start of a lap is what then plays", () => {
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const random = seeded(seed);
+    const order = new MusicQueueOrder();
+    let index = 0;
+    for (let i = 0; i < QUEUE.length; i += 1) {
+      const next = order.next(QUEUE, index, ON_ALL, true, null, random)!;
+      index = QUEUE.indexOf(next);
+    }
+    const back = order.previous(QUEUE, index, true)!;
+    index = QUEUE.indexOf(back);
+    const preview = order.upcoming(QUEUE, index, ON_ALL, QUEUE.length - 1, random).map((t) => t.id);
+    const played: string[] = [];
+    while (played.length < preview.length) {
+      const next = order.next(QUEUE, index, ON_ALL, true, null, random)!;
+      // Up next never lists the playing song, so it is left out here too.
+      if (next !== back) played.push(next.id);
+      index = QUEUE.indexOf(next);
+    }
+    assert.deepEqual(preview, played, `seed ${seed}`);
+  }
+});
+
+test("Up next after several Previous at the start of a lap is what then plays", () => {
+  for (const presses of [2, 3]) {
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const random = seeded(seed);
+      const order = new MusicQueueOrder();
+      let index = 0;
+      for (let i = 0; i < QUEUE.length; i += 1) {
+        index = QUEUE.indexOf(order.next(QUEUE, index, ON_ALL, true, null, random)!);
+      }
+      for (let i = 0; i < presses; i += 1) {
+        index = QUEUE.indexOf(order.previous(QUEUE, index, true)!);
+      }
+      const playing = QUEUE[index].id;
+      const preview = order.upcoming(QUEUE, index, ON_ALL, QUEUE.length, random).map((t) => t.id);
+      const played: string[] = [];
+      for (let i = 0; i < QUEUE.length * 3; i += 1) {
+        index = QUEUE.indexOf(order.next(QUEUE, index, ON_ALL, true, null, random)!);
+        played.push(QUEUE[index].id);
+      }
+      // Up next lists each song once, and the playing one only when it is also a redo pick.
+      const listed = preview.includes(playing);
+      const ahead = played.filter(
+        (id, at) => (listed || id !== playing) && played.indexOf(id) === at,
+      );
+      assert.deepEqual(preview, ahead.slice(0, preview.length), `${presses} presses, seed ${seed}`);
+    }
+  }
+});
+
+test("a swapped track replaces the removed one in the next lap", () => {
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const random = seeded(seed);
+    const order = new MusicQueueOrder();
+    let index = 0;
+    for (let i = 0; i < QUEUE.length - 1; i += 1) {
+      index = QUEUE.indexOf(order.next(QUEUE, index, ON_ALL, true, null, random)!);
+    }
+    order.upcoming(QUEUE, index, ON_ALL, QUEUE.length, random);
+    const playing = QUEUE[index];
+    const removed = QUEUE.find((t) => t !== playing)!;
+    const swapped = QUEUE.map((t) => (t === removed ? track("z") : t));
+    // The swap re-deals this lap with the playing song first, so play it to its last song.
+    index = swapped.indexOf(playing);
+    for (let i = 0; i < swapped.length - 1; i += 1) {
+      index = swapped.indexOf(order.next(swapped, index, ON_ALL, true, null, random)!);
+    }
+    const ahead = order.upcoming(swapped, index, ON_ALL, swapped.length, random).map((t) => t.id);
+    const expected = swapped.filter((_, at) => at !== index).map((t) => t.id);
+    assert.deepEqual([...ahead].sort(), expected.sort(), `seed ${seed}: the next lap is ${ahead}`);
+  }
+});
+
+test("Up next across a repeat-all wrap is what then plays", () => {
+  const order = new MusicQueueOrder();
+  const previews: string[][] = [];
+  const played = ["a"];
+  let index = 0;
+  for (let i = 0; i < QUEUE.length * 3; i += 1) {
+    previews.push(
+      order.upcoming(QUEUE, index, ON_ALL, QUEUE.length, seeded(19 + i)).map((t) => t.id),
+    );
+    const next = order.next(QUEUE, index, ON_ALL, true, null, seeded(97 + i))!;
+    played.push(next.id);
+    index = QUEUE.findIndex((t) => queueTrackKey(t) === queueTrackKey(next));
+  }
+  for (let i = 0; i + QUEUE.length < played.length; i += 1) {
+    // Up next lists each song once and never the one playing, so compare against that view.
+    const ahead = played
+      .slice(i + 1, i + 1 + QUEUE.length)
+      .filter((id, at, all) => id !== played[i] && all.indexOf(id) === at);
+    assert.deepEqual(previews[i], ahead, `step ${i} previewed something that did not play`);
+  }
+});
+
+test("a jump inside a shuffled queue still plays the tracks it skipped", () => {
+  const order = new MusicQueueOrder();
+  const dealt = ["a", ...order.upcoming(QUEUE, 0, ON, QUEUE.length, seeded(7)).map((t) => t.id)];
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  const target = QUEUE.find((t) => t.id === dealt[4])!;
+  order.leave(QUEUE, QUEUE.indexOf(second));
+  const played = ["a", second.id, target.id];
+  let index = QUEUE.indexOf(target);
+  for (let next = order.next(QUEUE, index, ON, true, null, seeded(7)); next;) {
+    played.push(next.id);
+    index = QUEUE.indexOf(next);
+    next = order.next(QUEUE, index, ON, true, null, seeded(7));
+  }
+  assert.equal(played.length, QUEUE.length, `played ${played.join("")}`);
+  assert.equal(new Set(played).size, QUEUE.length, `played ${played.join("")}`);
+});
+
+test("Previous after a jump returns to the track that was left", () => {
+  const order = new MusicQueueOrder();
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  order.leave(QUEUE, QUEUE.indexOf(second));
+  const target = QUEUE.find((t) => t !== second && t !== QUEUE[0])!;
+  assert.equal(order.previous(QUEUE, QUEUE.indexOf(target), true), second);
+});
+
+test("a jump after Previous drops the redo stack", () => {
+  const order = new MusicQueueOrder();
+  const dealt = ["a", ...order.upcoming(QUEUE, 0, ON, QUEUE.length, seeded(7)).map((t) => t.id)];
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  assert.equal(second.id, dealt[1]);
+  assert.equal(order.previous(QUEUE, QUEUE.indexOf(second), true), QUEUE[0]);
+  order.leave(QUEUE, 0);
+  const target = QUEUE.find((t) => t.id === dealt[2])!;
+  assert.equal(order.next(QUEUE, QUEUE.indexOf(target), ON, true, null, seeded(7))?.id, dealt[3]);
+});
+
+test("Up next after a jump lists the skipped tracks it will still play", () => {
+  const order = new MusicQueueOrder();
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  const dealt = [
+    "a",
+    second.id,
+    ...order.upcoming(QUEUE, 1, ON, QUEUE.length, seeded(7)).map((t) => t.id),
+  ];
+  const target = QUEUE.find((t) => t.id === dealt[4])!;
+  order.leave(QUEUE, QUEUE.indexOf(second));
+  const preview = order.upcoming(QUEUE, QUEUE.indexOf(target), ON, QUEUE.length, seeded(7));
+  const played: string[] = [];
+  let index = QUEUE.indexOf(target);
+  for (let next = order.next(QUEUE, index, ON, true, null, seeded(7)); next;) {
+    played.push(next.id);
+    index = QUEUE.indexOf(next);
+    next = order.next(QUEUE, index, ON, true, null, seeded(7));
+  }
+  assert.deepEqual(
+    preview.map((t) => t.id),
+    played,
+  );
+});
+
+test("Up next after a jump and then Previous is what then plays", () => {
+  const order = new MusicQueueOrder();
+  const dealt = ["a", ...order.upcoming(QUEUE, 0, ON, QUEUE.length, seeded(7)).map((t) => t.id)];
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  const target = QUEUE.find((t) => t.id === dealt[4])!;
+  order.leave(QUEUE, QUEUE.indexOf(second));
+  const back = order.previous(QUEUE, QUEUE.indexOf(target), true)!;
+  assert.equal(back, second);
+  const preview = order.upcoming(QUEUE, QUEUE.indexOf(back), ON, QUEUE.length, seeded(7));
+  const played: string[] = [];
+  let index = QUEUE.indexOf(back);
+  for (let next = order.next(QUEUE, index, ON, true, null, seeded(7)); next;) {
+    played.push(next.id);
+    index = QUEUE.indexOf(next);
+    next = order.next(QUEUE, index, ON, true, null, seeded(7));
+  }
+  assert.deepEqual(
+    preview.map((t) => t.id),
+    played,
+  );
+});
+
+test("a Play-next pick inside a shuffled queue still plays every song once", () => {
+  const order = new MusicQueueOrder();
+  const dealt = ["a", ...order.upcoming(QUEUE, 0, ON, QUEUE.length, seeded(7)).map((t) => t.id)];
+  const second = order.next(QUEUE, 0, ON, true, null, seeded(7))!;
+  const pick = QUEUE.find((t) => t.id === dealt[5])!;
+  const played = ["a", second.id];
+  let index = QUEUE.indexOf(second);
+  for (let next = order.next(QUEUE, index, ON, false, pick, seeded(7)); next;) {
+    played.push(next.id);
+    index = QUEUE.indexOf(next);
+    next = order.next(QUEUE, index, ON, true, null, seeded(7));
+  }
+  assert.equal(new Set(played).size, QUEUE.length, `played ${played.join("")}`);
+});
+
+test("with repeat one, Next past the end of the order reaches a song the jump skipped", () => {
+  const ONE = { shuffle: true, repeat: "one" as const };
+  const order = new MusicQueueOrder();
+  const dealt = ["a", ...order.upcoming(QUEUE, 0, ON, QUEUE.length, seeded(7)).map((t) => t.id)];
+  const second = order.next(QUEUE, 0, ONE, false, null, seeded(7))!;
+  order.leave(QUEUE, QUEUE.indexOf(second));
+  const last = QUEUE.find((t) => t.id === dealt[5])!;
+  assert.equal(order.next(QUEUE, QUEUE.indexOf(last), ONE, false, null, seeded(7))?.id, dealt[2]);
+});
+
 test("peeking at the previous track does not consume the history", () => {
   const order = new MusicQueueOrder();
   const first = order.next(QUEUE, 0, ON, true, null, seeded(7));
