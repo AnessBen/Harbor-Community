@@ -398,7 +398,7 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     height: auto;
     min-height: 246px;
     aspect-ratio: 16 / 13;
-    border-radius: 24px;
+    border-radius: calc(24px * var(--theme-radius-scale, 1));
     background: var(--color-surface);
   }
 
@@ -441,8 +441,9 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     min-width: 102px;
     justify-content: center;
     padding-inline: 18px;
-    background: white;
-    color: #161616;
+    border-radius: var(--theme-button-radius, 9999px);
+    background: var(--theme-primary, white);
+    color: var(--theme-on-primary, #161616);
   }
 
   [data-home-page] [data-compact-hero] [data-harbor-hero-actions] > button:not(:first-child) {

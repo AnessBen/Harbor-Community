@@ -2101,10 +2101,17 @@ export function resolveTokens(theme: ThemeSettings): Record<string, string> {
   return THEME_PRESETS["cool-grey"].tokens;
 }
 
-export function isLightColor(value: string | undefined): boolean {
+function channel(value: number): number {
+  const scaled = value / 255;
+  return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+export function relativeLuminance(color: { r: number; g: number; b: number }): number {
+  return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+}
+
+function parseRgb(value: string | undefined) {
   const s = (value ?? "").trim();
-  const oklch = /^oklch\(\s*([\d.]+)(%?)/i.exec(s);
-  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > 0.55;
   const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
   let r: number;
@@ -2120,8 +2127,17 @@ export function isLightColor(value: string | undefined): boolean {
     g = parseInt(h.slice(2, 4), 16);
     b = parseInt(h.slice(4, 6), 16);
   } else {
-    return false;
+    return;
   }
+  return { r, g, b };
+}
+
+export function isLightColor(value: string | undefined): boolean {
+  const oklch = /^oklch\(\s*([\d.]+)(%?)/i.exec((value ?? "").trim());
+  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > 0.55;
+  const rgb = parseRgb(value);
+  if (!rgb) return false;
+  const { r, g, b } = rgb;
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
 }
 
@@ -2149,6 +2165,13 @@ export function applyTheme(theme: ThemeSettings): void {
   const layout: ThemeLayout = preset?.layout ?? "sidebar";
   const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
+  const accent = tokens["--color-accent"];
+  const rgb = parseRgb(accent);
+  // Black reaches 4.5:1 at luminance 0.175. Forest's light OKLCH accent
+  // is converted to RGB by the older-browser build.
+  const darkText = rgb ? relativeLuminance(rgb) >= 0.175 : isLightColor(accent);
+  root.dataset.themePrimary =
+    tokens === THEME_PRESETS["cool-grey"].tokens ? "default" : darkText ? "black" : "white";
   root.dataset.themeLayout = layout;
   root.dataset.themeCard = cardStyle;
   root.dataset.themeButton = buttonStyle;

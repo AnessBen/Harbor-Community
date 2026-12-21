@@ -460,7 +460,7 @@ export const Hero = memo(function Hero({
                 e.stopPropagation();
                 openTitle();
               }}
-              className={`flex h-12 items-center gap-2.5 ${actionRadius} bg-ink px-7 text-[15px] font-semibold text-canvas transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]`}
+              className={`flex h-12 items-center gap-2.5 ${actionRadius} ${compact ? "bg-[var(--color-ink)]" : "bg-ink"} px-7 text-[15px] font-semibold text-canvas transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]`}
             >
               <Play size={18} fill="currentColor" />
               {t("Play")}

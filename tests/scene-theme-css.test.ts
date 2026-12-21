@@ -81,6 +81,7 @@ test("Harbor theme attributes scope a palette without changing the translated la
     '[data-theme-layout="midnight"] [data-bp-root]',
     'html[data-theme-card="flat"][data-theme-bokeh="off"] #root',
     '[data-theme-button="glass"], :root',
+    'html[data-theme-primary="black"] [data-bp-root]',
   ])
     assert.ok(accepts(scope), scope);
   for (const scope of [
@@ -119,6 +120,13 @@ test("the scene accepts responsive theme palettes, type and corner tokens withou
     style("--font-display"),
     style("--font-sans"),
     style("--bp-r-xs"),
+    style("--bp-primary"),
+    style("--bp-on-primary"),
+    style("--bp-button-radius"),
+    style("--theme-primary"),
+    style("--theme-on-primary"),
+    style("--theme-radius-scale"),
+    style("--theme-edge"),
     style("--poster-radius"),
     style("--bp-track-gap"),
     style("--bp-row-gap"),

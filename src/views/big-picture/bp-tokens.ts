@@ -5,8 +5,8 @@ export const BP_TOKENS = `
   --bp-panel: color-mix(in oklab, var(--color-surface) 88%, #000 12%);
   --bp-panel-2: color-mix(in oklab, var(--color-elevated) 92%, #000 8%);
   --bp-glass: color-mix(in oklab, var(--color-ink) 7%, transparent);
-  --bp-edge: color-mix(in oklab, var(--color-ink) 11%, transparent);
-  --bp-edge-2: color-mix(in oklab, var(--color-ink) 18%, transparent);
+  --bp-edge: var(--theme-edge, color-mix(in oklab, var(--color-ink) 11%, transparent));
+  --bp-edge-2: var(--theme-edge-strong, color-mix(in oklab, var(--color-ink) 18%, transparent));
   --bp-on: color-mix(in oklab, var(--color-ink) 22%, var(--bp-void));
 
   --bp-plate-lo: color-mix(in oklab, var(--color-ink) 7%, transparent);
@@ -15,6 +15,9 @@ export const BP_TOKENS = `
   --bp-touch: var(--color-accent);
   --bp-focus-stroke: color-mix(in oklab, var(--color-ink) 86%, transparent);
   --bp-focus-face: color-mix(in oklab, var(--color-ink) 22%, var(--bp-panel-2));
+  --bp-primary: var(--theme-primary, var(--bp-on));
+  --bp-on-primary: var(--theme-on-primary, var(--color-ink));
+  --bp-button-radius: var(--theme-button-radius, var(--bp-r-xs));
   --bp-live: #4ade80;
 
   --bp-scrim-up: linear-gradient(
@@ -34,10 +37,10 @@ export const BP_TOKENS = `
     transparent 70%
   );
 
-  --bp-r-xs: 8px;
-  --bp-r-sm: 10px;
-  --bp-r-md: 16px;
-  --bp-r-lg: 24px;
+  --bp-r-xs: calc(8px * var(--theme-radius-scale, 1));
+  --bp-r-sm: calc(10px * var(--theme-radius-scale, 1));
+  --bp-r-md: calc(16px * var(--theme-radius-scale, 1));
+  --bp-r-lg: calc(24px * var(--theme-radius-scale, 1));
 
   --bp-dur-fast: 160ms;
   --bp-dur: 260ms;
@@ -161,8 +164,8 @@ export const BP_TOKENS = `
     --bp-panel: var(--color-surface);
     --bp-panel-2: var(--color-elevated);
     --bp-glass: rgba(255, 255, 255, 0.07);
-    --bp-edge: rgba(255, 255, 255, 0.11);
-    --bp-edge-2: rgba(255, 255, 255, 0.18);
+    --bp-edge: var(--theme-edge, rgba(255, 255, 255, 0.11));
+    --bp-edge-2: var(--theme-edge-strong, rgba(255, 255, 255, 0.18));
     --bp-on: var(--color-raised);
     --bp-plate-lo: var(--bp-glass);
     --bp-plate-hi: var(--bp-edge);
@@ -509,6 +512,14 @@ export const BP_TOKENS = `
 [data-bp-root] [data-bp-row][data-bp-scene-viewport],
 [data-bp-root] [data-bp-row][data-bp-hero-actions] {
   content-visibility: visible;
+}
+
+/* Touch has no focus pass before a tap on the seasonal invitation. */
+@media (any-pointer: coarse) {
+  [data-bp-root] [data-bp-row-key="christmas-picks"] [data-bp-row-see-all] {
+    visibility: visible;
+    opacity: 1;
+  }
 }
 
 [data-bp-root] [data-bp-row][data-bp-row-focus] {

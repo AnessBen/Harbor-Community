@@ -1,5 +1,8 @@
 import raw from "@/data/christmas.json";
 import type { Meta } from "@/lib/cinemeta";
+import type { Settings } from "@/lib/settings/types";
+import type { HomeRow } from "@/views/home/home-types";
+import { isChristmasSeason } from "./christmas-season";
 
 type ChristmasItem = {
   imdb: string;
@@ -52,6 +55,23 @@ const byId = new Map(CHRISTMAS_ROWS.flatMap((row) => row.metas).map((meta) => [m
 export const CHRISTMAS_ADVENT: readonly Meta[] = index.advent.flatMap((id) => byId.get(id) ?? []);
 
 export const CHRISTMAS_HOME_PICKS: readonly Meta[] = index.home.flatMap((id) => byId.get(id) ?? []);
+
+const NO_ROWS: HomeRow[] = [];
+const HOME_ROWS: HomeRow[] = [
+  {
+    key: "christmas-picks",
+    type: "movie",
+    name: "Christmas Picks",
+    metas: [...CHRISTMAS_HOME_PICKS],
+    page: 1,
+    hasMore: false,
+    noDedup: true,
+  },
+];
+
+export function christmasHomeRows(date: Date, banner?: Settings["christmasBanner"]): HomeRow[] {
+  return isChristmasSeason(date) && banner !== "disabled" ? HOME_ROWS : NO_ROWS;
+}
 
 export const CHRISTMAS_AFTER: readonly Meta[] = index.afterChristmas.flatMap(
   (id) => byId.get(id) ?? [],

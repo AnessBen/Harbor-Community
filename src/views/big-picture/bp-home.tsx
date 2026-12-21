@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocalDay } from "@/hooks/use-local-day";
+import { christmasHomeRows } from "@/lib/christmas";
 import type { Meta } from "@/lib/cinemeta";
 import type { HomeRow } from "@/views/home/home-types";
 import { pushBigPicture } from "@/lib/big-picture";
@@ -66,17 +68,21 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
   const showServices = services.length > 0;
   const showCollections = Boolean(settings.tmdbKey) && !collectionsHidden;
   const cwShown = !cwHidden && (!cwReady || cw.length > 0);
-  const signature = bpHomeSignature(cwShown, showServices, showCollections, rows);
+  const seasonal = christmasHomeRows(useLocalDay(true), settings.christmasBanner);
+  const signature = bpHomeSignature(cwShown, showServices, showCollections, [...seasonal, ...rows]);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const phase = useBpPagePhase(pageRef);
   const head = rows.slice(0, SERVICES_SLOT);
   const tail = rows.slice(SERVICES_SLOT, VISIBLE_ROWS);
 
   const seedItem = cw[0];
-  const seedMeta = rows[0]?.metas[0];
+  const seedMeta = seasonal[0]?.metas[0] ?? rows[0]?.metas[0];
   const seed = useMemo(() => (seedItem ? cwMeta(seedItem) : seedMeta), [seedItem, seedMeta]);
 
-  const heroPool = useMemo(() => (rows[0]?.metas ?? []).slice(0, 8), [rows]);
+  const heroPool = useMemo(
+    () => (seasonal[0]?.metas ?? rows[0]?.metas ?? []).slice(0, 8),
+    [seasonal, rows],
+  );
   useBpHeroCycle(heroPool, heroPool.length > 1 && (!isTvDevice() || isWebOsTv()));
 
   // Continue watching and the catalogs resolve at different moments. Emitting a
@@ -86,9 +92,9 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
   // without playlists, so latching it would leave the view with no autofocus at
   // all and park the ring in the top bar.
   const seedRowRef = useRef<"cw" | "catalog" | null>(null);
-  if (seedRowRef.current === null && cwReady && !loading) {
+  if (seedRowRef.current === null && cwReady && (!loading || seasonal.length > 0)) {
     if (cw.length > 0) seedRowRef.current = "cw";
-    else if (rows.length > 0) seedRowRef.current = "catalog";
+    else if (seasonal.length || rows.length > 0) seedRowRef.current = "catalog";
   }
   const seedRow: "cw" | "catalog" | "live" = seedRowRef.current ?? "live";
 
@@ -119,10 +125,10 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
     tab: row.type === "series" ? "shows" : "movies",
   });
 
-  if (loading && rows.length === 0 && cw.length === 0)
+  if (loading && !seasonal.length && rows.length === 0 && cw.length === 0)
     return <BpPageSkeleton topClass="pt-[var(--bp-page-top)]" />;
 
-  if (failed && rows.length === 0 && cw.length === 0) {
+  if (failed && !seasonal.length && rows.length === 0 && cw.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
         <h2 className="font-display text-[clamp(20px,3vh,38px)] font-semibold text-ink">
@@ -197,6 +203,33 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
     ) : null,
   });
 
+  const visible = rows.slice(0, VISIBLE_ROWS);
+  const links = new Map(visible.map((row) => [row.key, catalogLead(row)]));
+  for (const row of seasonal) {
+    const lead = {
+      rowKey: row.key,
+      title: t(row.name),
+      action: t("christmas.enter"),
+      open: () => pushBigPicture({ kind: "christmas" }),
+    };
+    links.set(row.key, lead);
+    entries.push({
+      key: row.key,
+      band: "catalog",
+      catalogCards: true,
+      node: (
+        <BpRow
+          title={lead.title}
+          metas={row.metas}
+          row={row}
+          onSelect={onSelect}
+          autofocusFirst={seedRow === "catalog"}
+          lead={lead}
+        />
+      ),
+    });
+  }
+
   // Pushed unconditionally: BpLiveRow renders nothing without playlists, and the
   // empty wrapper collapses via empty:hidden, so rail indices stay contiguous
   // without bp-home having to duplicate the playlist fetch to predict it.
@@ -218,7 +251,7 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
           row={row}
           shape={bpRowShape(row, numerals)}
           onSelect={onSelect}
-          autofocusFirst={seedRow === "catalog" && i === 0}
+          autofocusFirst={seedRow === "catalog" && !seasonal.length && i === 0}
           lead={catalogLead(row)}
         />
       ),
@@ -261,8 +294,6 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
     });
   }
 
-  const visible = rows.slice(0, VISIBLE_ROWS);
-  const links = new Map(visible.map((row) => [row.key, catalogLead(row)]));
   for (const lead of [cwLead, servicesLead, liveLead, collectionsLead])
     links.set(lead.rowKey, lead);
 
@@ -281,7 +312,7 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
             {fallback}
           </HomeShelves>
         )}
-        rows={visible}
+        rows={[...seasonal, ...visible]}
         leads={links}
         ranks={numerals}
         cw={cw}

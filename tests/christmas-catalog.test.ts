@@ -6,6 +6,7 @@ import {
   CHRISTMAS_AFTER,
   CHRISTMAS_HOME_PICKS,
   CHRISTMAS_ROWS,
+  christmasHomeRows,
   christmasPick,
   christmasRowPage,
 } from "../src/lib/christmas.ts";
@@ -22,6 +23,17 @@ import { ensureUiLocale } from "../src/lib/i18n/load-locale.ts";
 import { setUiLanguage } from "../src/lib/i18n/store.ts";
 import { t } from "../src/lib/i18n/translate.ts";
 import type { HomeRow } from "../src/views/home/home-types.ts";
+
+test("both home layouts share a stable December row unless explicitly disabled", () => {
+  const day = new Date(2026, 11, 1);
+  const rows = christmasHomeRows(day);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].metas, CHRISTMAS_HOME_PICKS);
+  assert.equal(christmasHomeRows(day, "small"), rows);
+  assert.equal(christmasHomeRows(new Date(2026, 11, 31), "below-hero"), rows);
+  assert.deepEqual(christmasHomeRows(day, "disabled"), []);
+  assert.deepEqual(christmasHomeRows(new Date(2027, 0, 1)), []);
+});
 
 test("every Christmas row is filled with well-formed, unrepeated titles", () => {
   assert.ok(CHRISTMAS_ROWS.length >= 5);

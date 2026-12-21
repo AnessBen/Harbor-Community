@@ -13,7 +13,7 @@ import { posterFace } from "./bp-tile-face";
 
 const EMPTY: LibraryItem[] = [];
 type Props = {
-  catalog?: "movies" | "shows" | "anime" | `service:${string}`;
+  catalog?: "christmas" | "movies" | "shows" | "anime" | `service:${string}`;
   embedded?: EmbeddedShelves;
   tracks?: SceneRow[];
   renderShelves?: (

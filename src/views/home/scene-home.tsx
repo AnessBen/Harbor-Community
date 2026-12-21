@@ -55,6 +55,7 @@ type Props = {
   catalog?:
     | "detail"
     | `service:${string}`
+    | "christmas"
     | "movies"
     | "shows"
     | "anime"
@@ -246,8 +247,8 @@ function Surface({
   const focused = useRef<HTMLButtonElement | null>(null);
   const [shelf, setShelf] = useState(rows[0].key);
   const lead = leads?.get(shelf);
-  const sharedHero =
-    picture && !search && !inline && !embedded && catalog !== "anime" && catalog !== "grid";
+  const ownHero = catalog === "anime" || catalog === "christmas";
+  const sharedHero = picture && !search && !inline && !embedded && !ownHero && catalog !== "grid";
   useEffect(() => {
     if (!onShelfChange) return;
     onShelfChange(shelf);
@@ -542,9 +543,7 @@ function Surface({
                   : undefined
           }
           data-bp-autofocus={
-            picture && !search && (!embedded || embedded.primary) && catalog !== "anime"
-              ? "true"
-              : undefined
+            picture && !search && (!embedded || embedded.primary) && !ownHero ? "true" : undefined
           }
           data-bp-focusable={picture || undefined}
           data-tv-nav-cell={!picture || undefined}

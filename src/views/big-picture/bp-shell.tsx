@@ -49,6 +49,7 @@ import { BpHome } from "./bp-home";
 import {
   BpAddon,
   BpAnime,
+  BpChristmas,
   BpCollection,
   BpCollectionDetail,
   BpCollections,
@@ -102,6 +103,7 @@ import { BpControllerToast } from "./bp-controller-toast";
 
 const HINTS: Record<string, BpAction[]> = {
   home: ["select", "exit", "quick", "tabs"],
+  christmas: ["select", "back", "tabs"],
   anime: ["select", "back", "quick", "tabs"],
   shows: ["select", "back", "tabs"],
   movies: ["select", "back", "tabs"],
@@ -531,6 +533,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
             ) &&
               !(scene && route.kind === "discover") &&
               route.kind !== "search" &&
+              route.kind !== "christmas" &&
               route.kind !== "live" &&
               route.kind !== "sports" &&
               route.kind !== "sports-event" && (
@@ -555,6 +558,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
                 <Page key={routeId} className={pageClass}>
                   <Suspense fallback={<BpRouteFallback />}>
                     {route.kind === "home" && <BpHome catalog={catalog} onSelect={openDetail} />}
+                    {route.kind === "christmas" && <BpChristmas onSelect={openDetail} />}
                     {route.kind === "shows" && (
                       <BpShows onSelect={openDetail} onSceneBackdrop={setSceneBackdrop} />
                     )}

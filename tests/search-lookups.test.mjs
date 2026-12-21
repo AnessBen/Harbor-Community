@@ -110,6 +110,7 @@ async function mountSearch(
   };
 
   const install = load("src/lib/features/install.ts", {
+    "@/lib/platform": { isAndroid: () => false },
     "@tauri-apps/api/core": { invoke: () => probe.promise },
     react: React,
   });
