@@ -40,6 +40,13 @@ export type PlaybackEntry = {
   size?: number | null;
   bingeGroup?: string | null;
   cachedSlugs?: string[];
+  /**
+   * In-memory only: a continuation may carry the selection intent of the
+   * source it replays so a restored torrent keeps its exact file. Not part of
+   * the persisted preference shape.
+   */
+  selection?: import("./streams/selection").SelectionContext;
+  fileIdentity?: import("./streams/selection").FileIdentity;
   savedAt: number;
   /** Written by observed player activity, never by source selection or watched edits. */
   actual?: ActualPlayback;
