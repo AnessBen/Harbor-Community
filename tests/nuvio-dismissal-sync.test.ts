@@ -6,6 +6,7 @@ import {
   pullDismissedNextUpKeysFromNuvio,
   readCachedDismissedNextUpKeys,
   reconcileNuvioWatched,
+  undismissNextUpInNuvioCloud,
 } from "../src/lib/nuvio/nuvio-sync";
 import type { NuvioWatchedItem } from "../src/lib/nuvio/nuvio-types";
 import { cwDismissalCoversEvidence, isCwDismissed } from "../src/lib/cw-dismiss";
@@ -41,6 +42,7 @@ function serverFixture(slot: number, accountId: string) {
   const cloudDismissed = new Set<string>();
   let watchedRows: NuvioWatchedItem[] = [];
   let pushes = 0;
+  let rejectPush = false;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url: any, opts?: any) => {
     const u = String(url);
@@ -62,6 +64,7 @@ function serverFixture(slot: number, accountId: string) {
     }
     if (u.includes("sync_push_profile_settings_blob")) {
       pushes++;
+      if (rejectPush) return new Response(null, { status: 400 });
       const body = JSON.parse(opts?.body ?? "{}");
       const raw = body?.p_settings_json?.features?.continue_watching_settings_payload;
       if (raw) {
@@ -91,6 +94,9 @@ function serverFixture(slot: number, accountId: string) {
       watchedRows = rows;
     },
     pushes: () => pushes,
+    rejectPush: (value: boolean) => {
+      rejectPush = value;
+    },
     row: (episode: number, watchedAt: number | undefined): NuvioWatchedItem => ({
       profile_id: slot,
       content_id: "tt9000001",
@@ -175,7 +181,73 @@ test("a lifted Nuvio dismissal is also lifted in the cloud and stays gone on the
   }
 });
 
-test("a cloud-only dismissal survives hydration and lifts only after newer watching", async () => {
+test("undated history cannot promote a newly imported old episode", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const server = serverFixture(4, "mixed");
+  try {
+    const key = "tt9000001|-1|-1";
+    server.cloudDismissed.add(key);
+    await pullDismissedNextUpKeysFromNuvio(4);
+    t.mock.timers.tick(100);
+    server.setWatched([server.row(1, undefined)]);
+    await reconcileNuvioWatched(4, { force: true });
+    assert.equal(server.cloudDismissed.has(key), true);
+    t.mock.timers.tick(100);
+    server.setWatched([server.row(1, undefined), server.row(2, Date.now() - 5000)]);
+    await reconcileNuvioWatched(4, { force: true });
+    assert.equal(server.cloudDismissed.has(key), true);
+    assert.equal(server.pushes(), 0);
+  } finally {
+    server.restore();
+  }
+});
+
+test("one cloud edit lifts two shows, preserves the movie and retries after failure", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const server = serverFixture(5, "batch");
+  try {
+    for (const id of ["tmdb:tv:123", "tmdb:movie:123", "tt9000001"]) {
+      server.cloudDismissed.add(`${id}|-1|-1`);
+    }
+    await pullDismissedNextUpKeysFromNuvio(5);
+    t.mock.timers.tick(5000);
+    server.setWatched([
+      server.row(1, Date.now()),
+      { ...server.row(2, Date.now()), content_id: "tmdb:tv:123" },
+    ]);
+    server.rejectPush(true);
+    await reconcileNuvioWatched(5, { force: true });
+    assert.equal(server.pushes(), 1);
+    assert.equal(server.cloudDismissed.size, 3);
+    server.rejectPush(false);
+    await reconcileNuvioWatched(5, { force: true });
+    assert.equal(server.pushes(), 2);
+    assert.deepEqual([...server.cloudDismissed], ["tmdb:movie:123|-1|-1"]);
+    await reconcileNuvioWatched(5, { force: true });
+    assert.equal(server.pushes(), 2);
+  } finally {
+    server.restore();
+  }
+});
+
+test("concurrent manual removals cannot restore each other's cloud keys", async () => {
+  const server = serverFixture(6, "concurrent");
+  try {
+    server.cloudDismissed.add("tt123|-1|-1");
+    server.cloudDismissed.add("tt456|-1|-1");
+    const results = await Promise.all([
+      undismissNextUpInNuvioCloud(6, "tt123"),
+      undismissNextUpInNuvioCloud(6, "tt456"),
+    ]);
+    assert.deepEqual(results, [true, true]);
+    assert.equal(server.cloudDismissed.size, 0);
+  } finally {
+    server.restore();
+  }
+});
+
+test("a cloud-only dismissal survives hydration and lifts only after newer watching", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const slot = 2;
   const server = serverFixture(slot, "acc-cloud-only");
   try {
@@ -191,7 +263,7 @@ test("a cloud-only dismissal survives hydration and lifts only after newer watch
     );
     assert.equal(cwDismissalCoversEvidence("tt9000001", 0), false);
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    t.mock.timers.tick(5);
     const newerWatch = Date.now();
     server.setWatched([server.row(2, oldWatch), server.row(3, newerWatch)]);
     await reconcileNuvioWatched(slot, { force: true });
@@ -205,7 +277,8 @@ test("a cloud-only dismissal survives hydration and lifts only after newer watch
   }
 });
 
-test("a newly observed watched row without watched_at can lift a cloud-only dismissal", async () => {
+test("a new undated episode can lift a cloud-only dismissal", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const slot = 3;
   const server = serverFixture(slot, "acc-no-timestamp");
   try {
@@ -215,7 +288,7 @@ test("a newly observed watched row without watched_at can lift a cloud-only dism
     await settle();
     assert.equal(server.cloudDismissed.has("tt9000001|-1|-1"), true);
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    t.mock.timers.tick(5);
     server.setWatched([server.row(1, Date.now() - 100_000), server.row(2, undefined)]);
     await reconcileNuvioWatched(slot, { force: true });
     await settle();

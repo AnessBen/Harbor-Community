@@ -1,3 +1,4 @@
+import profilePrivacy from "./en/profile-privacy";
 import androidConnect from "./en/android-connect";
 import hdrAuto from "./en/hdr-auto";
 import readerTools from "./en/reader-tools";
@@ -514,6 +515,7 @@ const en: Record<string, string> = {
   ...playOrders,
   ...ebookPdf,
   ...readerTools,
+  ...profilePrivacy,
   ...hdrAuto,
   ...androidConnect,
 };

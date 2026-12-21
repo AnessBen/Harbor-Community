@@ -1,7 +1,11 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { captureSessionScope, currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { observeWithin } from "@/lib/visibility";
-import { reportOwnProfileWrite } from "./own-profile-sink";
+import {
+  ownProfileReadStart,
+  ownProfileWriteStart,
+  reportOwnProfileWrite,
+} from "./own-profile-sink";
 import { fetchSummary } from "@/views/profile/profile-api";
 import type { ProfileSummary } from "@/views/profile/profile-types";
 
@@ -25,9 +29,11 @@ function cacheSummary(summary: ProfileSummary): void {
 }
 
 /** For replies to the user's own profile writes, which supersede any profile read still in flight. */
-export function publishProfileCardSummary(summary: ProfileSummary): void {
-  reportOwnProfileWrite(summary);
-  cacheSummary(summary);
+export function publishProfileCardSummary(
+  summary: ProfileSummary,
+  started = ownProfileWriteStart(),
+): void {
+  if (reportOwnProfileWrite(summary, started)) cacheSummary(summary);
 }
 
 export function updateProfileCardFriendStatus(
@@ -51,8 +57,12 @@ export function loadProfileCardSummary(handle: string): Promise<ProfileSummary> 
     else active++;
     try {
       if (!isCurrent()) throw new Error("Account changed");
+      const generation = ownProfileReadStart();
       const summary = await fetchSummary(handle);
       if (!isCurrent()) throw new Error("Account changed");
+      if (summary.isOwner && generation !== ownProfileReadStart()) {
+        return cache.get(key)?.summary ?? summary;
+      }
       cacheSummary(summary);
       return summary;
     } finally {

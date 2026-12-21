@@ -1,3 +1,5 @@
+import { readDurableItem } from "./durable-store";
+
 const KEY = "harbor.profiles.v1";
 
 type MinimalProfile = { id: string; isPrimary?: boolean; shareStremioWith?: string | null };
@@ -11,7 +13,7 @@ let cachedState: MinimalState | null = null;
 
 function syncProfiles(): void {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readDurableItem(KEY);
     if (raw === cachedProfileRaw) return;
     cachedProfileRaw = raw;
     if (!raw) {

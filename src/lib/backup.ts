@@ -12,7 +12,12 @@ import {
   STREMIO_SESSION_SECRET_PREFIX,
 } from "@/lib/secret-store";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { durableRemoveItem, flushDurableStore, owedDurableKeys } from "@/lib/durable-store";
+import {
+  durableRemoveItem,
+  durableSnapshot,
+  flushDurableStore,
+  owedDurableKeys,
+} from "@/lib/durable-store";
 import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
 import { isSettingsSecretsKey } from "@/lib/settings/secret-fields";
 import { URL_SECRET_PLACEHOLDER, hasUrlSecrets as urlHasSecrets } from "@/lib/iptv/url-credentials";
@@ -297,6 +302,10 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     const value = localStorage.getItem(key);
     if (value != null) data[key] = value;
+  }
+  for (const [key, value] of Object.entries(durableSnapshot())) {
+    if (!isPortable(key) || (sectionSet && !sectionSet.has(sectionOf(key)))) continue;
+    data[key] = value;
   }
   for (const [key, value] of Object.entries(getAllSecrets())) {
     if (!isPortable(key)) continue;

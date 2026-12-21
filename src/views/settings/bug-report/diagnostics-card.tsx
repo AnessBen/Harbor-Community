@@ -80,7 +80,7 @@ export function DiagnosticsCard({ diag }: { diag: Diagnostics | null }) {
           <dl className="m-0 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-5 gap-y-2 text-[15.5px] leading-[22px]">
             <Pair k={t("App")} v={diag.appVersion} />
             <Pair k={t("OS")} v={`${diag.os} ${diag.osVersion}`} />
-            <Pair k="WebView" v={diag.webview} />
+            <Pair k={t("WebView")} v={diag.webview} />
             <Pair k={t("Locale")} v={diag.locale} />
             <Pair k={t("Player")} v={diag.flags.playerEngine} />
             <Pair k="libmpv" v={mpvLine} />

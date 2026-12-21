@@ -1,3 +1,4 @@
+import profilePrivacy from "./zh/profile-privacy";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import episodeHeatmap from "./zh/episode-heatmap";
@@ -440,6 +441,7 @@ const zh: Record<string, string> = {
     "Refract 无法确认观看列表的更改，请重试。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default zh;

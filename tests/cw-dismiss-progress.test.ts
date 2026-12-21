@@ -175,6 +175,19 @@ function item(external?: "trakt" | "simkl" | "publicmetadb"): LibraryItem {
   };
 }
 
+test("typed TMDB dismissals survive activity on the other media type", () => {
+  for (const [watched, hidden] of [
+    ["tmdb:tv:123", "tmdb:movie:123"],
+    ["tmdb:movie:123", "tmdb:tv:123"],
+  ]) {
+    const { api } = harness(JSON.stringify({ [watched]: Date.now(), [hidden]: Date.now() }));
+    assert.equal(api.cwDismissalCoversEvidence(watched, 0), true);
+    api.undismissCw(watched);
+    assert.equal(api.cwDismissalCoversEvidence(watched, 0), false);
+    assert.equal(api.cwDismissalCoversEvidence(hidden, 0), true);
+  }
+});
+
 const freshAt = () => new Date(Date.now() + 60_000).toISOString();
 
 for (const source of [undefined, "trakt", "simkl"] as const) {

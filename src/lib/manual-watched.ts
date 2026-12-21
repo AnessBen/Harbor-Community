@@ -368,7 +368,11 @@ export function reconcileNuvioWatchedEpisodes(
   serverEpisodeKeys: Set<string>,
   targetSeriesIdsOrAccountId?: Set<string> | string,
   maybeAccountId?: string,
-): { changed: boolean; newlyWatchedShows: Set<string> } {
+): {
+  changed: boolean;
+  newlyWatchedShows: Set<string>;
+  addedEpisodes: Set<string>;
+} {
   const targetSeriesIds =
     targetSeriesIdsOrAccountId instanceof Set ? targetSeriesIdsOrAccountId : undefined;
   const accountId =
@@ -387,6 +391,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   let changed = false;
   const newlyWatchedShows = new Set<string>();
+  const addedEpisodes = new Set<string>();
 
   for (const sKey of Array.from(serverEpisodeKeys)) {
     const parts = sKey.split("|");
@@ -403,6 +408,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   for (const sKey of serverEpisodeKeys) {
     if (!currentLocalWatched.has(sKey)) {
+      addedEpisodes.add(sKey);
       currentLocalWatched.add(sKey);
       currentLocalUnwatched.delete(sKey);
       changed = true;
@@ -494,7 +500,7 @@ export function reconcileNuvioWatchedEpisodes(
     version += 1;
     notifySubs();
   }
-  return { changed, newlyWatchedShows };
+  return { changed, newlyWatchedShows, addedEpisodes };
 }
 
 export function manualWatchedRawKeys(): string[] {

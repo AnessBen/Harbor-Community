@@ -1105,9 +1105,7 @@ export function ProfileSettings({
                           {t("Show your Letterboxd card")}
                         </div>
                         <div className="mt-0.5 text-[12.5px] leading-relaxed text-ink-subtle">
-                          {t(
-                            "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.",
-                          )}
+                          {t("profile.letterboxd.ownerOnly")}
                         </div>
                       </div>
                       <button
@@ -1115,9 +1113,14 @@ export function ProfileSettings({
                         role="switch"
                         aria-checked={settings.showLetterboxdCard}
                         aria-label={t("Show your Letterboxd card")}
-                        onClick={() =>
-                          updateSettings({ showLetterboxdCard: !settings.showLetterboxdCard })
-                        }
+                        onClick={() => {
+                          if (settings.showLetterboxdCard) {
+                            void socialPatch("/social/me/profile", {
+                              letterboxd: null,
+                            }).catch(() => {});
+                          }
+                          updateSettings({ showLetterboxdCard: !settings.showLetterboxdCard });
+                        }}
                         style={{ minHeight: 0 }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showLetterboxdCard ? "bg-accent" : "bg-edge"}`}
                       >

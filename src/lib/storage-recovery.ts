@@ -21,6 +21,7 @@ import {
   type DurableWriteResult,
   isDurableKey,
   isQuotaError,
+  owedDurableKeys,
   syncDurableStore,
   writeWithQuotaRescue as runDurableWrite,
 } from "@/lib/durable-store";
@@ -320,7 +321,11 @@ function bindCriticalFlush(): void {
   window.addEventListener("pagehide", flush);
 }
 
-export function persistCritical(key: string, value: string): boolean {
+export function persistCritical(key: string, value: string, replaceOwedRoster = false): boolean {
+  // A generated primary profile must never settle an unrestored roster's debt.
+  if (key === "harbor.profiles.v1" && !replaceOwedRoster && [...owedDurableKeys()].includes(key)) {
+    return false;
+  }
   bindCriticalFlush();
   const ok = setItemWithRecovery(key, value);
   if (ok) {

@@ -33,7 +33,7 @@ async function mount() {
   performance.mark("harbor:mount-start");
   // Registered before loadDurableStore so a quota hit while restoring the file can spend caches.
   setDurableQuotaRescue(durableQuotaRescue);
-  await Promise.all([loadSecrets(), loadDurableStore(), hydrateCustomThemes().catch(() => {})]);
+  await Promise.allSettled([loadSecrets(), loadDurableStore(), hydrateCustomThemes()]);
   restoreStremioSessions();
   performance.mark("harbor:secrets-done");
   // Only the selected language, and only if it is not the one compiled in.
