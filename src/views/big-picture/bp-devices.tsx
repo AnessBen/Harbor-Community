@@ -298,25 +298,22 @@ function DevicesPage() {
           label={form && form !== "pair" ? t("Cancel") : t("Add")}
           onPress={() => (form && form !== "pair" ? closeForm() : setForm("harbor"))}
         />
+        {/* Beside Cancel, so Down can't step past the choice to the form. */}
+        {form && form !== "pair" && !server && (
+          <div className="flex gap-3">
+            <Action label="Harbor" pressed={form === "harbor"} onPress={() => setForm("harbor")} />
+            <Action
+              label="Stremio"
+              pressed={form === "stremio"}
+              onPress={() => setForm("stremio")}
+            />
+          </div>
+        )}
       </header>
       <p className="mb-5 text-ink-muted">{t("devices.streamScope")}</p>
 
       {form && form !== "pair" && (
         <div className={`${PANEL} mb-6 space-y-4 p-4`}>
-          {!server && (
-            <div data-bp-row className="flex gap-3">
-              <Action
-                label="Harbor"
-                pressed={form === "harbor"}
-                onPress={() => setForm("harbor")}
-              />
-              <Action
-                label="Stremio"
-                pressed={form === "stremio"}
-                onPress={() => setForm("stremio")}
-              />
-            </div>
-          )}
           {form === "harbor" ? (
             <div className={PAIR_FORM}>
               <PairDevice external onAdded={closeForm} />
