@@ -132,6 +132,7 @@ import { useEndScreen } from "./player/hooks/use-end-screen";
 import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
 import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
 import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
+import { saveChosenSeasonSource } from "@/lib/season-lock";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { SpeedIndicatorState } from "@/components/player/speed-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
@@ -500,7 +501,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     src,
     snap,
     debrids,
+<<<<<<< HEAD
     loadStateRef: mediaLoadRef,
+=======
+    onSourceChosen: settings.seasonSourceLock ? saveChosenSeasonSource : undefined,
+>>>>>>> refs/pr/226
   });
   const activeMediaSrc = useMemo(
     () =>

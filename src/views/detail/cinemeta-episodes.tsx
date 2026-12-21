@@ -35,6 +35,7 @@ import { EpisodeDownloadButton } from "./episode-download-button";
 import { EpisodeDetailsButton } from "./episode-details-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
 import { resumeDefaultSeason } from "@/lib/episode-progress";
+import { readResumeEntry } from "@/lib/resume";
 import { absoluteNumberFor, distinctAbsolute, seasonOffsets } from "@/lib/episode-absolute";
 import { DragStrip } from "@/components/drag-strip";
 import { EpisodeGrid } from "./episode-grid";
@@ -164,6 +165,15 @@ export function CinemetaEpisodes({
 
     return watched;
   }, [meta.id, imdbId, stremioWatched, mwVersion, resumeSeason, resumeEpisode, videos]);
+  // The marks alone, without the episodes ticked for coming before the last one played: a half
+  // watched episode among those is still a resume.
+  const markedWatched = useMemo(() => {
+    const marked = new Set(stremioWatched ?? []);
+    const manual = manualEpisodeKeys(meta.id, [imdbId]);
+    for (const key of manual.watched) marked.add(key);
+    for (const key of manual.unwatched) marked.delete(key);
+    return marked;
+  }, [meta.id, imdbId, stremioWatched, mwVersion]);
   const seasonStats = useMemo(
     () =>
       grouped.map((group) => ({
@@ -224,6 +234,10 @@ export function CinemetaEpisodes({
   const watchedAt = (season: number, number: number): boolean => {
     const st = manualWatchedState(meta.id, season, number);
     return st === true || (st === undefined && combinedWatched.has(`${season}:${number}`));
+  };
+  const markedAt = (season: number, number: number): boolean => {
+    const st = manualWatchedState(meta.id, season, number);
+    return st === true || (st === undefined && markedWatched.has(`${season}:${number}`));
   };
 
   const autoScrollTarget = useMemo<AutoScrollTarget>(() => {
@@ -361,7 +375,8 @@ export function CinemetaEpisodes({
               },
               opts: {
                 autoPlay: settings.instantPlay || settings.seasonSourceLock,
-                resume: opts?.resume,
+                resume:
+                  opts?.resume || startedEpisode(meta.id, season, number, markedAt(season, number)),
               },
             }),
         };
@@ -376,6 +391,7 @@ export function CinemetaEpisodes({
       settings.instantPlay,
       settings.seasonSourceLock,
       offsets,
+      markedWatched,
     ],
   );
 
@@ -500,6 +516,7 @@ export function CinemetaEpisodes({
                   reviewsImdbId={reviewsImdbId}
                   flatIndex={ep.season == null ? i + 1 : undefined}
                   watched={watchedAt(season, epNumber)}
+                  markedWatched={markedAt(season, epNumber)}
                   spoiler={spoilerFor(gridEpisodes[i])}
                   onContextMenu={openWatchedMenu}
                 />
@@ -535,6 +552,7 @@ export function CinemetaEpisodeRow({
   absoluteNumber,
   reviewsImdbId,
   watched = false,
+  markedWatched = watched,
   spoiler,
   onContextMenu,
 }: {
@@ -545,6 +563,8 @@ export function CinemetaEpisodeRow({
   absoluteNumber?: number;
   reviewsImdbId?: string | null;
   watched?: boolean;
+  /** Watched by a mark, not only for coming before the last episode played. */
+  markedWatched?: boolean;
   spoiler: SpoilerMask;
   onContextMenu?: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
 }) {
@@ -581,7 +601,10 @@ export function CinemetaEpisodeRow({
           playLocalAware({
             meta,
             episode: playEpisode,
-            opts: { autoPlay: settings.instantPlay || settings.seasonSourceLock },
+            opts: {
+              autoPlay: settings.instantPlay || settings.seasonSourceLock,
+              resume: startedEpisode(meta.id, season, epNumber, markedWatched),
+            },
           })
         }
         className="flex min-w-0 flex-1 gap-6 text-start"
@@ -795,6 +818,13 @@ function SeasonDropdown({
         )}
     </>
   );
+}
+
+// This list reads no progress, so a saved position on an episode not marked watched makes a click a
+// resume. The TMDB and anime lists pass the same flag; without it the season lock counts the start
+// against the kept source.
+function startedEpisode(metaId: string, season: number, episode: number, watched: boolean) {
+  return !watched && readResumeEntry(metaId, season, episode) != null;
 }
 
 function seasonLabel(t: Translator, n: number): string {
