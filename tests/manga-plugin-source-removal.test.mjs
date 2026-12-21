@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+﻿import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
@@ -11,6 +12,7 @@ function load(file, dependencies, globals = {}) {
   const module = { exports: {} };
   new Function("require", "module", "exports", ...Object.keys(globals), js)(
     (id) => {
+      if (id === "@/lib/addons-store/adult-filter") return adultFilter;
       assert.ok(id in dependencies, "Unexpected dependency " + id);
       return dependencies[id];
     },

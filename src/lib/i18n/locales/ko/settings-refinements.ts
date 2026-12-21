@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "성인 콘텐츠 필터를 끄려면 세 가지 질문에 답하세요.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "성인 콘텐츠를 숨기고 성인용 애드온과 플러그인의 실행을 차단합니다. 기본적으로 켜져 있습니다.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "이 애드온을 설치하려면 설정에서 ‘성인 콘텐츠 숨기기’를 끄세요.",
   "Lock controls": "컨트롤 잠금",
   "Change these in Settings.": "설정에서 변경할 수 있습니다.",
   "Hide shortcut in tooltip": "툴팁에서 단축키 숨기기",

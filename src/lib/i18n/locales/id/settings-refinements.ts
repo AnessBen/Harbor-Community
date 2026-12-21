@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Jawab tiga pertanyaan untuk menonaktifkan filter konten dewasa.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Menyembunyikan konten dewasa dan mencegah pengaya serta plugin khusus dewasa berjalan. Aktif secara default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Untuk memasang pengaya ini, nonaktifkan “Sembunyikan konten dewasa” di Pengaturan.",
   "Lock controls": "Kunci kontrol",
   "Change these in Settings.": "Ubah ini di Pengaturan.",
   "Hide shortcut in tooltip": "Sembunyikan pintasan di tooltip",

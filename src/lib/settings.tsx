@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,6 +42,7 @@ import {
 } from "./settings/profile-store";
 import { changedSecrets, mergeSecrets } from "./settings/secret-fields";
 import { setTmdbKey } from "./settings/tmdb-key";
+import { setActiveAdultFilter } from "./addons-store/adult-filter";
 import {
   flushSecrets,
   getSecretsWriteStatus,
@@ -755,6 +757,16 @@ export function SettingsProvider({
     },
     [switchProfile],
   );
+
+  const hideAdult = settings.hideContent.adult !== false;
+  const previousHideAdult = useRef(hideAdult);
+  useLayoutEffect(() => {
+    setActiveAdultFilter(hideAdult);
+    if (previousHideAdult.current !== hideAdult) {
+      previousHideAdult.current = hideAdult;
+      window.dispatchEvent(new Event("harbor:addons-changed"));
+    }
+  }, [hideAdult]);
 
   const previousSettings = useRef(settings);
   useEffect(() => {

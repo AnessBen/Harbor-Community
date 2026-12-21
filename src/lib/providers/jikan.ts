@@ -179,7 +179,7 @@ const inflight = new Map<string, Promise<Meta[]>>();
 type QueryParams = Record<string, string | number>;
 
 function queryKey(path: string, params: QueryParams) {
-  const effective = adultContentHidden() ? { sfw: "true", ...params } : params;
+  const effective = adultContentHidden() ? { ...params, sfw: "true" } : params;
   const qs = new URLSearchParams();
   // Pin the page size: Midnight's default is 50, while Tenrai's is 25.
   qs.set("limit", "25");

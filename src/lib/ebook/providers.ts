@@ -1,3 +1,4 @@
+import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import { loadEBookExtensions, installedEBookPlugins, subscribeEBookExtensions } from "./extensions";
 import {
   dedupeEBooks,
@@ -866,6 +867,7 @@ function htmlProvider(
 
 async function providers(background = false): Promise<Provider[]> {
   await (extensionsReady ??= loadEBookExtensions());
+  const hideAdult = adultContentHidden();
   return [
     ...listEBookSources()
       .filter((source) => source.kind === "local")
@@ -880,7 +882,7 @@ async function providers(background = false): Promise<Provider[]> {
       .filter((source) => source.kind === "gutendex")
       .map((source) => gutendexProvider(source, background)),
     ...installedEBookPlugins()
-      .filter((plugin) => plugin.enabled)
+      .filter((plugin) => plugin.enabled && !(hideAdult && plugin.nsfw))
       .map((plugin) => pluginProvider(plugin, background)),
   ];
 }

@@ -566,9 +566,7 @@ export function AgeGateModal({
                   {t("Quick age check")}
                 </h2>
                 <p className="text-[14px] leading-relaxed text-ink-muted">
-                  {t(
-                    "A quick age check before adult add-ons unlock. Answer three everyday questions any adult would know, and you're in.",
-                  )}
+                  {t("Answer three questions to turn off the adult content filter.")}
                 </p>
               </div>
             </header>

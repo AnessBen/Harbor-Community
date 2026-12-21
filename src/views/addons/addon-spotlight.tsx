@@ -26,7 +26,7 @@ export function AddonSpotlight({
   onChange?: () => void;
 }) {
   const { settings } = useSettings();
-  const showAdult = settings.showAdultAddons;
+  const showAdult = settings.hideContent.adult === false;
   const [pick, setPick] = useState<{ addon: SAAddon; trending: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -60,7 +60,7 @@ export function AddonSpotlight({
   }, [showAdult]);
 
   if (failed) return null;
-  if (!pick) return <SpotlightSkeleton />;
+  if (!pick || (!showAdult && isAdultAddon(pick.addon))) return <SpotlightSkeleton />;
   return (
     <SpotlightCard
       addon={pick.addon}
@@ -206,7 +206,7 @@ function SpotlightCard({
             type="button"
             onClick={() => {
               if (m?.id && onOpen) {
-                rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest);
+                rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest, isAdultAddon(addon));
                 onOpen(m.id);
               } else openUrl(addonSiteUrl(addon.slug));
             }}

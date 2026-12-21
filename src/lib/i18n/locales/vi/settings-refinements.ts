@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Trả lời ba câu hỏi để tắt bộ lọc nội dung người lớn.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Ẩn nội dung người lớn và ngăn các tiện ích bổ sung cũng như plugin dành cho người lớn hoạt động. Mặc định bật.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Để cài đặt tiện ích bổ sung này, hãy tắt “Ẩn nội dung người lớn” trong phần Cài đặt.",
   "Lock controls": "Khóa điều khiển",
   "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
   "Hide shortcut in tooltip": "Ẩn phím tắt trong chú giải",

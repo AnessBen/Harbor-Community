@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Answer three questions to turn off the adult content filter.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Hides adult content and prevents adult addons and plugins from running. On by default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Turn off Hide adult content in Settings to install this addon.",
   "Legacy compatibility option": "Legacy compatibility option",
   "Spooktober banner": "Spooktober banner",
   "Prefer IMDb IDs for anime": "Prefer IMDb IDs for anime",
