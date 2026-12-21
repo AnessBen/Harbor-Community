@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGENTS.md`, `src/views/big-picture/AGENTS.md`, `src/views/player/AGENTS.md`, `src-tauri/AGENTS.md`, `harbor-core/AGENTS.md` and `tests/AGENTS.md`. Read the one for the folder you change.
+Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/lib/games/AGENTS.md`, `src/views/settings/AGENTS.md`, `src/views/big-picture/AGENTS.md`, `src/views/player/AGENTS.md`, `src-tauri/AGENTS.md`, `src-tauri/src/games/AGENTS.md`, `src-tauri/src/music/AGENTS.md`, `harbor-core/AGENTS.md` and `tests/AGENTS.md`. Read the one for the folder you change.
 
 ## Commands
 
@@ -10,6 +10,7 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGE
 - `vp` (Vite+) is not a dependency. CI pins `vite-plus` 1.5.1 (`.github/workflows/ci.yml`), so run it as `pnpm dlx --package=vite-plus@1.5.1 vp fmt --check <files>` and `... vp check --no-fmt <files>`. The pre-commit hook (`.vite-hooks/pre-commit`) runs `vp staged`.
 - Code Quality (`ci.yml`) on every PR: format and lint on the changed files only, then `vp run typecheck`, `vp run test` and the Python tests (`python3 -m unittest discover -s tests -p "test_*.py"`) on everything. Its Native job runs `cargo check` and `cargo test -- --test-threads=1` only when `src-tauri/`, `harbor-core/`, `src/lib/generated/` or `ci.yml` changed, so a green run on a frontend PR says nothing about Rust.
 - `app-build.yml` (full builds without installers) runs only on pushes to `main` and by hand, never on PRs. To build a branch on all three platforms, run it with `gh workflow run app-build.yml --ref <branch>`.
+- The full `pnpm test` run takes over 12 minutes; while iterating, run the related `tests/<area>-*.test.ts` files with the one-file command.
 
 ## Task Completion Requirements
 
@@ -23,7 +24,7 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGE
 - Test platform-specific changes on the affected platform when possible.
 - Do not leave warnings or errors introduced by the task unresolved.
 - If a repository-wide check fails on untouched files, record the baseline and do not reformat or refactor unrelated files.
-  Current formatting baseline: only generated and vendored content (`.json`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `installer/ui/assets/`, `flatpak/`, `src-tauri/vendor/`, `src/lib/generated/`) is unformatted; the CI format gate skips those paths.
+  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`. Elsewhere, including `installer/` and `flatpak/`, it formats changed `.cjs .css .html .js .jsx .md .mdx .mjs .scss .toml .ts .tsx .yaml .yml` files only. The skip list covers formatting only: lint (`vp check --no-fmt`) still runs on every changed `.cjs .js .jsx .mjs .ts .tsx` file, including those in skipped paths. Nothing in CI runs rustfmt.
 
 ## Updates
 
