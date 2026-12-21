@@ -101,7 +101,17 @@ export function useStreamSwitcher(params: {
       loadStateRef.current.switching = false;
       loadStateRef.current.committed = false;
     }
-  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady, loadStateRef]);
+  }, [
+    src.meta.id,
+    src.episode?.season,
+    src.episode?.episode,
+    src.continuation?.id,
+    src.url,
+    src.historyUrl,
+    src.streamRef,
+    src.notWebReady,
+    loadStateRef,
+  ]);
   useEffect(() => {
     const pending = pendingRequestsRef.current;
     return () => {

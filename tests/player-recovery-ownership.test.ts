@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { isLocalUrl } from "../src/lib/player/local-url.ts";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
 import { continuationAppliesToSource } from "../src/lib/player/continue-playback";
 import { playbackSourceKey } from "../src/lib/playback-history";
@@ -76,7 +77,7 @@ function recoveryHarness() {
     getPlaybackPosition: () => position,
     getPlaybackBuffered: () => 0,
     usePlaybackFlag: (read: () => boolean) => read(),
-    isLocalUrl: () => false,
+    isLocalUrl,
     isTruncatedEnd: () => false,
     clearOnePickerCache: (...args: any[]) => cleared.push(args),
     isPlaybackActorCurrent: () => actorCurrent,
@@ -1100,4 +1101,25 @@ test("an already-transcoded original source is not transcoded again", async () =
     h.bridge.loads.some((load: { url: string }) => load.url.startsWith("transcode:")),
     false,
   );
+});
+
+test("a remote switch from a local file enables proxy recovery", () => {
+  const h = recoveryHarness();
+  const remote = h.params.src;
+  h.render({ src: { ...remote, url: "file:///movie.mkv" }, activeSrcRef: { current: remote } });
+  h.fail();
+  h.cycle();
+  assert.equal(h.proxyRequests[0]?.args[0], remote.url);
+});
+
+test("a same-URL replacement reloads with only its own headers", () => {
+  const h = recoveryHarness();
+  const headers = { Referer: "https://new.test/" };
+  h.render({
+    src: { ...h.params.src, headers: { Referer: "https://old.test/" } },
+    activeSrcRef: { current: { ...h.params.src, headers } },
+    activeUrlRef: { current: h.params.src.url },
+  });
+  h.fail();
+  assert.deepEqual(h.bridge.loads[0]?.headers, headers);
 });

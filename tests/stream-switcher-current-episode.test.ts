@@ -107,9 +107,9 @@ test("a stream switch after an in-place episode change resolves and saves the cu
 });
 
 function deferred() {
-  let resolve!: () => void;
+  let resolve!: (value?: unknown) => void;
   let reject!: (error: unknown) => void;
-  const promise = new Promise<void>((yes, no) => {
+  const promise = new Promise<unknown>((yes, no) => {
     resolve = yes;
     reject = no;
   });
@@ -137,6 +137,7 @@ function overlappingHarness(failHash?: string, deferHash?: string, rejectHash?: 
         usePlaybackFlag: () => false,
       },
       "@/lib/player/local-url": { isLocalUrl },
+      "@/lib/subtitles/file-hints": { playbackFileHints },
       "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
       "@/lib/picker-cache": { pinPickerCache() {}, unpinPickerCache() {} },
       "@/lib/resume": { readResumeMs: () => 0 },
@@ -315,5 +316,25 @@ test("a rejected resolution clears its own resolving key", async () => {
   assert.equal(api.swapResolvingKey, null, "the failed request clears its spinner");
   assert.equal(api.switcherOpen, true, "the picker stays open for another choice");
   assert.equal(h.loads.length, 0);
+  assert.equal(h.saved.length, 0);
+});
+
+test("changing only episode coordinates cancels a pending switch", async () => {
+  const h = overlappingHarness(undefined, "aaa");
+  const api = h.harness.render(h.params);
+  const pending = api.onSwitchStream({ addonId: "addon", infoHash: "aaa" });
+  await flushPromises();
+  h.harness.render({
+    ...h.params,
+    src: { ...h.params.src, episode: { season: 1, episode: 2 } },
+  });
+  h.resolveJobs[0].job.resolve({
+    ok: true,
+    via: "debrid",
+    data: { url: "https://cdn.test/old.mkv" },
+  });
+  await flushPromises();
+  assert.equal(h.loads.length, 0);
+  await pending;
   assert.equal(h.saved.length, 0);
 });

@@ -95,6 +95,7 @@ export type SubFetchResult = {
   found: number;
   /** Every subtitle URL the search found, whether or not it was added. */
   foundUrls: string[];
+  addedUrls: string[];
   hints: StreamHints;
   selected: SubResult | null;
   /** Generated translation offers found in this search (e.g. "Make Hindi"). */
@@ -371,7 +372,15 @@ export async function fetchSubtitlesIntoPlayer(
 
   const foundUrls = results.map((result) => result.url);
   if (!p.isActive()) {
-    return { added: 0, found: results.length, foundUrls, hints, selected: null, generated };
+    return {
+      added: 0,
+      found: results.length,
+      foundUrls,
+      addedUrls: [],
+      hints,
+      selected: null,
+      generated,
+    };
   }
 
   if (!deep) {
@@ -504,5 +513,6 @@ export async function fetchSubtitlesIntoPlayer(
     ? spreadBySource(eagerPool, consumed, DEEP_EXTRA_TRACKS)
     : spreadBySourcePerLanguage(eagerPool, consumed, EXTRA_TRACKS_PER_LANGUAGE);
   await addCandidates(extras);
-  return { added, found: results.length, foundUrls, hints, selected, generated };
+  const addedUrls = Array.from(consumed, (result) => result.url);
+  return { added, found: results.length, foundUrls, addedUrls, hints, selected, generated };
 }

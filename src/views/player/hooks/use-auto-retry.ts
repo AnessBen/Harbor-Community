@@ -139,12 +139,12 @@ export function useAutoRetry(params: {
     baseUrl,
     renderLoadToken,
   ]);
-  // A same-source reload targets what is playing now (a manual swap or transcode); src headers belong to src.url only.
   const reloadTarget = () => {
+    const src = activeSrc();
     const url = activeUrlRef?.current ?? src.url;
     return { url, headers: url === src.url ? src.headers : undefined };
   };
-  const isLocal = isLocalUrl(src.url);
+  const isLocal = isLocalUrl(active.url);
   const isLive = src.meta.id.startsWith("iptv:");
   const ENGINE_FIRST_FRAME_GRACE_MS = 20_000;
   /**
@@ -336,7 +336,7 @@ export function useAutoRetry(params: {
         });
         return;
       }
-      if (isLocal) {
+      if (isLocalUrl(src.url)) {
         console.warn(`[player] local file: skipping auto-retry (${reason})`);
         return;
       }
@@ -384,7 +384,6 @@ export function useAutoRetry(params: {
       src.episode,
       openPicker,
       instantPlay,
-      isLocal,
       isLive,
       inRoom,
       isP2pEngine,
@@ -418,6 +417,7 @@ export function useAutoRetry(params: {
     // Recovery belongs to the source actually playing, not the originally opened one.
     const src = activeSrc();
     const directContinuation = directContinuationFor(src);
+    const isLocal = isLocalUrl(src.url);
     if (isLive) {
       console.warn(`[player] live channel: ignoring "${snap.errorCode}", mpv handles reconnection`);
       return;

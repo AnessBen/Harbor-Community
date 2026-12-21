@@ -58,6 +58,8 @@ export function cinemetaEpisodesHarness({
       useLocalAwareSeriesPlay: () => (input: any) => picked.push(input),
     },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/view": { useView: () => ({}) },
+    "./episode-details-button": { EpisodeDetailsButton: "EpisodeDetailsButton" },
     "./episode-download-button": { EpisodeDownloadButton: "EpisodeDownloadButton" },
     "./episode-reviews-dialog": { EpisodeReviewsButton: "EpisodeReviewsButton" },
     "@/lib/episode-progress": {

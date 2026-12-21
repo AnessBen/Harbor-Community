@@ -133,7 +133,8 @@ export function saveChosenSeasonSource(
  * stays as it is. The kept source may lose the automatic start of one episode
  * to another stream, for whatever reason: it failed, or it was not listed. When
  * it loses a second, different episode it is let go, so a source that no longer
- * plays cannot hold the season. A pick by the user starts the count over.
+ * plays cannot hold the season. Successful starts between losses do not reset
+ * the count. A pick by the user starts it over.
  *
  * Some starts never give the kept source its turn, so they count no loss: a
  * room guest's start, which goes to the host's release, and a resume of the
