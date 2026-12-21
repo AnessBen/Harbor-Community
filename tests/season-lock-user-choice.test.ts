@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
+import { isLocalUrl } from "../src/lib/player/local-url.ts";
+import { playbackFileHints } from "../src/lib/subtitles/file-hints.ts";
 import * as history from "../src/lib/playback-history.ts";
 import * as episodeSpan from "../src/lib/episode-span.ts";
 import * as seasonLock from "../src/lib/season-lock.ts";
@@ -146,6 +148,8 @@ function switcherHarness(resolveOk = true, loadOk = true) {
         getPlaybackPosition: () => 0,
         usePlaybackFlag: () => false,
       },
+      "@/lib/player/local-url": { isLocalUrl },
+      "@/lib/subtitles/file-hints": { playbackFileHints },
       "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
       "@/lib/picker-cache": { pinPickerCache() {}, unpinPickerCache() {} },
       "@/lib/resume": { readResumeMs: () => 0 },
@@ -516,6 +520,7 @@ function pickerHarness(args: {
       verifiedPlaybackFileName: () => undefined,
     },
     "@/lib/debrid/playback-preparation": { invalidatePreparedDebridLink() {} },
+    "@/lib/subtitles/file-hints": { playbackFileHints },
     "@/lib/playback-history": { savePlayback() {} },
     "@/lib/season-lock": seasonLock,
     "@/lib/dead-streams": { markStreamDead() {}, recordStubEvent() {} },

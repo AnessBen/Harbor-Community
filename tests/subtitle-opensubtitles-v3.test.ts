@@ -171,3 +171,22 @@ test("an addon row that carries the same fields reads them too", async (t) => {
   assert.equal(row.release, liveRow.subtitleFileName);
   assert.equal(row.fps, 23.976);
 });
+
+for (const empty of [hashedUrl, bareUrl]) {
+  test(`an empty ${empty === hashedUrl ? "hash" : "plain"} reply waits for matches`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    t.mock.method(globalThis, "fetch", (url: string) =>
+      url === empty
+        ? Promise.resolve(Response.json({ subtitles: [] }))
+        : new Promise<Response>((resolve) =>
+            setTimeout(() => resolve(Response.json({ subtitles: [liveRow] })), 5_000),
+          ),
+    );
+    const result = searchOpenSubtitlesV3(hashed, true, 16_000);
+    for (let ms = 0; ms < 5_100; ms += 100) {
+      t.mock.timers.tick(100);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    }
+    assert.deepEqual((await result).map((row) => row.id), [`os3:${liveRow.id}`]);
+  });
+}

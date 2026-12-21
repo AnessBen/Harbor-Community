@@ -218,11 +218,14 @@ function lastPathPart(path: string): string {
 
 function videoNameFromUrl(url: string | null | undefined): string | undefined {
   const last = lastPathPart(url?.split(/[?#]/, 1)[0] ?? "");
-  if (!FILE_URL_EXTENSION_RX.test(last)) return undefined;
   try {
-    return decodeURIComponent(last).trim() || undefined;
+    const path = decodeURIComponent(last).split(/[?#]/, 1)[0].trim();
+    if (path.includes(":") || /^[\\/]{2}/.test(path) || /%[0-9a-f]{2}/i.test(path))
+      return undefined;
+    const name = lastPathPart(path);
+    return FILE_URL_EXTENSION_RX.test(name) ? name : undefined;
   } catch {
-    return last || undefined;
+    return undefined;
   }
 }
 

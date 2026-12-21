@@ -71,14 +71,12 @@ async function callTarget(
   if (!plainFallback) return hashed;
   // A hash can narrow the reply to another, shorter list, so the plain rows always follow the hash's own.
   const plain = callEndpoint(base, type, id, "");
-  await Promise.race([hashed, plain]);
-  // The grace ends before the search's deadline, so rows already in are never dropped with it.
-  const grace = Math.max(0, Math.min(HINTED_GRACE_MS, deadline - Date.now()));
-  const [matched, rest] = await Promise.all([
-    withSubtitleTimeout(hashed, grace, []),
-    withSubtitleTimeout(plain, grace, []),
-  ]);
-  return [...matched, ...rest];
+  const first = await Promise.race([hashed, plain]);
+  const both = Promise.all([hashed, plain]).then(([matched, rest]) => [...matched, ...rest]);
+  const remaining = Math.max(0, deadline - Date.now());
+  // Only shorten the wait once we have rows to return.
+  const wait = first.some((row) => row.url) ? Math.min(HINTED_GRACE_MS, remaining) : remaining;
+  return Number.isFinite(wait) ? withSubtitleTimeout(both, wait, first) : both;
 }
 
 export async function searchOpenSubtitlesV3(

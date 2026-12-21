@@ -870,15 +870,12 @@ export function PlayPicker({
     !!previousMatch && (isCached(previousMatch) || !!previousMatch.url || p2pAutoConsent);
   const rememberedFiredRef = useRef(false);
   const rememberedHandledFirst =
-    !autoCancelled &&
+    autoActive &&
     !!previousMatch &&
     !!resume &&
     !wasInvitedTo(inviteKey) &&
-    !isDownload &&
-    !roomGuestPick &&
     !inSession &&
     !rememberedAddonPending &&
-    !filteredPicker?.noneCached &&
     rememberedInstant &&
     (attempt ?? 0) === 0;
   useEffect(() => {

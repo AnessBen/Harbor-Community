@@ -32,6 +32,7 @@ type Fixture = {
 async function fixture(options: {
   movieHash?: { hash: string; size: number } | null;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
+  addedUrls?: string[];
   foundUrls?: string[];
   subProvidersEnabled?: Record<string, boolean>;
 }): Promise<Fixture> {
@@ -72,7 +73,8 @@ async function fixture(options: {
         fetches.push(params);
         const foundUrls = options.foundUrls ?? [];
         return {
-          added: 0,
+          added: options.addedUrls?.length ?? 0,
+          addedUrls: options.addedUrls ?? [],
           found: foundUrls.length,
           foundUrls,
           hints: {},
@@ -259,14 +261,16 @@ test("a hash Harbor computes later also goes to subtitle addons", async () => {
   }
 });
 
-test("the hash stage adds only subtitles the first search didn't already find", async () => {
+test("the hash stage retries skipped or failed subtitles and skips added tracks", async () => {
   const f = await fixture({
     movieHash: { hash: "0123456789abcdef", size: 700_000_000 },
-    foundUrls: ["https://subs.test/first.srt"],
+    foundUrls: ["https://subs.test/first.srt", "https://subs.test/retry.srt"],
+    addedUrls: ["https://subs.test/first.srt"],
   });
   try {
     await f.render(movie(labels, "https://cdn.test/movie"), true);
     assert.equal(f.fetches.length, 2);
+    assert.equal(f.fetches[1].skipUrls?.has("https://subs.test/retry.srt"), false);
     assert.ok(f.fetches[1].skipUrls?.has("https://subs.test/first.srt"));
   } finally {
     await f.dispose();

@@ -112,3 +112,13 @@ test("debrid playback retains the resolver-selected episode filename", () => {
   assert.match(streamSwitcher, /resolvedFilename:\s*[\s\S]{0,100}r\.data\.filename/);
   assert.match(streamSwitcher, /fileIdx:\s*r\.data\.fileIdx\s*\?\?\s*stream\.fileIdx/);
 });
+
+test("URL hints expose only a decoded video basename", () => {
+  const name = (part: string) => subtitleStreamFilename({ url: "https://cdn.test/" + part });
+  assert.equal(name("private%2Faccount%2FShow.mkv"), "Show.mkv");
+  assert.equal(name("private%5CShow.mkv%3Ftoken=secret.mkv"), "Show.mkv");
+  assert.equal(name("Show.mp4%23private.mkv"), "Show.mp4");
+  assert.equal(name("https%3A%2F%2Fprivate.test%2FShow.mkv"), undefined);
+  assert.equal(name("private%252FShow.mkv"), undefined);
+  assert.equal(name("broken%ZZ.mkv"), undefined);
+});

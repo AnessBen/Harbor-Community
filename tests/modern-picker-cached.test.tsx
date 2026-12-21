@@ -7,6 +7,7 @@ import type { StreamMode } from "@/lib/streams/mode";
 import type { ScoredStream, Stream } from "@/lib/streams/types";
 import type { ModernListProps } from "@/views/play-picker/modern/modern-list";
 import type { ModernShellProps } from "@/views/play-picker/modern/modern-shell";
+import { cinemetaEpisodesHarness } from "./helpers/cinemeta-episodes.ts";
 import { LAYOUTS, RESULTS, aggregatorAnswer } from "./helpers/aggregator-results.ts";
 import { act, pointer, renderModern, source, type LookProps } from "./helpers/modern-picker.tsx";
 
@@ -124,7 +125,12 @@ function pageList(sent: ScoredStream[], asked: Partial<Asked> = {}): PageList {
 const LOOKS = ["modern", "stremio", "condensed"] as const;
 
 /** What the page starts by itself, opened to resume what was played last or asked by a room's host. */
-function byItself(sent: ScoredStream[], asked: Partial<Asked>, last: ScoredStream) {
+function byItself(
+  sent: ScoredStream[],
+  asked: Partial<Asked>,
+  last: ScoredStream,
+  opts = { autoPlay: true, resume: true },
+) {
   const scope = {
     filteredPicker: pageList(sent, asked),
     previousPlayback: { ...last, savedAt: 1 },
@@ -139,16 +145,16 @@ function byItself(sent: ScoredStream[], asked: Partial<Asked>, last: ScoredStrea
     roomGuestPick: false,
     inSession: false,
     attempt: undefined,
-    autoPlay: false,
+    autoPlay: opts.autoPlay,
     autoCancelled: false,
     autoExhausted: false,
     rememberedAddonPending: false,
     p2pAutoConsent: true,
-    resume: true,
+    resume: opts.resume,
     wasInvitedTo: () => false,
   };
   const previousMatch = (runPage("previousMatch", scope) as () => ScoredStream | null)();
-  const found = { ...scope, previousMatch };
+  const found = { ...scope, previousMatch, autoActive: runPage("autoActive", scope) };
   const rememberedInstant = runPage("rememberedInstant", found);
   return {
     resumed: runPage("rememberedHandledFirst", { ...found, rememberedInstant })
@@ -801,4 +807,21 @@ test("the Stremio look, Big Picture and the page's own test call cached what the
       value,
     );
   }
+});
+
+test("manual Cinemeta resume keeps the position without starting the remembered source", () => {
+  const videos = [{ id: "tt0000001:1:1", season: 1, episode: 1, title: "Episode 1" }];
+  const h = cinemetaEpisodesHarness({
+    layout: "list",
+    meta: { id: "tt0000001", type: "series", name: "Show", videos },
+    props: { scrollRef: { current: null } },
+    settings: { instantPlay: false, seasonSourceLock: false },
+    mocks: { "@/lib/resume": { readResumeEntry: () => ({ ms: 600_000, t: 1 }) } },
+  });
+  const { opts } = h.click(0);
+  assert.equal(opts.resume, true);
+  assert.equal(opts.autoPlay, false);
+  const last = lastLink("Made-up");
+  assert.equal(byItself([last], {}, last, opts).resumed, null);
+  assert.equal(byItself([last], {}, last, { ...opts, autoPlay: true }).resumed, "GOLF");
 });

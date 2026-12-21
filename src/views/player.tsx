@@ -501,11 +501,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     src,
     snap,
     debrids,
-<<<<<<< HEAD
     loadStateRef: mediaLoadRef,
-=======
     onSourceChosen: settings.seasonSourceLock ? saveChosenSeasonSource : undefined,
->>>>>>> refs/pr/226
   });
   const activeMediaSrc = useMemo(
     () =>

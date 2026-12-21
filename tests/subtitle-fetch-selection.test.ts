@@ -101,6 +101,7 @@ test("provider completion order and top-candidate add failure select the same fa
   const first = await runSelection([fallback, top], { [top.url]: 20, [fallback.url]: 1 });
   const second = await runSelection([top, fallback], { [top.url]: 1, [fallback.url]: 20 });
 
+  assert.deepEqual(first.result.addedUrls, [fallback.url]);
   assert.equal(first.selectedUrl, fallback.url);
   assert.equal(second.selectedUrl, fallback.url);
   assert.equal(first.result.selected?.url, fallback.url);

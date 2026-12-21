@@ -561,7 +561,7 @@ export function useTrackAutoload(params: {
       };
       setRefreshReady(true);
       setInitialSearches((count) => count + 1);
-      const firstFound = new Set<string>();
+      let addedUrls: string[] = [];
       try {
         const res = await fetchSubtitlesIntoPlayer({
           ...base,
@@ -569,7 +569,7 @@ export function useTrackAutoload(params: {
           shouldAutoSelect,
           isActive,
         });
-        for (const url of res.foundUrls) firstFound.add(url);
+        addedUrls = res.addedUrls;
         if (isActive() && res.selected) autoSubSourceRef.current = res.selected.url;
         if (isActive()) setGenerated(res.generated);
         console.info(`[subs/autoload] unified stage found ${res.found}, added ${res.added} tracks`);
@@ -592,11 +592,10 @@ export function useTrackAutoload(params: {
             publishContext({ videoHash, videoSize });
             const bridge = bridgeRef.current;
             if (!bridge) return;
-            // Rows the first search already found were added or passed over; only new matches load.
             const skipUrls = new Set([
-              ...firstFound,
+              ...addedUrls,
               ...(snapRef.current.subtitleTracks ?? [])
-                .map((track) => track.url ?? "")
+                .map((track) => track.originalUrl ?? track.url ?? "")
                 .filter(Boolean),
             ]);
             const anotherHash = videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase();
