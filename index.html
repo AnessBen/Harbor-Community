@@ -150,6 +150,21 @@
         width: 344.83px;
         height: 105.6px;
       }
+      /* The full lockup is 446px wide, more than a phone held upright. */
+      @media (max-width: 500px) {
+        #harbor-boot[data-boot-mode="sail"] > #hb-lockup {
+          gap: 3.2px;
+        }
+        #hb-mark-slot {
+          width: 64px;
+          height: 64px;
+        }
+        #hb-word-slot {
+          top: 3.2px;
+          width: 229.89px;
+          height: 70.4px;
+        }
+      }
       #hb-lockup svg {
         display: block;
         width: 100%;

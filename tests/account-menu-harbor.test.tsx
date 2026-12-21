@@ -98,6 +98,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
         throw new Error("Unexpected account request");
       },
     },
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
     "@/lib/i18n": { useT: () => (key: string) => translations[key] ?? key },
     "@/lib/auth": {
       useAuth: () => ({

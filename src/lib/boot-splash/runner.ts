@@ -221,9 +221,11 @@ export function createBootSplash(env: SplashEnv): BootSplashHandle {
       built.push(clip);
       root.setAttribute("data-boot-started", "");
 
+      // The lockup is smaller on a phone.
+      const markBox = env.rect(markSlot);
       const frames = arrivalKeyframes({
-        markW: MARK_W,
-        gap: MARK_GAP,
+        markW: markBox.width,
+        gap: MARK_GAP * (markBox.width / MARK_W),
         wordW: env.rect(wordSlot).width,
       });
       const play = (el: Element, keyframes: Keyframe[], opts: KeyframeAnimationOptions) => {

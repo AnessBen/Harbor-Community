@@ -55,14 +55,11 @@ test("game settings stay out of search and the calendar when Games is disabled",
   );
 
   const app = read("src/App.tsx");
+  assert.match(app, /gamesAllowed=\{!touchApp && !kid && GAMES_IN_NAV && installFeatures\.games\}/);
+  assert.match(app, /enabled=\{!touchApp && installFeatures\.games && !kid/);
   assert.match(
     app,
-    /gamesAllowed=\{!mobilePreview && !kid && GAMES_IN_NAV && installFeatures\.games\}/,
-  );
-  assert.match(app, /enabled=\{!mobilePreview && installFeatures\.games && !kid/);
-  assert.match(
-    app,
-    /\{!mobilePreview && <GameLibraryDock visible=\{quickLibraryVisible && !gamesTop\} \/>\}/,
+    /\{!touchApp && <GameLibraryDock visible=\{quickLibraryVisible && !gamesTop\} \/>\}/,
   );
 });
 

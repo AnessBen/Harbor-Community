@@ -156,6 +156,10 @@ export function isMobilePhoneLayout(): boolean {
   );
 }
 
+// A landscape tablet has room for the sidebar and the full desktop pages. Its
+// player keeps the touch controls, which follow isMobilePhoneLayout.
+export const TABLET_SHELL_QUERY = "(min-width: 960px) and (min-height: 560px)";
+
 let mobileWebCache: boolean | null = null;
 
 export function isMobileWeb(): boolean {

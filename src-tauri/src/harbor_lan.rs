@@ -69,7 +69,22 @@ fn instance_id(app: &tauri::AppHandle) -> &'static str {
     })
 }
 
+#[cfg(target_os = "android")]
+fn android_model() -> Option<String> {
+    let mut buf = [0u8; libc::PROP_VALUE_MAX as usize];
+    let len = unsafe {
+        libc::__system_property_get(c"ro.product.model".as_ptr(), buf.as_mut_ptr().cast())
+    };
+    let model = std::str::from_utf8(buf.get(..usize::try_from(len).ok()?)?).ok()?.trim();
+    (!model.is_empty()).then(|| model.to_string())
+}
+
 fn device_name() -> String {
+    // Every Android device answers gethostname with "localhost".
+    #[cfg(target_os = "android")]
+    if let Some(model) = android_model() {
+        return model;
+    }
     #[cfg(windows)]
     {
         if let Ok(name) = std::env::var("COMPUTERNAME") {

@@ -1,3 +1,4 @@
+import { isMobilePhoneLayout } from "@/lib/platform";
 import type { ReactNode } from "react";
 import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePluginCataloguesAvailable } from "@/lib/streams/plugins/available";
@@ -325,7 +326,7 @@ export function useAvailableNavItems(): NavItem[] {
     (item) =>
       (item.id !== "sports" || sportsEnabled) &&
       (item.id !== "plugins" || (pluginCatalogs && features.plugins)) &&
-      (item.id !== "games" || (GAMES_IN_NAV && features.games)) &&
+      (item.id !== "games" || (GAMES_IN_NAV && features.games && !isMobilePhoneLayout())) &&
       (item.id !== "music" || features.music) &&
       (item.id !== "ebook" || features.ebook) &&
       (item.id !== "manga" || features.manga),

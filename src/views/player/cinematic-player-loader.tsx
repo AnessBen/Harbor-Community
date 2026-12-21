@@ -17,7 +17,7 @@ import { readinessScore, type EngineStats } from "@/lib/torrent/engine-stats";
 import { isBundledEngineUrl, isLocalEngineUrl } from "@/lib/stremio-server";
 import { StreamLoadingBar } from "./stream-loading-bar";
 import { useP2pPreparingStatus } from "./use-p2p-preparing-status";
-import { useMedia } from "@/components/hover-preview/scene";
+import { useMedia } from "@/hooks/use-media";
 
 const LOADER_BUBBLES = [8, 20, 33, 47, 60, 72, 85, 94];
 

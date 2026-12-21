@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { ArrowLeft, RotateCcw, X } from "lucide-react";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
-import { useMedia } from "@/components/hover-preview/scene";
+import { useMedia } from "@/hooks/use-media";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { getPlaybackPosition, usePlaybackFlag } from "@/lib/player/playback-clock";

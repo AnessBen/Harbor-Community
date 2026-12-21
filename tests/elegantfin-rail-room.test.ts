@@ -120,6 +120,7 @@ function look(state: State) {
 
 const COLLAPSED_ON_HOME: State = {
   topKind: "home",
+  usePhoneShell: () => false,
   isMobilePhoneLayout: () => false,
   skipStandardHome: false,
   settingsOverHome: false,

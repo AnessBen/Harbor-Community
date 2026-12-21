@@ -79,6 +79,7 @@ import {
   isMobilePhoneLayout,
   isRemoteRoute,
 } from "@/lib/platform";
+import { usePhoneShell } from "@/hooks/use-phone-shell";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
@@ -1198,7 +1199,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
     () => (preview ? preview.layout : activeLayout(settings.theme)),
     [preview, settings.theme],
   );
-  const mobilePreview = isMobilePhoneLayout();
+  const touchApp = isMobilePhoneLayout();
+  const mobilePreview = usePhoneShell();
   const layout = mobilePreview ? "mobile-preview" : kid ? "sidebar" : baseLayout;
   const themeHasTopbar =
     mobilePreview ||
@@ -1229,7 +1231,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [onReady, topKind, skipStandardHome]);
 
   useEffect(() => {
-    if (!isAndroid() || (!mobilePreview && !isAndroidTvBuild())) return;
+    if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
     const bpBack = bigPicture && !player && !picker;
     // Leave Android's normal task switching in place at the root.
     let listener: ReturnType<typeof onBackButtonPress> | undefined;
@@ -1252,7 +1254,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       unsubscribe();
       stop();
     };
-  }, [mobilePreview, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
+  }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
 
   const handleTvBack = useCallback(() => {
     if (canGoBack || topKind !== "home" || hasBackHandlers()) {
@@ -1822,10 +1824,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const installFeaturesReady = useInstallFeaturesReady();
   const musicEnabled = installFeaturesReady && installFeatures.music;
   const musicTop = topKind === "music" && musicEnabled;
-  const gamesTop = !mobilePreview && topKind === "games" && installFeatures.games;
+  const gamesTop = !touchApp && topKind === "games" && installFeatures.games;
   useEffect(() => {
-    if (mobilePreview && topKind === "games") setView("home");
-  }, [mobilePreview, setView, topKind]);
+    if (touchApp && topKind === "games") setView("home");
+  }, [touchApp, setView, topKind]);
   const [gamesNavigationOpen, setGamesNavigationOpen] = useState(false);
 
   useEffect(() => {
@@ -2069,7 +2071,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   return (
     <GameAccessProvider
       profile={activeProfile?.id ?? "default"}
-      enabled={!mobilePreview && installFeatures.games && !kid && !bigPicture && !playerActive}
+      enabled={!touchApp && installFeatures.games && !kid && !bigPicture && !playerActive}
       gamesActive={gamesTop}
       onNavigate={openGames}
       onLeave={goBack}
@@ -2213,7 +2215,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           <UserDiscoveryHost />
           <ShareToDmHost />
           <PartyInviteCenter />
-          {!mobilePreview && !isTvBuild() && !playerActive && <WindowResizeEdges />}
+          {!touchApp && !isTvBuild() && !playerActive && <WindowResizeEdges />}
           {!playerActive && !pickerTop && !immersive && !chromeHidden && <QueueBasket />}
           {!mobilePreview && (
             <HybridTitleBar suppressed={playerActive || immersive || chromeHidden} />
@@ -2292,7 +2294,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 <Suspense fallback={null}>
                   <CalendarView
                     active={calendarTop}
-                    gamesAllowed={!mobilePreview && !kid && GAMES_IN_NAV && installFeatures.games}
+                    gamesAllowed={!touchApp && !kid && GAMES_IN_NAV && installFeatures.games}
                   />
                 </Suspense>
               </div>
@@ -2761,7 +2763,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           />
         )}
         {!kid && <PairedDestination key={activeProfileForMusic} />}
-        {!mobilePreview && <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />}
+        {!touchApp && <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />}
         {player && (
           <Suspense fallback={null}>
             <PlayerView

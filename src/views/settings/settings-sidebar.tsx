@@ -18,6 +18,7 @@ import { TOP_GROUPS } from "./groups";
 import { SECTION_ICONS } from "./section-icons";
 import { SetIcon } from "./set-icon";
 import { tabsFor, type TabEntry } from "./tab-registry";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { phoneSectionAvailable, useNavSearch } from "./nav";
 import { settingsAnchor, type SectionId } from "./shared";
 
@@ -362,7 +363,7 @@ export function SettingsSidebar({
         {bands().map((group) => {
           const band = paired
             ? { ...group, sections: group.sections.filter((id) => pairedPage(id)) }
-            : mobile
+            : isMobilePhoneLayout()
               ? {
                   ...group,
                   sections: group.sections.filter((id) => phoneSectionAvailable(id)),
@@ -439,7 +440,8 @@ export function SettingsSidebar({
                         ? []
                         : tabsFor(id).filter((tab) => {
                             if (!native && id === "mpv") return pairedPage(id, tab.id);
-                            if (mobile && !phoneSectionAvailable(id, tab.id)) return false;
+                            if (isMobilePhoneLayout() && !phoneSectionAvailable(id, tab.id))
+                              return false;
                             if (id === "account") {
                               return (
                                 tab.id !==

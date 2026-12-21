@@ -41,7 +41,7 @@ import { BackToTop } from "@/components/back-to-top";
 import { resetOmdbBudget } from "@/lib/providers/omdb";
 import { SettingsEditorProvider, useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { isMobilePhoneLayout } from "@/lib/platform";
+import { usePhoneShell } from "@/hooks/use-phone-shell";
 import { pushBackHandler } from "@/lib/back-intercept";
 import { useT } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -452,7 +452,7 @@ function SettingsScreen({ visible, remote }: { visible: boolean; remote?: Remote
   const [dlDraft, setDlDraft] = useState(settings.dlKey);
   const [savedKey, setSavedKey] = useState<SavedKey | null>(null);
   const { settingsSectionRequest, topKind, goBack, chromeHidden: viewChromeHidden } = useView();
-  const mobile = isMobilePhoneLayout();
+  const mobile = usePhoneShell();
   const [mobileDetail, setMobileDetail] = useState(!!settingsSectionRequest.section);
   const mobileTabs = useRef<HTMLElement>(null);
   const mobileRowRef = useRef<HTMLElement>(null);
