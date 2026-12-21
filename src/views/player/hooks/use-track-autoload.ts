@@ -12,7 +12,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { normalizeLang } from "@/lib/subtitles/language";
 import { fetchSubtitlesIntoPlayer, streamHintsOf } from "@/lib/subtitles/fetch-into-player";
-import { subtitleStreamDescriptor } from "@/lib/subtitles/provider-label";
+import { subtitleStreamDescriptor, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
+import { subtitleFileQuery } from "@/lib/subtitles/file-hints";
 import { publishSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
 import { publishSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { readPlayerPrefs } from "@/lib/player-prefs";
@@ -276,9 +277,24 @@ export function useTrackAutoload(params: {
     return () => publishSubtitleSearch(null);
   }, [refreshReady, refreshing, initialSearches, lastAdded, generated, src]);
 
+  // What the search stage learned about the playing URL, so a new src object for it keeps both.
+  const movieHashRef = useRef<{
+    url: string;
+    result: Promise<{ videoHash?: string; videoSize?: number }>;
+    value?: { videoHash?: string; videoSize?: number };
+  } | null>(null);
+  const searchCoordsRef = useRef<{
+    url: string;
+    searchSeason?: number;
+    searchEpisode?: number;
+  } | null>(null);
+
   useEffect(() => {
     if (!resolutionSettled) return;
     const searchImdbId = subtitleSearchImdbId(resolvedImdbId, resolvedImdbVerified);
+    const hashed = movieHashRef.current?.url === src.url ? movieHashRef.current.value : null;
+    const file = subtitleFileQuery(src.streamRef, hashed);
+    const coords = searchCoordsRef.current?.url === src.url ? searchCoordsRef.current : null;
     publishSubtitleContext({
       candidateIds: buildStreamIds(
         src.meta.id,
@@ -287,7 +303,11 @@ export function useTrackAutoload(params: {
         src.meta.behaviorHints?.defaultVideoId ?? null,
       ),
       stremioId: src.meta.id ?? null,
-      filename: subtitleStreamDescriptor(src.streamRef) ?? null,
+      filename: subtitleStreamFilename(src) ?? null,
+      release: subtitleStreamDescriptor(src.streamRef) ?? null,
+      videoHash: file.videoHash ?? null,
+      videoSize: file.videoSize ?? null,
+      ...(coords ? { searchSeason: coords.searchSeason, searchEpisode: coords.searchEpisode } : {}),
     });
     return () => publishSubtitleContext(null);
   }, [resolutionSettled, resolvedImdbId, resolvedImdbVerified, src]);
@@ -393,13 +413,20 @@ export function useTrackAutoload(params: {
         : imdbEpAligned
           ? (src.episode?.imdbEpisode ?? src.episode?.episode)
           : src.episode?.episode;
-      publishSubtitleContext({
-        candidateIds,
-        stremioId: src.meta.id ?? null,
-        filename: subtitleStreamDescriptor(src.streamRef) ?? null,
-        searchSeason,
-        searchEpisode,
-      });
+      const streamFile = subtitleFileQuery(src.streamRef);
+      const publishContext = (file: { videoHash?: string; videoSize?: number }) =>
+        publishSubtitleContext({
+          candidateIds,
+          stremioId: src.meta.id ?? null,
+          filename: subtitleStreamFilename(src) ?? null,
+          release: subtitleStreamDescriptor(src.streamRef) ?? null,
+          videoHash: file.videoHash ?? null,
+          videoSize: file.videoSize ?? null,
+          searchSeason,
+          searchEpisode,
+        });
+      searchCoordsRef.current = { url: src.url, searchSeason, searchEpisode };
+      publishContext(streamFile);
       console.info("[subs/autoload] starting unified stage", {
         imdbId: searchImdbId,
         candidateIds,
@@ -413,6 +440,7 @@ export function useTrackAutoload(params: {
         canResolveVideoHash(src) && !autoSubStagesRef.current.has(movieHashStageKey);
       if (shouldResolveMovieHash) autoSubStagesRef.current.add(movieHashStageKey);
       const movieHashPromise = shouldResolveMovieHash ? resolveVideoHash(src) : null;
+      if (movieHashPromise) movieHashRef.current = { url: src.url, result: movieHashPromise };
       const b = bridgeRef.current;
       if (!b || !isActive()) {
         console.warn("[subs/autoload] no bridge ready, skipping");
@@ -427,6 +455,7 @@ export function useTrackAutoload(params: {
         candidateIds,
         season: searchSeason,
         episode: searchEpisode,
+        ...streamFile,
         durationSec: snapRef.current.durationSec,
         getAudioMap: () => {
           const index = snapRef.current.audioTracks.findIndex((track) => track.selected);
@@ -510,14 +539,16 @@ export function useTrackAutoload(params: {
       refetchRef.current = async () => {
         const bridge = bridgeRef.current;
         if (!bridge || !isActive()) return 0;
-        const movieHash = await resolveVideoHash(src);
+        const staged = movieHashRef.current?.url === src.url ? movieHashRef.current.result : null;
+        const known = staged ? await staged : {};
+        const movieHash = known.videoHash ? known : await resolveVideoHash(src);
         if (!isActive()) return 0;
         const skipUrls = new Set(
           (snapRef.current.subtitleTracks ?? []).map((t) => t.url ?? "").filter(Boolean),
         );
         const r = await fetchSubtitlesIntoPlayer({
           ...base,
-          ...movieHash,
+          ...subtitleFileQuery(src.streamRef, movieHash),
           bridge,
           deep: true,
           skipUrls,
@@ -530,6 +561,7 @@ export function useTrackAutoload(params: {
       };
       setRefreshReady(true);
       setInitialSearches((count) => count + 1);
+      const firstFound = new Set<string>();
       try {
         const res = await fetchSubtitlesIntoPlayer({
           ...base,
@@ -537,6 +569,7 @@ export function useTrackAutoload(params: {
           shouldAutoSelect,
           isActive,
         });
+        for (const url of res.foundUrls) firstFound.add(url);
         if (isActive() && res.selected) autoSubSourceRef.current = res.selected.url;
         if (isActive()) setGenerated(res.generated);
         console.info(`[subs/autoload] unified stage found ${res.found}, added ${res.added} tracks`);
@@ -547,21 +580,26 @@ export function useTrackAutoload(params: {
         }
       }
 
-      // MovieHash improves exact-file matching, but remote range reads can be slow. Never
-      // make the normal progressive search wait for it. Once ready, query only the built-in
-      // hash-aware providers and merge any new exact matches into the existing track list.
+      // Remote hashing is slow, so the first search never waits for it; once ready, the hash stage adds exact matches to the list.
       if (movieHashPromise) {
         void movieHashPromise
           .then(async ({ videoHash, videoSize }) => {
             if (!videoHash || !isActive()) return;
             console.info("[subs/autoload] moviehash ready", { videoSize });
+            if (movieHashRef.current?.url === src.url) {
+              movieHashRef.current.value = { videoHash, videoSize };
+            }
+            publishContext({ videoHash, videoSize });
             const bridge = bridgeRef.current;
             if (!bridge) return;
-            const skipUrls = new Set(
-              (snapRef.current.subtitleTracks ?? [])
+            // Rows the first search already found were added or passed over; only new matches load.
+            const skipUrls = new Set([
+              ...firstFound,
+              ...(snapRef.current.subtitleTracks ?? [])
                 .map((track) => track.url ?? "")
                 .filter(Boolean),
-            );
+            ]);
+            const anotherHash = videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase();
             setInitialSearches((count) => count + 1);
             try {
               const result = await fetchSubtitlesIntoPlayer({
@@ -570,11 +608,14 @@ export function useTrackAutoload(params: {
                 videoHash,
                 videoSize,
                 providers: {
-                  opensubtitles: false,
+                  // OpenSubtitles and addons got the source's own hash in the first search; ask again only for another one.
+                  opensubtitles: anotherHash && enabled.opensubtitles !== false,
                   wyzie: false,
-                  addons: false,
-                  extras: true,
+                  addons: anotherHash,
+                  extras: "hash-only",
                 },
+                // The first search already sent addons and OpenSubtitles the plain request.
+                plainAddonFallback: false,
                 shouldAutoSelect: shouldAutoSelectLateHash,
                 skipUrls,
                 isActive,
@@ -1243,7 +1284,8 @@ async function resolveVideoHash(
       invoke<{ hash: string; size: number }>("compute_moviehash", {
         url: src.url,
         headers: src.headers,
-        size: src.streamRef?.size ?? undefined,
+        // Only the played file's exact size may seed the hash; a torrent's whole-pack size would not.
+        size: src.streamRef?.videoSize ?? undefined,
       }),
       1800,
     );

@@ -13,6 +13,7 @@ import type { ScoredStream } from "@/lib/streams/types";
 import { registerStreamProxy, unregisterStreamProxy } from "@/lib/stream-proxy";
 import { playbackStartupProfile } from "@/lib/player/startup-profile";
 import { resolvePlaybackRedirect } from "@/lib/streams/playback-redirect";
+import { playbackFileHints } from "@/lib/subtitles/file-hints";
 import type { PlayerSrc } from "@/lib/view";
 import type { DebridStore } from "@/lib/debrid/types";
 
@@ -347,6 +348,7 @@ export function useStreamSwitcher(params: {
         source: stream.source ?? null,
         audioLanguages: stream.audioLanguages ?? null,
         size: stream.size ?? null,
+        ...playbackFileHints(stream, r.data),
         bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
         cachedSlugs: Object.entries(stream.cached ?? {})
           .filter(([, v]) => v === true)

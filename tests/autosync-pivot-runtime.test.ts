@@ -651,6 +651,7 @@ test("runtime searches in the audio language and validates only held-out target 
   );
   assert.deepEqual(query?.langs, ["en"]);
   assert.equal(query?.imdbId, SOURCE.imdbId);
+  assert.equal(query?.filename, "video.mkv", "the file's own name, never one built from labels");
   assert.equal(result?.decision.decision, "offer");
   assert.equal(result?.decision.bindingRule, "pivot-safety-ceiling");
   assert.ok(result?.candidate?.kind === "affine");

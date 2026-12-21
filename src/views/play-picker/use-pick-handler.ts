@@ -4,6 +4,7 @@ import {
   restoredSelectionCoversEpisode,
   verifiedPlaybackFileName,
 } from "@/lib/streams/episode-file";
+import { playbackFileHints } from "@/lib/subtitles/file-hints";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -472,6 +473,7 @@ export function usePickHandler({
           audioLanguages: stream.audioLanguages ?? null,
           bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
           size: stream.size ?? null,
+          ...playbackFileHints(stream, r.data),
           cachedSlugs: Object.entries(stream.cached ?? {})
             .filter(([, v]) => v === true)
             .map(([k]) => k),

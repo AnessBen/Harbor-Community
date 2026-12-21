@@ -350,6 +350,8 @@ export function persistablePlaybackSource(src: PlayerSrc): Omit<PlayerSrc, "cont
               "source",
               "audioLanguages",
               "size",
+              "videoHash",
+              "videoSize",
               "bingeGroup",
               "cachedSlugs",
             ]),
