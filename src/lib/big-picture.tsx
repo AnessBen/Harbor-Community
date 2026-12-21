@@ -4,6 +4,7 @@ import type { SportsGame } from "@/lib/sports/espn-types";
 
 export type BigPictureRoute =
   | { kind: "home" }
+  | { kind: "christmas" }
   | { kind: "anime" }
   | { kind: "shows" }
   | { kind: "movies" }

@@ -2936,6 +2936,48 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
   animation: done-check-draw 360ms var(--ease-out) 480ms both;
 }
 
+html[data-theme-primary="black"],
+html[data-theme-primary="white"] {
+  --theme-edge: var(--color-edge-soft);
+  --theme-edge-strong: var(--color-edge);
+  --theme-primary: var(--color-accent);
+  --theme-on-primary: #000;
+}
+
+html[data-theme-primary="white"] {
+  --theme-on-primary: #fff;
+}
+
+html[data-theme-card="crunch"] {
+  --theme-radius-scale: 0;
+}
+
+html[data-theme-card="noir"] {
+  --theme-radius-scale: 0.5;
+}
+
+html[data-theme-card="stremio"] {
+  --theme-radius-scale: 0.75;
+}
+
+html[data-theme-card="minui"],
+html[data-theme-card="glass"] {
+  --theme-radius-scale: 1.25;
+}
+
+html[data-theme-button="crunch"] {
+  --theme-button-radius: 0px;
+}
+
+html[data-theme-button="noir"] {
+  --theme-button-radius: 4px;
+}
+
+html[data-theme-button="minui"],
+html[data-theme-button="glossy"] {
+  --theme-button-radius: 999px;
+}
+
 html[data-theme-card="glass"] .bg-surface:not(button):not(.no-glass):not(.rounded-full),
 html[data-theme-card="glass"] .bg-elevated:not(button):not(.no-glass):not(.rounded-full) {
   background-image: linear-gradient(

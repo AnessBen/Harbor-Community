@@ -33,6 +33,7 @@ export function BpRouteFallback() {
  * time anyone presses a direction a warmed route can render synchronously,
  * without suspending for another dynamic import of the same module.
  */
+export const BpChristmas = lazy(() => import("./bp-christmas"));
 export const BpAnime = preloadableView<Parameters<typeof import("./bp-anime").BpAnime>[0]>(() =>
   import("./bp-anime").then((m) => m.BpAnime),
 );

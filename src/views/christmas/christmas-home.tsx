@@ -9,8 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocalDay } from "@/hooks/use-local-day";
-import { CHRISTMAS_HOME_PICKS } from "@/lib/christmas";
-import { isChristmasSeason } from "@/lib/christmas-season";
+import { christmasHomeRows } from "@/lib/christmas";
 import { focusTvPageDefault } from "@/lib/keyboard-navigation";
 import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
@@ -18,17 +17,6 @@ import type { HomeRow } from "@/views/home/home-types";
 import { ChristmasInvitation } from "./christmas-entry";
 
 const NO_ROWS: HomeRow[] = [];
-const HOME_ROWS: HomeRow[] = [
-  {
-    key: "christmas-picks",
-    type: "movie",
-    name: "Christmas Picks",
-    metas: [...CHRISTMAS_HOME_PICKS],
-    page: 1,
-    hasMore: false,
-    noDedup: true,
-  },
-];
 
 type ChristmasViewType = typeof import("./christmas-view").ChristmasView;
 
@@ -60,7 +48,8 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   const { isDismissed, dismiss } = useOnboarding();
   const { settings, update } = useSettings();
   const banner = settings.christmasBanner ?? "small";
-  const enabled = isChristmasSeason(useLocalDay(true)) && banner !== "disabled";
+  const rows = christmasHomeRows(useLocalDay(true), banner);
+  const enabled = rows.length > 0;
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const [entryToken, setEntryToken] = useState(0);
@@ -113,7 +102,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
     open: shown,
     invitation,
     placement: banner === "below-hero" ? "below-hero" : "small",
-    homeRows: enabled && settings.homeMode !== "classic" ? HOME_ROWS : NO_ROWS,
+    homeRows: settings.homeMode === "classic" ? NO_ROWS : rows,
     surface: opened ? (
       <div className="christmas-surface" data-christmas-surface hidden={!shown} inert={!shown}>
         {View ? (

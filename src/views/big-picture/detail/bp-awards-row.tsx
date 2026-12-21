@@ -91,8 +91,8 @@ export function BpAwardsRow({
             </span>
             <span className="text-[clamp(10px,1.3vh,14.5px)] font-medium tabular-nums text-ink-subtle">
               {g.wins > 0
-                ? t("{n} wins", { n: g.wins })
-                : t("{n} nominations", { n: g.nominations })}
+                ? t(g.wins === 1 ? "{n} win" : "{n} wins", { n: g.wins })
+                : t(g.nominations === 1 ? "{n} nom" : "{n} nominations", { n: g.nominations })}
             </span>
           </button>
         ))}

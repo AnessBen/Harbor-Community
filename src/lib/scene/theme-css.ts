@@ -43,7 +43,7 @@ const decoration = /^(?::root|html|body|#root|\[data-bp-root\])::(?:before|after
 // applyTheme sets these attributes on the document root. A scoped palette
 // inherits like the unqualified version. Keep descendant overrides native.
 const themeScope =
-  /^(?:html|:root)?(?:\[data-theme-(?:mode|layout|card|button|bokeh)="[\w-]+"\])+(?=$|::|\s)/;
+  /^(?:html|:root)?(?:\[data-theme-(?:mode|layout|card|button|primary|bokeh)="[\w-]+"\])+(?=$|::|\s)/;
 
 function paletteTarget(selector: string) {
   const scope = themeScope.exec(selector);
@@ -147,7 +147,7 @@ export function paletteRules(rules: CSSRuleList, inherited?: ReadonlySet<string>
         continue;
       }
       if (
-        !/^--(?:color-[\w-]+|font-(?:display|sans)|bp-(?:page|void|glass|on|touch|edge(?:-2)?|panel(?:-2)?|plate-lo|plate-hi|focus-stroke|focus-face|live|scrim-up|scrim-side))$/.test(
+        !/^--(?:color-[\w-]+|font-(?:display|sans)|bp-(?:primary|on-primary|button-radius|page|void|glass|on|touch|edge(?:-2)?|panel(?:-2)?|plate-lo|plate-hi|focus-stroke|focus-face|live|scrim-up|scrim-side))$/.test(
           name,
         )
       )
