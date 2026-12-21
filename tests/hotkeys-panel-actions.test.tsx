@@ -24,7 +24,7 @@ function renderPanel(settings: Record<string, unknown>) {
   ).outputText;
   const updates: Record<string, unknown>[] = [];
   let actions: Action[] = [];
-  let modal: { sub?: string; actions?: React.ReactElement } = {};
+  const translations = new Map<string, unknown>();
   const confirms: Array<() => void> = [];
   const passthrough = ({ children }: { children?: React.ReactNode }) =>
     React.createElement(React.Fragment, null, children);
@@ -48,8 +48,10 @@ function renderPanel(settings: Record<string, unknown>) {
       }),
     },
     "@/lib/i18n": {
-      useT: () => (key: string, vars?: Record<string, string>) =>
-        key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ""),
+      useT: () => (key: string, vars?: Record<string, string | number>) => {
+        translations.set(key, vars);
+        return key;
+      },
     },
     "./shared": { Section: passthrough, ToggleRow: () => null },
     "./kit": {
@@ -59,7 +61,6 @@ function renderPanel(settings: Record<string, unknown>) {
       },
       ROW_DESC: "",
       SettingsModal: (props: { sub?: string; actions?: React.ReactElement }) => {
-        modal = props;
         return props.actions ?? null;
       },
       SettingRow: ({ label, children }: { label: React.ReactNode; children?: React.ReactNode }) =>
@@ -78,10 +79,11 @@ function renderPanel(settings: Record<string, unknown>) {
     return mocks[name];
   }, exports);
   const html = renderToStaticMarkup(React.createElement(exports.HotkeysPanel));
-  return { html, updates, actions, modal, confirm: () => confirms.at(-1)?.() };
+  return { html, updates, actions, translations, confirm: () => confirms.at(-1)?.() };
 }
 
-function rowOf(html: string, label: string): string {
+function rowOf(html: string, id: hotkeys.HotkeyId): string {
+  const label = hotkeys.HOTKEY_MAP[id].label;
   const rows = html.split('<section data-row="">');
   const row = rows.find((r) => r.includes(`<span class="min-w-0">${label}</span>`));
   assert.ok(row, `no row for ${label}`);
@@ -90,32 +92,43 @@ function rowOf(html: string, label: string): string {
 
 test("the remove button shows only on rows that have a key", () => {
   const { html } = renderPanel({});
-  assert.doesNotMatch(rowOf(html, "Toggle slow speed"), /aria-label="Remove"/, "no default key");
-  assert.match(rowOf(html, "Play / pause"), /aria-label="Remove"/);
+  assert.doesNotMatch(rowOf(html, "playerHalfSpeed"), /aria-label="Remove"/, "no default key");
+  assert.match(rowOf(html, "playerPlayPause"), /aria-label="Remove"/);
   const claimed = renderPanel({ hotkeys: { playerVolumeUp: "ArrowRight" } }).html;
   assert.doesNotMatch(
-    rowOf(claimed, "Seek forward"),
+    rowOf(claimed, "playerSeekForward10"),
     /aria-label="Remove"/,
     "a default taken by another action",
   );
 
   // A row whose binding is "off" should render no remove button.
   const off = renderPanel({ hotkeys: { playerPlayPause: hotkeys.HOTKEY_OFF } });
-  assert.doesNotMatch(rowOf(off.html, "Play / pause"), /aria-label="Remove"/);
+  assert.doesNotMatch(rowOf(off.html, "playerPlayPause"), /aria-label="Remove"/);
 });
 
 test("Reset all also brings back the hidden tooltip shortcuts and counts them", () => {
   const panel = renderPanel({
     hotkeys: { playerFullscreen: "ctrl+shift+f" },
-    playerHotkeyTooltipHidden: ["playerScreenshot", "playerMute"],
+    playerHotkeyTooltipHidden: ["playerFullscreen", "playerMute"],
   });
   assert.ok(
     panel.actions.some((a) => a.id === "hotkeys-reset-all"),
     "hidden tooltips offer Reset all",
   );
-  assert.match(panel.modal.sub ?? "", /Your 3 custom shortcuts/);
+  assert.deepEqual(panel.translations.get("Reset all ({n})"), { n: 2 });
+  assert.deepEqual(panel.translations.get("settings.hotkeys.resetCounts"), {
+    bindings: 1,
+    hints: 2,
+  });
+  assert.ok(panel.translations.has("settings.hotkeys.resetEffects"));
   panel.confirm();
   assert.deepEqual(panel.updates, [{ hotkeys: {}, playerHotkeyTooltipHidden: [] }]);
   const hiddenOnly = renderPanel({ playerHotkeyTooltipHidden: ["playerScreenshot"] });
+  assert.deepEqual(hiddenOnly.translations.get("settings.hotkeys.resetCounts"), {
+    bindings: 0,
+    hints: 1,
+  });
+  hiddenOnly.confirm();
+  assert.deepEqual(hiddenOnly.updates, [{ hotkeys: {}, playerHotkeyTooltipHidden: [] }]);
   assert.ok(hiddenOnly.actions.some((a) => a.id === "hotkeys-reset-all"));
 });

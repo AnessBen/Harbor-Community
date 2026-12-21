@@ -439,8 +439,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Play a trailer in the featured area after a short pause.",
   "Play preview": "Play preview",
-  "Playback and navigation preferences stay as they are.":
-    "Playback and navigation preferences stay as they are.",
+  "settings.hotkeys.resetEffects":
+    "Shortcuts will return to their defaults. Hidden shortcut hints will be shown again in enabled tooltips.",
   "Playback buffering": "Playback buffering",
   "Playback controls": "Playback controls",
   "Please check the details you entered and try again.":
@@ -763,8 +763,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Your session expired. Sign in again.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Your sign-in, the services that track what you watch, and your relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Your {n} custom shortcuts will return to their defaults.",
+  "settings.hotkeys.resetCounts":
+    "Custom shortcuts ({bindings}) · Hidden shortcut hints ({hints})",
   code: "code",
   "each poster": "each poster",
   "on hover": "on hover",

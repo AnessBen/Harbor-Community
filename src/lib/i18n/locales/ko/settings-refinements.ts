@@ -441,8 +441,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "잠시 후 추천 영역에서 예고편을 재생합니다.",
   "Play preview": "미리보기 재생",
-  "Playback and navigation preferences stay as they are.":
-    "재생 및 탐색 환경설정은 그대로 유지됩니다.",
+  "settings.hotkeys.resetEffects":
+    "단축키가 기본값으로 돌아갑니다. 도구 설명이 켜져 있으면 숨긴 단축키가 다시 표시됩니다.",
   "Playback buffering": "재생 버퍼링",
   "Playback controls": "재생 컨트롤",
   "Please check the details you entered and try again.": "입력한 정보를 확인한 후 다시 시도하세요.",
@@ -755,8 +755,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "세션이 만료되었습니다. 다시 로그인하세요.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "로그인, 시청 기록 서비스, 릴레이 설정입니다.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "사용자 지정 단축키 {n}개가 기본값으로 돌아갑니다.",
+  "settings.hotkeys.resetCounts":
+    "사용자 지정 단축키 {bindings}개 · 숨긴 단축키 안내 {hints}개",
   code: "코드",
   "each poster": "각 포스터",
   "on hover": "마우스를 올리면",

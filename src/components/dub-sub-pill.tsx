@@ -5,9 +5,17 @@ export type { DubSub };
 const JA = ["japanese", "jpn", "jp", "ja"];
 const EN = ["english", "eng", "en"];
 
+function isBadge(value: unknown): value is DubSub {
+  return value === "sub" || value === "dub" || value === "dual";
+}
+
+function languageList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((l): l is string => typeof l === "string" && !!l) : [];
+}
+
 export function streamDubSub(languages: string[] | undefined, isAnime: boolean): DubSub | null {
   if (!isAnime || !languages || languages.length === 0) return null;
-  const langs = languages.map((l) => l.toLowerCase());
+  const langs = languageList(languages).map((l) => l.toLowerCase());
   const has = (set: string[]) => langs.some((l) => set.includes(l));
   const hasEn = has(EN);
   const hasJa = has(JA);
@@ -27,7 +35,7 @@ export function sourceDubSub(
   stream: Pick<ParsedStream, "audioLanguages"> & Pick<Partial<ParsedStream>, "dubSub">,
   isAnime: boolean,
 ): DubSub | null {
-  if (stream.dubSub !== undefined) return stream.dubSub;
+  if (stream.dubSub === null || isBadge(stream.dubSub)) return stream.dubSub;
   return streamDubSub(stream.audioLanguages, isAnime);
 }
 
@@ -38,8 +46,10 @@ export function sourceDubSub(
 export function soundOf(
   stream: Pick<ParsedStream, "audioLanguages"> & Pick<Partial<ParsedStream>, "soundLanguages">,
 ): string[] {
-  const languages = stream.soundLanguages ?? stream.audioLanguages;
-  return languages.filter((l) => l && l.toLowerCase() !== "unknown");
+  const languages = Array.isArray(stream.soundLanguages)
+    ? stream.soundLanguages
+    : stream.audioLanguages;
+  return languageList(languages).filter((l) => l.toLowerCase() !== "unknown");
 }
 
 /**
@@ -48,7 +58,7 @@ export function soundOf(
  */
 function dubbedIn(kind: DubSub, languages: string[] | undefined): string {
   if (!languages) return "";
-  const dubs = languages.filter((l) => l !== "Japanese");
+  const dubs = languageList(languages).filter((l) => l !== "Japanese");
   if (dubs.length === 0) return kind === "dub" ? "?" : "";
   if (dubs.includes("English")) return "";
   return dubs[0] === "Spanish (Latin America)" ? "LAT" : dubs[0].slice(0, 3).toUpperCase();
@@ -75,6 +85,7 @@ export function DubSubPill({
    */
   languages?: string[];
 }) {
+  if (!isBadge(kind)) return null;
   const language = dubbedIn(kind, languages);
   return (
     <span

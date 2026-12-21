@@ -6,6 +6,7 @@ export type QueueOrderSnapshot = {
   history: string[];
   forward: string[];
   order: string[];
+  nextLap?: string[];
   signature: string;
 };
 type Modes = { shuffle: boolean; repeat: "off" | "all" | "one" };
@@ -37,6 +38,7 @@ export class MusicQueueOrder {
       history: [...this.history],
       forward: [...this.forward],
       order: [...this.order],
+      ...(this.nextLapFor === this.order && { nextLap: [...this.nextLap] }),
       signature: this.signature,
     };
   }
@@ -50,6 +52,14 @@ export class MusicQueueOrder {
     this.history = clean(value.history);
     this.forward = clean(value.forward);
     this.order = clean(value.order);
+    const pending = value.nextLap;
+    const valid =
+      Array.isArray(pending) &&
+      pending.length === queue.length &&
+      new Set(pending).size === queue.length &&
+      pending.every((key) => keys.has(key));
+    this.nextLap = valid ? [...pending] : [];
+    this.nextLapFor = valid ? this.order : null;
     this.signature = typeof value.signature === "string" ? value.signature : "";
   }
 
@@ -58,6 +68,8 @@ export class MusicQueueOrder {
     this.history = [];
     this.forward = [];
     this.order = [];
+    this.nextLap = [];
+    this.nextLapFor = null;
     this.signature = "";
   }
 
@@ -221,19 +233,13 @@ export class MusicQueueOrder {
         if (!head) break;
         this.order = lap;
         this.visited.clear();
-        if (currentKey) this.visited.add(currentKey);
         return remember(byKey.get(head)!);
       }
       const key = order[position % order.length];
       if (key === currentKey) continue;
       const track = byKey.get(key);
       if (!track) continue;
-      if (this.visited.has(key)) {
-        if (modes.repeat !== "all") continue;
-        // A full lap under repeat-all starts the order again rather than stalling.
-        this.visited.clear();
-        if (currentKey) this.visited.add(currentKey);
-      }
+      if (modes.repeat !== "all" && this.visited.has(key)) continue;
       return remember(track);
     }
     // A lone track under repeat-all has no other track to deal, so it follows itself.

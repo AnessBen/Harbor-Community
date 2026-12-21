@@ -985,3 +985,14 @@ test("the two readers of a torrent's name part only on names one of them is know
   }
   assert.deepEqual(parted.sort(), [...readAsOneEpisode, ...readAsPack].sort());
 });
+
+test("both filename hints identify an episode inside a season torrent", () => {
+  for (const key of ["filename", "fileName"]) {
+    const stream = parseStream({
+      title: "Chainsaw Man S01",
+      infoHash: "a".repeat(40),
+      behaviorHints: { [key]: "Chainsaw Man S01E05.mkv" },
+    } as Parameters<typeof parseStream>[0]);
+    assert.equal(stream.fromBatch, true, key);
+  }
+});

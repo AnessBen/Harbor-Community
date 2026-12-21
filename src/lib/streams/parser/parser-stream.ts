@@ -79,6 +79,8 @@ export function parseStream(stream: Stream): ParsedStream {
 
   return {
     ...stream,
+    dubSub: undefined,
+    soundLanguages: undefined,
     parsedTitle:
       nativeScriptTitle && (!ptt.title || ptt.title.trim().length < 3)
         ? nativeScriptTitle

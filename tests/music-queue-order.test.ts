@@ -533,3 +533,27 @@ test("shuffle history stays bounded on a long session", () => {
   }
   assert.equal(steps, 500);
 });
+
+for (const switchAfter of [false, true]) {
+  const when = switchAfter ? "after" : "before";
+  test(`repeat off preserves the new cycle ${when} the old tail`, () => {
+    const order = new MusicQueueOrder();
+    const random = seeded(11);
+    const last = order.upcoming(QUEUE, 0, ON_ALL, QUEUE.length - 1, random).at(-1)!;
+    let current = order.next(QUEUE, QUEUE.indexOf(last), ON_ALL, true, null, random)!;
+    const heard = [current];
+    while (switchAfter && current !== last && heard.length < QUEUE.length) {
+      current = order.next(QUEUE, QUEUE.indexOf(current), ON_ALL, true, null, random)!;
+      heard.push(current);
+    }
+    assert.equal(heard.includes(last), switchAfter);
+    const rest = order.upcoming(QUEUE, QUEUE.indexOf(current), ON, QUEUE.length);
+    assert.deepEqual(new Set([...heard, ...rest]), new Set(QUEUE));
+    assert.equal(heard.length + rest.length, QUEUE.length);
+    for (const track of rest) {
+      assert.equal(order.next(QUEUE, QUEUE.indexOf(current), ON, true), track);
+      current = track;
+    }
+    assert.equal(order.next(QUEUE, QUEUE.indexOf(current), ON, true), null);
+  });
+}

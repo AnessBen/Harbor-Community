@@ -456,8 +456,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Spiele nach einer kurzen Pause einen Trailer im hervorgehobenen Bereich ab.",
   "Play preview": "Vorschau abspielen",
-  "Playback and navigation preferences stay as they are.":
-    "Wiedergabe- und Navigationseinstellungen bleiben unverändert.",
+  "settings.hotkeys.resetEffects":
+    "Die Tastenkürzel werden auf die Standardbelegung zurückgesetzt. Ausgeblendete Tastenkürzel werden in aktivierten Tooltips wieder angezeigt.",
   "Playback buffering": "Wiedergabepuffer",
   "Playback controls": "Wiedergabesteuerung",
   "Please check the details you entered and try again.":
@@ -781,8 +781,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Deine Anmeldung, Dienste zur Erfassung deiner Wiedergaben und dein Relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Deine {n} angepassten Tastenkürzel werden auf die Standardbelegung zurückgesetzt.",
+  "settings.hotkeys.resetCounts":
+    "Angepasste Tastenkürzel ({bindings}) · Ausgeblendete Hinweise ({hints})",
   code: "Code",
   "each poster": "jedes Poster",
   "on hover": "beim Darüberfahren",

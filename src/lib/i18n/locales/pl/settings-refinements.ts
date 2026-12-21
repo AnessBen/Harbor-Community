@@ -449,8 +449,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Odtwórz zwiastun w wyróżnionym obszarze po krótkiej chwili.",
   "Play preview": "Odtwórz podgląd",
-  "Playback and navigation preferences stay as they are.":
-    "Preferencje odtwarzania i nawigacji pozostają bez zmian.",
+  "settings.hotkeys.resetEffects":
+    "Przywrócone zostaną domyślne skróty. Ukryte skróty znów będą widoczne w dymkach, jeśli są one włączone.",
   "Playback buffering": "Buforowanie odtwarzania",
   "Playback controls": "Sterowanie odtwarzaniem",
   "Please check the details you entered and try again.":
@@ -768,8 +768,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Twoja sesja wygasła. Zaloguj się ponownie.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Logowanie, usługi śledzące oglądane treści i Twój przekaźnik.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Twoje niestandardowe skróty ({n}) zostaną przywrócone do ustawień domyślnych.",
+  "settings.hotkeys.resetCounts":
+    "Zmienione skróty ({bindings}) · Ukryte podpowiedzi skrótów ({hints})",
   code: "kod",
   "each poster": "każdy plakat",
   "on hover": "po najechaniu",
