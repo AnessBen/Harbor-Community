@@ -96,6 +96,10 @@ jobs:
       - name: Test
         run: vp run test
 
+      # Stdlib-only Python tests. A case that needs macOS skips itself with skipUnless; -v prints each skip.
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
   native:
     name: Native
     runs-on: ubuntu-24.04
