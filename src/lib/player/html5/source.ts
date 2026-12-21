@@ -9,3 +9,7 @@ export function classifySource(src: { url: string; isLive?: boolean }) {
 
   return { isLiveSrc, isTs, isHls };
 }
+
+export function processorEligible(url: string, source: ReturnType<typeof classifySource>) {
+  return !source.isLiveSrc && !source.isHls && !source.isTs && /^https?:\/\//i.test(url);
+}

@@ -1,3 +1,5 @@
+import { isWeb, isWebOsTv, isAndroid, usesAndroidMpv } from "@/lib/platform";
+import { externalMpvEnabled } from "@/lib/player/external-mpv";
 import { LANGUAGES } from "@/lib/i18n";
 import { SERVICES } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
@@ -25,6 +27,7 @@ export type BpOption = { value: string; label: string };
 export type BpMultiItem = { value: string; label: string; on: boolean; rank: number };
 
 export type BpControl =
+  | { kind: "nativePicture"; id: "nativePicture" }
   | {
       kind: "options";
       id: string;
@@ -79,7 +82,7 @@ export function bpSoundLabel(t: BpT, value: string): string {
 
 const SUB_LANG_COMMON = 24;
 
-function onOff(t: BpT): BpOption[] {
+export function onOff(t: BpT): BpOption[] {
   return [
     { value: "on", label: t("On") },
     { value: "off", label: t("Off") },
@@ -223,6 +226,12 @@ export function bpSettingsControls(
   }
 
   if (id === "playback") {
+    const nativePicture =
+      s.playerEngine !== "html5" &&
+      !isWeb() &&
+      !isWebOsTv() &&
+      (!isAndroid() || usesAndroidMpv()) &&
+      !externalMpvEnabled(s);
     return [
       {
         kind: "options",
@@ -300,6 +309,7 @@ export function bpSettingsControls(
         value: boolValue(s.instantPlay),
         options: onOff(t),
       },
+      ...(nativePicture ? [{ kind: "nativePicture", id: "nativePicture" } as const] : []),
     ];
   }
 

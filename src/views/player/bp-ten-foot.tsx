@@ -15,6 +15,7 @@ import { useView, type PlayerSrc, type PlayEpisode } from "@/lib/view";
 import { MEDIA_SERVER_QUALITIES } from "@/lib/media-server/quality";
 import { switchMediaServerQuality } from "@/lib/media-server/playback";
 import type { MediaServerQuality } from "@/lib/media-server/types";
+import { BpNativePicture } from "@/views/big-picture/bp-native-picture";
 import { useBpT } from "@/views/big-picture/bp-i18n";
 import { BpConnecting } from "@/views/big-picture/player/bp-connecting";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
@@ -231,7 +232,7 @@ function BpTenFoot(props: BpTenFootProps) {
           </BpPlayerSlot>
         )}
 
-        {!resuming && !src.isLive && engine === "html5" && (
+        {!resuming && (engine === "mpv" || !src.isLive) && (
           <BpPlayerSlot
             area="panel"
             id="processor"
@@ -250,7 +251,11 @@ function BpTenFoot(props: BpTenFootProps) {
                 <h2 className="mb-4 font-display text-2xl font-semibold">
                   {t("Video processing")}
                 </h2>
-                <ProcessorControls bigPicture />
+                {engine === "mpv" ? (
+                  <BpNativePicture index={0} />
+                ) : (
+                  <ProcessorControls bigPicture />
+                )}
               </div>
             </div>
           </BpPlayerSlot>

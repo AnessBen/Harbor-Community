@@ -124,6 +124,7 @@ export function BpOptionRow({
   columns,
   autofocus,
   onPick,
+  status,
   onCellFocus,
 }: {
   index: number;
@@ -134,6 +135,7 @@ export function BpOptionRow({
   columns?: 2;
   autofocus: boolean;
   onPick: (value: string) => void;
+  status?: string;
   onCellFocus?: (value: string) => void;
 }) {
   const initialIndex = Math.max(
@@ -151,13 +153,18 @@ export function BpOptionRow({
     <Fragment>
       {rows.map((row, rowIndex) => (
         <div
-          key={`${label}:${rowIndex}`}
+          key={rowIndex}
           data-bp-rail-row={index + rowIndex}
           data-bp-row
           style={CONTROL_ROW}
           className="shrink-0"
         >
           {rowIndex === 0 && <span className={LABEL}>{label}</span>}
+          {rowIndex === 0 && status && (
+            <span role="status" className="block text-sm text-ink">
+              {status}
+            </span>
+          )}
           <div
             data-bp-scroll-x
             className={`${TRACK} ${rowIndex === 0 ? "mt-[clamp(3px,0.5vh,7px)]" : ""}`}

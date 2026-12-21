@@ -26,6 +26,7 @@ import {
   type BpPane,
 } from "./bp-settings-catalog";
 import { useBpSettingsWriter } from "./bp-settings-commit";
+import { BpNativePicture } from "./bp-native-picture";
 import { BpSettingsPane } from "./bp-settings-pane";
 import {
   BpActionRow,
@@ -182,6 +183,9 @@ export function BpSettings() {
                     : 1),
                 0,
               );
+            if (control.kind === "nativePicture") {
+              return <BpNativePicture key={control.id} index={index} />;
+            }
             if (control.kind === "options") {
               return (
                 <BpOptionRow

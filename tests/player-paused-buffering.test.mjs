@@ -75,6 +75,7 @@ function html5SnapshotHarness(syncRateFactor = 1, stream) {
     const markPlaybackTrace = () => {}, finishPlaybackTrace = () => {}, emit = () => {};
     const pendingVolume = 1, subDelaySec = 0, mapErrorCode = code => code;
     const processorSeek = stream?.seeking;
+    const directRestore = undefined, pendingStart = null;
     let activeTraceId = null;
     return (${refresh});
   `,
