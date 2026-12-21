@@ -33,12 +33,15 @@ test("the jump key flashes the marks and the seek bar and chrome follow them", (
   assert.match(read("src/views/player/hooks/use-chrome-visibility.ts"), /subscribeJumpMarks\(/);
 });
 
-test("the 0-9 frames are pinned in the thumbnail queue when the source opens, not on hover", () => {
+test("the 0-9 frames are pinned when the source opens, and the grid can ask for a missing one", () => {
   const hook = read("src/views/player/hooks/use-trickplay.ts");
-  assert.match(hook, /trickplayPin\(jumpTargets\(dur\)\)/);
+  assert.match(hook, /trickplayPin\(jumpTimes\(dur\)\)/);
   assert.match(read("src/views/player.tsx"), /pinJumpTargets: jumpDigitsShown/);
   assert.match(read("src/lib/trickplay.ts"), /invoke\("thumbs_pin", \{ session, times \}\)/);
   assert.match(read("src-tauri/src/thumbs.rs"), /pub async fn thumbs_pin/);
   assert.match(read("src-tauri/src/lib.rs"), /thumbs::thumbs_pin,/);
-  assert.doesNotMatch(read("src/components/player/transport/extra-controls.tsx"), /trickplayGet\(/);
+  assert.match(
+    read("src/components/player/transport/extra-controls.tsx"),
+    /trickplayRequestFrames\(\[bucket \* BUCKET_SECONDS\]\)/,
+  );
 });

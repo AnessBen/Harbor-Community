@@ -28,8 +28,21 @@ import {
 } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
-import { jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
-import { subscribeThumbnails, thumbCacheGet } from "@/lib/trickplay";
+import { jumpTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
+import {
+  subscribeThumbnails,
+  thumbCacheNearest,
+  trickplayCancelRequests,
+  trickplayRequestFrames,
+} from "@/lib/trickplay";
+import { EMPTY_WINDOW, seekrTileAt, seekrTilesNear, useSeekrState } from "@/lib/seekr";
+import {
+  BUCKET_SECONDS,
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  NEAREST_WINDOW,
+  SeekrSprite,
+} from "@/components/player/thumb-preview";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
 import { useSettings } from "@/lib/settings";
 import { fmtTime } from "./transport-utils";
@@ -460,13 +473,47 @@ function ClipButton({ ctx }: { ctx: ExtraControlCtx }) {
   );
 }
 
-function JumpFrame({ time }: { time: number }) {
-  const bucket = Math.round(time / 2);
-  const [src, setSrc] = useState<string | null>(() => thumbCacheGet(bucket) ?? null);
+const JUMP_PREVIEW_TILES = 20;
+const JUMP_PREVIEW_TICK_MS = 400;
+
+function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
+  const bucket = Math.round(time / BUCKET_SECONDS);
+  const [src, setSrc] = useState<string | null>(null);
+  const [animationIndex, setAnimationIndex] = useState(0);
+  const seekr = useSeekrState();
+  const seekrActive = seekr.status === "active";
+  const seekrLoading = seekr.status === "loading";
+  const nearby = animate && seekrActive ? seekrTilesNear(time, JUMP_PREVIEW_TILES) : EMPTY_WINDOW;
+  const nearbyTiles = nearby.tiles;
+  const seekrTile =
+    nearbyTiles.length > 0
+      ? nearbyTiles[(nearby.index + animationIndex) % nearbyTiles.length]
+      : seekrActive
+        ? seekrTileAt(time)
+        : null;
   useEffect(() => {
-    setSrc(thumbCacheGet(bucket) ?? null);
-    return subscribeThumbnails(() => setSrc(thumbCacheGet(bucket) ?? null));
-  }, [bucket]);
+    // Seekr owns the frame while active, so the trickplay cache needs no work.
+    if (seekrActive) return;
+    const update = () => setSrc(thumbCacheNearest(bucket, NEAREST_WINDOW) ?? null);
+    update();
+    // The seek bar used to be the only thing that asked for frames, so a grid
+    // opened without scrubbing stayed empty; ask for this target's own frame.
+    // While Seekr loads it owns the preview, so do not queue frames nobody sees.
+    if (!seekrLoading) trickplayRequestFrames([bucket * BUCKET_SECONDS]);
+    return subscribeThumbnails((readyBucket) => {
+      // A reset means the cache now belongs to another source.
+      if (readyBucket < 0 || Math.abs(readyBucket - bucket) <= NEAREST_WINDOW) update();
+    });
+  }, [bucket, seekrActive, seekrLoading]);
+  useEffect(() => {
+    setAnimationIndex(0);
+    if (!animate || !seekrActive || nearbyTiles.length < 2) return;
+    const timer = window.setInterval(() => {
+      setAnimationIndex((index) => (index + 1) % nearbyTiles.length);
+    }, JUMP_PREVIEW_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [animate, nearbyTiles.length, seekr.session, seekrActive, time]);
+  if (seekrTile) return <SeekrSprite tile={seekrTile} width={CARD_WIDTH} height={CARD_HEIGHT} />;
   if (!src)
     return (
       <span
@@ -492,11 +539,20 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   const dur = jump?.durationSec ?? 0;
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [hoveredFrame, setHoveredFrame] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const onMenuOpenChange = ctx.onMenuOpenChange;
   useEffect(() => {
     onMenuOpenChange?.(open);
   }, [open, onMenuOpenChange]);
+  useEffect(() => {
+    if (!open) {
+      setHoveredFrame(null);
+      return;
+    }
+    // Closing the grid should not keep fetching frames for it.
+    return () => trickplayCancelRequests();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const stopOutside = watchOutsideMouseDown((e) => {
@@ -560,7 +616,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
             {t("Jump through video 0-9")}
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1">
-            {jumpTargets(Math.floor(dur)).map((at, d) => (
+            {jumpTimes(Math.floor(dur)).map((at, d) => (
               <button
                 key={d}
                 type="button"
@@ -571,8 +627,12 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
                 }}
                 aria-label={t("Jump to {time}", { time: fmtTime(at) })}
                 className="group relative aspect-video shrink-0 overflow-hidden rounded-md bg-canvas/70 ring-2 ring-transparent transition hover:ring-white/40"
+                onPointerEnter={() => setHoveredFrame(d)}
+                onPointerLeave={() => setHoveredFrame(null)}
+                onFocus={() => setHoveredFrame(d)}
+                onBlur={() => setHoveredFrame(null)}
               >
-                <JumpFrame time={at} />
+                <JumpFrame time={at} animate={hoveredFrame === d} />
                 <kbd className="absolute start-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-white/15 bg-black/70 px-1 font-sans text-[11px] font-semibold text-white">
                   {keyFor(d)}
                 </kbd>

@@ -8,7 +8,7 @@ import {
   trickplayStop,
   trickplayWarm,
 } from "@/lib/trickplay";
-import { jumpTargets } from "@/lib/player/jump-marks";
+import { jumpTimes } from "@/lib/player/jump-marks";
 
 import {
   getPlaybackBuffered,
@@ -79,6 +79,7 @@ export function useTrickplay({
   const dur = Math.floor(durationSec);
   const pin = pinJumpTargets && ready === url && !isLive && dur > 0;
   useEffect(() => {
-    if (pin) void trickplayPin(jumpTargets(dur));
+    // Pin the frames the jump grid actually shows (0 shows 10 s in).
+    if (pin) void trickplayPin(jumpTimes(dur));
   }, [pin, dur]);
 }

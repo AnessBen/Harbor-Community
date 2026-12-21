@@ -4,6 +4,8 @@ import test from "node:test";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
 import ts from "typescript";
 import {
   DEFAULT_DEFAULT_CONFIG,
@@ -19,7 +21,10 @@ import * as jumpMarks from "../src/lib/player/jump-marks.ts";
 function loadExtras(
   settings: Record<string, unknown> = {},
   update: (patch: Record<string, unknown>) => void = () => {},
-  android = false,
+  { android = false, overrides = {} }: {
+    android?: boolean;
+    overrides?: Record<string, unknown>;
+  } = {},
 ) {
   const compiled = ts.transpileModule(
     readFileSync("src/components/player/transport/extra-controls.tsx", "utf8"),
@@ -48,7 +53,26 @@ function loadExtras(
     "@/lib/seek-step": seekStep,
     "./transport-utils": { fmtTime: (s: number) => `${s}s` },
     "@/lib/player/jump-marks": jumpMarks,
-    "@/lib/trickplay": { thumbCacheGet: () => undefined, subscribeThumbnails: () => () => {} },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: () => {},
+      trickplayCancelRequests: () => {},
+    },
+    "@/lib/seekr": {
+      EMPTY_WINDOW: { tiles: [], index: 0 },
+      useSeekrState: () => ({ status: "idle", session: 0, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => ({ tiles: [], index: 0 }),
+    },
+    "@/components/player/thumb-preview": {
+      BUCKET_SECONDS: 2,
+      CARD_WIDTH: 192,
+      CARD_HEIGHT: 108,
+      NEAREST_WINDOW: 5,
+      SeekrSprite: () => null,
+    },
     "./hotkey-label": {
       withHotkey: (label: string, id: string) => `${label} [${id}]`,
       KeyChips: ({ ids, keys }: { ids?: string[]; keys?: string[] }) =>
@@ -63,6 +87,7 @@ function loadExtras(
   };
   const exports = {} as typeof import("../src/components/player/transport/extra-controls");
   new Function("require", "exports", compiled)((name: string) => {
+    if (name in overrides) return overrides[name];
     assert.ok(name in mocks, `unexpected import ${name}`);
     return mocks[name];
   }, exports);
@@ -75,6 +100,7 @@ const Button = ({ onClick, ariaLabel, disabled, active, children }: any) =>
     {
       "aria-label": ariaLabel,
       disabled,
+      onClick,
       "data-wired": onClick ? "yes" : "no",
       "data-active": active ? "yes" : "no",
     },
@@ -170,7 +196,7 @@ for (const android of [false, true]) {
     const { ExtraControl } = loadExtras(
       { clipLengthSec: 30 },
       (patch) => updates.push(patch),
-      android,
+      { android },
     );
     const root = createRoot(dom.window.document.getElementById("root")!);
     try {
@@ -386,4 +412,205 @@ test("the edit-layout button opens the in-player editor and shows its key", () =
   assert.equal(render({}), "", "hidden where the editor can't open (Big Picture)");
   assert.match(render({}, true), /aria-label="Edit player layout"/, "still listed in the editor");
   assert.equal(opened, 0);
+});
+
+const cueStamp = (seconds: number) => {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const rest = String(seconds % 60).padStart(2, "0");
+  return `00:${minutes}:${rest}.000`;
+};
+
+/** Serves a Seekr lookup and a VTT with one 10s cue per start time. */
+function seekrFetch(cueStarts: number[]): typeof fetch {
+  const vtt = ["WEBVTT", ""];
+  for (const start of cueStarts) {
+    vtt.push(
+      `${cueStamp(start)} --> ${cueStamp(start + 10)}`,
+      `https://sprites.test/cue-${start}.jpg#xywh=0,0,320,180`,
+      "",
+    );
+  }
+  return (async (input: RequestInfo | URL) =>
+    String(input).includes("/sprites?")
+      ? new Response(JSON.stringify({ vtt_url: "https://sprites.test/thumbnails.vtt", scale: 1 }))
+      : new Response(vtt.join("\n"))) as typeof fetch;
+}
+
+async function openJumpGrid(overrides: Record<string, unknown> = {}) {
+  const dom = new JSDOM("<div id='root'></div>");
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  // JumpFrame reads the timer through `window`; route it through the mocked globals.
+  dom.window.setInterval = ((...args: any[]) =>
+    (globalThis.setInterval as any)(...args)) as typeof dom.window.setInterval;
+  dom.window.clearInterval = ((...args: any[]) =>
+    (globalThis.clearInterval as any)(...args)) as typeof dom.window.clearInterval;
+  const { ExtraControl } = loadExtras({}, () => {}, { overrides });
+  const seeks: number[] = [];
+  const root = createRoot(dom.window.document.getElementById("root")!);
+  await React.act(async () =>
+    root.render(
+      React.createElement(ExtraControl, {
+        id: "jump-digits",
+        ctx: {
+          extras: { jump: { to: (sec: number) => seeks.push(sec), durationSec: 600 } },
+          Button,
+          iconSize: 22,
+        },
+      }),
+    ),
+  );
+  const tiles = () =>
+    [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+  const sprite = (index: number) =>
+    tiles()[index]?.querySelector("img")?.getAttribute("src") ?? null;
+  const toggle = () =>
+    React.act(async () =>
+      (
+        dom.window.document.querySelector('[aria-label="Jump through video 0-9"]') as HTMLElement
+      ).click(),
+    );
+  const cleanup = async () => {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  };
+  return { dom, seeks, tiles, sprite, toggle, cleanup };
+}
+
+test("the jump grid opens on its own cue, ticks nearby and drops the hover when closed", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const seekr = await import("../src/lib/seekr.ts");
+  const trickplay = await import("../src/lib/trickplay.ts");
+  const thumbPreview = await import("../src/components/player/thumb-preview.tsx");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = seekrFetch(Array.from({ length: 60 }, (_, index) => index * 10));
+  let grid: Awaited<ReturnType<typeof openJumpGrid>> | undefined;
+  try {
+    await seekr.seekrStart({ apiKey: "k", metaId: "tmdb:movie:603", durationSec: 600 });
+    grid = await openJumpGrid({
+      "@/lib/seekr": seekr,
+      "@/lib/trickplay": trickplay,
+      "@/components/player/thumb-preview": thumbPreview,
+    });
+    await grid.toggle();
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "180s shows its own sprite");
+    await React.act(async () => {
+      grid!
+        .tiles()[3]
+        .dispatchEvent(new grid!.dom.window.MouseEvent("pointerover", { bubbles: true }));
+    });
+    assert.match(
+      grid.sprite(3) ?? "",
+      /cue-180\.jpg$/,
+      "a hover starts on the target, not on the window's first cue",
+    );
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.match(grid.sprite(3) ?? "", /cue-190\.jpg$/, "then it steps through nearby cues");
+    await grid.toggle();
+    await grid.toggle();
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "reopening starts on the target again");
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "the closed menu forgot its hover");
+  } finally {
+    await grid?.cleanup();
+    seekr.seekrStop();
+    globalThis.fetch = originalFetch;
+    t.mock.timers.reset();
+  }
+});
+
+test("a source change empties the jump grid instead of keeping the old frames", async () => {
+  const trickplay = await import("../src/lib/trickplay.ts");
+  trickplay.thumbCacheSet(30, "frame-60");
+  trickplay.thumbCacheSet(60, "frame-120");
+  const grid = await openJumpGrid({ "@/lib/trickplay": trickplay });
+  try {
+    await grid.toggle();
+    assert.equal(grid.sprite(1), "frame-60");
+    assert.equal(grid.sprite(2), "frame-120");
+    await React.act(async () => {
+      await trickplay.trickplayStop();
+    });
+    assert.equal(grid.sprite(1), null);
+    assert.equal(grid.sprite(2), null);
+  } finally {
+    await grid.cleanup();
+    await trickplay.trickplayStop();
+  }
+});
+
+test("the jump grid asks the cache for frames when Seekr is inactive", async () => {
+  const requested: number[] = [];
+  let cancelled = 0;
+  const grid = await openJumpGrid({
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => cancelled++,
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+    await grid.toggle();
+    assert.equal(cancelled, 1, "closing the grid stops its queued frames");
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid asks for its own frame even when a nearby one is cached", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => "frame-0",
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.equal(grid.sprite(1), "frame-0");
+    assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid lets Seekr fill previews while it loads", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/seekr": {
+      EMPTY_WINDOW: { tiles: [], index: 0 },
+      useSeekrState: () => ({ status: "loading", session: 1, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => ({ tiles: [], index: 0 }),
+    },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.deepEqual(requested, []);
+  } finally {
+    await grid.cleanup();
+  }
 });

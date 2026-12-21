@@ -56,7 +56,13 @@ function keyboard(
       "@/components/player/transport/transport-utils": { fmtTime: (s: number) => `${s}s` },
       "@/lib/i18n": { useT: () => (key: string) => key },
       "@/lib/subtitles/track-label": { subtitleTrackLanguageLabel: (t: any) => t.lang },
-      "@/lib/player/jump-marks": { flashJumpMarks() {} },
+      "@/lib/player/jump-marks": {
+        flashJumpMarks() {},
+        jumpTimes: (durationSec: number) =>
+          Array.from({ length: 10 }, (_, d) => (durationSec * d) / 10).map((at) =>
+            at === 0 ? Math.min(10, durationSec / 20) : at,
+          ),
+      },
     },
     {
       window,
@@ -132,14 +138,26 @@ test("frame steps, RTX toggles and the A-B loop keys confirm on screen", () => {
 
 test("number-key jumps name the position they reached", () => {
   const seeks: number[] = [];
-  const k = keyboard({ seekTo: (s: number) => seeks.push(s) });
+  const k = keyboard({
+    seekTo: (s: number) => seeks.push(s),
+    snap: { status: "playing", rate: 1, volume: 1, muted: false, durationSec: 200, subDelaySec: 0 },
+  });
   k.press("5", { code: "Digit5" });
   k.press("0", { code: "Digit0" });
-  assert.deepEqual(seeks, [50, 0]);
+  assert.deepEqual(seeks, [100, 10]);
   assert.deepEqual(k.shown, [
-    { icon: "jump", title: "Position", value: "50s" },
-    { icon: "start", title: "Position", value: "0s" },
+    { icon: "jump", title: "Position", value: "100s" },
+    { icon: "jump", title: "Position", value: "10s" },
   ]);
+
+  const unknown: number[] = [];
+  const k2 = keyboard({
+    seekTo: (s: number) => unknown.push(s),
+    snap: { status: "playing", rate: 1, volume: 1, muted: false, durationSec: 0, subDelaySec: 0 },
+  });
+  k2.press("0", { code: "Digit0" });
+  assert.deepEqual(unknown, [0]);
+  assert.deepEqual(k2.shown, [{ icon: "start", title: "Position", value: "0s" }]);
 });
 
 test("download, cast and audio keys reach their actions, audio in both directions", () => {
