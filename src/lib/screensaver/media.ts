@@ -29,12 +29,40 @@ export function screensaverKind(path: string): ScreensaverMediaKind | null {
 }
 
 export function screensaverMediaSrc(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    // Gallery thumbnails use TMDB's w780 rendition. Keep that lightweight URL
+    // in settings so gallery selection still matches, but use the full image
+    // when the backdrop is scaled to a whole screensaver.
+    return path.replace(/(image\.tmdb\.org\/t\/p)\/w780\//i, "$1/original/");
+  }
   if (!isTauri()) return path;
   try {
     return convertFileSrc(path);
   } catch {
     return path;
   }
+}
+
+/** Converts local paths for display but preserves a remote provider's thumbnail rendition. */
+export function screensaverThumbnailSrc(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path.replace(/(image\.tmdb\.org\/t\/p)\/w780\//i, "$1/w300/");
+  }
+  if (!isTauri()) return path;
+  try {
+    return convertFileSrc(path);
+  } catch {
+    return path;
+  }
+}
+
+/** Creates an image-only screensaver entry for artwork already hosted by a media provider. */
+export function newScreensaverBackdrop(path: string, name: string): ScreensaverMedia {
+  const id =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return { id, path, kind: "image", name };
 }
 
 export function sanitizeScreensaverMedia(value: unknown): ScreensaverMedia[] {

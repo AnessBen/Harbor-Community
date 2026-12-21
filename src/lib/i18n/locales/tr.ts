@@ -1,6 +1,7 @@
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import episodeHeatmap from "./tr/episode-heatmap";
+import screensaver from "./tr/screensaver";
 import reviews from "./tr/reviews";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
@@ -122,6 +123,7 @@ const tr: Record<string, string> = {
     "Oynatma başladığında yaş sınırları ve içerik uyarıları.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Oyunlar",
   "games.explore": "Keşfet",

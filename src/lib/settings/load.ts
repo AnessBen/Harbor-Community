@@ -46,7 +46,7 @@ const RETIRED_GEMINI = new Set([
   "gemini-3-pro-preview",
 ]);
 import { DEFAULT, HARBOR_CURSOR_SCALE, STORAGE_KEY } from "./defaults";
-import type { Settings } from "./types";
+import { SCREENSAVER_ROTATION_OPTIONS, type Settings } from "./types";
 import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store";
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
@@ -548,12 +548,26 @@ export function parseStoredSettings(raw: string | null): {
       screensaverStyle:
         parsed.screensaverStyle === "catBoat" ||
         parsed.screensaverStyle === "halloween" ||
-        parsed.screensaverStyle === "custom"
+        parsed.screensaverStyle === "custom" ||
+        parsed.screensaverStyle === "dark"
           ? parsed.screensaverStyle
           : "ambient",
       screensaverMedia: sanitizeScreensaverMedia(parsed.screensaverMedia),
       screensaverMediaId:
         typeof parsed.screensaverMediaId === "string" ? parsed.screensaverMediaId : null,
+      screensaverRotationSec: SCREENSAVER_ROTATION_OPTIONS.some(
+        (seconds) => seconds === parsed.screensaverRotationSec,
+      )
+        ? (parsed.screensaverRotationSec as Settings["screensaverRotationSec"])
+        : DEFAULT.screensaverRotationSec,
+      screensaverShuffle:
+        typeof parsed.screensaverShuffle === "boolean"
+          ? parsed.screensaverShuffle
+          : DEFAULT.screensaverShuffle,
+      screensaverDarkClock:
+        typeof parsed.screensaverDarkClock === "boolean"
+          ? parsed.screensaverDarkClock
+          : DEFAULT.screensaverDarkClock,
       controllerCursorImage: sanitizeControllerCursorImage(parsed.controllerCursorImage),
       controllerCursorSize: sanitizeControllerCursorSize(parsed.controllerCursorSize),
       controllerCursorEnabled:
