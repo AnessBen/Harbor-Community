@@ -1,3 +1,4 @@
+import profilePrivacy from "./pt/profile-privacy";
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
 import episodeHeatmap from "./pt/episode-heatmap";
@@ -500,6 +501,7 @@ const pt: Record<string, string> = {
     "O Refract não conseguiu confirmar a alteração na lista. Tente novamente.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default pt;

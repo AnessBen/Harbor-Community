@@ -4,12 +4,9 @@ import { foldHandle, setOwnProfileSink, type OwnProfileFields } from "./own-prof
 
 type SharingFields = OwnProfileFields;
 
-const FOCUS_REFRESH_GAP_MS = 60_000;
-
 // Unknown until the owner's profile is read, and unknown means share nothing.
 let known: { authorId: string; shares: boolean } | null = null;
-let inflight: { handle: string; promise: Promise<void> } | null = null;
-let lastFocusRefresh = 0;
+let inflight: { account: string; promise: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -47,8 +44,8 @@ export function subscribeWatchSharing(fn: () => void): () => void {
 export function refreshOwnSharing(): Promise<void> {
   const author = currentAuthor();
   if (!author?.handle) return Promise.resolve();
-  const handle = foldHandle(author.handle);
-  if (inflight?.handle === handle) return inflight.promise;
+  const account = author.id;
+  if (inflight?.account === account) return inflight.promise;
   const target = author.handle;
   const promise: Promise<void> = import("@/views/profile/profile-api")
     .then(({ fetchSummary }) => fetchSummary(target))
@@ -57,15 +54,8 @@ export function refreshOwnSharing(): Promise<void> {
     .finally(() => {
       if (inflight?.promise === promise) inflight = null;
     });
-  inflight = { handle, promise };
+  inflight = { account, promise };
   return promise;
-}
-
-function refreshOnFocus(): void {
-  const now = Date.now();
-  if (now - lastFocusRefresh < FOCUS_REFRESH_GAP_MS) return;
-  lastFocusRefresh = now;
-  void refreshOwnSharing();
 }
 
 let watching = 0;
@@ -83,12 +73,12 @@ function startWatching(): () => void {
   const offAuthor = subscribeAuthor(onAuthorChange);
   const refresh = () => void refreshOwnSharing();
   window.addEventListener("online", refresh);
-  window.addEventListener("focus", refreshOnFocus);
+  window.addEventListener("focus", refresh);
   void refreshOwnSharing();
   stopAll = () => {
     offAuthor();
     window.removeEventListener("online", refresh);
-    window.removeEventListener("focus", refreshOnFocus);
+    window.removeEventListener("focus", refresh);
   };
   return stopWatching;
 }

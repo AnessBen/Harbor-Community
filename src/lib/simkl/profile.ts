@@ -59,12 +59,8 @@ export function publishedLastWatched(iso: string | null): string | null {
   return Number.isFinite(ms) ? new Date(Math.floor(ms / HOUR_MS) * HOUR_MS).toISOString() : null;
 }
 
-/** A published time is only exact to the hour, so a visitor's card reads it as at least an hour ago. */
-export function visitorLastWatched(iso: string | null, now = Date.now()): string | null {
-  const ms = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(ms)) return null;
-  return new Date(Math.min(ms, now - HOUR_MS)).toISOString();
-}
+/** Older clients published exact times. Visitors get the same precision for both formats. */
+export const visitorLastWatched = publishedLastWatched;
 
 export type SimklProfileStatsResult =
   | { ok: true; stats: SimklProfileStats }

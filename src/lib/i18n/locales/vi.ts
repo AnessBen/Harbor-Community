@@ -1,3 +1,4 @@
+import profilePrivacy from "./vi/profile-privacy";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import episodeHeatmap from "./vi/episode-heatmap";
@@ -492,6 +493,7 @@ const vi: Record<string, string> = {
     "Refract không thể xác nhận thay đổi danh sách muốn xem. Hãy thử lại.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default vi;

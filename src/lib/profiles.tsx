@@ -5,6 +5,7 @@ import {
   durableRemoveItem,
   durableSetItem,
   owedDurableKeys,
+  readDurableItem,
   syncDurableStore,
 } from "./durable-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
@@ -498,7 +499,7 @@ export function readAllProfilesIdentity(): Array<{
 
 function readState(): ProfilesState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readDurableItem(STORAGE_KEY);
     if (!raw) return { profiles: [], activeId: null };
     const parsed = JSON.parse(raw) as ProfilesState;
     if (!parsed || !Array.isArray(parsed.profiles)) {
@@ -600,9 +601,9 @@ function readState(): ProfilesState {
   }
 }
 
-function writeState(state: ProfilesState): void {
+function writeState(state: ProfilesState, edited = false): void {
   try {
-    persistCritical(STORAGE_KEY, JSON.stringify(state));
+    persistCritical(STORAGE_KEY, JSON.stringify(state), edited);
   } catch {
     return;
   }
@@ -740,8 +741,9 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   });
   const [pickerView, setPickerViewState] = useState<PickerView>({ kind: "list" });
 
+  const initialState = useRef(state);
   useEffect(() => {
-    writeState(state);
+    writeState(state, state !== initialState.current);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
   }, [state]);
 
@@ -871,7 +873,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     }
     markProfileSelectedNow();
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = readDurableItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as ProfilesState;
         parsed.activeId = id;
@@ -1085,7 +1087,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         ...s,
         profiles: nextProfiles,
       };
-      writeState(nextState);
+      writeState(nextState, true);
       return nextState;
     });
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));

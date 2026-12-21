@@ -1,3 +1,4 @@
+import profilePrivacy from "./ja/profile-privacy";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import episodeHeatmap from "./ja/episode-heatmap";
@@ -492,6 +493,7 @@ const ja: Record<string, string> = {
     "Refract はウォッチリストの変更を確認できませんでした。再試行してください。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default ja;

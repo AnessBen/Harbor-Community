@@ -1,3 +1,4 @@
+import profilePrivacy from "./pl/profile-privacy";
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
 import episodeHeatmap from "./pl/episode-heatmap";
@@ -459,6 +460,7 @@ const pl: Record<string, string> = {
     "Refract nie mógł potwierdzić zmiany na liście. Spróbuj ponownie.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default pl;

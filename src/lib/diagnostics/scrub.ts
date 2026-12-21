@@ -57,11 +57,22 @@ const RULES: Rule[] = [
     /([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)((?:(?!%2F|%5C)[^\\/\s"'])+)/gi,
     (_m, root) => `${root}<user>`,
   ],
-  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<ip>"],
   [
-    /\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b|\b(?=(?:[0-9A-Fa-f]*:){3})(?:[0-9A-Fa-f]{1,4}:){1,6}:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4}\b/g,
-    "<ip>",
+    /[\w:]+(?:\.\d{1,3}){0,3}/g,
+    (value) => {
+      if (!value.includes(":") || !/^[\da-f:.]+$/i.test(value)) return value;
+      if (!value.includes("::") && value.split(":").length !== 8 && !value.includes(".")) {
+        return value;
+      }
+      try {
+        new URL(`http://[${value}]/`);
+        return "<ip>";
+      } catch {
+        return value;
+      }
+    },
   ],
+  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<ip>"],
   // Base64 (also `_` for base64url) before path segments, unlike Rust, so `/` inside a token cannot leave its head.
   [
     /[A-Za-z0-9+/_]{32,}={0,2}/g,

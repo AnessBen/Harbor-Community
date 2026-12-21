@@ -22,6 +22,7 @@ function loadBackup(overrides: Record<string, unknown>): BackupModule {
     "@/lib/storage-recovery": empty,
     "@/lib/durable-store": {
       flushDurableStore: async () => "saved",
+      durableSnapshot: () => ({}),
       owedDurableKeys: () => [][Symbol.iterator](),
       durableRemoveItem: (key: string) => localStorage.removeItem(key),
     },

@@ -89,7 +89,9 @@ function Identity({
     profile?.profileUrl || (username ? `https://simkl.com/${encodeURIComponent(username)}` : "");
   const vip = profile?.accountType === "vip" || profile?.accountType === "vip_plus";
   const sub = lastWatchedAt
-    ? t("Last watched {when}", { when: timeAgo(lastWatchedAt) })
+    ? !isOwner && Date.now() - Date.parse(lastWatchedAt) < 3_600_000
+      ? t("profile.simkl.recent")
+      : t("Last watched {when}", { when: timeAgo(lastWatchedAt) })
     : username && username !== name
       ? `@${username}`
       : "";

@@ -1,3 +1,4 @@
+import profilePrivacy from "./ar/profile-privacy";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import episodeHeatmap from "./ar/episode-heatmap";
@@ -506,6 +507,7 @@ const ar: Record<string, string> = {
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default ar;

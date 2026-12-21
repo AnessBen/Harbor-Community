@@ -1,3 +1,4 @@
+import profilePrivacy from "./id/profile-privacy";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import episodeHeatmap from "./id/episode-heatmap";
@@ -454,6 +455,7 @@ const id: Record<string, string> = {
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default id;

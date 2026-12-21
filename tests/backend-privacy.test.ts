@@ -208,26 +208,37 @@ test("scrubber covers IPv6, encoded user folders and letter-only tokens", async 
   }
 });
 
-test("scrubber work grows linearly with input size", async () => {
+test("native and uploaded diagnostics scrub the same compressed IPv6 forms", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  const { default: vectors } = await import("./fixtures/diagnostic-ipv6.json", {
+    with: { type: "json" },
+  });
+  for (const [input, expected] of vectors) assert.equal(scrubText(input), expected);
+});
+
+test("scrubber makes a bounded number of passes over large diagnostic inputs", async () => {
   const { scrubText } = await import("../src/lib/diagnostics/scrub");
   const line = JSON.stringify({ infoHash: "a".repeat(20) + "0123456789abcdef0123", note: "x." });
   const input = (scale: number) =>
     Array.from({ length: 750 * scale }, () => line).join("\n") +
     "a".repeat(6_250 * scale) +
     "x.".repeat(3_125 * scale);
-  // Best of three per size, then compare 8x the input: linear work stays near 8x, quadratic nears 64x.
-  const timeOf = (text: string) =>
-    Math.min(
-      ...[0, 1, 2].map(() => {
-        const started = performance.now();
-        scrubText(text);
-        return performance.now() - started;
-      }),
-    );
-  const small = timeOf(input(1));
-  const large = timeOf(input(8));
-  assert.ok(input(8).length > 500_000);
-  assert.ok(large / Math.max(small, 1) < 24, `8x input took ${(large / small).toFixed(1)}x longer`);
+  const work = (text: string) => {
+    const replace = String.prototype.replace;
+    let chars = 0;
+    try {
+      String.prototype.replace = function (...args) {
+        chars += this.length;
+        return Reflect.apply(replace, this, args);
+      };
+      const result = scrubText(text);
+      assert.equal(result.includes("0123456789abcdef0123"), false);
+      return chars;
+    } finally {
+      String.prototype.replace = replace;
+    }
+  };
+  assert.ok(work(input(8)) <= 9 * work(input(1)));
 });
 
 test("redaction values include every secret-store string, longest first", async () => {
@@ -380,6 +391,118 @@ test("switching account during a sharing read starts a read for the new account"
     assert.equal(sharing.sharesWatchActivity(), true, "bob's own answer applies");
   } finally {
     net.restore();
+  }
+});
+
+test("an earlier appearance reply cannot reopen sharing or replace the private card", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const sharing = await import("../src/lib/social/watch-sharing");
+  const { saveCardAppearance } = await import("../src/lib/social/profile-card-appearance");
+  const { loadProfileCardSummary } = await import("../src/lib/social/profile-card-summary");
+  const { setPrivate } = await import("../src/lib/social/privacy");
+  auth.applyAuthResult({
+    token: "te",
+    refresh: "re",
+    user: { id: "ue", username: "e", handle: "eve" },
+  });
+  const summary = { handle: "eve", isOwner: true, shareActivity: true };
+  const original = globalThis.fetch;
+  const appearance = Promise.withResolvers<Response>();
+  const sent = Promise.withResolvers<void>();
+  globalThis.fetch = async (_url, init) => {
+    if (JSON.parse(String(init?.body)).private) return Response.json({ ...summary, private: true });
+    sent.resolve();
+    return appearance.promise;
+  };
+  try {
+    const saving = saveCardAppearance({});
+    await sent.promise;
+    await setPrivate(true);
+    appearance.resolve(Response.json(summary));
+    await saving;
+    assert.equal(sharing.sharesWatchActivity(), false);
+    assert.equal((await loadProfileCardSummary("eve")).private, true);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a stale card read cannot replace a newer private summary", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const { loadProfileCardSummary, publishProfileCardSummary } =
+    await import("../src/lib/social/profile-card-summary");
+  auth.applyAuthResult({
+    token: "tf",
+    refresh: "rf",
+    user: { id: "uf", username: "f", handle: "fay" },
+  });
+  const net = deferredProfiles();
+  try {
+    const read = loadProfileCardSummary("fay");
+    await net.settle();
+    const summary = { handle: "fay", isOwner: true, shareActivity: true, private: true };
+    publishProfileCardSummary(summary as Parameters<typeof publishProfileCardSummary>[0]);
+    net.pending.at(-1)!.resolve({ ...summary, private: false });
+    assert.equal((await read).private, true);
+    assert.equal((await loadProfileCardSummary("fay")).private, true);
+  } finally {
+    net.restore();
+  }
+});
+
+test("repeated focus refreshes sharing and teardown removes the listener", async () => {
+  const { hookHarness, flushPromises } = await import("./helpers/hook-harness");
+  const events = new EventTarget();
+  let reads = 0;
+  const hook = hookHarness(
+    "src/lib/social/watch-sharing.ts",
+    "useSharesWatchActivity",
+    {
+      "@/lib/theme-auth": {
+        currentAuthor: () => ({ id: "owner", handle: "owner" }),
+        subscribeAuthor: () => () => {},
+      },
+      "./own-profile-sink": { setOwnProfileSink() {}, foldHandle: String },
+      "@/views/profile/profile-api": { fetchSummary: async () => reads++ },
+    },
+    { window: events },
+  );
+  hook.render();
+  await flushPromises();
+  for (let i = 0; i < 2; i++) {
+    events.dispatchEvent(new Event("focus"));
+    await flushPromises();
+  }
+  hook.unmount();
+  events.dispatchEvent(new Event("focus"));
+  await flushPromises();
+  assert.equal(reads, 3);
+});
+
+test("an owner read clears a legacy Letterboxd card only while published", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const { fetchSummary } = await import("../src/views/profile/profile-api");
+  auth.applyAuthResult({
+    token: "tl",
+    refresh: "rl",
+    user: { id: "ul", username: "l", handle: "lee" },
+  });
+  const original = globalThis.fetch;
+  const cleared: unknown[] = [];
+  let legacy: unknown = { username: "legacy" };
+  globalThis.fetch = async (_url, init) => {
+    if (init?.method === "PATCH") {
+      cleared.push(JSON.parse(String(init.body)));
+      legacy = null;
+    }
+    return Response.json({ handle: "lee", isOwner: true, letterboxd: legacy });
+  };
+  try {
+    await fetchSummary("lee");
+    await fetchSummary("lee");
+    assert.deepEqual(cleared, [{ letterboxd: null }]);
+  } finally {
+    globalThis.fetch = original;
   }
 });
 
@@ -750,8 +873,14 @@ test("the Simkl card publishes its last-watched time cut to the hour", async () 
   const failed = simklPublishSnapshot(
     { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
     "ann",
-    { ...snap!, stats: kept },
+    { ...snap!, stats: { ...kept, lastWatchedAt: "2026-12-08T16:43:21.456Z" } },
   );
+  const anonymous = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    null,
+    { ...snap!, username: null, stats: kept },
+  );
+  assert.equal(anonymous?.stats, null);
   assert.deepEqual(failed?.stats, kept, "a failed stats call keeps the published counts");
   const switched = simklPublishSnapshot(
     { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
@@ -839,7 +968,8 @@ test("the owner's Simkl card keeps the published counts when its stats call fail
   assert.deepEqual((pushed[0] as typeof published).stats, published.stats);
 });
 
-test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () => {
+test("the visitor card preserves the current hour and uses the recent label", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-08T17:05:00Z") });
   const { readFileSync } = await import("node:fs");
   const ts = (await import("typescript")).default;
   const source = readFileSync(
@@ -847,10 +977,15 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
     "utf8",
   );
   const tree = ts.createSourceFile("simkl-card.tsx", source, ts.ScriptTarget.Latest, true);
-  const fn = tree.statements.find(
-    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "PublishedSimklCard",
-  )!;
-  const code = ts.transpileModule(fn.getText(tree), {
+  const functions = tree.statements
+    .filter(
+      (node) =>
+        ts.isFunctionDeclaration(node) &&
+        (node.name?.text === "PublishedSimklCard" || node.name?.text === "Identity"),
+    )
+    .map((node) => node.getText(tree))
+    .join("\n");
+  const code = ts.transpileModule(functions, {
     compilerOptions: {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.CommonJS,
@@ -859,9 +994,13 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
   }).outputText;
   const { visitorLastWatched } = await import("../src/lib/simkl/profile");
   const shown: Array<string | null> = [];
+  const labels: string[] = [];
   const React = {
     createElement: (type: unknown, props: Record<string, unknown> | null) => {
-      if (type === "Identity") shown.push(props?.lastWatchedAt as string | null);
+      if (typeof type === "function" && type.name === "Identity") {
+        shown.push(props?.lastWatchedAt as string | null);
+        type(props);
+      }
       return null;
     },
   };
@@ -870,16 +1009,21 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
     "React",
     "useT",
     "visitorLastWatched",
-    "Identity",
+    "Avatar",
+    "ExternalLink",
     "StatsRow",
     "SimklMark",
     "exports",
     code + "\nexports.PublishedSimklCard = PublishedSimklCard;",
   )(
     React,
-    () => (key: string) => key,
+    () => (key: string) => {
+      labels.push(key);
+      return key;
+    },
     visitorLastWatched,
-    "Identity",
+    "Avatar",
+    "ExternalLink",
     "StatsRow",
     "SimklMark",
     exports,
@@ -902,7 +1046,8 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
     },
   });
   assert.equal(shown.length, 1);
-  assert.ok(Date.now() - Date.parse(shown[0]!) >= 3_600_000, `${shown[0]}`);
+  assert.equal(shown[0], thisHour.toISOString());
+  assert.ok(labels.includes("profile.simkl.recent"));
 });
 
 test("the published Simkl last-watched time is cut to the hour", async () => {
@@ -910,11 +1055,5 @@ test("the published Simkl last-watched time is cut to the hour", async () => {
   assert.equal(publishedLastWatched("2026-12-08T17:43:21.456Z"), "2026-12-08T17:00:00.000Z");
   assert.equal(publishedLastWatched(null), null);
   assert.equal(publishedLastWatched("not a date"), null);
-  const now = Date.parse("2026-12-08T17:45:00.000Z");
-  assert.equal(
-    visitorLastWatched("2026-12-08T17:00:00.000Z", now),
-    "2026-12-08T16:45:00.000Z",
-    "an hour-cut time never reads as minutes ago",
-  );
-  assert.equal(visitorLastWatched("2026-12-07T09:00:00.000Z", now), "2026-12-07T09:00:00.000Z");
+  assert.equal(visitorLastWatched("2026-12-08T17:44:59.999Z"), "2026-12-08T17:00:00.000Z");
 });

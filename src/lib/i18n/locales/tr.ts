@@ -1,3 +1,4 @@
+import profilePrivacy from "./tr/profile-privacy";
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import episodeHeatmap from "./tr/episode-heatmap";
@@ -452,6 +453,7 @@ const tr: Record<string, string> = {
     "Refract izleme listesi değişikliğini doğrulayamadı. Tekrar dene.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default tr;

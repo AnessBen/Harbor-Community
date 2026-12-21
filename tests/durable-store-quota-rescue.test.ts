@@ -883,6 +883,48 @@ test("an evicted cache stays off disk", () => {
   assert.equal(store.get(CONNECTIONS), CONNECTION_VALUE);
 });
 
+test("quota rescue counts free space and the value being replaced", () => {
+  store.clear();
+  budget = 5_242_880;
+  store.set(WATCHLIST, "a".repeat(10_000));
+  store.set("harbor.omdb.v1", "c".repeat(30_000));
+  store.set("pad", "x".repeat(budget - used() - 100_000 - 3));
+  durable.durableSetItem(WATCHLIST, "b".repeat(130_000));
+  assert.equal(store.get(WATCHLIST)?.length, 130_000);
+  assert.equal(store.has("harbor.omdb.v1"), false);
+});
+
+test("storage inventory failures block native writes and release the inventory", async () => {
+  store.clear();
+  store.set(WATCHLIST, "[]");
+  for (const field of ["length", "key", "getItem"]) {
+    const fresh = await import(`../src/lib/durable-store.ts?blocked-${field}`);
+    let ended = false;
+    fresh.setDurableQuotaRescue({
+      ...recovery.durableQuotaRescue,
+      endRestore() {
+        recovery.durableQuotaRescue.endRestore?.();
+        ended = true;
+      },
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(localStorage, field)!;
+    try {
+      Object.defineProperty(localStorage, field, {
+        configurable: true,
+        get() {
+          throw new DOMException("blocked", "SecurityError");
+        },
+      });
+      await fresh.loadDurableStore();
+      assert.equal(ended, true);
+      assert.equal(fresh.durableRecoveryNeeded(), true);
+      assert.equal(await fresh.flushDurableStore(), "unavailable");
+    } finally {
+      Object.defineProperty(localStorage, field, descriptor);
+    }
+  }
+});
+
 test("a browser boot is quiet", async () => {
   store.clear();
   const prior = (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -902,4 +944,40 @@ test("a browser boot is quiet", async () => {
     console.warn = warn;
     (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = prior;
   }
+});
+
+test("an owed roster survives critical writes and a backup round trip", async () => {
+  store.clear();
+  budget = 100;
+  const roster = "harbor.profiles.v1";
+  const original = JSON.stringify({
+    profiles: [{ id: "p1", name: "x".repeat(200), isPrimary: true }],
+    activeId: "p1",
+  });
+  const list = JSON.stringify([{ id: "tt1", name: "y".repeat(200) }]);
+  let file = JSON.stringify({ [roster]: original, [WATCHLIST]: list });
+  Object.assign(globalThis, {
+    __TAURI_INTERNALS__: {
+      invoke: async (cmd: string, args: { content: string }) => {
+        if (cmd === "user_data_read") return file;
+        if (cmd === "user_data_write") file = args.content;
+        return null;
+      },
+    },
+  });
+  await durable.loadDurableStore();
+  assert.equal(recovery.persistCritical(roster, '{"profiles":[{"id":"fallback"}]}'), false);
+  await durable.flushDurableStore();
+  assert.equal(JSON.parse(file)[roster], original);
+  const { activeProfileId } = await import("../src/lib/active-profile-id");
+  assert.equal(activeProfileId(), "p1");
+  const { buildBackup, applyBackup } = await import("../src/lib/backup");
+  const selected = await buildBackup(["watchlist"]);
+  assert.equal(selected.data[WATCHLIST], list);
+  assert.equal(selected.data[roster], undefined);
+  const backup = await buildBackup(["profiles", "watchlist"]);
+  budget = 100_000;
+  await applyBackup(backup);
+  assert.equal(store.get(roster), original);
+  assert.equal(store.get(WATCHLIST), list);
 });

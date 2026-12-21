@@ -118,7 +118,7 @@ function Body({ data }: { data: LetterboxdPublished }) {
           data.lists.map((l) => <ListRow key={l.id || l.name} list={l} />)
         ) : (
           <p className="flex h-[38px] items-center justify-center text-center text-[13px] text-ink-subtle">
-            {t("No Letterboxd lists shared yet")}
+            {t("profile.letterboxd.empty")}
           </p>
         )}
         <button

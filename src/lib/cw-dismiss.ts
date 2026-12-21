@@ -197,22 +197,23 @@ function itemIds(item: LibraryItem): string[] {
 }
 
 /** The id spellings a dismissal or cloud key can use for one title. */
-function dismissalAliases(id: string): string[] {
+export function dismissalAliases(id: string): string[] {
   const value = id.trim();
   if (!value) return [];
   const out = new Set<string>([value]);
-  const tmdb = /^tmdb:(?:tv:|movie:)?(\d+)$/.exec(value);
+  const tmdb = /^(?:(?:tmdb:)?(tv|movie|series):|tmdb:)(\d+)$/.exec(value);
   if (tmdb) {
-    const n = tmdb[1];
-    for (const alias of [
-      n,
-      `tmdb:${n}`,
-      `tmdb:tv:${n}`,
-      `tmdb:movie:${n}`,
-      `series:${n}`,
-      `movie:${n}`,
-    ])
-      out.add(alias);
+    const [, type, n] = tmdb;
+    out.add(n);
+    out.add(`tmdb:${n}`);
+    if (type !== "movie") {
+      out.add(`tmdb:tv:${n}`);
+      out.add(`series:${n}`);
+    }
+    if (!type || type === "movie") {
+      out.add(`tmdb:movie:${n}`);
+      out.add(`movie:${n}`);
+    }
   } else {
     const clean = value.replace(/^(?:series|movie|tmdb):/, "").trim();
     if (clean) {
