@@ -127,6 +127,7 @@ export function MediaGallery({
         url,
         `${title} ${t("Backdrop")} ${index + 1}`,
       );
+      if (!next) return;
       update({
         screensaverMedia: next.screensaverMedia,
         screensaverMediaId: next.screensaverMediaId,

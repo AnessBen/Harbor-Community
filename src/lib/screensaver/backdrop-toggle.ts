@@ -17,6 +17,7 @@ export function toggleScreensaverBackdrop(
     };
   }
   const media = newScreensaverBackdrop(url, name);
+  if (!media) return null;
   return {
     added: true,
     screensaverMedia: [...list, media],

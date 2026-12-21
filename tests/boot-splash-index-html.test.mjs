@@ -20,12 +20,14 @@ function boot({
   storage = {},
   launch = "on",
   label = "main",
+  webos = false,
   reduceMotion = false,
   supports = () => true,
   blockStorage = false,
 } = {}) {
   const dom = new JSDOM(html, { url, runScripts: "outside-only" });
   const { window } = dom;
+  if (webos) window.document.documentElement.setAttribute("data-harbor-webos", "");
   if (launch !== null) window.localStorage.setItem(SWITCH, launch);
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
   if (blockStorage) {
@@ -55,6 +57,10 @@ function boot({
     ink: splash.style.getPropertyValue("--hb-ink"),
   };
 }
+
+test("webOS keeps its own introduction with desktop launch hints", () => {
+  assert.equal(boot({ webos: true, storage: { [HINTS]: SEEN } }).mode, "classic");
+});
 
 test("sails in the main window once the app has saved its hints", () => {
   assert.equal(boot({ storage: { [HINTS]: SEEN } }).mode, "sail");

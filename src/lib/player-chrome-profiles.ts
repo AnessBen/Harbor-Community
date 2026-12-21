@@ -126,42 +126,49 @@ function sanitizeConfig(input: unknown, theme: ThemeId): PlayerChromeConfig {
   };
 }
 
-// Stored form of the list: a custom icon is kept inline only where it first appears, and every
-// other slot showing the same picture points at that slot under `iconRefs`, so "Save as new" and
-// import don't copy a 349,000-character icon. An older Harbor reads the inline icons as always,
-// keeps `iconRefs` (it spreads each profile) and only shows default icons for the copies.
-// In memory and in export files every profile holds its icons inline, as before.
+// Older versions preserve extra fields on the database and profiles, but may edit or
+// delete any profile. Shared pictures therefore live independently of their slots.
 type StoredProfile = LayoutProfile & { iconRefs?: Record<string, IconRef> };
-type IconRef = { profile: string; slot: string };
+type IconRef = string | { profile: string; slot: string };
+type StoredDb = ProfileDb & { icons?: Record<string, string> };
 
-function packIcons(db: ProfileDb): ProfileDb {
-  const first = new Map<string, IconRef>();
+function packIcons(db: StoredDb): StoredDb {
+  const previous = new Map(Object.entries(db.icons ?? {}).map(([id, url]) => [url, id]));
+  const seen = new Set<string>();
+  const shared = new Map<string, string>();
+  for (const p of db.profiles) {
+    for (const url of Object.values(p.config.customIcons ?? {})) {
+      if (seen.has(url) && !shared.has(url)) shared.set(url, previous.get(url) ?? newId());
+      seen.add(url);
+    }
+  }
+  const icons = Object.fromEntries(Array.from(shared, ([url, id]) => [id, url]));
   const profiles = db.profiles.map((p): StoredProfile => {
-    const custom = Object.entries(p.config.customIcons ?? {});
-    if (custom.length === 0) return p;
     const inline: CustomIconMap = {};
-    const iconRefs: Record<string, IconRef> = {};
-    for (const [slot, url] of custom) {
-      const ref = first.get(url);
-      if (ref) iconRefs[slot] = ref;
-      else {
-        first.set(url, { profile: p.id, slot });
-        inline[slot] = url;
-      }
+    const iconRefs: Record<string, string> = {};
+    for (const [slot, url] of Object.entries(p.config.customIcons ?? {})) {
+      const id = shared.get(url);
+      if (id) iconRefs[slot] = id;
+      else inline[slot] = url;
     }
     if (Object.keys(iconRefs).length === 0) return p;
     return { ...p, config: { ...p.config, customIcons: inline }, iconRefs };
   });
-  return { ...db, profiles };
+  return { ...db, profiles, icons: shared.size ? icons : undefined };
 }
 
 /** Puts the icons that `iconRefs` point at back inline. An icon already inline for a slot wins. */
-function unpackIcons(profiles: StoredProfile[]): LayoutProfile[] {
+function unpackIcons(profiles: StoredProfile[], icons?: Record<string, string>): LayoutProfile[] {
   const byId = new Map(profiles.map((p) => [p.id, p]));
   return profiles.map(({ iconRefs, ...p }) => {
     if (!iconRefs || typeof iconRefs !== "object") return p;
     const resolved: Record<string, unknown> = {};
     for (const [slot, ref] of Object.entries(iconRefs)) {
+      if (typeof ref === "string") {
+        resolved[slot] = icons?.[ref];
+        continue;
+      }
+      // Read the original owner/slot format until the next save.
       const owner = ref && typeof ref === "object" ? byId.get(ref.profile) : undefined;
       const url = owner?.config?.customIcons?.[ref.slot as keyof CustomIconMap];
       if (url !== undefined) resolved[slot] = url;
@@ -179,12 +186,12 @@ function readDbRaw(): ProfileDb {
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(PROFILE_DB_KEY) : null;
     if (!raw) return emptyDb();
-    const parsed = JSON.parse(raw) as ProfileDb;
+    const parsed = JSON.parse(raw) as StoredDb;
     if (!parsed || !Array.isArray(parsed.profiles)) return emptyDb();
     const stored = parsed.profiles.filter(
       (p): p is StoredProfile => !!p && typeof p.id === "string" && typeof p.name === "string",
     );
-    parsed.profiles = unpackIcons(stored).map((p) => ({
+    parsed.profiles = unpackIcons(stored, parsed.icons).map((p) => ({
       ...p,
       themeId: p.themeId === "stremio" ? "stremio" : "default",
       config: sanitizeConfig(p.config, p.themeId === "stremio" ? "stremio" : "default"),

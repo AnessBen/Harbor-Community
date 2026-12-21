@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { adventDoorsOpen, CHRISTMAS_ADVENT } from "@/lib/christmas";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import { ChristmasImage } from "./christmas-image";
 import "./christmas-advent.css";
 
@@ -29,6 +30,7 @@ export function ChristmasAdvent({
   entryToken?: number;
 }) {
   const t = useT();
+  const { settings } = useSettings();
   const language = useUiLanguage();
   const open = adventDoorsOpen(date);
   const today = date.getDate();
@@ -40,7 +42,9 @@ export function ChristmasAdvent({
   return (
     <section className="christmas-advent" aria-label={t("christmas.advent.title")}>
       <div className="christmas-advent-head">
-        <h2>{t("christmas.advent.title")}</h2>
+        <h2 style={{ "--row-title-scale": settings.rowTitleScale } as CSSProperties}>
+          {t("christmas.advent.title")}
+        </h2>
         <p>{t("christmas.advent.subtitle")}</p>
       </div>
       <ol className="christmas-advent-grid">

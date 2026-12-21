@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hookHarness } from "./helpers/hook-harness.ts";
+import { jumpTargets } from "../src/lib/player/jump-marks.ts";
 import * as hotkeys from "../src/lib/hotkeys.ts";
 
 type Feedback = { icon: string; title: string; value: string };
@@ -58,10 +59,7 @@ function keyboard(
       "@/lib/subtitles/track-label": { subtitleTrackLanguageLabel: (t: any) => t.lang },
       "@/lib/player/jump-marks": {
         flashJumpMarks() {},
-        jumpTimes: (durationSec: number) =>
-          Array.from({ length: 10 }, (_, d) => (durationSec * d) / 10).map((at) =>
-            at === 0 ? Math.min(10, durationSec / 20) : at,
-          ),
+        jumpTargets,
       },
     },
     {
@@ -144,10 +142,10 @@ test("number-key jumps name the position they reached", () => {
   });
   k.press("5", { code: "Digit5" });
   k.press("0", { code: "Digit0" });
-  assert.deepEqual(seeks, [100, 10]);
+  assert.deepEqual(seeks, [100, 0]);
   assert.deepEqual(k.shown, [
     { icon: "jump", title: "Position", value: "100s" },
-    { icon: "jump", title: "Position", value: "10s" },
+    { icon: "jump", title: "Position", value: "0s" },
   ]);
 
   const unknown: number[] = [];

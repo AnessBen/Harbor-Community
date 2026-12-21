@@ -127,6 +127,7 @@ function ArtworkSetting({ role }: { role: ArtworkRole }) {
 export function StartupArtworkSettings() {
   const t = useT();
   const launchAnimation = useSyncExternalStore(subscribeLaunchAnimation, readLaunchAnimation);
+  const [saveFailed, setSaveFailed] = useState(false);
   const launchArt = useCustomArtwork("launch");
   const { settings } = useSettings();
   const kid = useActiveKid();
@@ -154,8 +155,13 @@ export function StartupArtworkSettings() {
         sub={t("artwork.launchAnimationHint")}
         lockReason={launchAnimationLock}
         value={launchAnimation}
-        onChange={writeLaunchAnimation}
+        onChange={(on) => setSaveFailed(!writeLaunchAnimation(on))}
       />
+      {saveFailed && (
+        <p className="hset-artwork-error" role="alert">
+          {t("games.shortcuts.storeError")}
+        </p>
+      )}
       <p className="mt-3 text-[12px] leading-relaxed text-ink-subtle">{t("artwork.local")}</p>
     </Section>
   );

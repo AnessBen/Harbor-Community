@@ -73,9 +73,10 @@ export function daysToChristmas(date = new Date()): number | null {
  * caller can tell whether the language puts a space there. Null when the sentence lacks the number.
  */
 export function countdownParts(text: string, count: number): [string, string] | null {
-  const match = new RegExp(`(?<!\\d)${count}(?!\\d)`).exec(text);
+  const match = new RegExp(`(^|\\D)(${count})(?!\\d)`).exec(text);
   if (!match) return null;
-  return [text.slice(0, match.index), text.slice(match.index + match[0].length)];
+  const start = match.index + match[1].length;
+  return [text.slice(0, start), text.slice(start + match[2].length)];
 }
 
 /** Today's advent door, from 1 to 24, or 0 on a day that has none. */

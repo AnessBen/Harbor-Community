@@ -168,7 +168,7 @@ test("dark screensaver activates without custom media", async () => {
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -211,7 +211,7 @@ test("custom screensaver excludes failed media and restores it on the next show"
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -321,6 +321,77 @@ test("a failed custom screensaver item advances to its successor instead of rest
     f.dom.window.close();
   }
 });
+
+for (const scenario of ["refusal", "rotation", "dismissal"]) {
+  test(`video screensaver keeps prepared elements and handles ${scenario}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = setup();
+    const plays = [];
+    let rejectPlay;
+    window.HTMLMediaElement.prototype.play = function () {
+      plays.push(this);
+      return new Promise((_, reject) => {
+        rejectPlay = reject;
+      });
+    };
+    window.HTMLMediaElement.prototype.pause = () => {};
+    window.HTMLMediaElement.prototype.load = () => {};
+    const items = ["a", "b"].map((id) => ({ id, path: id + ".mp4", kind: "video", name: id }));
+    const { CustomMediaOverlay } = load("../src/components/screensaver/custom-media-overlay.tsx", {
+      react: React,
+      "react/jsx-runtime": jsx,
+      "@/lib/ambient-video": { ambientVideoProps: {}, markAmbientVideo: () => {} },
+      "@/lib/screensaver/media": { screensaverMediaSrc: (path) => path },
+    });
+    const failures = [];
+    function Fixture({ visible }) {
+      const [playlist, setPlaylist] = React.useState(items);
+      return React.createElement(CustomMediaOverlay, {
+        media: playlist[0],
+        playlist,
+        rotationSeconds: 10,
+        visible,
+        onDismiss: () => {},
+        onFail: (id) => {
+          failures.push(id);
+          setPlaylist((list) => list.filter((item) => item.id !== id));
+        },
+      });
+    }
+    const render = (visible) =>
+      React.act(async () => f.root.render(React.createElement(Fixture, { visible })));
+    const fire = (el, event) => React.act(async () => el.dispatchEvent(new window.Event(event)));
+    try {
+      await render(true);
+      const first = document.querySelector("video");
+      await fire(first, "loadeddata");
+      if (scenario === "rotation") {
+        await fire(first, "ended");
+        await React.act(async () => t.mock.timers.tick(10000));
+      } else {
+        if (scenario === "dismissal") await render(false);
+        await React.act(async () => rejectPlay(new Error("play refused")));
+        if (scenario === "dismissal") {
+          assert.deepEqual(failures, []);
+          return;
+        }
+        assert.deepEqual(failures, ["a"]);
+      }
+      const next = document.querySelector('video[src="b.mp4"]');
+      assert.ok(next);
+      assert.equal(plays.length, 1);
+      await fire(next, "canplay");
+      assert.ok(first.isConnected && next.isConnected);
+      assert.deepEqual(plays, [first, next]);
+      await React.act(async () => t.mock.timers.tick(900));
+      assert.equal(first.isConnected, false);
+      assert.equal(document.querySelector("video"), next);
+    } finally {
+      await React.act(() => f.root.unmount());
+      f.dom.window.close();
+    }
+  });
+}
 
 test("a custom screensaver video pauses when the overlay hides", async () => {
   const f = setup();
@@ -701,6 +772,7 @@ test("rotating videos wait for both their interval and ended event", async (t) =
   const OriginalImage = globalThis.Image;
   const play = window.HTMLMediaElement.prototype.play;
   window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+  window.HTMLMediaElement.prototype.pause = () => {};
   globalThis.Image = class {
     set src(_) {
       this.onload?.();

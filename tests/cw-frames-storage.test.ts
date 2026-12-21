@@ -21,6 +21,20 @@ function staleIndex(gone: number, kept: number) {
 const keptFrames = (n: number, size?: number): Seed =>
   Array.from({ length: n }, (_, i): [string, string] => [`harbor.snap.kept${i}`, frame("f", size)]);
 
+test("saving a frame reads each existing frame only once for filtering and eviction", () => {
+  const seed: Seed = [...keptFrames(2, 700_000), [INDEX_KEY, JSON.stringify(staleIndex(0, 2))]];
+  const storage = quotaStorage(seed, Number.MAX_SAFE_INTEGER);
+  const reads: string[] = [];
+  const get = storage.getItem;
+  storage.getItem = (key) => {
+    if (key.startsWith("harbor.snap.kept")) reads.push(key);
+    return get(key);
+  };
+  withStorage(storage, () => saveSnapshot("new", frame("g")));
+  assert.deepEqual(reads, ["harbor.snap.kept0", "harbor.snap.kept1"]);
+  assert.deepEqual(indexIds(get(INDEX_KEY)), ["kept1", "new"]);
+});
+
 test("Settings counts only the frames that still exist", () => {
   const seed: Seed = [...keptFrames(2), [INDEX_KEY, JSON.stringify(staleIndex(3, 2))]];
   withStorage(quotaStorage(seed, Number.MAX_SAFE_INTEGER), () => {

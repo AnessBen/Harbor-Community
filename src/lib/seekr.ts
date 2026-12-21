@@ -181,8 +181,13 @@ export function seekrTileFromCues(
 ): SeekrTile | null {
   if (list.length === 0) return null;
   const sourceTime = timeSec / (cueScale > 0 ? cueScale : 1);
-  if (sourceTime <= list[0].start) return list[0].tile;
-  if (sourceTime >= list[list.length - 1].end) return list[list.length - 1].tile;
+  const index = cueIndex(list, sourceTime, false);
+  return list[index]?.tile ?? null;
+}
+
+function cueIndex(list: SeekrCue[], sourceTime: number, nearest: boolean): number {
+  if (sourceTime <= list[0].start) return 0;
+  if (sourceTime >= list[list.length - 1].end) return list.length - 1;
   let low = 0;
   let high = list.length - 1;
   while (low <= high) {
@@ -190,9 +195,11 @@ export function seekrTileFromCues(
     const cue = list[middle];
     if (sourceTime < cue.start) high = middle - 1;
     else if (sourceTime >= cue.end) low = middle + 1;
-    else return cue.tile;
+    else return middle;
   }
-  return null;
+  if (!nearest) return -1;
+  // Across a gap a tie goes to the following cue, like the thumbnail cache.
+  return sourceTime - list[high].end < list[low].start - sourceTime ? high : low;
 }
 
 export function seekrTileAt(timeSec: number): SeekrTile | null {
@@ -203,19 +210,7 @@ export function seekrTileAt(timeSec: number): SeekrTile | null {
 export function seekrTilesNear(timeSec: number, count = 20): SeekrWindow {
   if (state.status !== "active" || cues.length === 0 || count <= 0) return EMPTY_WINDOW;
   const sourceTime = timeSec / (scale > 0 ? scale : 1);
-  let center = cues.findIndex((cue) => sourceTime >= cue.start && sourceTime < cue.end);
-  if (center < 0) {
-    // A time in a gap between cues starts on the closest one, not the end of the
-    // list; a tie picks the following cue, like the thumbnail cache.
-    const next = cues.findIndex((cue) => sourceTime < cue.start);
-    if (next < 0) center = cues.length - 1;
-    else if (next === 0) center = 0;
-    else {
-      const before = cues[next - 1];
-      const after = cues[next];
-      center = sourceTime - before.end < after.start - sourceTime ? next - 1 : next;
-    }
-  }
+  const center = cueIndex(cues, sourceTime, true);
   const length = Math.min(Math.floor(count), cues.length);
   const start = Math.max(0, Math.min(center - Math.floor(length / 2), cues.length - length));
   return {

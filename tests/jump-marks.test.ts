@@ -8,6 +8,14 @@ import test from "node:test";
 const at = (p: string) => new URL(`../${p}`, import.meta.url);
 const read = (p: string) => readFileSync(at(p), "utf8");
 
+test("only the first preview moves away from the exact tenth marks", async () => {
+  const { jumpTargets, jumpPreviewTimes } = await import("../src/lib/player/jump-marks.ts");
+  assert.deepEqual(jumpTargets(100), [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
+  assert.deepEqual(jumpPreviewTimes(100), [5, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
+  assert.equal(jumpTargets(100.5)[5], 50.25);
+  assert.equal(jumpPreviewTimes(600)[0], 10);
+});
+
 test("jump marks flash, pin and notify listeners", async () => {
   const marks = await import("../src/lib/player/jump-marks.ts");
   let calls = 0;
@@ -35,7 +43,7 @@ test("the jump key flashes the marks and the seek bar and chrome follow them", (
 
 test("the 0-9 frames are pinned when the source opens, and the grid can ask for a missing one", () => {
   const hook = read("src/views/player/hooks/use-trickplay.ts");
-  assert.match(hook, /trickplayPin\(jumpTimes\(dur\)\)/);
+  assert.match(hook, /trickplayPin\(jumpPreviewTimes\(dur\)\)/);
   assert.match(read("src/views/player.tsx"), /pinJumpTargets: jumpDigitsShown/);
   assert.match(read("src/lib/trickplay.ts"), /invoke\("thumbs_pin", \{ session, times \}\)/);
   assert.match(read("src-tauri/src/thumbs.rs"), /pub async fn thumbs_pin/);

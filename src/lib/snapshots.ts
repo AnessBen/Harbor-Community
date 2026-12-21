@@ -107,17 +107,21 @@ function frameChars(id: string): number {
 }
 
 /** Storage recovery can delete frames to make room for other saves without updating this index. */
-function liveIndex(): IndexEntry[] {
-  return readIndex().filter((e) => frameChars(e.id) > 0);
+function liveIndex(sizes?: Map<string, number>): IndexEntry[] {
+  return readIndex().filter((e) => {
+    const size = frameChars(e.id);
+    sizes?.set(e.id, size);
+    return size > 0;
+  });
 }
 
-function enforceCharBudget(index: IndexEntry[]): IndexEntry[] {
+function enforceCharBudget(index: IndexEntry[], sizes: Map<string, number>): IndexEntry[] {
   let total = 0;
-  for (const e of index) total += frameChars(e.id);
+  for (const e of index) total += sizes.get(e.id) ?? 0;
   while (total > MAX_TOTAL_CHARS && index.length > 1) {
     const evicted = index.shift();
     if (!evicted) break;
-    total -= frameChars(evicted.id);
+    total -= sizes.get(evicted.id) ?? 0;
     dropEntry(evicted.id);
   }
   return index;
@@ -180,7 +184,8 @@ export function saveSnapshot(id: string, dataUrl: string): void {
   // A frame gives back only room it took. A store already short of it is not this save's doing,
   // and making frames pay for every other write would empty them on a store that stays full.
   const hadRoom = hasHeadroom();
-  let index = liveIndex().filter((e) => e.id !== id);
+  const sizes = new Map<string, number>();
+  let index = liveIndex(sizes).filter((e) => e.id !== id);
   index = pruneExpired(index);
   index.push({ id, t: Date.now() });
   while (index.length > MAX_ENTRIES) {
@@ -200,7 +205,8 @@ export function saveSnapshot(id: string, dataUrl: string): void {
     }
   }
   if (saved) {
-    index = enforceCharBudget(index);
+    sizes.set(id, dataUrl.length);
+    index = enforceCharBudget(index, sizes);
     if (hadRoom) index = leaveHeadroom(index);
   } else {
     index = index.filter((e) => e.id !== id);
