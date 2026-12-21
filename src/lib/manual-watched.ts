@@ -9,7 +9,7 @@ import {
 import type { LibraryItem } from "@/lib/stremio";
 import { noteNotify } from "@/lib/render-cause";
 import { persistCritical } from "@/lib/storage-recovery";
-import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "@/lib/durable-store";
 
 const PREFIXES = {
   watched: "harbor.manualwatched.v1.",
@@ -368,7 +368,11 @@ export function reconcileNuvioWatchedEpisodes(
   serverEpisodeKeys: Set<string>,
   targetSeriesIdsOrAccountId?: Set<string> | string,
   maybeAccountId?: string,
-): { changed: boolean; newlyWatchedShows: Set<string> } {
+): {
+  changed: boolean;
+  newlyWatchedShows: Set<string>;
+  addedEpisodes: Set<string>;
+} {
   const targetSeriesIds =
     targetSeriesIdsOrAccountId instanceof Set ? targetSeriesIdsOrAccountId : undefined;
   const accountId =
@@ -387,6 +391,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   let changed = false;
   const newlyWatchedShows = new Set<string>();
+  const addedEpisodes = new Set<string>();
 
   for (const sKey of Array.from(serverEpisodeKeys)) {
     const parts = sKey.split("|");
@@ -403,6 +408,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   for (const sKey of serverEpisodeKeys) {
     if (!currentLocalWatched.has(sKey)) {
+      addedEpisodes.add(sKey);
       currentLocalWatched.add(sKey);
       currentLocalUnwatched.delete(sKey);
       changed = true;
@@ -494,7 +500,7 @@ export function reconcileNuvioWatchedEpisodes(
     version += 1;
     notifySubs();
   }
-  return { changed, newlyWatchedShows };
+  return { changed, newlyWatchedShows, addedEpisodes };
 }
 
 export function manualWatchedRawKeys(): string[] {
@@ -904,11 +910,11 @@ export function clearManualWatched(profileOrSlot?: string | number): void {
           typeof profileOrSlot === "number" || /^\d+$/.test(String(profileOrSlot))
             ? `nuvio.${profileOrSlot}`
             : String(profileOrSlot);
-        localStorage.removeItem(`${PREFIXES[kind]}${slotKey}`);
+        durableRemoveItem(`${PREFIXES[kind]}${slotKey}`);
       } else {
-        localStorage.removeItem(LEGACY_KEYS[kind]);
+        durableRemoveItem(LEGACY_KEYS[kind]);
         const id = activeProfileId();
-        if (id) localStorage.removeItem(`${PREFIXES[kind]}${id}`);
+        if (id) durableRemoveItem(`${PREFIXES[kind]}${id}`);
       }
     }
   } catch {}
@@ -934,7 +940,7 @@ export function clearAllNuvioManualWatched(): void {
         toRemove.push(k);
       }
     }
-    for (const k of toRemove) localStorage.removeItem(k);
+    for (const k of toRemove) durableRemoveItem(k);
   } catch {}
   syncDurableStore();
   resetManualWatchedCache();

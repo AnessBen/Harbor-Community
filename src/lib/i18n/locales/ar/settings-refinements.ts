@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "أجب عن ثلاثة أسئلة لإيقاف فلتر المحتوى للبالغين.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "يخفي المحتوى المخصّص للبالغين ويمنع تشغيل الإضافات والمكوّنات الإضافية المخصّصة لهم. هذا الخيار مفعّل تلقائيًا.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "لتثبيت هذه الإضافة، أوقف خيار «إخفاء المحتوى للبالغين» في الإعدادات.",
   "Lock controls": "قفل عناصر التحكم",
   "Change these in Settings.": "يمكنك تغيير ذلك من الإعدادات.",
   "Hide shortcut in tooltip": "إخفاء الاختصار في التلميح",
@@ -93,7 +99,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "تصفح الصفحات",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "تصفّح قوائم الأنمي في Harbor وحدّث تقدّم الحلقات أثناء المشاهدة. سجّل الدخول إلى AniList للربط.",
-  "Browser details": "تفاصيل المتصفح",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "أنشئ فلترًا باسم، ثم طبّقه في منتقي المصادر لتقتصر قائمة البث على ما تريده.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -437,7 +442,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "شغّل مقطعًا دعائيًا في المنطقة المميّزة بعد انتظار قصير.",
   "Play preview": "تشغيل المعاينة",
-  "Playback and navigation preferences stay as they are.": "تبقى تفضيلات التشغيل والتنقل كما هي.",
+  "settings.hotkeys.resetEffects":
+    "ستعود الاختصارات إلى إعداداتها الافتراضية، وستظهر الاختصارات المخفية مجددًا في تلميحات الأدوات المفعّلة.",
   "Playback buffering": "التخزين المؤقت للتشغيل",
   "Playback controls": "عناصر التحكم بالتشغيل",
   "Please check the details you entered and try again.":
@@ -752,8 +758,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "انتهت صلاحية جلستك. سجّل الدخول مجددًا.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "تسجيل دخولك وخدمات تتبّع مشاهداتك ومرحل الاتصال الخاص بك.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "ستعود اختصاراتك المخصصة وعددها {n} إلى إعداداتها الافتراضية.",
+  "settings.hotkeys.resetCounts":
+    "الاختصارات المخصّصة ({bindings}) · تلميحات الاختصارات المخفية ({hints})",
   code: "الكود",
   "each poster": "كل ملصق",
   "on hover": "عند تمرير المؤشر",

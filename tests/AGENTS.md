@@ -4,13 +4,12 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 
 ## Layout
 
-- The glob covers the top level only: a test in a subfolder never runs. `tests/helpers/` and `tests/fixtures/` are support folders; `tests/_*.ts` are stubs (`_localstorage-stub.ts`, `_indexeddb-stub.ts`) that install a global only if missing, so import them before the module under test reads `localStorage` or `indexedDB`.
+- The glob covers the top level only: a test in a subfolder never runs. `test-file-placement.test.ts` fails on any `*.test.*`/`*.spec.*` file in the repo that the `test` script's globs miss (dot folders, `node_modules`, `target`, `vendor` and `dist` aside). `tests/helpers/` and `tests/fixtures/` are support folders; `tests/_*.ts` are stubs (`_localstorage-stub.ts`, `_indexeddb-stub.ts`) that install a global only if missing, so import them before the module under test reads `localStorage` or `indexedDB`.
 - Name a new file after the family it joins (`player-*`, `cw-*`, `games-*`, `music-*`, `hotkey-*`, `settings-*`, ...).
-- Two colocated tests sit outside the glob (`src/lib/providers/tmdb/*.test.ts`) and run only when named.
 
 ## Harnesses
 
-- `helpers/hook-harness.ts` (`hookHarness(file, exportName, mocks)`, `flushPromises`) runs a hook from source with mocked imports. Others: `mpv-bridge-harness.ts`, `playback-persistence-harness.ts` (`use-resume-autosave`), `subtitle-memory-harness.ts`, `text-sync-harness.ts`, `picker-dom.tsx`, `modern-picker.tsx`. Reuse one before writing new mocks.
+- `helpers/hook-harness.ts` (`hookHarness(file, exportName, mocks)`, `flushPromises`) runs a hook from source with mocked imports. Others: `mpv-bridge-harness.ts`, `playback-persistence-harness.ts` (`use-resume-autosave`), `subtitle-memory-harness.ts`, `text-sync-harness.ts`, `picker-dom.tsx`, `modern-picker.tsx`, `load-source.ts` (`loadSource(file, imports)` runs a component from source for a real React render), `shader-card.tsx` (the Shaders settings card). Reuse one before writing new mocks.
 - These harnesses (and many single tests) evaluate the source with a mock `require` that allows only listed imports. A new import in the module under test fails them with `Unexpected import` or `Unexpected dependency` until the mock gets an entry; `git grep` the module path in `tests/` when adding an import.
 - About 150 tests read source files and match text (a marker present or absent). Renaming the matched text fails them with a "did not match" style error; `git grep` the old text in `tests/` before renaming.
 

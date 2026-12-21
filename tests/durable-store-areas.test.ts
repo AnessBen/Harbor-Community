@@ -52,6 +52,11 @@ const AREAS: Record<string, string[]> = {
     "harbor.library.local.removed.v1",
     "harbor.hiddenepisodes.v1",
   ],
+  cwDismissals: [
+    "harbor.cw.dismissed.v1",
+    "harbor.cw.dismissed.private.v1.p1",
+    "harbor.cw.dismissed.private-migrated.v1",
+  ],
   ratings: ["harbor.ratings.v1", "harbor.ratings.p2", "harbor.ratings.imports.v1"],
   manga: ["harbor.mangaread.v1.p1", "harbor.mangaread.chapters.v1.p1"],
   bookmarks: [

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { randomUuid } from "@/lib/uuid";
 import { persistableAddonOrigin, persistableVideos, type Meta } from "@/lib/cinemeta";
 
@@ -222,18 +222,11 @@ export function createListStore(storageKey: string): ListStore {
   function write(lists: CustomList[]): void {
     const key = activeKey();
     const payload = JSON.stringify(lists);
-    const ok = setItemWithRecovery(key, payload);
-    if (!ok) {
-      freeStorageSpace();
-      const retry = setItemWithRecovery(key, payload);
-      if (!retry) {
-        memoryFallback = lists;
-        console.warn("[custom-lists] localStorage exhausted, holding lists in memory only");
-      } else {
-        memoryFallback = null;
-      }
-    } else {
+    if (setItemWithRecovery(key, payload)) {
       memoryFallback = null;
+    } else {
+      memoryFallback = lists;
+      console.warn("[custom-lists] localStorage exhausted, holding lists in memory only");
     }
     for (const s of subs) s();
   }

@@ -3761,6 +3761,8 @@ const uiFallback: Record<string, string> = {
   "Share live watching status": "Share live watching status",
   "Needs Share watch activity on and a public profile.":
     "Needs Share watch activity on and a public profile.",
+  "Save your profile to apply the Share watch activity change.":
+    "Save your profile to apply the Share watch activity change.",
   "Show your Simkl card": "Show your Simkl card",
   "Show your Letterboxd card": "Show your Letterboxd card",
   "A–Z": "A–Z",
@@ -4053,6 +4055,19 @@ const uiFallback: Record<string, string> = {
   "Running lighter": "Running lighter",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.",
+  "shaders.load.light": "Light",
+  "shaders.load.quality": "Quality",
+  "shaders.load.heavy": "Heavy",
+  "shaders.strength.light": "Light",
+  "shaders.strength.balanced": "Balanced",
+  "shaders.strength.max": "Maximum",
+  "shaders.variant.light": "Light",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.",
+  "Light on the graphics card.": "Light on the graphics card.",
+  "Moderate load on the graphics card.": "Moderate load on the graphics card.",
+  "Heavy on the graphics card.": "Heavy on the graphics card.",
+  "Applies to live action when you play it.": "Applies to live action when you play it.",
   "Your debrid had a problem with this torrent. Pick a different source or try again.":
     "Your debrid had a problem with this torrent. Pick a different source or try again.",
   "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":

@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Trả lời ba câu hỏi để tắt bộ lọc nội dung người lớn.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Ẩn nội dung người lớn và ngăn các tiện ích bổ sung cũng như plugin dành cho người lớn hoạt động. Mặc định bật.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Để cài đặt tiện ích bổ sung này, hãy tắt “Ẩn nội dung người lớn” trong phần Cài đặt.",
   "Lock controls": "Khóa điều khiển",
   "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
   "Hide shortcut in tooltip": "Ẩn phím tắt trong chú giải",
@@ -93,7 +99,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Duyệt các trang",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Duyệt danh sách anime trong Harbor và cập nhật tiến độ tập khi xem. Đăng nhập AniList để kết nối.",
-  "Browser details": "Thông tin trình duyệt",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Tạo bộ lọc có tên một lần, rồi áp dụng trong bộ chọn nguồn để thu gọn danh sách luồng dài về đúng những gì bạn muốn.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -444,8 +449,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Phát trailer ở khu vực nổi bật sau một khoảng dừng ngắn.",
   "Play preview": "Phát bản xem trước",
-  "Playback and navigation preferences stay as they are.":
-    "Tùy chọn phát và điều hướng được giữ nguyên.",
+  "settings.hotkeys.resetEffects":
+    "Các phím tắt sẽ trở về mặc định. Phím tắt đã ẩn sẽ hiển thị lại trong chú giải công cụ nếu tính năng này đang bật.",
   "Playback buffering": "Bộ đệm phát",
   "Playback controls": "Nút điều khiển phát",
   "Please check the details you entered and try again.":
@@ -760,8 +765,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Phiên của bạn đã hết hạn. Hãy đăng nhập lại.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Đăng nhập, các dịch vụ theo dõi nội dung bạn xem và chuyển tiếp của bạn.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} phím tắt tùy chỉnh sẽ trở về mặc định.",
+  "settings.hotkeys.resetCounts":
+    "Phím tắt tùy chỉnh ({bindings}) · Gợi ý phím tắt đã ẩn ({hints})",
   code: "mã",
   "each poster": "từng áp phích",
   "on hover": "khi di chuột lên",

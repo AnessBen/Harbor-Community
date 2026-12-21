@@ -1,6 +1,8 @@
+import profilePrivacy from "./es/profile-privacy";
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
 import episodeHeatmap from "./es/episode-heatmap";
+import screensaver from "./es/screensaver";
 import reviews from "./es/reviews";
 import playOrders from "./es/play-orders";
 import pickerModern from "./es/picker-modern";
@@ -137,6 +139,7 @@ const es: Record<string, string> = {
     "Clasificaciones por edad y avisos de contenido al iniciar la reproducción.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Juegos",
@@ -485,6 +488,7 @@ const es: Record<string, string> = {
     "Refract no pudo confirmar el cambio en la lista. Inténtalo de nuevo.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default es;

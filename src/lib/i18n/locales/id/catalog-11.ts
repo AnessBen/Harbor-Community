@@ -450,7 +450,6 @@ const catalog: Record<string, string> = {
   "View {title}": "Lihat {title}",
   "View {type}": "Lihat {type}",
   "Viewer avatars": "Avatar penonton",
-  Viewport: "Area tampilan",
   Villain: "Penjahat",
   "Violence & Gore": "Kekerasan & Adegan Sadis",
   Visible: "Terlihat",

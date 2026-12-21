@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Responda a três perguntas para desativar o filtro de conteúdo adulto.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Oculta conteúdo adulto e impede a execução de complementos e plugins para adultos. Ativado por padrão.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Para instalar este complemento, desative “Ocultar conteúdo adulto” nas configurações.",
   "Lock controls": "Bloquear controles",
   "Change these in Settings.": "Pode alterar isto nas Definições.",
   "Hide shortcut in tooltip": "Ocultar atalho na dica",
@@ -95,7 +101,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Explorar páginas",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Veja suas listas de animes no Harbor e atualize seu progresso enquanto assiste. Entre no AniList para conectar.",
-  "Browser details": "Detalhes do navegador",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Crie um filtro com nome e aplique no seletor de fontes para reduzir a lista de streams ao que você procura.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -451,8 +456,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Reproduza um trailer na área de destaque após uma breve pausa.",
   "Play preview": "Reproduzir prévia",
-  "Playback and navigation preferences stay as they are.":
-    "As preferências de reprodução e navegação permanecem como estão.",
+  "settings.hotkeys.resetEffects":
+    "Os atalhos voltarão aos valores padrão. Os atalhos ocultos voltarão a aparecer nas dicas de ferramentas ativadas.",
   "Playback buffering": "Buffer de reprodução",
   "Playback controls": "Controles de reprodução",
   "Please check the details you entered and try again.":
@@ -771,8 +776,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Sua sessão expirou. Entre novamente.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Seu acesso, os serviços que registram o que você assiste e seu relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Seus {n} atalhos personalizados voltarão aos valores padrão.",
+  "settings.hotkeys.resetCounts":
+    "Atalhos personalizados ({bindings}) · Dicas de atalhos ocultas ({hints})",
   code: "código",
   "each poster": "cada pôster",
   "on hover": "ao passar o cursor",

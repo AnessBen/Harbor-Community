@@ -1,5 +1,6 @@
 import { addonBaseUrl } from "@/lib/addon-url";
 import {
+  contentCatalogs,
   createAddonCatalogFetcher,
   gatherCatalogAddons,
   isCollectionCatalog,
@@ -14,8 +15,6 @@ import {
   refreshExtensionCatalogues,
   subscribeExtensionCatalogues,
 } from "./streams/plugins";
-
-const NON_CONTENT = new Set(["addon_catalog"]);
 
 const CATALOG_TYPE_LABEL_KEYS: Readonly<Record<string, string>> = {
   movie: "Movies",
@@ -90,9 +89,7 @@ export async function listBrowseCatalogs(
   const addons = await gatherCatalogAddons(authKey).catch(() => []);
   for (const addon of addons) {
     const base = addonBaseUrl(addon.transportUrl);
-    for (const cat of addon.manifest.catalogs ?? []) {
-      if (!cat?.name || !cat.type || !cat.id) continue;
-      if (NON_CONTENT.has(cat.type.toLowerCase())) continue;
+    for (const cat of contentCatalogs(addon)) {
       const extras = cat.extra ?? [];
       if (extras.some((e) => e.isRequired && e.name === "search")) continue;
       const genre = extras.find((e) => e.name === "genre" || e.name === "Genre");

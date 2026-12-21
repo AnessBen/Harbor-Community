@@ -56,6 +56,7 @@ import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
 import { lastPlayedEpisode, readResumeEntry, saveResumeMs } from "@/lib/resume";
+import { isCwDismissed } from "@/lib/cw-dismiss";
 import { advancePastFinished } from "@/lib/detail-resume-advance";
 import { localCwEntry, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
@@ -1260,15 +1261,46 @@ function DetailContent({
             }
             if (latest) {
               const offsetMs = Math.max(0, (latest.progress_seconds || 0) * 1000);
-              if (latest.season != null && latest.episode != null) {
-                saveResumeMs(meta.id, offsetMs, latest.season, latest.episode);
-                setNuvioEpisodeProgress({
-                  season: latest.season,
-                  episode: latest.episode,
-                  t: latest.updated_at ? Date.parse(latest.updated_at) : Date.now(),
-                });
-              } else {
-                saveResumeMs(meta.id, offsetMs);
+              const rawRowT =
+                typeof latest.last_watched === "number"
+                  ? latest.last_watched
+                  : latest.updated_at
+                    ? Date.parse(latest.updated_at)
+                    : 0;
+              const rowT = Number.isFinite(rawRowT) && rawRowT > 0 ? rawRowT : undefined;
+              // Zero-position rows are Next Up hints, not progress; keep their
+              // source timestamp so an import never lifts a dismissal by itself.
+              if (offsetMs > 0) {
+                if (latest.season != null && latest.episode != null) {
+                  saveResumeMs(
+                    meta.id,
+                    offsetMs,
+                    latest.season,
+                    latest.episode,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    rowT,
+                  );
+                  setNuvioEpisodeProgress({
+                    season: latest.season,
+                    episode: latest.episode,
+                    t: rowT ?? Date.now(),
+                  });
+                } else {
+                  saveResumeMs(
+                    meta.id,
+                    offsetMs,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    rowT,
+                  );
+                }
               }
             }
           }
@@ -1339,10 +1371,21 @@ function DetailContent({
     const rawMt = libraryItem._mtime as unknown;
     const stremioT = typeof rawMt === "number" ? rawMt : Date.parse(String(rawMt ?? ""));
     if (!Number.isFinite(stremioT)) return;
+    if (isCwDismissed(libraryItem)) return;
     if (libraryItem.type === "movie") {
       const local = readResumeEntry(meta.id);
       if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset);
+        saveResumeMs(
+          meta.id,
+          st.timeOffset,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          stremioT,
+        );
         if (import.meta.env.DEV)
           console.info(
             `[stremio-resume] movie ${meta.id}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`,
@@ -1356,7 +1399,17 @@ function DetailContent({
     if (!isAnime && libraryItem.type === "series" && season && episode) {
       const local = readResumeEntry(meta.id, season, episode);
       if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset, season, episode);
+        saveResumeMs(
+          meta.id,
+          st.timeOffset,
+          season,
+          episode,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          stremioT,
+        );
         if (import.meta.env.DEV)
           console.info(
             `[stremio-resume] series ${meta.id} S${season}E${episode}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`,

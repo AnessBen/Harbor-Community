@@ -6,10 +6,14 @@ import { applyOsDataset } from "@/lib/platform";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore } from "@/lib/durable-store";
+import { durableQuotaRescue } from "@/lib/storage-recovery";
+import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { BpTvApp } from "@/views/big-picture/bp-tv-app";
 import "@/index.css";
+import "@/styles/performance.css";
+import "@/styles/tv.css";
+import "@/styles/older-engines.css";
 
 // The Android TV entry. index.html / main.tsx stay the desktop entry and must
 // never import this file: pulling BpTvApp into that graph changes the desktop
@@ -30,7 +34,9 @@ applyOsDataset();
 
 async function mount() {
   performance.mark("harbor:mount-start");
-  await Promise.all([loadSecrets(), loadDurableStore(), hydrateCustomThemes().catch(() => {})]);
+  // Registered before loadDurableStore so a quota hit while restoring the file can spend caches.
+  setDurableQuotaRescue(durableQuotaRescue);
+  await Promise.allSettled([loadSecrets(), loadDurableStore(), hydrateCustomThemes()]);
   restoreStremioSessions();
   performance.mark("harbor:secrets-done");
   // Only the selected language, and only if it is not the one compiled in.

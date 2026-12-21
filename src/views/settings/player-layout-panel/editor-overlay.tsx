@@ -181,8 +181,10 @@ export function EditorOverlay({
     let cancelled = false;
     const check = async () => {
       try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const fs = await getCurrentWindow().isFullscreen();
+        const fs =
+          "__TAURI_INTERNALS__" in window
+            ? await (await import("@/lib/window")).readWindowFullscreen()
+            : document.fullscreenElement != null;
         if (!cancelled) setIsFs(fs);
       } catch {
         if (!cancelled) setIsFs(document.fullscreenElement != null);
@@ -266,21 +268,17 @@ export function EditorOverlay({
   }, [phone, selectedId, selectedSlot]);
 
   const toggleFullscreen = async () => {
-    try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      const win = getCurrentWindow();
-      const current = await win.isFullscreen();
-      await win.setFullscreen(!current);
-      setIsFs(!current);
-    } catch {
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else {
-          await document.documentElement.requestFullscreen();
-        }
-      } catch {}
+    if ("__TAURI_INTERNALS__" in window) {
+      const { readWindowFullscreen, setWindowFullscreen } = await import("@/lib/window");
+      const current = await readWindowFullscreen();
+      const accepted = await setWindowFullscreen(!current);
+      setIsFs(accepted ? await readWindowFullscreen() : current);
+      return;
     }
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {}
   };
 
   const phoneConfig = phone

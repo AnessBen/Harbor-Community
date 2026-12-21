@@ -6,6 +6,9 @@ import { App, preloadWebOsHome } from "@/App";
 import { readActiveSettingsRaw } from "@/lib/settings/profile-store";
 import { BootRecovery } from "@/components/boot-recovery";
 import { markBootFallback, withBootWatchdog } from "@/lib/boot-dependencies";
+import { getBootSplash, setBootSplash } from "@/lib/boot-splash/handle";
+import { handOffSplash } from "@/lib/boot-splash/handoff";
+import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
@@ -17,7 +20,11 @@ import {
 } from "@/lib/webos-startup";
 import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore } from "@/lib/durable-store";
+import {
+  durableRecoveryNeeded,
+  loadDurableStore,
+  setDurableQuotaRescue,
+} from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install";
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
@@ -28,10 +35,14 @@ import { VideoPipApp } from "@/views/video-pip";
 import { bundledAwardsReady } from "@/lib/awards-history-eager";
 import "@/lib/cw-derived-caches";
 import "@/index.css";
+import "@/styles/performance.css";
+import "@/styles/tv.css";
+import "@/styles/older-engines.css";
+import "@/lib/scene/scene.css";
 import "flag-icons/css/flag-icons.min.css";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
-import { proactiveStorageCleanup } from "@/lib/storage-recovery";
+import { durableQuotaRescue, proactiveStorageCleanup } from "@/lib/storage-recovery";
 import { observeStoredHarborCursor } from "@/lib/harbor-cursor";
 import {
   armStalledStartupTrace,
@@ -214,7 +225,9 @@ function StartupReady() {
  * and every background runner starts at once. Revealing during that window shows the user raw
  * loading jank; holding the splash through it means the first frame they see is a settled one.
  * This is the one constant to tune — raise it to hide more of the load, lower it to reach content
- * sooner.
+ * sooner. The launch animation can hold Home a little longer: what is left of its sail-in plays in
+ * about 300 ms before Home shows (src/lib/boot-splash/), and the startup trace's
+ * reveal-called→root-revealed shows by how much.
  */
 const MIN_BOOT_MS = 300;
 
@@ -254,9 +267,24 @@ function MainRoot() {
     const wait = Math.max(0, MIN_BOOT_MS - (performance.now() - mountedAt.current));
     let stopWaiting: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      revealRoot();
-      if (isWebOsTv()) stopWaiting = waitForWebOsHome(dismissBootSplash);
-      else dismissBootSplash();
+      if (isWebOsTv()) {
+        revealRoot();
+        stopWaiting = waitForWebOsHome(dismissBootSplash);
+        return;
+      }
+      // A running launch animation docks first and reveals Home itself; otherwise today's fade.
+      handOffSplash({
+        handle: getBootSplash(),
+        rememberColors: rememberHomeColors,
+        revealRoot,
+        dismissBootSplash,
+        markRemoved: () => startupMarkOnce("splash.removed"),
+        finishTrace: () => {
+          setBootSplash(null);
+          void startupFinish();
+        },
+        mark: startupMarkOnce,
+      });
     }, wait);
     return () => {
       window.clearTimeout(timer);
@@ -290,6 +318,9 @@ function CompanionCursor() {
 
 async function mount() {
   startupMark("mount.start");
+  // Before the isAuxWindow branch: every window that shares this localStorage may write durable
+  // keys, and each entry registers its own rescue instead of relying on an import side effect.
+  setDurableQuotaRescue(durableQuotaRescue);
   if (!isAuxWindow) {
     observeStartupPerformance();
     armStalledStartupTrace();
@@ -378,7 +409,7 @@ async function mount() {
     "__TAURI_INTERNALS__" in window && !isAuxWindow && !isRemote
       ? import("@/lib/fs-scope").then((m) => m.allowStoredFsPaths()).catch(() => {})
       : undefined;
-  const [secrets, themes, locale, music, awards] = await Promise.all([
+  const [secrets, themes, locale, music, awards, , durable] = await Promise.all([
     secretsPromise,
     themesPromise,
     localePromise,
@@ -391,6 +422,9 @@ async function mount() {
   if (locale.timedOut || locale.failed) markBootFallback("locale");
   if (music.timedOut || music.failed) markBootFallback("music");
   if (awards.timedOut || awards.failed) markBootFallback("awards");
+  if (durable?.timedOut || durable?.failed || durableRecoveryNeeded()) {
+    markBootFallback("user-data");
+  }
   const secretsUnavailable = secrets.timedOut || secrets.failed;
   if (secretsUnavailable) startupMarkOnce("boot.secrets.unavailable");
   // Needs both the restored roster and secrets.json, so it runs after their reads and before any reader.

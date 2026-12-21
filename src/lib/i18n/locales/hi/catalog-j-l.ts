@@ -265,7 +265,7 @@ const catalogJL: Record<string, string> = {
   "Lifestyle & Reality": "लाइफ़स्टाइल और रियलिटी",
   "Lifts shadows so the pitch-black scenes are actually watchable.":
     "छायाएँ उजली करता है, ताकि घुप अँधेरे दृश्य भी ठीक से देखे जा सकें।",
-  Light: "हल्का",
+  Light: "लाइट",
   "Lighter (w300)": "और हल्का (w300)",
   "Lightest, for weaker cards.": "सबसे हल्का, कमज़ोर ग्राफ़िक्स कार्ड के लिए।",
   "Lights Out": "बत्तियाँ बंद",

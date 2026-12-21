@@ -1,11 +1,22 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLiveGamepad } from "@/lib/gamepad/live";
+import { activeScreensaverMedia } from "@/lib/screensaver/media";
 import { useSettings } from "@/lib/settings";
 import { useBpScreensaver } from "./use-bp-screensaver";
 
+const CustomMediaOverlay = lazy(() =>
+  import("@/components/screensaver/custom-media-overlay").then((m) => ({
+    default: m.CustomMediaOverlay,
+  })),
+);
+
 const AmbientOverlay = lazy(() =>
   import("@/components/screensaver/ambient-overlay").then((m) => ({ default: m.AmbientOverlay })),
+);
+
+const DarkOverlay = lazy(() =>
+  import("@/components/screensaver/dark-overlay").then((m) => ({ default: m.DarkOverlay })),
 );
 
 const EXIT_MS = 460;
@@ -31,11 +42,25 @@ function BpGamepadWake({ onWake }: { onWake: () => void }) {
 }
 
 export function BpScreensaver({ blocked }: { blocked: boolean }) {
-  const { active, items, wake } = useBpScreensaver(blocked);
+  const { settings } = useSettings();
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const playlist = useMemo(
+    () => (settings.screensaverMedia ?? []).filter((item) => !failed.has(item.id)),
+    [settings.screensaverMedia, failed],
+  );
+  const media =
+    settings.screensaverStyle === "custom"
+      ? activeScreensaverMedia(playlist, settings.screensaverMediaId)
+      : null;
+  const { active, items, wake } = useBpScreensaver(blocked, !!media);
+  useEffect(() => {
+    if (!active && failed.size) setFailed(new Set());
+  }, [active, failed.size]);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
-  const show = active && items.length > 0;
+  const dark = settings.screensaverStyle === "dark";
+  const show = active && (dark || !!media || items.length > 0);
 
   const reduce = useMemo(
     () =>
@@ -101,13 +126,31 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
             style={{ pointerEvents: visible ? "auto" : "none" }}
           >
             <Suspense fallback={null}>
-              <AmbientOverlay
-                items={items}
-                reduce={reduce}
-                visible={visible}
-                onDismiss={wake}
-                neverDeep
-              />
+              {dark ? (
+                <DarkOverlay
+                  visible={visible}
+                  onDismiss={wake}
+                  showClock={settings.screensaverDarkClock}
+                />
+              ) : media ? (
+                <CustomMediaOverlay
+                  media={media}
+                  playlist={playlist}
+                  rotationSeconds={settings.screensaverRotationSec}
+                  shuffle={settings.screensaverShuffle}
+                  visible={visible}
+                  onDismiss={wake}
+                  onFail={(id) => setFailed((ids) => (ids.has(id) ? ids : new Set(ids).add(id)))}
+                />
+              ) : (
+                <AmbientOverlay
+                  items={items}
+                  reduce={reduce}
+                  visible={visible}
+                  onDismiss={wake}
+                  neverDeep
+                />
+              )}
             </Suspense>
           </div>,
           document.body,

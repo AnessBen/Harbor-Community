@@ -99,7 +99,6 @@ const personalization: Record<string, string> = {
     "Eski dizüstü bilgisayarlar · düşük donanım · pil · takılma yaşayan her sistem",
   "On Cloudflare, click {b1}, then find {b2} and click {b3}.":
     "Cloudflare'de {b1} seçeneğine tıklayın, ardından {b2} seçeneğini bulup {b3} seçeneğine tıklayın.",
-  "On Letterboxd": "Letterboxd'da",
   "On Simkl": "Simkl'de",
   "On a beta that's giving you trouble? Pick an earlier build below and run its installer over your current copy. Your library, settings, and downloads all stay put.":
     "Kullandığınız beta sürümü sorun mu çıkarıyor? Aşağıdan önceki bir derlemeyi seçip yükleyicisini mevcut kurulumunuzun üzerine çalıştırın. Kütüphaneniz, ayarlarınız ve indirmeleriniz olduğu gibi kalır.",

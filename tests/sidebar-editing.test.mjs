@@ -105,7 +105,7 @@ function migrate(parsed) {
   const code = ts.transpileModule(source.slice(begin, end), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  new Function("parsed", code)(parsed);
+  new Function("parsed", "storedAdultFilter", code)(parsed, () => true);
   return parsed;
 }
 test("settings repair no longer wipes saved hidden tabs", () => {

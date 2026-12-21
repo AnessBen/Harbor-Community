@@ -1267,6 +1267,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "screensaver image",
       "add screensaver",
       "screensaver media",
+      "screensaver shuffle",
+      "screensaver rotation",
+      "screensaver playlist",
     ],
   },
   {
@@ -1287,6 +1290,8 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "ambient",
       "what shows when idle",
       "change the screensaver",
+      "screensaver clock",
+      "black screensaver",
     ],
   },
   {
@@ -6809,6 +6814,19 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["player shortcuts", "playback keys", "in player hotkeys", "video shortcuts"],
   },
   {
+    label: "Show player shortcuts in tooltips",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: [
+      "tooltip shortcuts",
+      "shortcut hints",
+      "hide key hints",
+      "hotkey tooltips",
+      "key chips",
+    ],
+  },
+  {
     label: "Close player",
     section: "player",
     tab: "upnext",
@@ -10131,6 +10149,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "logo",
     anchorTitle: "artwork.title",
     keywords: ["launch logo", "startup", "splash", "boot", "big picture", "custom logo"],
+  },
+  {
+    label: "artwork.launchAnimation",
+    section: "theme",
+    tab: "logo",
+    anchorTitle: "artwork.title",
+    keywords: [
+      "launch animation",
+      "startup animation",
+      "boot animation",
+      "splash",
+      "intro",
+      "sail in",
+    ],
   },
   {
     label: "Wordmark",

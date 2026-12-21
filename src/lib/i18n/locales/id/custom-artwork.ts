@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Digunakan pada layar koneksi dan pemuatan.",
   "artwork.launch": "Logo pembukaan",
   "artwork.launchHint": "Ditampilkan saat Harbor dibuka, termasuk Big Picture.",
+  "artwork.launchAnimation": "Animasi pembukaan",
+  "artwork.launchAnimationHint":
+    "Perahu berlayar masuk saat Harbor dibuka, lalu berlabuh. Jika dimatikan, Harbor terbuka sedikit lebih cepat.",
+  "artwork.launchAnimationCustom": "Logo pembukaan Anda ditampilkan sebagai gantinya.",
+  "artwork.launchAnimationBigPicture": "Big Picture dibuka dengan intronya sendiri.",
+  "artwork.launchAnimationMotion": "Nonaktif selama pengurangan gerakan aktif.",
   "artwork.original": "Bawaan Harbor",
   "artwork.choose": "Pilih berkas",
   "artwork.saving": "Menyimpan…",

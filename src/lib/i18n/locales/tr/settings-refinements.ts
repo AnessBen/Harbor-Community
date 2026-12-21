@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Yetişkin içerik filtresini kapatmak için üç soruyu yanıtlayın.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Yetişkinlere yönelik içerikleri gizler ve bu tür içerikler sunan eklentilerin ve modüllerin çalışmasını engeller. Varsayılan olarak açıktır.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Bu eklentiyi yüklemek için Ayarlar’da “Yetişkinlere yönelik içerikleri gizle” seçeneğini kapatın.",
   "Lock controls": "Kontrolleri kilitle",
   "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
   "Hide shortcut in tooltip": "Kısayolu araç ipucunda gizle",
@@ -93,7 +99,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Sayfalara göz at",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Anime listelerinize Harbor'da göz atın ve izlerken bölüm ilerlemenizi güncelleyin. Bağlanmak için AniList'te oturum açın.",
-  "Browser details": "Tarayıcı ayrıntıları",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Bir kez adlandırılmış filtre oluşturun, ardından kalabalık yayın listesini tam istediğiniz hâle getirmek için kaynak seçicide uygulayın.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -450,8 +455,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Kısa bir beklemeden sonra öne çıkan alanda fragman oynatın.",
   "Play preview": "Önizlemeyi oynat",
-  "Playback and navigation preferences stay as they are.":
-    "Oynatma ve gezinme tercihleri olduğu gibi kalır.",
+  "settings.hotkeys.resetEffects":
+    "Kısayollar varsayılan ayarlarına dönecek. Gizlenen kısayollar, etkin araç ipuçlarında yeniden gösterilecek.",
   "Playback buffering": "Oynatma arabelleği",
   "Playback controls": "Oynatma kontrolleri",
   "Please check the details you entered and try again.":
@@ -770,8 +775,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Oturumunuzun süresi doldu. Tekrar oturum açın.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Oturumunuz, izlediklerinizi takip eden hizmetler ve aktarımınız.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} özel kısayolunuz varsayılanlarına dönecek.",
+  "settings.hotkeys.resetCounts":
+    "Özel kısayollar ({bindings}) · Gizlenen kısayol ipuçları ({hints})",
   code: "kod",
   "each poster": "her afiş",
   "on hover": "üzerine gelince",

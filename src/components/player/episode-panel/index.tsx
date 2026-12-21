@@ -22,6 +22,7 @@ import { registerStreamProxy } from "@/lib/stream-proxy";
 import { unregisterStreamProxy } from "@/lib/stream-proxy";
 import { preflightCheck } from "@/lib/streams/preflight";
 import { resolveStream, shouldPreferP2pDownload } from "@/lib/streams/resolve";
+import { playbackFileHints } from "@/lib/subtitles/file-hints";
 import { isHostedTorrentServerUrl } from "@/lib/torrent/stremio-stream";
 import { localEngineStreamRef } from "@/lib/torrent/local-engine";
 import {
@@ -34,6 +35,7 @@ import { cancelDownload, downloadsSnapshot, enqueueDownload } from "@/lib/downlo
 import { contextDownloadTask } from "@/lib/download/contextual-preparation";
 import { completedEpisodeSource } from "@/lib/download/completed-episode-source";
 import { savePlayback } from "@/lib/playback-history";
+import { saveChosenSeasonSource } from "@/lib/season-lock";
 import { usePlayerNavigation, type PlayEpisode, type PlayerStreamRef } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
@@ -402,6 +404,7 @@ export function EpisodePanel({
         audioLanguages: stream.audioLanguages ?? null,
         bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
         size: stream.size ?? null,
+        ...playbackFileHints(stream, r.data),
         cachedSlugs: Object.entries(stream.cached ?? {})
           .filter(([, v]) => v === true)
           .map(([k]) => k),
@@ -420,12 +423,9 @@ export function EpisodePanel({
       });
       // Record the exact release immediately so an intervening offline episode
       // cannot obscure the previous online source before the next auto-advance.
-      savePlayback(
-        playbackMeta.id,
-        { ...streamRef, url: r.data.url, title: playbackMeta.name },
-        ep.season,
-        ep.episode,
-      );
+      const entry = { ...streamRef, url: r.data.url, title: playbackMeta.name };
+      savePlayback(playbackMeta.id, entry, ep.season, ep.episode);
+      if (settings.seasonSourceLock) saveChosenSeasonSource(playbackMeta, ep, entry);
       markPlaybackTrace(playbackTraceId, "player-opened");
       traceTransferred = true;
       proxyTransferred = true;

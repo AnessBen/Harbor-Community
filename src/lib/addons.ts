@@ -8,6 +8,15 @@ import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { readSettingsMirror } from "@/lib/metadata-policy";
+import {
+  adultContentHidden,
+  adultMetaVisible,
+  filterAdultAddons,
+  isAdultCatalog,
+  isAdultCategory,
+  isAdultInstallation,
+  isAdultTransport,
+} from "./addons-store/adult-filter";
 
 const STREMIO_API = "https://api.strem.io/api";
 const MAX_ROWS = 24;
@@ -30,6 +39,7 @@ export type Addon = {
     id: string;
     name: string;
     version?: string;
+    adult?: boolean;
     description?: string;
     logo?: string;
     background?: string;
@@ -120,6 +130,7 @@ function collapseEpisodeMetas(metas: Meta[]): Meta[] {
 }
 export function addonAccepts(addon: Addon, resource: string, type: string, id: string): boolean {
   const m = addon.manifest;
+  if (adultContentHidden() && (isAdultCategory(type) || isAdultInstallation(addon))) return false;
   const resources = m.resources ?? [];
   const specific = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
@@ -498,7 +509,11 @@ export async function gatherCatalogAddons(authKey: string | null): Promise<Addon
       return manifest ? { manifest, transportUrl: l.transportUrl } : null;
     }),
   );
-  return [...stremio, ...nuvio, ...localFull.filter((a): a is Addon => a != null)];
+  return filterAdultAddons([
+    ...stremio,
+    ...nuvio,
+    ...localFull.filter((a): a is Addon => a != null),
+  ]);
 }
 
 const NON_CONTENT_TYPES = new Set(["addon_catalog"]);
@@ -529,8 +544,16 @@ export function isCollectionCatalog(c: { type?: string; id?: string; name?: stri
 }
 
 export function contentCatalogs(addon: Addon): CatalogDef[] {
+  const hideAdult = adultContentHidden();
+  if (hideAdult && isAdultInstallation(addon)) return [];
   return (addon.manifest.catalogs ?? []).filter(
-    (c) => c && c.name && c.type && c.id && !NON_CONTENT_TYPES.has(c.type.toLowerCase()),
+    (c) =>
+      c &&
+      c.name &&
+      c.type &&
+      c.id &&
+      !NON_CONTENT_TYPES.has(c.type.toLowerCase()) &&
+      !(hideAdult && isAdultCatalog(c)),
   );
 }
 
@@ -538,12 +561,19 @@ export function fetchCatalogRow(
   addon: Addon,
   cat: CatalogDef,
 ): Promise<CatalogLoad<AddonRow | null>> {
+  if (adultContentHidden() && (isAdultInstallation(addon) || isAdultCatalog(cat)))
+    return Promise.resolve({ value: null, ok: true });
   // Region-gated addons answer per Accept-Language, so a region or language
   // change must not be served the rows cached for the previous one.
   const lang = addonAcceptLanguage();
   return cachedCatalogRow(`${addon.transportUrl}|${cat.type}|${cat.id}|${lang ?? ""}`, () =>
     loadCatalogRow(addon, cat, lang),
-  );
+  ).then((result) => {
+    if (!result.value || !adultContentHidden()) return result;
+    if (isAdultInstallation(addon) || isAdultCatalog(cat)) return { ...result, value: null };
+    const metas = result.value.metas.filter(adultMetaVisible);
+    return { ...result, value: metas.length ? { ...result.value, metas } : null };
+  });
 }
 
 async function loadCatalogRow(
@@ -624,13 +654,15 @@ export async function loadAddonRows(
 }
 
 export async function fetchAddonMeta(base: string, type: string, id: string): Promise<Meta | null> {
+  if (adultContentHidden() && isAdultTransport(base)) return null;
   const res = await fetchWithTimeout(
     addonResourceUrl(base, `meta/${type}/${encodeURIComponent(id)}.json`),
   );
   if (!res || !res.ok) return null;
   try {
     const json = await res.json();
-    return (json.meta ?? null) as Meta | null;
+    const meta = (json.meta ?? null) as Meta | null;
+    return meta && adultMetaVisible(meta) ? meta : null;
   } catch {
     return null;
   }
@@ -643,6 +675,11 @@ export async function fetchAddonCatalogPage(
   skip: number,
   extras?: Array<{ name: string; value: string }>,
 ): Promise<Meta[]> {
+  if (adultContentHidden()) {
+    if (isAdultTransport(base) || isAdultCatalog({ type, id })) return [];
+    const installed = loadInstalled().find((addon) => addonBaseUrl(addon.transportUrl) === base);
+    if (installed && isAdultInstallation(installed)) return [];
+  }
   const parts: string[] = [];
   for (const e of extras ?? [])
     parts.push(`${encodeURIComponent(e.name)}=${encodeURIComponent(e.value)}`);
@@ -652,7 +689,7 @@ export async function fetchAddonCatalogPage(
   if (!res || !res.ok) return [];
   try {
     const json = await res.json();
-    return (json.metas ?? []) as Meta[];
+    return ((json.metas ?? []) as Meta[]).filter(adultMetaVisible);
   } catch {
     return [];
   }

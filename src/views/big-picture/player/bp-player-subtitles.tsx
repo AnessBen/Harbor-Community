@@ -372,8 +372,7 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
               home={home}
               metaTitle={props.metaTitle}
               metaReleaseDate={props.metaReleaseDate}
-              candidateIds={playCtx?.candidateIds}
-              stremioId={playCtx?.stremioId ?? undefined}
+              playing={playCtx}
               hideHI={hideHI}
               forcedOnly={forcedOnly}
               onToggleHideHI={() => setHideHI((v) => !v)}

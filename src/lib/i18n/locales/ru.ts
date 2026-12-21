@@ -1,6 +1,8 @@
+import profilePrivacy from "./ru/profile-privacy";
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import episodeHeatmap from "./ru/episode-heatmap";
+import screensaver from "./ru/screensaver";
 import reviews from "./ru/reviews";
 import playOrders from "./ru/play-orders";
 import pickerModern from "./ru/picker-modern";
@@ -148,6 +150,7 @@ const ru: Record<string, string> = {
     "Возрастной рейтинг и предупреждения о содержании в начале просмотра.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Игры",
   "games.explore": "Обзор",
@@ -502,6 +505,7 @@ const ru: Record<string, string> = {
     "Refract не удалось подтвердить изменение списка просмотра. Повторите попытку.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default ru;

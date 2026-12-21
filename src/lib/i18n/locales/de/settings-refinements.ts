@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Beantworte drei Fragen, um den Filter für Erwachseneninhalte auszuschalten.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Blendet Inhalte für Erwachsene aus und verhindert, dass Add-ons und Plugins für Erwachsene ausgeführt werden. Standardmäßig aktiviert.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Deaktiviere in den Einstellungen „Inhalte für Erwachsene ausblenden“, um dieses Add-on zu installieren.",
   "Lock controls": "Steuerung sperren",
   "Change these in Settings.": "Du kannst das in den Einstellungen ändern.",
   "Hide shortcut in tooltip": "Tastenkürzel im Tooltip ausblenden",
@@ -96,7 +102,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Seiten durchsuchen",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Durchsuche deine Anime-Listen in Harbor und aktualisiere deinen Folgenfortschritt beim Ansehen. Melde dich zum Verbinden bei AniList an.",
-  "Browser details": "Browserdetails",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Erstelle einen benannten Filter und wende ihn in der Quellenauswahl an, um lange Streamlisten auf deine Wünsche einzugrenzen.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -457,8 +462,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Spiele nach einer kurzen Pause einen Trailer im hervorgehobenen Bereich ab.",
   "Play preview": "Vorschau abspielen",
-  "Playback and navigation preferences stay as they are.":
-    "Wiedergabe- und Navigationseinstellungen bleiben unverändert.",
+  "settings.hotkeys.resetEffects":
+    "Die Tastenkürzel werden auf die Standardbelegung zurückgesetzt. Ausgeblendete Tastenkürzel werden in aktivierten Tooltips wieder angezeigt.",
   "Playback buffering": "Wiedergabepuffer",
   "Playback controls": "Wiedergabesteuerung",
   "Please check the details you entered and try again.":
@@ -782,8 +787,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Deine Anmeldung, Dienste zur Erfassung deiner Wiedergaben und dein Relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Deine {n} angepassten Tastenkürzel werden auf die Standardbelegung zurückgesetzt.",
+  "settings.hotkeys.resetCounts":
+    "Angepasste Tastenkürzel ({bindings}) · Ausgeblendete Hinweise ({hints})",
   code: "Code",
   "each poster": "jedes Poster",
   "on hover": "beim Darüberfahren",

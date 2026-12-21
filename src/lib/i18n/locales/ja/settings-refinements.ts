@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "成人向けコンテンツのフィルターをオフにするには、3つの質問に答えてください。",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "成人向けコンテンツを非表示にし、成人向けのアドオンやプラグインの実行をブロックします。初期設定ではオンです。",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "このアドオンをインストールするには、設定で「成人向けコンテンツを非表示」をオフにしてください。",
   "Lock controls": "コントロールをロック",
   "Change these in Settings.": "設定で変更できます。",
   "Hide shortcut in tooltip": "ツールチップでショートカットを非表示",
@@ -92,7 +98,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "ページを表示",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harborでアニメのリストを閲覧し、視聴に合わせて進捗を更新します。接続するにはAniListにサインインしてください。",
-  "Browser details": "ブラウザーの詳細",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "名前付きフィルターを作成し、ソース選択画面で適用すると、多数のストリームから希望するものだけに絞り込めます。",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -449,8 +454,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "少し待ってから注目エリアで予告編を再生します。",
   "Play preview": "プレビューを再生",
-  "Playback and navigation preferences stay as they are.":
-    "再生とナビゲーションの設定は変更しません。",
+  "settings.hotkeys.resetEffects":
+    "ショートカットを初期設定に戻します。ツールチップが有効な場合、非表示にしたショートカットも再び表示されます。",
   "Playback buffering": "再生バッファ",
   "Playback controls": "再生コントロール",
   "Please check the details you entered and try again.":
@@ -767,8 +772,8 @@ const settingsRefinements: Record<string, string> = {
     "セッションの有効期限が切れました。もう一度ログインしてください。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "サインイン、視聴履歴の記録サービス、リレーを設定します。",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} 個のカスタムショートカットを既定に戻します。",
+  "settings.hotkeys.resetCounts":
+    "変更したショートカット（{bindings} 件）・非表示のヒント（{hints} 件）",
   code: "コード",
   "each poster": "各ポスター",
   "on hover": "マウスを重ねたとき",

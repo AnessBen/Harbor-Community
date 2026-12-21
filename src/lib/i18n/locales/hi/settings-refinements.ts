@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "वयस्क सामग्री का फ़िल्टर बंद करने के लिए तीन सवालों के जवाब दें।",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "वयस्क सामग्री छिपाता है और वयस्कों के लिए बने ऐड-ऑन और प्लगइन को चलने से रोकता है। यह डिफ़ॉल्ट रूप से चालू है।",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "यह ऐड-ऑन इंस्टॉल करने के लिए सेटिंग में “वयस्क सामग्री छिपाएँ” बंद करें।",
   "Lock controls": "नियंत्रण लॉक करें",
   "Change these in Settings.": "इसे सेटिंग में बदलें।",
   "Hide shortcut in tooltip": "टूलटिप में शॉर्टकट छिपाएँ",
@@ -92,7 +98,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "पृष्ठ ब्राउज़ करें",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harbor में अपनी एनीमे सूचियाँ ब्राउज़ करें और देखते समय एपिसोड की प्रगति अपडेट करें। जोड़ने के लिए AniList में साइन इन करें।",
-  "Browser details": "ब्राउज़र विवरण",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "एक बार नाम वाला फ़िल्टर बनाएँ, फिर स्रोत चुनते समय उसे लागू करके लंबी स्ट्रीम सूची में सिर्फ़ मनचाहे परिणाम रखें।",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -437,8 +442,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "कुछ पल रुकने के बाद चुनिंदा क्षेत्र में ट्रेलर चलाएँ।",
   "Play preview": "प्रीव्यू चलाएँ",
-  "Playback and navigation preferences stay as they are.":
-    "प्लेबैक और नेविगेशन की प्राथमिकताएँ वैसी ही रहेंगी।",
+  "settings.hotkeys.resetEffects":
+    "शॉर्टकट अपनी डिफ़ॉल्ट सेटिंग पर लौट जाएँगे। चालू टूलटिप में छिपाए गए शॉर्टकट फिर से दिखेंगे।",
   "Playback buffering": "प्लेबैक बफ़रिंग",
   "Playback controls": "प्लेबैक कंट्रोल",
   "Please check the details you entered and try again.": "दर्ज की गई जानकारी जाँचकर फिर कोशिश करें।",
@@ -741,8 +746,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।",
   "Your sign-in, the services that track what you watch, and your relay.":
     "आपका साइन-इन, देखने का रिकॉर्ड रखने वाली सेवाएँ और रिले।",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "आपके {n} कस्टम शॉर्टकट डिफ़ॉल्ट पर लौट जाएँगे।",
+  "settings.hotkeys.resetCounts": "कस्टम शॉर्टकट ({bindings}) · छिपाए गए शॉर्टकट संकेत ({hints})",
   code: "कोड",
   "each poster": "हर पोस्टर",
   "on hover": "माउस रखने पर",

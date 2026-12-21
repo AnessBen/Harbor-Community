@@ -8,6 +8,7 @@ import {
 } from "./active-profile-id";
 import { useSyncExternalStore } from "react";
 import { persistCritical } from "./storage-recovery";
+import { durableRemoveItem } from "./durable-store";
 
 const KEY_PREFIX = "harbor.moviewatched.v1.";
 const LEGACY_KEY = "harbor.moviewatched.v1";
@@ -211,9 +212,9 @@ export function movieWatchedVersion(): number {
 export function clearMovieWatched(profileOrSlot?: string | number): void {
   const sk = movieWatchedStoreKey(profileOrSlot);
   try {
-    localStorage.removeItem(sk);
+    durableRemoveItem(sk);
     if (profileOrSlot == null) {
-      localStorage.removeItem(LEGACY_KEY);
+      durableRemoveItem(LEGACY_KEY);
     }
   } catch {}
   currentScope = "";

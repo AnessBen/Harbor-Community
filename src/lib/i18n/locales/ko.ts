@@ -1,6 +1,8 @@
+import profilePrivacy from "./ko/profile-privacy";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import episodeHeatmap from "./ko/episode-heatmap";
+import screensaver from "./ko/screensaver";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
@@ -122,6 +124,7 @@ const ko: Record<string, string> = {
     "재생이 시작될 때 연령 등급과 콘텐츠 안내를 표시합니다.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",
@@ -449,6 +452,7 @@ const ko: Record<string, string> = {
     "Refract가 시청 목록 변경을 확인하지 못했습니다. 다시 시도하세요.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default ko;

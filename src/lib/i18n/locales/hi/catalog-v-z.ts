@@ -59,7 +59,6 @@ const catalogVZ: Record<string, string> = {
   "View {title}": "{title} देखें",
   "View {type}": "{type} देखें",
   "Viewer avatars": "दर्शकों के अवतार",
-  Viewport: "व्यूपोर्ट",
   Villain: "खलनायक",
   "Violence & Gore": "हिंसा और खून-खराबा",
   Visible: "दिखाई दे रहा है",

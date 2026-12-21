@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { durableSetItem } from "@/lib/durable-store";
 import {
   mirrorMembershipSnapshot,
@@ -268,8 +268,7 @@ function write(collections: Collection[]): void {
   const key = activeCollectionsKey();
   const payload = JSON.stringify(collections);
   const savedAt = Date.now();
-  const ok = setItemWithRecovery(key, payload);
-  const persisted = ok ? true : (freeStorageSpace(), setItemWithRecovery(key, payload));
+  const persisted = setItemWithRecovery(key, payload);
   if (persisted) {
     memoryFallback = null;
   } else {

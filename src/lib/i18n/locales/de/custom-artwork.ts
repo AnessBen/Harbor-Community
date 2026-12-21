@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Wird auf Verbindungs- und Ladebildschirmen verwendet.",
   "artwork.launch": "Startlogo",
   "artwork.launchHint": "Wird beim Öffnen von Harbor angezeigt, auch in Big Picture.",
+  "artwork.launchAnimation": "Startanimation",
+  "artwork.launchAnimationHint":
+    "Das Boot segelt beim Öffnen von Harbor herein und legt dann an. Wenn deaktiviert, öffnet sich Harbor etwas schneller.",
+  "artwork.launchAnimationCustom": "Stattdessen wird dein Startlogo angezeigt.",
+  "artwork.launchAnimationBigPicture": "Big Picture öffnet sich mit einem eigenen Intro.",
+  "artwork.launchAnimationMotion": "Aus, solange reduzierte Bewegung aktiv ist.",
   "artwork.original": "Harbor-Original",
   "artwork.choose": "Datei auswählen",
   "artwork.saving": "Wird gespeichert…",

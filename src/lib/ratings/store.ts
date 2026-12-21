@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import type { MyRating } from "./types";
 
 const KEY = "harbor.ratings.v1";
@@ -76,16 +76,10 @@ function read(): RatingMap {
 function write(map: RatingMap): boolean {
   const key = activeRatingsKey();
   const payload = JSON.stringify(map);
-  let persisted = setItemWithRecovery(key, payload);
+  const persisted = setItemWithRecovery(key, payload);
   if (!persisted) {
-    freeStorageSpace();
-    persisted = setItemWithRecovery(key, payload);
-    if (!persisted) {
-      memoryFallback = map;
-      console.warn("[ratings] localStorage exhausted, holding ratings in memory only");
-    } else {
-      memoryFallback = null;
-    }
+    memoryFallback = map;
+    console.warn("[ratings] localStorage exhausted, holding ratings in memory only");
   } else {
     memoryFallback = null;
   }

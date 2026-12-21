@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
 // @ts-expect-error Node-only tests
 import assert from "node:assert/strict";
@@ -78,6 +79,7 @@ function resolver() {
       userAddons: async () => [],
       gatherCatalogAddons: async () => catalog,
     },
+    "./addons-store/adult-filter": adultFilter,
     "./addon-store": { loadInstalled: () => catalog, filterEnabled: (items: unknown[]) => items },
     "./auth": { readActiveStremioAuthKey: () => null },
     "./cache": {

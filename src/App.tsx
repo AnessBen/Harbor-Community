@@ -6,7 +6,7 @@ import { GAMES_IN_NAV } from "@/chrome/nav-items";
 import { GameAccessProvider } from "@/views/games/game-access-context";
 import { GameLibraryDock } from "@/views/games/game-library-dock";
 import { GameDockWelcome } from "@/views/games/game-dock-welcome";
-import { loadWebOsGamesStyles } from "@/lib/webos-games-styles";
+import { loadGamesStyles } from "@/lib/games-styles";
 import { HarborLoader } from "@/components/harbor-loader";
 import { GameRouteLoading } from "@/views/games/game-route-loading";
 import { onBackButtonPress } from "@tauri-apps/api/app";
@@ -173,6 +173,7 @@ import { CharacterFavoritesProvider } from "@/lib/character-favorites";
 import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { LocalWatchlistProvider } from "@/lib/local-watchlist";
 import { useSettings } from "@/lib/settings";
+import { updateBootHints } from "@/lib/boot-splash/hints";
 import { mountHarborCursor } from "@/lib/harbor-cursor";
 import { ensureIdentityPack, installIdentityDebug, setIdentityFlags } from "@/lib/identity";
 import {
@@ -335,7 +336,7 @@ const importMusic = () => import("@/views/music");
 const importGames = () => {
   const route = import("@/views/games");
   if (import.meta.env.MODE !== "webos") return route;
-  return Promise.all([route, loadWebOsGamesStyles()]).then(([module]) => module);
+  return Promise.all([route, loadGamesStyles()]).then(([module]) => module);
 };
 const importLibrary = () => import("@/views/library");
 const importCommunityCollections = () => import("@/views/collections/community-hub");
@@ -980,7 +981,7 @@ function StatsSyncRunner() {
   const { activeId } = useProfiles();
   const sharing = useSharesWatchActivity();
   useEffect(() => {
-    if (!authToken()) return;
+    if (!authToken() || !sharing) return;
     const pid = activeId ?? "default";
     let last = 0;
     let alive = true;
@@ -1001,11 +1002,7 @@ function StatsSyncRunner() {
       window.clearInterval(every);
       window.removeEventListener("focus", onFocus);
     };
-  }, [authKey, activeId]);
-  useEffect(() => {
-    if (sharing && authToken())
-      syncProfileStats(authKey, listMangaProgress(activeId ?? "default").length).catch(() => {});
-  }, [sharing, authKey, activeId]);
+  }, [authKey, activeId, sharing]);
   return null;
 }
 
@@ -1303,6 +1300,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
     enterBigPicture();
   }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
 
+  // The splash runs before settings load: it reads the scale and the autostart from these hints.
+  useEffect(() => {
+    updateBootHints({
+      uiScale: settings.uiScale,
+      bigPicture: shouldAutoStartBigPicture({
+        autoStart: settings.bigPictureAutoStart,
+        alreadyBooted: false,
+        kidProfileActive: kid !== null,
+      }),
+    });
+  }, [settings.uiScale, settings.bigPictureAutoStart, kid]);
+
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !player && !picker && !bigPicture,
     wrap: false,
@@ -1583,8 +1592,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
         await Promise.all([
           flushCloudSync().catch(() => {}),
           flushPendingTorrentRemovals().catch(() => {}),
-          flushDurableStore(),
         ]);
+        const durableFlush = await flushDurableStore();
+        if (durableFlush === "failed") {
+          console.error(
+            "[durable-store] could not flush before close; user-data.json may be stale",
+          );
+        }
+        // A failed durable flush is logged, but the window must still acknowledge the close or
+        // the native side waits forever.
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("harbor_flush_done").catch(() => {});
       }).then((rawUnlisten) => {

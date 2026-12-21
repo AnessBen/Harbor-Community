@@ -1,6 +1,8 @@
+import profilePrivacy from "./hi/profile-privacy";
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import episodeHeatmap from "./hi/episode-heatmap";
+import screensaver from "./hi/screensaver";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
@@ -117,6 +119,7 @@ const hi: Record<string, string> = {
     "प्लेबैक शुरू होने पर उम्र की रेटिंग और कॉन्टेंट की जानकारी।",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "गेम",
   "games.explore": "खोजें",
@@ -433,6 +436,7 @@ const hi: Record<string, string> = {
     "Refract वॉचलिस्ट में बदलाव की पुष्टि नहीं कर सका। फिर कोशिश करें।",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default hi;

@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Ответьте на три вопроса, чтобы отключить фильтр контента для взрослых.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Скрывает контент для взрослых и блокирует запуск дополнений и плагинов для взрослых. По умолчанию включён.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Чтобы установить это дополнение, отключите в настройках параметр «Скрыть контент для взрослых».",
   "Lock controls": "Заблокировать управление",
   "Change these in Settings.": "Измените это в настройках.",
   "Hide shortcut in tooltip": "Скрыть сочетание клавиш в подсказке",
@@ -94,7 +100,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Обзор страниц",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Просматривайте списки аниме в Harbor и обновляйте прогресс по мере просмотра. Для подключения войдите в AniList.",
-  "Browser details": "Сведения о браузере",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Создайте именованный фильтр и применяйте его при выборе источника, чтобы сократить длинный список потоков до нужных вариантов.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -447,8 +452,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Воспроизводить трейлер в выделенной области после небольшой паузы.",
   "Play preview": "Воспроизвести предпросмотр",
-  "Playback and navigation preferences stay as they are.":
-    "Настройки воспроизведения и навигации остаются прежними.",
+  "settings.hotkeys.resetEffects":
+    "Будут восстановлены стандартные сочетания клавиш. Скрытые сочетания снова появятся во всплывающих подсказках, если они включены.",
   "Playback buffering": "Буферизация воспроизведения",
   "Playback controls": "Элементы управления воспроизведением",
   "Please check the details you entered and try again.":
@@ -767,8 +772,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Срок действия сеанса истёк. Войдите снова.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Вход в аккаунт, сервисы учёта просмотренного и ваш ретранслятор.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Ваши настроенные сочетания клавиш ({n}) будут сброшены к значениям по умолчанию.",
+  "settings.hotkeys.resetCounts":
+    "Изменённые сочетания клавиш ({bindings}) · Скрытые подсказки ({hints})",
   code: "код",
   "each poster": "каждый постер",
   "on hover": "при наведении",

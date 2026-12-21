@@ -1,3 +1,4 @@
+import { storedAdultFilter } from "./adult-filter";
 import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_THEME,
@@ -46,7 +47,7 @@ const RETIRED_GEMINI = new Set([
   "gemini-3-pro-preview",
 ]);
 import { DEFAULT, HARBOR_CURSOR_SCALE, STORAGE_KEY } from "./defaults";
-import type { Settings } from "./types";
+import { SCREENSAVER_ROTATION_OPTIONS, type Settings } from "./types";
 import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store";
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
@@ -198,6 +199,7 @@ export function parseStoredSettings(raw: string | null): {
   }
   try {
     const parsed = JSON.parse(raw) as Partial<Settings> & {
+      showAdultAddons?: boolean;
       topbarGlassControls?: boolean;
       _subStyleV2?: boolean;
       _subAssForceV1?: boolean;
@@ -433,6 +435,8 @@ export function parseStoredSettings(raw: string | null): {
     if (!parsed._navThemeRepairV1) {
       parsed._navThemeRepairV1 = true;
     }
+    const hideAdult = storedAdultFilter(parsed);
+    delete parsed.showAdultAddons;
     if (!parsed._navHideMigrateV1) {
       const legacy = (parsed.hideContent ?? {}) as Record<string, unknown>;
       const carry: string[] = [];
@@ -548,12 +552,26 @@ export function parseStoredSettings(raw: string | null): {
       screensaverStyle:
         parsed.screensaverStyle === "catBoat" ||
         parsed.screensaverStyle === "halloween" ||
-        parsed.screensaverStyle === "custom"
+        parsed.screensaverStyle === "custom" ||
+        parsed.screensaverStyle === "dark"
           ? parsed.screensaverStyle
           : "ambient",
       screensaverMedia: sanitizeScreensaverMedia(parsed.screensaverMedia),
       screensaverMediaId:
         typeof parsed.screensaverMediaId === "string" ? parsed.screensaverMediaId : null,
+      screensaverRotationSec: SCREENSAVER_ROTATION_OPTIONS.some(
+        (seconds) => seconds === parsed.screensaverRotationSec,
+      )
+        ? (parsed.screensaverRotationSec as Settings["screensaverRotationSec"])
+        : DEFAULT.screensaverRotationSec,
+      screensaverShuffle:
+        typeof parsed.screensaverShuffle === "boolean"
+          ? parsed.screensaverShuffle
+          : DEFAULT.screensaverShuffle,
+      screensaverDarkClock:
+        typeof parsed.screensaverDarkClock === "boolean"
+          ? parsed.screensaverDarkClock
+          : DEFAULT.screensaverDarkClock,
       controllerCursorImage: sanitizeControllerCursorImage(parsed.controllerCursorImage),
       controllerCursorSize: sanitizeControllerCursorSize(parsed.controllerCursorSize),
       controllerCursorEnabled:
@@ -591,6 +609,8 @@ export function parseStoredSettings(raw: string | null): {
       hideContent: {
         ...DEFAULT.hideContent,
         ...parsed.hideContent,
+        adult: hideAdult,
+        unifiedAdult: true,
       },
       homeRows: {
         ...DEFAULT.homeRows,

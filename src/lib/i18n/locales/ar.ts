@@ -1,6 +1,8 @@
+import profilePrivacy from "./ar/profile-privacy";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import episodeHeatmap from "./ar/episode-heatmap";
+import screensaver from "./ar/screensaver";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
@@ -152,6 +154,7 @@ const ar: Record<string, string> = {
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
@@ -504,6 +507,7 @@ const ar: Record<string, string> = {
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default ar;

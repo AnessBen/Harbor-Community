@@ -732,7 +732,6 @@ const catalog08: Record<string, string> = {
     "W Cloudflare kliknij {b1}, następnie znajdź {b2} i kliknij {b3}.",
   "On Edge": "Na krawędzi",
   "On Hold": "Wstrzymane",
-  "On Letterboxd": "Na Letterboxd",
   "On Shelf": "Na półce",
   "On Simkl": "W Simkl",
   "On Stremio-Addons": "W Stremio-Addons",

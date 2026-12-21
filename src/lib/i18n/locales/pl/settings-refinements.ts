@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Odpowiedz na trzy pytania, aby wyłączyć filtr treści dla dorosłych.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Ukrywa treści dla dorosłych i blokuje uruchamianie dodatków i wtyczek dla dorosłych. Domyślnie włączony.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Aby zainstalować ten dodatek, wyłącz w ustawieniach opcję „Ukryj treści dla dorosłych”.",
   "Lock controls": "Zablokuj sterowanie",
   "Change these in Settings.": "Możesz to zmienić w Ustawieniach.",
   "Hide shortcut in tooltip": "Ukryj skrót w podpowiedzi",
@@ -94,7 +100,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Przeglądaj strony",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Przeglądaj swoje listy anime w Harbor i aktualizuj postęp odcinków podczas oglądania. Zaloguj się do AniList, aby połączyć konto.",
-  "Browser details": "Szczegóły przeglądarki",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Utwórz nazwany filtr i stosuj go w wyborze źródeł, aby ograniczyć długą listę strumieni do tego, czego szukasz.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -450,8 +455,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Odtwórz zwiastun w wyróżnionym obszarze po krótkiej chwili.",
   "Play preview": "Odtwórz podgląd",
-  "Playback and navigation preferences stay as they are.":
-    "Preferencje odtwarzania i nawigacji pozostają bez zmian.",
+  "settings.hotkeys.resetEffects":
+    "Przywrócone zostaną domyślne skróty. Ukryte skróty znów będą widoczne w dymkach, jeśli są one włączone.",
   "Playback buffering": "Buforowanie odtwarzania",
   "Playback controls": "Sterowanie odtwarzaniem",
   "Please check the details you entered and try again.":
@@ -769,8 +774,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Twoja sesja wygasła. Zaloguj się ponownie.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Logowanie, usługi śledzące oglądane treści i Twój przekaźnik.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Twoje niestandardowe skróty ({n}) zostaną przywrócone do ustawień domyślnych.",
+  "settings.hotkeys.resetCounts":
+    "Zmienione skróty ({bindings}) · Ukryte podpowiedzi skrótów ({hints})",
   code: "kod",
   "each poster": "każdy plakat",
   "on hover": "po najechaniu",

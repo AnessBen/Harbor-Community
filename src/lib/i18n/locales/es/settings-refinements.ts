@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Responde a tres preguntas para desactivar el filtro de contenido para adultos.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Oculta el contenido para adultos e impide que se ejecuten addons y plugins para adultos. Se activa de forma predeterminada.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Para instalar este addon, desactiva «Ocultar contenido para adultos» en Ajustes.",
   "Lock controls": "Bloquear controles",
   "Change these in Settings.": "Puedes cambiar esto en Ajustes.",
   "Hide shortcut in tooltip": "Ocultar el atajo en la ayuda emergente",
@@ -95,7 +101,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Explorar páginas",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Explora tus listas de anime en Harbor y actualiza tu progreso mientras miras. Inicia sesión en AniList para conectar.",
-  "Browser details": "Detalles del navegador",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Crea un filtro con nombre y aplícalo en el selector de fuentes para reducir la lista de streams a lo que buscas.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -452,8 +457,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Reproduce un tráiler en el área destacada tras una breve pausa.",
   "Play preview": "Reproducir vista previa",
-  "Playback and navigation preferences stay as they are.":
-    "Las preferencias de reproducción y navegación se mantienen.",
+  "settings.hotkeys.resetEffects":
+    "Se restablecerán los atajos predeterminados. Los atajos ocultos volverán a aparecer en las descripciones emergentes que estén activadas.",
   "Playback buffering": "Búfer de reproducción",
   "Playback controls": "Controles de reproducción",
   "Please check the details you entered and try again.":
@@ -774,8 +779,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Tu sesión, los servicios que registran lo que ves y tu relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Tus {n} atajos personalizados volverán a sus valores predeterminados.",
+  "settings.hotkeys.resetCounts":
+    "Atajos personalizados ({bindings}) · Indicaciones ocultas ({hints})",
   code: "código",
   "each poster": "cada cartel",
   "on hover": "al pasar el cursor",

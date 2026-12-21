@@ -907,7 +907,7 @@ const sweep: Record<string, string> = {
   "Library, watch progress, and addons are syncing.":
     "Synchronisation de la bibliothèque, de la progression de lecture et des extensions.",
   "Lifestyle & Reality": "Art de vivre et téléréalité",
-  Light: "Léger",
+  Light: "Clair",
   "Lightest, for weaker cards.": "Le plus léger, pour les cartes graphiques modestes.",
   like: "J’aime",
   "Link a title": "Associer un titre",

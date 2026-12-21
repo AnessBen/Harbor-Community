@@ -462,7 +462,6 @@ const catalog11: Record<string, string> = {
   "View {title}": "{title} 보기",
   "View {type}": "{type} 보기",
   "Viewer avatars": "시청자 아바타",
-  Viewport: "뷰포트",
   Villain: "악당",
   "Violence & Gore": "폭력 및 잔혹성",
   Visible: "표시",

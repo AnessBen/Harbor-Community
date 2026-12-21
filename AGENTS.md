@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGENTS.md`, `src/views/big-picture/AGENTS.md`, `src/views/player/AGENTS.md`, `src-tauri/AGENTS.md`, `harbor-core/AGENTS.md` and `tests/AGENTS.md`. Read the one for the folder you change.
+Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/lib/games/AGENTS.md`, `src/views/settings/AGENTS.md`, `src/views/big-picture/AGENTS.md`, `src/views/player/AGENTS.md`, `src-tauri/AGENTS.md`, `src-tauri/src/games/AGENTS.md`, `src-tauri/src/music/AGENTS.md`, `harbor-core/AGENTS.md` and `tests/AGENTS.md`. Read the one for the folder you change.
 
 ## Commands
 
@@ -8,8 +8,9 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGE
 - `pnpm dev` runs Vite on `127.0.0.1:1420` with `strictPort`; `pnpm tauri dev` runs the desktop app. `src-tauri/` is outside the Vite watcher.
 - One test file: `node --import ./scripts/node-test-environment.mjs --experimental-loader ./scripts/node-test-loader.mjs --test tests/<name>.test.ts`. `pnpm test` runs every `tests/*.test.{ts,tsx,mjs}`.
 - `vp` (Vite+) is not a dependency. CI pins `vite-plus` 1.5.1 (`.github/workflows/ci.yml`), so run it as `pnpm dlx --package=vite-plus@1.5.1 vp fmt --check <files>` and `... vp check --no-fmt <files>`. The pre-commit hook (`.vite-hooks/pre-commit`) runs `vp staged`.
-- Code Quality (`ci.yml`) on every PR: format and lint on the changed files only, then `vp run typecheck` and `vp run test` on everything. Its Native job runs `cargo check` and `cargo test -- --test-threads=1` only when `src-tauri/`, `harbor-core/`, `src/lib/generated/` or `ci.yml` changed, so a green run on a frontend PR says nothing about Rust.
+- Code Quality (`ci.yml`) on every PR: format and lint on the changed files only, then `vp run typecheck`, `vp run test` and the Python tests (`python3 -m unittest discover -s tests -p "test_*.py"`) on everything. Its Native job runs `cargo check` and `cargo test -- --test-threads=1` only when `src-tauri/`, `harbor-core/`, `src/lib/generated/` or `ci.yml` changed, so a green run on a frontend PR says nothing about Rust.
 - `app-build.yml` (full builds without installers) runs only on pushes to `main` and by hand, never on PRs. To build a branch on all three platforms, run it with `gh workflow run app-build.yml --ref <branch>`.
+- The full `pnpm test` run takes over 12 minutes; while iterating, run the related `tests/<area>-*.test.ts` files with the one-file command.
 
 ## Task Completion Requirements
 
@@ -23,7 +24,7 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/views/settings/AGE
 - Test platform-specific changes on the affected platform when possible.
 - Do not leave warnings or errors introduced by the task unresolved.
 - If a repository-wide check fails on untouched files, record the baseline and do not reformat or refactor unrelated files.
-  Current formatting baseline: only generated and vendored content (`.json`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `installer/ui/assets/`, `flatpak/`, `src-tauri/vendor/`, `src/lib/generated/`) is unformatted; the CI format gate skips those paths.
+  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`. Elsewhere, including `installer/` and `flatpak/`, it formats changed `.cjs .css .html .js .jsx .md .mdx .mjs .scss .toml .ts .tsx .yaml .yml` files only. The skip list covers formatting only: lint (`vp check --no-fmt`) still runs on every changed `.cjs .js .jsx .mjs .ts .tsx` file, including those in skipped paths. Nothing in CI runs rustfmt.
 
 ## Updates
 
@@ -78,7 +79,7 @@ android-extension-compat/  capstan extension runtime, staged by scripts/capstan-
 tests/               flat Node test suite (see tests/AGENTS.md)
 ```
 
-- Harbor's own backend (`src/lib/config/endpoints.ts`) receives account, social and sync data, update checks, metadata and OAuth proxy calls, bug and crash reports, staff-requested support bundles and crowd subtitle sync. The app uploads watch activity, stats and live watching status only while the profile's `shareActivity` is on and it is not private (`src/lib/social/watch-sharing.ts`, fed by every own-profile read through `own-profile-sink.ts`). Report and bundle text passes through `scrubText` (`src/lib/diagnostics/scrub.ts`), a port of `src-tauri/src/log_privacy.rs` whose Rust vectors run in `tests/backend-privacy.test.ts`. Keep the README Privacy section in step.
+- Harbor's own backend (`src/lib/config/endpoints.ts`) receives account, social and sync data, update checks, metadata and OAuth proxy calls, bug and crash reports, staff-requested support bundles and crowd subtitle sync. The app uploads watch activity, stats and live watching status only while the profile's `shareActivity` is on and it is not private (`src/lib/social/watch-sharing.ts`, fed by own-profile reads and write replies through `own-profile-sink.ts`; a write reply drops reads sent before it). Report and bundle text passes through `scrubText` (`src/lib/diagnostics/scrub.ts`), a port of `src-tauri/src/log_privacy.rs` whose Rust vectors run in `tests/backend-privacy.test.ts`, plus exact-match redaction of every secret-store and secret-looking localStorage value (`collectRedactionValues`). Only the bundle origins and the runtime `location.origin` are kept readable, never Harbor's local servers. Send a field to the backend only when its handler reads it and something shows or needs it, reduced to what that use needs (the bug form sends the WebView engine, not the user agent or window size; the server code is in Harbor-Hosted `services/`). `tests/backend-privacy.test.ts` pins the exact keys of each upload. Keep the README Privacy section in step.
 - Navigation is a custom view stack in `src/lib/view.tsx` (`ViewProvider`, `useView`, `useViewActions`, `useScrollMemory`); there is no router and no React Query. Data comes through `safeFetch` (`src/lib/safe-fetch.ts`) and module stores in `src/lib/`.
 - Every HTML entry has its own boot file: `index.html` → `src/main.tsx` (desktop; also the PiP, modal, HDR overlay, DJ deck and captions windows, picked by query or window label), `index-tv.html` → `src/main-tv.tsx` (Android TV, Big Picture only), `tray.html` → `src/tray-main.tsx`, `retro-player.html` → `src/retro-main.tsx`. `main.tsx` must never import `main-tv.tsx`.
 

@@ -38,12 +38,13 @@ export function CommunityAddonsRail({
 }) {
   const t = useT();
   const { settings } = useSettings();
-  const showAdult = settings.showAdultAddons;
+  const showAdult = settings.hideContent.adult === false;
   const [sortMode, setSortMode] = useState<SortMode>("trending");
   const [items, setItems] = useState<SAAddon[] | null>(null);
   const notInstalled = useMemo(
-    () => (items ?? []).filter((a) => !isInstalled(a, installedIds)),
-    [items, installedIds],
+    () =>
+      (items ?? []).filter((a) => !isInstalled(a, installedIds) && (showAdult || !isAdultAddon(a))),
+    [items, installedIds, showAdult],
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -255,7 +256,7 @@ function CommunityCard({
 
   const openDetail = () => {
     if (m?.id && onOpen) {
-      rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest);
+      rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest, isAdultAddon(addon));
       onOpen(m.id);
     } else openUrl(addonSiteUrl(addon.slug));
   };

@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { Check, Loader2, Settings2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  checkAdultAddonInstall,
   fetchManifestAt,
   findHostnameMatch,
   loadInstalled,
@@ -70,6 +71,7 @@ export function AddonInstallModal({
       const parsed = parseAddonUrl(rawUrl);
       if (parsed.kind === "error") throw new Error(parsed.message);
       const manifest = await fetchManifestAt(parsed.url);
+      checkAdultAddonInstall(manifest);
       let matchKind: ResolveMatch["matchKind"] = "fresh";
       let replaceUrl: string | null = null;
       let replaceName: string | null = null;

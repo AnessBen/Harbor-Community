@@ -1,69 +1,10 @@
 import { builtinModules, createRequire } from "node:module";
 import { build } from "vite";
-import postcss from "postcss";
-import oklab from "@csstools/postcss-oklab-function";
-import cascadeLayers from "@csstools/postcss-cascade-layers";
-import {
-  compactLayerPadding,
-  compileClassTokens,
-  deferGameRules,
-  removeNativeStyles,
-  webOsSelectors,
-  webOsTransforms,
-} from "./webos-transforms.mjs";
-import {
-  cpSync,
-  mkdirSync,
-  copyFileSync,
-  renameSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, copyFileSync, renameSync, readFileSync, writeFileSync } from "node:fs";
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const output = "dist-webos/app";
 // LG reserves the services directory for Luna services and omits it from web apps.
 renameSync(output + "/services", output + "/provider-icons");
-
-// Chromium 87 ignores entire @layer blocks, including all Tailwind utilities.
-let selectorFallbacks = "";
-let startupStyles;
-for (const file of readdirSync(output + "/assets")) {
-  const path = output + "/assets/" + file;
-  if (file.endsWith(".js")) {
-    // Theme presets write colors inline and override the compiled stylesheet.
-    const js = readFileSync(path, "utf8");
-    const rgb = js
-      .replaceAll("./services/", "./provider-icons/")
-      .replace(/oklch\([\d. %/]+\)/g, (color) => {
-        const rule = postcss([oklab()]).process(".theme{color:" + color + "}", { from: undefined });
-        return rule.root.first.first.value;
-      });
-    if (rgb !== js) writeFileSync(path, rgb);
-    continue;
-  }
-  if (!file.endsWith(".css")) continue;
-  const result = await postcss([oklab(), cascadeLayers()]).process(readFileSync(path, "utf8"), {
-    from: path,
-  });
-  removeNativeStyles(result.root);
-  compactLayerPadding(result.root);
-  compileClassTokens(result.root);
-  webOsTransforms(result.root);
-  selectorFallbacks += webOsSelectors(result.root)
-    .toString()
-    .replaceAll(/(\d)dvh\b/g, "$1vh");
-  // Keep the exact cascade, including interleaved media and theme rules,
-  // when Games opens. Both files resolve their assets relative to assets/.
-  if (startupStyles) throw new Error("Expected a single webOS stylesheet");
-  startupStyles = file;
-  writeFileSync(
-    output + "/assets/full-" + file,
-    result.root.toString().replaceAll(/(\d)dvh\b/g, "$1vh"),
-  );
-  deferGameRules(result.root);
-  writeFileSync(path, result.root.toString().replaceAll(/(\d)dvh\b/g, "$1vh"));
-}
 
 // LG loads IPKs from file://, where module script requests can fail CORS.
 // Keep lazy routes by loading Rollup's System.register chunks as classic scripts.
@@ -73,16 +14,9 @@ copyFileSync("node_modules/systemjs/LICENSE", output + "/systemjs-license.txt");
 const html = readFileSync(output + "/index.html", "utf8");
 const entry = html.match(/<script type="module"[^>]*src="(\.\/assets\/[^"]+\.js)"[^>]*><\/script>/);
 if (!entry) throw new Error("Missing webOS entry script");
-if (!startupStyles || !html.includes(`href="./assets/${startupStyles}"`))
-  throw new Error("Missing webOS stylesheet");
 writeFileSync(
   output + "/index.html",
   html
-    .replace(
-      `href="./assets/${startupStyles}"`,
-      `href="./assets/${startupStyles}" data-webos-games="./assets/full-${startupStyles}"`,
-    )
-    .replace("</head>", '<link id="inert-style" rel="stylesheet" href="./compat.css"></head>')
     .replace(
       entry[0],
       `<script src="./system.js"></script>
@@ -98,19 +32,9 @@ writeFileSync(
     )
     .replaceAll('rel="stylesheet" crossorigin href="./', 'rel="stylesheet" href="./'),
 );
-for (const asset of [
-  "icon.png",
-  "largeIcon.png",
-  "harbor-intro.webp",
-  "harbor-ship.webp",
-  "harbor-wordmark.webp",
-]) {
+for (const asset of ["icon.png", "largeIcon.png"]) {
   copyFileSync("webos/" + asset, output + "/" + asset);
 }
-writeFileSync(
-  output + "/compat.css",
-  selectorFallbacks + "\n" + readFileSync("webos/compat.css", "utf8"),
-);
 writeFileSync(
   output + "/appinfo.json",
   JSON.stringify(

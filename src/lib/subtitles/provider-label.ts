@@ -42,6 +42,23 @@ export function subtitleFpsFromMetadata(
   return undefined;
 }
 
+/** A Stremio subtitle row's release: OpenSubtitles' `subtitleFileName`, else `m` (OpenSubtitles' is a match letter). */
+export function subtitleRowRelease(row: {
+  m?: string;
+  subtitleFileName?: string;
+}): string | undefined {
+  return row.subtitleFileName?.trim() || row.m || undefined;
+}
+
+/** A Stremio subtitle row's frame rate: `fps`, else OpenSubtitles' `fpsMilli` in thousandths. */
+export function subtitleRowFps(row: {
+  fps?: number | string;
+  fpsMilli?: number;
+}): number | string | undefined {
+  if (row.fps != null) return row.fps;
+  return typeof row.fpsMilli === "number" && row.fpsMilli > 0 ? row.fpsMilli / 1000 : undefined;
+}
+
 export function providerLabel(r: Pick<SubResult, "source" | "title" | "upstreamProvider">): string {
   switch (r.source) {
     case "opensubtitles":
@@ -190,4 +207,37 @@ export function subtitleStreamDescriptor(
     .map((part) => part?.trim())
     .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
   return parts.length > 0 ? parts.join(" ") : undefined;
+}
+
+const FILE_URL_EXTENSION_RX =
+  /\.(?:mkv|mp4|m4v|mov|avi|wmv|webm|ts|m2ts|mts|mpg|mpeg|flv|ogv|3gp|vob|divx|rmvb)$/i;
+
+function lastPathPart(path: string): string {
+  return path.split(/[\\/]/).pop()?.trim() ?? "";
+}
+
+function videoNameFromUrl(url: string | null | undefined): string | undefined {
+  const last = lastPathPart(url?.split(/[?#]/, 1)[0] ?? "");
+  try {
+    const path = decodeURIComponent(last).split(/[?#]/, 1)[0].trim();
+    if (path.includes(":") || /^[\\/]{2}/.test(path) || /%[0-9a-f]{2}/i.test(path))
+      return undefined;
+    const name = lastPathPart(path);
+    return FILE_URL_EXTENSION_RX.test(name) ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The playing file's real name for subtitle providers, which treat it as the exact release; never built from labels. */
+export function subtitleStreamFilename(src: {
+  url?: string | null;
+  historyUrl?: string | null;
+  streamRef?: { resolvedFilename?: string | null } | null;
+}): string | undefined {
+  return (
+    lastPathPart(src.streamRef?.resolvedFilename ?? "") ||
+    videoNameFromUrl(src.historyUrl) ||
+    videoNameFromUrl(src.url)
+  );
 }

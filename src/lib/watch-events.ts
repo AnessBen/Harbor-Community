@@ -1,7 +1,7 @@
 import { activeProfileIsPrimary, activeScopedProfileId } from "./active-profile-id";
 import { getRefractKey, refractEnabled } from "./refract/client";
 import type { RefractHint } from "./refract/sync";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 
 const KEY_PREFIX = "harbor.watchevents.v1.";
 const LEGACY_KEY = "harbor.watchevents.v1";
@@ -67,7 +67,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_KEY);
+    durableRemoveItem(LEGACY_KEY);
     syncDurableStore();
   } catch {
     /* noop */

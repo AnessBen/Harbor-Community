@@ -108,7 +108,10 @@ export function SideRail() {
             className="relative flex items-center gap-2 text-accent"
             aria-label={t("chrome.harborHome")}
           >
-            <HarborMark className="h-[22px] w-[22px] shrink-0 drop-shadow-[0_0_10px_var(--color-accent-soft)]" />
+            <HarborMark
+              bootDock
+              className="h-[22px] w-[22px] shrink-0 drop-shadow-[0_0_10px_var(--color-accent-soft)]"
+            />
             {!collapsed && (
               <span
                 className="text-[25px] font-medium leading-none tracking-tight"

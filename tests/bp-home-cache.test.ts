@@ -1,3 +1,4 @@
+import { flushPromises, hookHarness } from "./helpers/hook-harness";
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./_indexeddb-stub";
@@ -49,4 +50,47 @@ test("paginated shelves persist data without the live callback", async () => {
   await bpHomeCacheSave("with-pages", { rows: [{ ...row, fetcher: async () => [] }], hero: [] });
   const snapshot = await bpHomeCacheLoad("with-pages");
   assert.deepEqual(structuredClone(snapshot?.rows), [row]);
+});
+
+test("Big Picture drops old shelves immediately when policy or authentication changes", async () => {
+  const settings = { hideContent: { adult: false } };
+  let authKey = "first";
+  const keys: string[] = [];
+  const snapshot = { rows: [{ key: "startup", metas: [] }], hero: [] };
+  const h = hookHarness("src/views/big-picture/use-bp-catalog.ts", "useBpCatalog", {
+    "@/lib/active-profile-id": { activeProfileId: () => "profile" },
+    "@/lib/providers/tmdb/tmdb-client": { effectiveTmdbLanguage: () => "en" },
+    "@/lib/auth": { useAuth: () => ({ authKey }) },
+    "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/views/home/home-rows": {
+      buildCinemetaRows: async () => ({ rows: [{ key: "live", metas: [] }], hero: [] }),
+      mergeRows: (rows: unknown[]) => rows,
+    },
+    "@/views/anime": {},
+    "@/lib/addons": { loadAddonRows: async () => [] },
+    "@/lib/home-customization": { applyHomeRowCustomization: (rows: unknown[]) => rows },
+    "@/lib/anime-hide": { useHideAnimeRows: (rows: unknown[]) => rows },
+    "./use-bp-extra-rows": { useBpExtraRows: () => ({ before: [], after: [] }) },
+    "./bp-top10-feed": { useBpTop10Base() {} },
+    "./bp-home-cache": {
+      peekBpHomeCache: () => snapshot,
+      bpHomeCacheLoad: async (key: string) => {
+        keys.push(key);
+        return null;
+      },
+      bpHomeCacheSave: async () => {},
+    },
+  });
+  assert.equal(h.render().rows[0].key, "startup");
+  await flushPromises();
+  assert.equal(h.render().rows[0].key, "live");
+  settings.hideContent.adult = true;
+  assert.deepEqual(h.render().rows, []);
+  assert.notEqual(keys[0], keys[1]);
+  await flushPromises();
+  assert.equal(h.render().rows[0].key, "live");
+  authKey = "second";
+  assert.deepEqual(h.render().rows, []);
+  assert.equal(keys[1], keys[2]);
+  h.unmount();
 });

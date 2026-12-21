@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 import { defineConfig, type ViteDevServer, type HttpProxy } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { olderBrowserStyles } from "./scripts/older-browser-styles.mjs";
 import { packAwards } from "./scripts/webos-awards.mjs";
 import pkg from "./package.json" with { type: "json" };
 
@@ -88,28 +89,31 @@ export default defineConfig(({ mode }) => {
         // Vite handles imported assets via base. Literal paths to public artwork
         // would otherwise resolve outside the installed package.
         renderChunk(code: string) {
-          return code.replace(
-            /(["'`])\/(?=(?:avatars|awards|christmas|explore-icons|kids|player-icons|reader-icons|remote-icons|services|spooktober|universe-logos)\/|[\w-]+\.(?:png|riv|svg|webp)["'`])/g,
-            "$1./",
-          );
+          return code
+            .replace(
+              /(["'`])\/(?=(?:avatars|awards|christmas|explore-icons|kids|player-icons|reader-icons|remote-icons|services|spooktober|universe-logos)\/|[\w-]+\.(?:png|riv|svg|webp)["'`])/g,
+              "$1./",
+            )
+            .replaceAll("./services/", "./provider-icons/");
         },
         transformIndexHtml: {
           order: "pre",
           handler: (html: string) =>
             html
-              .replace("<html", "<html data-harbor-webos")
+              .replace("<html", "<html data-harbor-tv data-harbor-webos")
               .replace('src="/src/main.tsx"', 'src="/src/main-webos.ts"'),
         },
       },
+      (webos || tvExport) && olderBrowserStyles(webos ? "web" : "android"),
       phone && {
         name: "harbor-phone-entry",
         transformIndexHtml: {
           order: "pre",
           handler: (html: string) =>
-            (tvExport ? html.replace("<html", "<html data-harbor-tv-build") : html).replace(
-              'src="/src/main.tsx"',
-              'src="/src/main-phone.ts"',
-            ),
+            (tvExport
+              ? html.replace("<html", "<html data-harbor-tv data-harbor-tv-build")
+              : html
+            ).replace('src="/src/main.tsx"', 'src="/src/main-phone.ts"'),
         },
       },
     ],
@@ -146,7 +150,9 @@ export default defineConfig(({ mode }) => {
           build: {
             ...(webos
               ? { outDir: "dist-webos/app", modulePreload: false, cssCodeSplit: false }
-              : {}),
+              : tvExport
+                ? { cssCodeSplit: false }
+                : {}),
             target: "chrome87",
             // Sharing the standalone TV entry with the lazy Big Picture chunk
             // can execute main-tv.tsx and mount a second React root on mode switch.

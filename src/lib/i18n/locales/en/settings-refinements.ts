@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Answer three questions to turn off the adult content filter.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Hides adult content and prevents adult addons and plugins from running. On by default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Turn off Hide adult content in Settings to install this addon.",
   "Legacy compatibility option": "Legacy compatibility option",
   "Spooktober banner": "Spooktober banner",
   "Prefer IMDb IDs for anime": "Prefer IMDb IDs for anime",
@@ -90,7 +96,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Browse pages",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.",
-  "Browser details": "Browser details",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -440,8 +445,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Play a trailer in the featured area after a short pause.",
   "Play preview": "Play preview",
-  "Playback and navigation preferences stay as they are.":
-    "Playback and navigation preferences stay as they are.",
+  "settings.hotkeys.resetEffects":
+    "Shortcuts will return to their defaults. Hidden shortcut hints will be shown again in enabled tooltips.",
   "Playback buffering": "Playback buffering",
   "Playback controls": "Playback controls",
   "Please check the details you entered and try again.":
@@ -764,8 +769,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Your session expired. Sign in again.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Your sign-in, the services that track what you watch, and your relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Your {n} custom shortcuts will return to their defaults.",
+  "settings.hotkeys.resetCounts": "Custom shortcuts ({bindings}) · Hidden shortcut hints ({hints})",
   code: "code",
   "each poster": "each poster",
   "on hover": "on hover",

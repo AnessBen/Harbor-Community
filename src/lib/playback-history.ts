@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 import type { AddonProgress } from "./streams/addons";
 import type { PlayerSrc } from "./view";
 import type { PlaybackAudioChoice } from "./player/audio-choice";
@@ -40,6 +40,13 @@ export type PlaybackEntry = {
   size?: number | null;
   bingeGroup?: string | null;
   cachedSlugs?: string[];
+  /**
+   * In-memory only: a continuation may carry the selection intent of the
+   * source it replays so a restored torrent keeps its exact file. Not part of
+   * the persisted preference shape.
+   */
+  selection?: import("./streams/selection").SelectionContext;
+  fileIdentity?: import("./streams/selection").FileIdentity;
   savedAt: number;
   /** Written by observed player activity, never by source selection or watched edits. */
   actual?: ActualPlayback;
@@ -253,7 +260,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = STORAGE_KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    durableRemoveItem(LEGACY_STORAGE_KEY);
     syncDurableStore();
   } catch {
     /* noop */

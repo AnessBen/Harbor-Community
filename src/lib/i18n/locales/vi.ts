@@ -1,6 +1,8 @@
+import profilePrivacy from "./vi/profile-privacy";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import episodeHeatmap from "./vi/episode-heatmap";
+import screensaver from "./vi/screensaver";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
@@ -142,6 +144,7 @@ const vi: Record<string, string> = {
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",
@@ -490,6 +493,7 @@ const vi: Record<string, string> = {
     "Refract không thể xác nhận thay đổi danh sách muốn xem. Hãy thử lại.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default vi;

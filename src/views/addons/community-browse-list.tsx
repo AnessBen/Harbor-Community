@@ -1,3 +1,4 @@
+import { isAdultCategory, isAdultText } from "@/lib/addons-store/adult-filter";
 import { ChevronRight, Loader2, Plus, Sparkles, Star, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AddonLogo, resolveAddonLogo } from "@/components/addon-logo";
@@ -5,6 +6,7 @@ import { installAddon, manifestToConfigureUrl } from "@/lib/addon-store";
 import { rememberPendingAddon } from "@/lib/addons-store/pending-detail";
 import { openInstallerViewport } from "@/components/installer-viewport";
 import {
+  isAdultAddon,
   listAddons,
   risingEntryFor,
   useRising,
@@ -48,6 +50,7 @@ export function CommunityBrowseList({
     );
   return (
     <ApiSortedList
+      key={String(!!allowAdult)}
       mode={mode}
       category={category ?? null}
       search={search ?? null}
@@ -101,12 +104,12 @@ function ApiSortedList({
         limit: 50,
         sort_by: mode === "top" ? "stars" : "createdAt",
         order: "desc",
-        ...(allowAdult || category === "nsfw" ? {} : { nsfw: "exclude" as const }),
+        ...(allowAdult ? {} : { nsfw: "exclude" as const }),
         ...(category ? { category } : {}),
         ...(search ? { search } : {}),
       });
       const fresh = res.addons.filter((a) => {
-        if (seenRef.current.has(a.uuid)) return false;
+        if ((!allowAdult && isAdultAddon(a)) || seenRef.current.has(a.uuid)) return false;
         seenRef.current.add(a.uuid);
         return true;
       });
@@ -191,10 +194,7 @@ function RisingList({
   const allMovers = useTopMovers(80);
   const q = search?.trim().toLowerCase() ?? "";
   const officialFiltered = official.filter((a) => {
-    if (!allowAdult && category !== "nsfw") {
-      const bh = (a.manifest as { behaviorHints?: { adult?: boolean } } | undefined)?.behaviorHints;
-      if (bh?.adult) return false;
-    }
+    if (!allowAdult && isAdultAddon(a)) return false;
     if (category && !a.categories.some((c) => c.slug === category)) return false;
     if (q) {
       const m = a.manifest as { name?: string; description?: string } | undefined;
@@ -223,6 +223,12 @@ function RisingList({
     );
   }
   const movers = allMovers.filter((m) => {
+    if (
+      !allowAdult &&
+      (m.community.categories.some((c) => isAdultCategory(c.slug) || isAdultCategory(c.name)) ||
+        isAdultText(m.community.manifestId, m.community.name))
+    )
+      return false;
     if (category && !m.community.categories.some((c) => c.slug === category)) return false;
     if (q) {
       const name = (m.community.name ?? "").toLowerCase();
@@ -313,7 +319,7 @@ function CommunityRow({
 
   const open = () => {
     if (m?.id) {
-      rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest);
+      rememberPendingAddon(m.id, addon.manifestUrl, addon.manifest, isAdultAddon(addon));
       onOpen(m.id);
     } else openUrl(addon.url);
   };

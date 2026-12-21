@@ -71,7 +71,10 @@ export function Sidebar({ parked = false }: { parked?: boolean }) {
                   className={`h-9 w-9 shrink-0 object-contain ${collapsed ? "" : "lg:h-10 lg:w-10"}`}
                 />
               ) : (
-                <HarborMark className={`h-9 w-9 shrink-0 ${collapsed ? "" : "lg:h-10 lg:w-10"}`} />
+                <HarborMark
+                  bootDock={!kid}
+                  className={`h-9 w-9 shrink-0 ${collapsed ? "" : "lg:h-10 lg:w-10"}`}
+                />
               )}
             </span>
           )}
@@ -113,6 +116,7 @@ export function Sidebar({ parked = false }: { parked?: boolean }) {
             ) : (
               <span
                 data-harbor-sidebar-label
+                data-boot-dock="word"
                 aria-hidden={collapsed || undefined}
                 className="hidden whitespace-nowrap text-[44px] font-medium leading-none tracking-tight lg:inline"
                 style={{

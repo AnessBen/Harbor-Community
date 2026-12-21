@@ -1294,7 +1294,6 @@ const coverage: Record<string, string> = {
   "{count} titles will never show the content advisory again.#few":
     "{count} titoli non mostreranno mai più l'avvertenza sui contenuti.",
   "Paused on Trakt": "In pausa su Trakt",
-  "On Letterboxd": "Su Letterboxd",
   "Open Letterboxd profile": "Apri il profilo Letterboxd",
   "Connect Letterboxd": "Collega Letterboxd",
   "No Letterboxd lists shared yet": "Ancora nessuna lista Letterboxd condivisa",

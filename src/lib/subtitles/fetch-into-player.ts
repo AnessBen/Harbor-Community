@@ -8,6 +8,7 @@ import {
   releaseOf,
   subtitleLoadMetadataOf,
   subtitleStreamDescriptor,
+  subtitleStreamFilename,
   subtitleTitleOf,
 } from "./provider-label";
 import {
@@ -80,8 +81,11 @@ export type SubFetchParams = {
     opensubtitles?: boolean;
     wyzie?: boolean;
     addons?: boolean;
-    extras?: boolean;
+    /** "hash-only" asks only the extra sources that search by the file's hash. */
+    extras?: boolean | "hash-only";
   };
+  /** False when a plain addon or OpenSubtitles request can only repeat an earlier search's rows. */
+  plainAddonFallback?: boolean;
   skipUrls?: Set<string>;
   isActive: () => boolean;
 };
@@ -89,6 +93,9 @@ export type SubFetchParams = {
 export type SubFetchResult = {
   added: number;
   found: number;
+  /** Every subtitle URL the search found, whether or not it was added. */
+  foundUrls: string[];
+  addedUrls: string[];
   hints: StreamHints;
   selected: SubResult | null;
   /** Generated translation offers found in this search (e.g. "Make Hindi"). */
@@ -142,19 +149,21 @@ export function streamHintsOf(src: PlayerSrc): StreamHints {
   };
 }
 
-function extraCtx(settings: Settings, deep: boolean, hashOnly: boolean) {
+function extraCtx(settings: Settings, deep: boolean, hash: boolean, hashOnly: boolean) {
   const enabled = settings.subProvidersEnabled ?? {};
-  const wantSubdl = enabled.subdl === true && !!settings.subdlApiKey;
-  const wantSubsource = enabled.subsource === true && !!settings.subsourceApiKey;
-  if (!hashOnly && !wantSubdl && !wantSubsource) return undefined;
+  const wantSubdl = !hashOnly && enabled.subdl === true && !!settings.subdlApiKey;
+  const wantSubsource = !hashOnly && enabled.subsource === true && !!settings.subsourceApiKey;
+  if (!hash && !wantSubdl && !wantSubsource) return undefined;
   return {
     userAgent: "Harbor",
     netAllowed: true,
     subdlApiKey: settings.subdlApiKey || null,
     subsourceApiKey: settings.subsourceApiKey || null,
-    enabled: hashOnly
-      ? { podnapisi: true, gestdown: false, subdl: false, subsource: false }
-      : { subdl: wantSubdl, subsource: wantSubsource },
+    // The free sources run beside SubDL or SubSource; alone, a known hash asks only Podnapisi, which searches by it.
+    enabled:
+      wantSubdl || wantSubsource
+        ? { podnapisi: true, gestdown: true, subdl: wantSubdl, subsource: wantSubsource }
+        : { podnapisi: true, gestdown: false, subdl: false, subsource: false },
     bypassCache: deep,
     timeoutMs: deep ? DEEP_TIMEOUT_MS : BUILT_IN_TIMEOUT_MS,
   };
@@ -330,7 +339,7 @@ export async function fetchSubtitlesIntoPlayer(
       langs: p.langs,
       videoHash: p.videoHash,
       videoSize: p.videoSize,
-      filename: subtitleStreamDescriptor(p.src.streamRef),
+      filename: subtitleStreamFilename(p.src),
     },
     {
       timeoutMs: deep ? DEEP_TIMEOUT_MS : SUBTITLE_PROVIDER_TIMEOUT_MS,
@@ -343,7 +352,16 @@ export async function fetchSubtitlesIntoPlayer(
       addons: p.addons,
       preferredLangs: p.langs,
       streamHints: hints,
-      extra: p.providers?.extras === false ? undefined : extraCtx(p.settings, deep, !!p.videoHash),
+      extra:
+        p.providers?.extras === false
+          ? undefined
+          : extraCtx(
+              p.settings,
+              deep,
+              !!p.videoHash,
+              !!p.videoHash && p.providers?.extras === "hash-only",
+            ),
+      plainAddonFallback: p.plainAddonFallback,
       onPartial: queuePartial,
     },
   );
@@ -352,7 +370,18 @@ export async function fetchSubtitlesIntoPlayer(
 
   await progressiveQueue;
 
-  if (!p.isActive()) return { added: 0, found: results.length, hints, selected: null, generated };
+  const foundUrls = results.map((result) => result.url);
+  if (!p.isActive()) {
+    return {
+      added: 0,
+      found: results.length,
+      foundUrls,
+      addedUrls: [],
+      hints,
+      selected: null,
+      generated,
+    };
+  }
 
   if (!deep) {
     const rankedAuto = rankSubtitleCandidates(results, p.langs, hints).filter(
@@ -484,5 +513,6 @@ export async function fetchSubtitlesIntoPlayer(
     ? spreadBySource(eagerPool, consumed, DEEP_EXTRA_TRACKS)
     : spreadBySourcePerLanguage(eagerPool, consumed, EXTRA_TRACKS_PER_LANGUAGE);
   await addCandidates(extras);
-  return { added, found: results.length, hints, selected, generated };
+  const addedUrls = Array.from(consumed, (result) => result.url);
+  return { added, found: results.length, foundUrls, addedUrls, hints, selected, generated };
 }

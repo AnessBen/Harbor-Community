@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { installAbortMethods } from "../src/lib/webos-abort.ts";
+import { installAbortMethods } from "../src/lib/abort-methods.ts";
 import { adjacentPoster } from "../src/lib/keyboard-navigation/poster-grid.ts";
 import { bpCatalogWindow, BpRail } from "../src/views/big-picture/bp-rail.tsx";
 import { hookHarness } from "./helpers/hook-harness.ts";
@@ -390,9 +390,11 @@ function bootWebOs(nativeAspect, posters = [], walls = []) {
       this.properties.delete(key);
     }
   }
-  const { outputText } = ts.transpileModule(
-    readFileSync(new URL("../src/main-webos.ts", import.meta.url), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  const sources = ["../src/lib/older-engines.ts", "../src/main-webos.ts"].map(
+    (file) =>
+      ts.transpileModule(readFileSync(new URL(file, import.meta.url), "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      }).outputText,
   );
   const run = new Function(
     "require",
@@ -403,7 +405,10 @@ function bootWebOs(nativeAspect, posters = [], walls = []) {
     "crypto",
     "document",
     "Image",
-    outputText.replaceAll("import.meta.hot", "undefined"),
+    sources
+      .map((source) => `{${source}}`)
+      .join("\n")
+      .replaceAll("import.meta.hot", "undefined"),
   );
   run(
     () => ({
@@ -449,13 +454,13 @@ test("legacy webOS reserves focusable boxes before artwork loads", () => {
   style.width = "clamp(268px, 23vw, 452px)";
   style.aspectRatio = "16 / 9";
   assert.equal(
-    style.getPropertyValue("--webos-card-height"),
+    style.getPropertyValue("--ratio-card-height"),
     "calc(clamp(268px, 23vw, 452px) * 0.5625)",
   );
   style.width = "100%";
   style.aspectRatio = "2 / 3";
-  assert.equal(style.getPropertyValue("--webos-card-height"), "");
-  assert.equal(style.getPropertyValue("--webos-height"), "150%");
+  assert.equal(style.getPropertyValue("--ratio-card-height"), "");
+  assert.equal(style.getPropertyValue("--ratio-height"), "150%");
   style.aspectRatio = "";
   assert.equal(style.properties.size, 0);
 });

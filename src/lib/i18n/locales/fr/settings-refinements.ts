@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Répondez à trois questions pour désactiver le filtre de contenu pour adultes.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Masque le contenu pour adultes et empêche l’exécution des extensions et des plugins pour adultes. Activé par défaut.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Pour installer cette extension, désactivez « Masquer le contenu pour adultes » dans les paramètres.",
   "Lock controls": "Verrouiller les contrôles",
   "Change these in Settings.": "Vous pouvez modifier cela dans les paramètres.",
   "Hide shortcut in tooltip": "Masquer le raccourci dans l’infobulle",
@@ -96,7 +102,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Parcourir les pages",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Parcourez vos listes d’anime dans Harbor et actualisez votre progression au fil du visionnage. Connectez-vous à AniList pour l’associer.",
-  "Browser details": "Détails du navigateur",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Créez un filtre nommé, puis appliquez-le dans le sélecteur de sources pour limiter la liste aux flux souhaités.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -458,8 +463,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Lancez une bande-annonce dans la zone à la une après une courte pause.",
   "Play preview": "Lire l’aperçu",
-  "Playback and navigation preferences stay as they are.":
-    "Les préférences de lecture et de navigation restent inchangées.",
+  "settings.hotkeys.resetEffects":
+    "Les raccourcis par défaut seront rétablis. Les raccourcis masqués réapparaîtront dans les infobulles activées.",
   "Playback buffering": "Mise en mémoire tampon",
   "Playback controls": "Commandes de lecture",
   "Please check the details you entered and try again.":
@@ -778,8 +783,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Votre session a expiré. Reconnectez-vous.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Votre connexion, les services qui suivent vos visionnages et votre relais.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Vos {n} raccourcis personnalisés reviendront à leurs valeurs par défaut.",
+  "settings.hotkeys.resetCounts":
+    "Raccourcis personnalisés ({bindings}) · Indications masquées ({hints})",
   code: "code",
   "each poster": "chaque affiche",
   "on hover": "au survol",

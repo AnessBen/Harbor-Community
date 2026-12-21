@@ -83,6 +83,7 @@ function loadCinemeta(captured) {
     "./episode-download-button": { EpisodeDownloadButton: stub },
     "./episode-reviews-dialog": { EpisodeReviewsButton: stub },
     "@/lib/episode-progress": { resumeDefaultSeason: () => 1 },
+    "@/lib/resume": { readResumeEntry: () => null },
     "@/components/drag-strip": { DragStrip: ({ children }) => children },
     "./episode-grid": {
       EpisodeGrid: ({ episodes, spoilerFor, progressFor }) =>

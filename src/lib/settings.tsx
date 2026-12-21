@@ -4,12 +4,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { applyTheme, isKnownPreset, nextColorTheme } from "@/lib/theme";
+import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { applyAppIcon } from "@/lib/app-icon";
 import { getCustomThemes, subscribeCustomThemes } from "@/lib/custom-themes";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
@@ -24,6 +26,7 @@ import { torrentEngineSetEnabled } from "./torrent/local-engine";
 import { loadFontData, saveFontData } from "./font-storage";
 import { isRemovedBuiltinAvatar } from "./avatars/catalog";
 import { isLinuxDesktop, isAndroid } from "@/lib/platform";
+import { setWebviewZoom } from "@/lib/webview-zoom";
 import { svpApply } from "@/lib/svp";
 import { legacyCleanupDeletesActiveCache } from "@/lib/player/disk-cache";
 import {
@@ -39,6 +42,7 @@ import {
 } from "./settings/profile-store";
 import { changedSecrets, mergeSecrets } from "./settings/secret-fields";
 import { setTmdbKey } from "./settings/tmdb-key";
+import { setActiveAdultFilter } from "./addons-store/adult-filter";
 import {
   flushSecrets,
   getSecretsWriteStatus,
@@ -357,6 +361,10 @@ export function SettingsProvider({
 
   useEffect(() => {
     applyTheme(settings.theme);
+    // The launch animation paints Home's colors before any module loads (index.html). Saved here
+    // and not in applyTheme, which also shows theme previews that are not saved; main.tsx saves
+    // them again at each start, once Kids mode and custom CSS have painted too.
+    rememberHomeColors();
   }, [settings.theme]);
 
   useEffect(() => {
@@ -369,9 +377,7 @@ export function SettingsProvider({
       | (HTMLElement & { style: CSSStyleDeclaration & { zoom?: string } })
       | null;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-      void import("@tauri-apps/api/webview")
-        .then(({ getCurrentWebview }) => getCurrentWebview().setZoom(scale))
-        .catch(() => {});
+      void setWebviewZoom(scale).catch(() => {});
       if (root) root.style.zoom = scale !== 1 ? "1" : "";
     } else if (root) {
       root.style.zoom = scale !== 1 ? String(scale) : "";
@@ -751,6 +757,16 @@ export function SettingsProvider({
     },
     [switchProfile],
   );
+
+  const hideAdult = settings.hideContent.adult !== false;
+  const previousHideAdult = useRef(hideAdult);
+  useLayoutEffect(() => {
+    setActiveAdultFilter(hideAdult);
+    if (previousHideAdult.current !== hideAdult) {
+      previousHideAdult.current = hideAdult;
+      window.dispatchEvent(new Event("harbor:addons-changed"));
+    }
+  }, [hideAdult]);
 
   const previousSettings = useRef(settings);
   useEffect(() => {

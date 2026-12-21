@@ -15,6 +15,8 @@ import {
   inferSubtitleUpstreamProvider,
   subtitleContextTitle,
   subtitleFpsFromMetadata,
+  subtitleRowFps,
+  subtitleRowRelease,
 } from "../provider-label";
 
 type RawAddonSub = ProviderSubtitleFlags & {
@@ -22,8 +24,10 @@ type RawAddonSub = ProviderSubtitleFlags & {
   url: string;
   lang: string;
   m?: string;
+  subtitleFileName?: string;
   SubFormat?: string;
   fps?: number | string;
+  fpsMilli?: number;
   author?: string;
   uploader?: string;
   provider?: string;
@@ -86,7 +90,8 @@ function pickAddonId(
   return best;
 }
 
-function extraSegment(q: SubSearchQuery): string {
+/** The Stremio subtitles extra for the playing file: `/videoHash=…&videoSize=…&filename=…`, or "". */
+export function extraSegment(q: SubSearchQuery): string {
   const parts: string[] = [];
   if (q.videoHash) parts.push(`videoHash=${encodeURIComponent(q.videoHash)}`);
   if (q.videoSize != null) parts.push(`videoSize=${q.videoSize}`);
@@ -111,12 +116,17 @@ async function fetchAddonSubtitles(
   return subtitles;
 }
 
+/** How long plain rows wait for the file-matched answer once they are in. */
+export const HINTED_GRACE_MS = 3_000;
+
 async function callOne(
   addon: Addon,
   type: string,
   id: string,
   extra: string,
   timeoutMs: number,
+  keepFallback: (rows: RawAddonSub[]) => void,
+  plainFallback: boolean,
 ): Promise<RawAddonSub[]> {
   const base = transportBase(addon.transportUrl);
   const url = addonResourceUrl(base, `subtitles/${type}/${id}${extra}.json`);
@@ -132,18 +142,27 @@ async function callOne(
     }
 
     const hinted = fetchAddonSubtitles(url, addon.manifest.name, doFetch).catch(() => []);
+    if (!plainFallback) return await hinted;
     const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
     if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
 
-    // Aggregators can still be matching the file when the fallback starts. Keep
-    // both requests eligible until the shared per-addon deadline in searchAddons.
+    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which wins whenever it comes first.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
-    return Promise.race([
-      hinted.then((rows) => (rows.length ? rows : bare)),
-      bare.then((rows) => (rows.length ? rows : hinted)),
+    void bare.then(keepFallback);
+    return await Promise.race([
+      hinted.then((rows) => (rows.length > 0 ? rows : bare)),
+      bare.then((rows) =>
+        rows.length > 0
+          ? withSubtitleTimeout(
+              hinted.then((matched) => (matched.length > 0 ? matched : rows)),
+              HINTED_GRACE_MS,
+              rows,
+            )
+          : hinted,
+      ),
     ]);
   } catch {
     dlog(`[addons] ${addon.manifest.name} request failed`);
@@ -155,6 +174,7 @@ export async function searchAddons(
   addons: Addon[],
   q: SubSearchQuery,
   timeoutMs: number,
+  plainFallback = true,
 ): Promise<SubResult[]> {
   dlog(`[addons] searchAddons called with ${addons.length} addons`);
 
@@ -203,20 +223,33 @@ export async function searchAddons(
             (b === id ? -1 : b.startsWith("tt") ? 0 : 1),
         )
         .slice(0, 3);
+      let fallback: RawAddonSub[] = [];
+      const keepFallback = (rows: RawAddonSub[]) => {
+        if (fallback.length === 0) fallback = rows;
+      };
       const deadline = Date.now() + timeoutMs;
-      const result = await withSubtitleTimeout(
-        (async () => {
-          for (const candidate of alternatives) {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) break;
-            const subtitles = await callOne(addon, type, candidate, extra, remaining);
-            if (subtitles.length > 0) return subtitles;
-          }
-          return [];
-        })(),
-        timeoutMs,
-        [],
-      );
+      const result =
+        (await withSubtitleTimeout<RawAddonSub[] | null>(
+          (async () => {
+            for (const candidate of alternatives) {
+              const remaining = deadline - Date.now();
+              if (remaining <= 0) break;
+              const subtitles = await callOne(
+                addon,
+                type,
+                candidate,
+                extra,
+                remaining,
+                keepFallback,
+                plainFallback,
+              );
+              if (subtitles.length > 0) return subtitles;
+            }
+            return [];
+          })(),
+          timeoutMs,
+          null,
+        )) ?? fallback;
       dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
       return result;
     }),
@@ -246,8 +279,8 @@ export async function searchAddons(
         label: s.label?.trim() || undefined,
         source: "addon",
         format: (s.SubFormat?.toLowerCase() as SubResult["format"]) || undefined,
-        release: s.m || undefined,
-        fps: subtitleFpsFromMetadata(s.fps, s.m),
+        release: subtitleRowRelease(s),
+        fps: subtitleFpsFromMetadata(subtitleRowFps(s), s.m),
         author: s.author?.trim() || s.uploader?.trim() || undefined,
         ...classification,
         ...(localTrusted ? { localTrusted: true } : {}),

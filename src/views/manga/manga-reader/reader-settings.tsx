@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Maximize, Minus, Moon, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { READER_PAPER_LABEL } from "@/lib/reader-paper";
 import { useSettings } from "@/lib/settings";
 import { mangaUpscaleStatus } from "@/lib/manga/upscale";
 import { bestModelStatus } from "@/lib/manga/upscale/best";
@@ -51,9 +52,9 @@ const DIRECTIONS: Array<{ v: boolean; label: string; icon: string }> = [
 ];
 
 const BGS: Array<{ v: ReaderPrefs["bg"]; label: string; color: string }> = [
-  { v: "dark", label: "Dark", color: "#0b0b0d" },
-  { v: "gray", label: "Dim", color: "#404040" },
-  { v: "light", label: "Light", color: "#f5f5f5" },
+  { v: "dark", label: READER_PAPER_LABEL.dark, color: "#0b0b0d" },
+  { v: "gray", label: READER_PAPER_LABEL.dim, color: "#404040" },
+  { v: "light", label: READER_PAPER_LABEL.light, color: "#f5f5f5" },
 ];
 
 export function ReaderSettings({

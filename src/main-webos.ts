@@ -1,44 +1,10 @@
 import "./lib/random-uuid";
-import "core-js/actual/array/at";
-import "core-js/actual/string/at";
-import "core-js/actual/object/has-own";
-import "core-js/actual/structured-clone";
-import { installAbortMethods } from "./lib/webos-abort";
+import "./lib/older-engines";
+import "../webos/launch.css";
 import { prefetchCustomThemes } from "./lib/theme-storage";
 import { watchRemovedImages } from "./lib/webos-images";
-import "wicg-inert";
 import { bpCardArt } from "./views/big-picture/bp-art";
 import { bpIntroPoolLoad } from "./views/big-picture/bp-intro-pool";
-
-installAbortMethods(AbortSignal, AbortController);
-
-// Chromium 87 drops inline aspect ratios. A collapsed card is rejected by
-// the focus engine. Let the webOS stylesheet reserve the box before art loads.
-if (!CSS.supports("aspect-ratio", "1")) {
-  Object.defineProperty(CSSStyleDeclaration.prototype, "aspectRatio", {
-    configurable: true,
-    get() {
-      return this.getPropertyValue("--webos-aspect");
-    },
-    set(value: string) {
-      const [width, height = 1] = String(value).split("/").map(Number);
-      if (width > 0 && height > 0) {
-        this.setProperty("--webos-aspect", value);
-        this.removeProperty("--webos-card-height");
-        if (/^(clamp\(|[0-9.]+(?:px|vw|vh)$)/.test(this.width))
-          this.setProperty(
-            "--webos-card-height",
-            "calc(" + this.width + " * " + height / width + ")",
-          );
-        this.setProperty("--webos-height", (100 * height) / width + "%");
-      } else {
-        this.removeProperty("--webos-aspect");
-        this.removeProperty("--webos-height");
-        this.removeProperty("--webos-card-height");
-      }
-    },
-  });
-}
 
 const remoteKeys: Record<number, string> = {
   461: "Escape",
@@ -78,7 +44,7 @@ function showPosterWall() {
     .slice(0, 15);
   if (posters.length < 15) return;
   const wall = document.createElement("div");
-  wall.className = "webos-poster-wall";
+  wall.className = "launch-poster-wall";
   for (const url of posters) {
     const img = new Image();
     img.alt = "";

@@ -56,7 +56,6 @@ export type AttemptDiagnostic = {
   /** Original provider code when a later stage wrapped it (e.g. a 429 as link-failure). */
   cause?: string;
   status?: number;
-  raw?: unknown;
   file?: FileIdentity;
   verified: boolean;
 };
@@ -82,6 +81,92 @@ const ACTIONABLE_PROVIDER_CODES = new Set([
   "rate-limited",
   "traffic-limit",
 ]);
+
+/**
+ * Codes that describe a service/transport problem rather than one dead or
+ * uncached source. Only mixed provider attempts containing at least one of
+ * these count as a debrid outage; a mix of source-level failures does not.
+ */
+const SERVICE_FAILURE_CODES = new Set([
+  "all-debrids-failed",
+  "delayed-error",
+  "error",
+  "link-failure",
+  "magnet-error",
+  "missing",
+  "network-error",
+  "no-id",
+  "no-link",
+  "no-result",
+  "parse-error",
+  "pm-error",
+  "provider-failure",
+  "rate-limited",
+  "still-downloading",
+  "stub-or-error-video",
+  "timeout",
+  "traffic-limit",
+  "unauthorized",
+  "upstream-unavailable",
+  "not-premium",
+]);
+
+/**
+ * Trusted provider machine codes. Adapter response text is not a code: an
+ * arbitrary short token (an opaque credential, a 32-char hash) is not safe to
+ * keep. Recognized source/actionable codes and constrained families
+ * (`http-NNN`, `status-...`) pass; everything else becomes `provider-error`,
+ * which is neither actionable nor part of the picker's debrid-outage set.
+ */
+const TRUSTED_PROVIDER_CODES = new Set([
+  "aborted",
+  "ad-error",
+  "all-debrids-failed",
+  "dead",
+  "delayed-error",
+  "episode-unconfirmed",
+  "error",
+  "exact-file-unavailable",
+  "link-failure",
+  "MAGNET_INVALID_URI",
+  "magnet-error",
+  "missing",
+  "network-error",
+  "no-id",
+  "no-link",
+  "no-result",
+  "no-video-file",
+  "not-cached",
+  "not-premium",
+  "parse-error",
+  "pm-error",
+  "provider-error",
+  "provider-failure",
+  "rate-limited",
+  "stalled",
+  "still-downloading",
+  "stub-or-error-video",
+  "timeout",
+  "traffic-limit",
+  "unauthorized",
+  "upstream-unavailable",
+  "virus",
+  "web-page",
+]);
+
+function knownProviderCode(code: string | undefined): string | undefined {
+  if (typeof code !== "string") return undefined;
+  const trimmed = code.trim();
+  if (TRUSTED_PROVIDER_CODES.has(trimmed)) return trimmed;
+  if (/^http-\d{3}$/.test(trimmed)) return trimmed;
+  if (/^status-\d{1,3}$/.test(trimmed)) return trimmed;
+  return undefined;
+}
+
+/** Provider text outside trusted codes is replaced, never kept. */
+function safeProviderCode(code: string | undefined): string {
+  return knownProviderCode(code) ?? "provider-error";
+}
 
 /**
  * Picks the failure code that best describes what actually blocked playback.
@@ -126,15 +211,24 @@ export function chooseResolveFailure(
   }
 
   // A provider's own code is more useful than the generic wrapper when it is
-  // the only explanation. Mixed provider codes have no single best answer.
+  // the only explanation. Mixed provider codes have no single best answer; a
+  // mix made only of source-level failures is not a debrid outage.
   const providerCodes = [...new Set(providerDiagnostics.map((d) => d.code))];
   if (providerCodes.length === 1) return providerCodes[0];
+  if (
+    providerDiagnostics.length > 0 &&
+    providerDiagnostics.every(
+      (d) => !ACTIONABLE_PROVIDER_CODES.has(d.code) && !SERVICE_FAILURE_CODES.has(d.code),
+    )
+  ) {
+    return "provider-error";
+  }
   return "provider-failure";
 }
 
 function providerFailureDiagnostic(
   slug: string,
-  failure: { code: string; status?: number; raw?: unknown; cause?: string },
+  failure: { code: string; status?: number; cause?: string },
   selection?: SelectionContext,
 ): AttemptDiagnostic {
   if (failure.code === "link-failure") {
@@ -145,9 +239,10 @@ function providerFailureDiagnostic(
       file: selection?.file,
       verified: true,
     };
-    if (failure.cause != null) diagnostic.cause = failure.cause;
+    // The provider's cause is a code only when it is a known machine code.
+    const cause = knownProviderCode(failure.cause);
+    if (cause != null) diagnostic.cause = cause;
     if (failure.status != null) diagnostic.status = failure.status;
-    if (failure.raw !== undefined) diagnostic.raw = failure.raw;
     return diagnostic;
   }
   if (failure.code === "exact-file-unavailable" || failure.code === "episode-unconfirmed") {
@@ -162,11 +257,10 @@ function providerFailureDiagnostic(
   const diagnostic: AttemptDiagnostic = {
     slug,
     stage: "provider",
-    code: failure.code,
+    code: safeProviderCode(failure.code),
     verified: false,
   };
   if (failure.status != null) diagnostic.status = failure.status;
-  if (failure.raw !== undefined) diagnostic.raw = failure.raw;
   if (selection?.file) diagnostic.file = selection.file;
   return diagnostic;
 }
@@ -264,6 +358,10 @@ export async function resolveStream(
   const expectedSize =
     stream.behaviorHints?.videoSize ??
     (selection?.mediaKind === "series" ? null : (stream.size ?? null));
+  // Exact-file intent cannot be checked on a completed-download record or an
+  // opaque addon URL: neither proves which file it serves. Resolve through a
+  // provider that can match the saved identity instead.
+  const exactFileIntent = selection?.scope === "file";
   const tried: Array<{ slug: string; code: string }> = [];
   const diagnostics: AttemptDiagnostic[] = [];
   let lastEngineOutcome: EngineOutcome | null = null;
@@ -273,7 +371,7 @@ export async function resolveStream(
     if (diagnostic) diagnostics.push(diagnostic);
   };
   const hasDebridDiagnostics = (): boolean => diagnostics.some((d) => d.slug !== "engine");
-  if (allowCompletedDownload && stream.infoHash) {
+  if (allowCompletedDownload && stream.infoHash && !exactFileIntent) {
     const completed = await completedTorrentDownloadFor(stream.infoHash, stream.fileIdx, hint);
     if (completed) {
       return {
@@ -325,7 +423,7 @@ export async function resolveStream(
     }
   }
 
-  if (stream.url && stream.url !== "#") {
+  if (stream.url && stream.url !== "#" && !exactFileIntent) {
     const headers = stream.behaviorHints?.proxyHeaders?.request ?? stream.behaviorHints?.headers;
     const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName;
     // A manual source selection is already an explicit playback commitment.
@@ -369,7 +467,7 @@ export async function resolveStream(
   if (stream.externalUrl) {
     return { ok: false, code: "external-url-only", tried: [] };
   }
-  if (stream.ytId) {
+  if (stream.ytId && !exactFileIntent) {
     if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
     try {
       const data = await invoke<DirectLink>("resolve_youtube_stream", { videoId: stream.ytId });
@@ -442,7 +540,7 @@ export async function resolveStream(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, stream.fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: r.code });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
@@ -608,7 +706,7 @@ export async function resolveViaDebrids(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: r.code });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
@@ -891,7 +989,13 @@ function selectEngineFileIdx(
         });
   const series = contextualSeries || isSeriesHint(effectiveHint);
   if (series) {
-    if (!isSeriesHint(effectiveHint)) return null;
+    if (!isSeriesHint(effectiveHint)) {
+      // With no request coordinates a lone video is the only choice; more than
+      // one file still fails closed rather than guessing from the release.
+      const videos = files.filter((f) => isVideoFileName(f.path));
+      if (videos.length === 1) return videos[0].idx;
+      return null;
+    }
     // A missing addon index is a discarded preference, not proof the episode is absent.
     const pick = pickEpisodeFile(
       files,

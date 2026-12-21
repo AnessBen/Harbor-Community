@@ -1,6 +1,8 @@
+import profilePrivacy from "./id/profile-privacy";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import episodeHeatmap from "./id/episode-heatmap";
+import screensaver from "./id/screensaver";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
 import pickerModern from "./id/picker-modern";
@@ -123,6 +125,7 @@ const id: Record<string, string> = {
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",
@@ -452,6 +455,7 @@ const id: Record<string, string> = {
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
 };
 
 export default id;

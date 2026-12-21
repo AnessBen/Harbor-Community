@@ -288,6 +288,8 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
     if (name in mocks) return mocks[name];
     if (name === "./anime-detect") return mocks["@/lib/anime-detect"];
     if (name === "./active-profile-id") return load("@/lib/active-profile-id");
+    if (name === "./durable-store")
+      return { readDurableItem: (key: string) => persistentStorage.get(key) ?? null };
     if (name === "@/lib/cw-derived-caches") return { cwCacheOwnerKey: () => "test-owner" };
     assert.ok(name.startsWith("@/"), `unexpected import ${name}`);
     if (!modules.has(name))

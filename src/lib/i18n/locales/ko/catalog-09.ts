@@ -195,7 +195,9 @@ const catalog09: Record<string, string> = {
   "Share diagnostics": "진단 정보 공유",
   "Share list": "목록 공유",
   "Needs Share watch activity on and a public profile.":
-    "시청 활동 공유를 켜고 프로필을 공개해야 합니다.",
+    "'시청 활동 공유'을(를) 켜고 프로필을 공개해야 합니다.",
+  "Save your profile to apply the Share watch activity change.":
+    "'시청 활동 공유' 변경 사항을 적용하려면 프로필을 저장하세요.",
   "Share live watching status": "실시간 시청 상태 공유",
   "Share profile": "프로필 공유",
   "Share something with {group}": "{group}에 공유하기",

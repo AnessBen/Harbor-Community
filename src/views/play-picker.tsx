@@ -46,7 +46,7 @@ import {
   preferredSourceAddonPending,
   streamOfferedByAddon,
 } from "@/lib/playback-history";
-import { readSeasonLock } from "@/lib/season-lock";
+import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
@@ -788,6 +788,19 @@ export function PlayPicker({
     ],
   );
 
+  // The episode's own file that a resume started with. When it fails, the fallbacks here and the
+  // player's retries (`attempt`) go on from the second candidate, past the kept source that leads.
+  const resumeStartRef = useRef<ScoredStream | null>(null);
+  const keepSeasonLock = useCallback(
+    (stream: ScoredStream) =>
+      !!episode &&
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, {
+        resumed: resumeStartRef.current,
+        retry: (attempt ?? 0) > 0,
+        roomGuest: !!hostSourceForMedia,
+      }),
+    [meta, episode, attempt, hostSourceForMedia],
+  );
   const {
     onPlay,
     onCache,
@@ -812,6 +825,7 @@ export function PlayPicker({
     debrids,
     isCached,
     seasonLock,
+    keepSeasonLock,
     p2pAutoConsent,
     streamMode: settings.streamMode,
     inSession,
@@ -856,20 +870,18 @@ export function PlayPicker({
     !!previousMatch && (isCached(previousMatch) || !!previousMatch.url || p2pAutoConsent);
   const rememberedFiredRef = useRef(false);
   const rememberedHandledFirst =
-    !autoCancelled &&
+    autoActive &&
     !!previousMatch &&
     !!resume &&
     !wasInvitedTo(inviteKey) &&
-    !isDownload &&
-    !roomGuestPick &&
     !inSession &&
     !rememberedAddonPending &&
-    !filteredPicker?.noneCached &&
     rememberedInstant &&
     (attempt ?? 0) === 0;
   useEffect(() => {
     if (rememberedFiredRef.current || !rememberedHandledFirst || !previousMatch) return;
     rememberedFiredRef.current = true;
+    resumeStartRef.current = previousMatch;
     onPlay(previousMatch, true, false, true);
   }, [rememberedHandledFirst, previousMatch, onPlay]);
 
