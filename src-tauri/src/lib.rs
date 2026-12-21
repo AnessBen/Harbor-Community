@@ -2300,6 +2300,7 @@ pub fn run() {
             pip_window::pip_window_active,
             fullscreen::window_fullscreen_enter,
             fullscreen::window_fullscreen_exit,
+            fullscreen::window_fullscreen_query,
             browser::browser_open,
             browser::browser_close,
             #[cfg(feature = "music")]

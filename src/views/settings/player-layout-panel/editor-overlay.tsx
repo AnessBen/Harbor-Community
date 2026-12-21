@@ -267,10 +267,10 @@ export function EditorOverlay({
 
   const toggleFullscreen = async () => {
     try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      const win = getCurrentWindow();
-      const current = await win.isFullscreen();
-      await win.setFullscreen(!current);
+      if (!("__TAURI_INTERNALS__" in window)) throw new Error("not tauri");
+      const { readWindowFullscreen, setWindowFullscreen } = await import("@/lib/window");
+      const current = await readWindowFullscreen();
+      await setWindowFullscreen(!current);
       setIsFs(!current);
     } catch {
       try {

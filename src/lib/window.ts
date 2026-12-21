@@ -24,12 +24,25 @@ export const minimize = () => win?.minimize();
 export const toggleMaximize = async () => {
   if (!win) return;
   if (IS_MAC) {
-    const fs = await win.isFullscreen().catch(() => false);
-    await win.setFullscreen(!fs).catch(() => {});
+    await setMacFullscreen(!(await readMacFullscreen()));
     return;
   }
   await win.toggleMaximize().catch(() => {});
 };
+
+// After a refused or interrupted exit AppKit keeps the window fullscreen while
+// tao reports windowed; calling tao's setter then leaves the window stuck with
+// a notch-sized strip and can abort on macOS 26 (tao-apps/tao#1414). The native
+// commands read and drive AppKit directly.
+async function readMacFullscreen(): Promise<boolean> {
+  return invoke<boolean>("window_fullscreen_query").catch(
+    () => win?.isFullscreen().catch(() => false) ?? false,
+  );
+}
+
+async function setMacFullscreen(fs: boolean): Promise<void> {
+  await invoke(fs ? "window_fullscreen_enter" : "window_fullscreen_exit").catch(() => {});
+}
 
 export const close = () => win?.close();
 
@@ -51,11 +64,18 @@ export const setWindowFullscreen = async (fs: boolean) => {
   if (!win) return;
   // Native placement persistence must ignore OS fullscreen resize events.
   await invoke("window_geometry_pause", { recordBefore: fs }).catch(() => {});
+  if (IS_MAC) {
+    await setMacFullscreen(fs);
+    return;
+  }
   await win.setFullscreen(fs).catch(() => {});
 };
 
-export const readWindowFullscreen = async (): Promise<boolean> =>
-  win ? win.isFullscreen().catch(() => false) : false;
+export const readWindowFullscreen = async (): Promise<boolean> => {
+  if (!win) return false;
+  if (IS_MAC) return readMacFullscreen();
+  return win.isFullscreen().catch(() => false);
+};
 
 export type ResizeDir =
   | "East"
