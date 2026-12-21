@@ -265,6 +265,18 @@ test("a filename match that comes after the grace loses to the bare rows", async
   );
 });
 
+test("a search without the plain fallback sends each addon only the request with file details", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const fetch = t.mock.method(globalThis, "fetch", () => new Promise(() => {}));
+  const search = searchSubtitles(query, { ...options, plainAddonFallback: false });
+  t.mock.timers.tick(10_000);
+  await flush();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.match(String(fetch.mock.calls[0].arguments[0]), /filename=Inception\.mkv/);
+  t.mock.timers.tick(6_000);
+  assert.deepEqual(await search, []);
+});
+
 test("both requests share the original addon deadline", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const fetch = t.mock.method(globalThis, "fetch", () => new Promise(() => {}));

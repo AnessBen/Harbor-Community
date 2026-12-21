@@ -121,6 +121,7 @@ async function callOne(
   extra: string,
   timeoutMs: number,
   keepFallback: (rows: RawAddonSub[]) => void,
+  plainFallback: boolean,
 ): Promise<RawAddonSub[]> {
   const base = transportBase(addon.transportUrl);
   const url = addonResourceUrl(base, `subtitles/${type}/${id}${extra}.json`);
@@ -136,6 +137,7 @@ async function callOne(
     }
 
     const hinted = fetchAddonSubtitles(url, addon.manifest.name, doFetch).catch(() => []);
+    if (!plainFallback) return await hinted;
     const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
     if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
@@ -167,6 +169,7 @@ export async function searchAddons(
   addons: Addon[],
   q: SubSearchQuery,
   timeoutMs: number,
+  plainFallback = true,
 ): Promise<SubResult[]> {
   dlog(`[addons] searchAddons called with ${addons.length} addons`);
 
@@ -233,6 +236,7 @@ export async function searchAddons(
                 extra,
                 remaining,
                 keepFallback,
+                plainFallback,
               );
               if (subtitles.length > 0) return subtitles;
             }

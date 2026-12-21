@@ -81,8 +81,11 @@ export type SubFetchParams = {
     opensubtitles?: boolean;
     wyzie?: boolean;
     addons?: boolean;
-    extras?: boolean;
+    /** "hash-only" asks only the extra sources that search by the file's hash. */
+    extras?: boolean | "hash-only";
   };
+  /** False when a plain addon request can only repeat an earlier search's rows. */
+  plainAddonFallback?: boolean;
   skipUrls?: Set<string>;
   isActive: () => boolean;
 };
@@ -155,10 +158,10 @@ function extraCtx(settings: Settings, deep: boolean, hash: boolean, hashOnly: bo
     netAllowed: true,
     subdlApiKey: settings.subdlApiKey || null,
     subsourceApiKey: settings.subsourceApiKey || null,
-    // Without SubDL or SubSource a known hash still asks Podnapisi, which searches by it.
+    // The free sources run beside SubDL or SubSource; alone, a known hash asks only Podnapisi, which searches by it.
     enabled:
       wantSubdl || wantSubsource
-        ? { subdl: wantSubdl, subsource: wantSubsource }
+        ? { podnapisi: true, gestdown: true, subdl: wantSubdl, subsource: wantSubsource }
         : { podnapisi: true, gestdown: false, subdl: false, subsource: false },
     bypassCache: deep,
     timeoutMs: deep ? DEEP_TIMEOUT_MS : BUILT_IN_TIMEOUT_MS,
@@ -355,8 +358,9 @@ export async function fetchSubtitlesIntoPlayer(
               p.settings,
               deep,
               !!p.videoHash,
-              !!p.videoHash && p.providers?.opensubtitles === false,
+              !!p.videoHash && p.providers?.extras === "hash-only",
             ),
+      plainAddonFallback: p.plainAddonFallback,
       onPartial: queuePartial,
     },
   );

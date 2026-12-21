@@ -231,6 +231,8 @@ test("a hash Harbor computes later also goes to subtitle addons", async () => {
     assert.equal(f.fetches[1].videoHash, "0123456789abcdef");
     assert.equal(f.fetches[1].videoSize, 700_000_000);
     assert.notEqual(f.fetches[1].providers?.addons, false, "addons now get the hash");
+    assert.equal(f.fetches[1].providers?.extras, "hash-only");
+    assert.equal(f.fetches[1].plainAddonFallback, false, "a plain request could only repeat rows");
     assert.deepEqual(f.hashes, [
       { url: "https://cdn.test/movie", headers: undefined, size: undefined },
     ]);

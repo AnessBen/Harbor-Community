@@ -589,8 +589,10 @@ export function useTrackAutoload(params: {
                   wyzie: false,
                   // Addons got the source's own hash in the first search; ask again only for another one.
                   addons: videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase(),
-                  extras: true,
+                  extras: "hash-only",
                 },
+                // The first search already sent addons the plain request.
+                plainAddonFallback: false,
                 shouldAutoSelect: shouldAutoSelectLateHash,
                 skipUrls,
                 isActive,

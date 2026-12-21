@@ -333,7 +333,69 @@ test("a source's own file hash keeps the configured SubDL and SubSource searches
     },
   );
   assert.equal(videoHash, "8e245d9679d31e12");
-  assert.deepEqual(extra?.enabled, { subdl: true, subsource: true }, "the other sources stay on");
+  assert.deepEqual(
+    extra?.enabled,
+    { podnapisi: true, gestdown: true, subdl: true, subsource: true },
+    "the other sources stay on beside the free ones, as without a hash",
+  );
+});
+
+function hashedRun(providers: Record<string, unknown>, settings: Record<string, unknown>) {
+  let extra: { enabled?: Record<string, boolean> } | undefined;
+  let plainAddonFallback: boolean | undefined;
+  return fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://media.test/movie.mkv",
+        meta: { id: "tt789", type: "movie", name: "Movie" },
+      } as never,
+      settings: settings as never,
+      addons: [],
+      langs: ["ar"],
+      searchImdbId: "tt789",
+      candidateIds: ["tt789"],
+      videoHash: "0123456789abcdef",
+      videoSize: 700_000_000,
+      durationSec: 120,
+      providers: providers as never,
+      plainAddonFallback: false,
+      isActive: () => true,
+    },
+    {
+      search: async (_query, options) => {
+        extra = options.extra;
+        plainAddonFallback = options.plainAddonFallback;
+        return [];
+      },
+    },
+  ).then(() => ({ extra, plainAddonFallback }));
+}
+
+const keyedSettings = {
+  subProvidersEnabled: { subdl: true, subsource: true },
+  subdlApiKey: "subdl-key",
+  subsourceApiKey: "subsource-key",
+};
+
+test("turning OpenSubtitles off keeps SubDL and SubSource for a known hash", async () => {
+  const { extra } = await hashedRun({ opensubtitles: false }, keyedSettings);
+  assert.equal(extra?.enabled?.subdl, true);
+  assert.equal(extra?.enabled?.subsource, true);
+});
+
+test("hash-only extras ask Podnapisi alone, whatever keys are set", async () => {
+  const { extra, plainAddonFallback } = await hashedRun(
+    { opensubtitles: false, extras: "hash-only" },
+    keyedSettings,
+  );
+  assert.deepEqual(extra?.enabled, {
+    podnapisi: true,
+    gestdown: false,
+    subdl: false,
+    subsource: false,
+  });
+  assert.equal(plainAddonFallback, false, "the caller's choice reaches the addon search");
 });
 
 test("one stalled addon holds the automatic search for about 7 s, not the 16 s deadline", async (t) => {
