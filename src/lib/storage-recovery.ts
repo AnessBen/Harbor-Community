@@ -88,7 +88,12 @@ const EXPENSIVE_EXACT_KEYS = [
 ];
 const CHEAP_EXACT_KEYS: string[] = [];
 
-type PrunableTier = "cheap" | "expensive";
+// Continue Watching frames go last, and only when a save would otherwise fail. snapshots.ts skips
+// index entries whose frame is gone.
+const FRAME_PREFIX = "harbor.snap.";
+const FRAME_RECORDS = ["harbor.snap.index", "harbor.snap.retention"];
+
+type PrunableTier = "cheap" | "expensive" | "frame";
 
 /** Which recovery tier a key belongs to, or null when it must never be pruned. */
 function tierOf(key: string): PrunableTier | null {
@@ -97,6 +102,7 @@ function tierOf(key: string): PrunableTier | null {
   if (EXPENSIVE_EXACT_KEYS.includes(key)) return "expensive";
   if (CHEAP_PREFIXES.some((p) => key.startsWith(p))) return "cheap";
   if (EXPENSIVE_PREFIXES.some((p) => key.startsWith(p))) return "expensive";
+  if (key.startsWith(FRAME_PREFIX) && !FRAME_RECORDS.includes(key)) return "frame";
   return null;
 }
 
@@ -172,7 +178,9 @@ function noteStorageRemove(key: string, previous: string | null): void {
 
 /** Fresh scan for boot cleanup; the quota planner uses the held/lazy inventory instead. */
 function prunableEntries(): PrunableEntry[] {
-  return [...buildInventory().entries.values()].sort((a, b) => b.chars - a.chars);
+  return [...buildInventory().entries.values()]
+    .filter((entry) => entry.tier !== "frame")
+    .sort((a, b) => b.chars - a.chars);
 }
 
 const REDACTED_KEY_MAX = 40;
@@ -260,7 +268,7 @@ function planRescue(deficit: number, failingKey: string): string[] {
   const entries = [...liveInventory().entries.values()].filter((entry) => entry.key !== failingKey);
   const plan: string[] = [];
   let remaining = deficit;
-  for (const tier of ["cheap", "expensive"] as const) {
+  for (const tier of ["cheap", "expensive", "frame"] as const) {
     const pool = entries.filter((entry) => entry.tier === tier).sort((a, b) => b.chars - a.chars);
     if (pool.length === 0) continue;
     const single = pool

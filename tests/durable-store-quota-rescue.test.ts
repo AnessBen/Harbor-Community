@@ -85,18 +85,21 @@ test("the Nuvio watched and progress mirrors are not evictable yet", () => {
   assert.equal(store.get(WATCHLIST), "[]");
 });
 
-test("a saved frame is not spent by a durable write; snapshots.ts owns frame pruning", () => {
+test("a durable write spends caches before a saved frame", () => {
   store.clear();
-  store.set(WATCHLIST, "[]");
   const frame = "data:image/jpeg;base64," + "y".repeat(4000);
+  store.set("harbor.snap.index", "[]");
   store.set("harbor.snap.cw-1", frame);
+  store.set("harbor.omdb.v1", "x".repeat(500));
   budget = used() + 20;
-  assert.throws(
-    () => durable.durableSetItem(CONNECTIONS, CONNECTION_VALUE),
-    (error: { name?: string }) => error?.name === "QuotaExceededError",
-  );
-  assert.equal(store.get(CONNECTIONS), undefined);
+  durable.durableSetItem(CONNECTIONS, CONNECTION_VALUE);
+  assert.equal(store.has("harbor.omdb.v1"), false);
   assert.equal(store.get("harbor.snap.cw-1"), frame);
+
+  budget = used() + 20;
+  durable.durableSetItem(WATCHLIST, JSON.stringify(["w".repeat(200)]));
+  assert.equal(store.has("harbor.snap.cw-1"), false);
+  assert.equal(store.get("harbor.snap.index"), "[]");
 });
 
 test("a durable write with nothing to free throws and keeps the old value", () => {
