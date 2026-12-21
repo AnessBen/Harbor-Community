@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { RemoteCommand, RemoteNavKey } from "@/lib/remote/protocol";
 import { Server } from "lucide-react";
 import { DeviceToggle, PairDevice } from "@/components/device-center";
 import { deviceIcon } from "@/components/device-icon";
@@ -14,14 +16,16 @@ import {
 } from "@/lib/devices/device-cards";
 import { configureDevices, setDeviceRole, useDevices } from "@/lib/devices/network";
 import { useParental } from "@/lib/parental";
-import { useProfiles } from "@/lib/profiles";
+import { useActiveKid, useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
 import { BpWhoPin } from "./bp-who-is-watching-pin";
 import { BpOnboardField } from "./onboarding/bp-onboard-field";
-import { setBpFocus } from "./use-bp-focus";
+import { bpFirstVisible } from "./bp-visible";
+import { useBpPageModal } from "./use-bp-page-modal";
+import { currentBpFocus, recoverBpFocus, setBpFocus } from "./use-bp-focus";
 
 const PAGE =
   "h-full overflow-y-auto px-[var(--bp-gutter)] pb-[calc(var(--bp-hint-h)+24px)] pt-[var(--bp-page-top)] text-[clamp(15px,2vh,22px)] text-ink [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -129,6 +133,7 @@ function DevicesPage() {
   const { options } = devices;
   const { settings, update } = useSettings();
   const cards = useDeviceCards();
+  const kid = useActiveKid();
   const page = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<Form>();
   const [confirm, setConfirm] = useState<string>();
@@ -226,6 +231,14 @@ function DevicesPage() {
         )}
         {id && (
           <div className="mt-auto flex flex-wrap gap-3 pt-5">
+            {!kid && !card.external && card.remote && confirm !== id && (
+              <Action
+                label={t("Remote")}
+                onPress={() =>
+                  window.dispatchEvent(new CustomEvent("harbor:paired-remote", { detail: id }))
+                }
+              />
+            )}
             {card.canConnect && confirm !== id && (
               <Action
                 label={t("Connect")}
@@ -362,5 +375,89 @@ function DevicesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export function BpRemoteControls({
+  name,
+  visible,
+  setVisible,
+  close,
+  send,
+  playing,
+}: {
+  name: string;
+  visible: boolean;
+  setVisible: (visible: boolean) => void;
+  close: () => void;
+  send: (command: RemoteCommand) => boolean;
+  playing: boolean;
+}) {
+  const t = useBpT();
+  const root = bpFirstVisible("[data-bp-root]");
+  const modal = useBpPageModal();
+  useEffect(() => {
+    if (!visible || !root) return;
+    const previous = currentBpFocus(root);
+    const frame = requestAnimationFrame(() => recoverBpFocus(root));
+    const off = pushBpBack(() => {
+      setVisible(false);
+      return true;
+    });
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+      requestAnimationFrame(() => {
+        if (previous?.isConnected) setBpFocus(previous, { silent: true });
+        else recoverBpFocus(root);
+      });
+    };
+  }, [root, visible, setVisible]);
+  if (!root) return null;
+  const nav = (key: RemoteNavKey, label: string) => (
+    <Action
+      label={label}
+      autofocus={key === "select"}
+      onPress={() => send({ action: "nav", key })}
+    />
+  );
+  return createPortal(
+    visible ? (
+      <div
+        ref={modal}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Remote")}
+        data-bp-dialog
+        className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-canvas text-[clamp(16px,2.4vh,28px)] text-ink"
+      >
+        <h2 className={HEADING}>{name}</h2>
+        <div data-bp-row className="flex">
+          {nav("up", t("Up"))}
+        </div>
+        <div data-bp-row className="flex gap-4">
+          {nav("left", t("Left"))}
+          {nav("select", t("Select"))}
+          {nav("right", t("Right"))}
+        </div>
+        <div data-bp-row className="flex">
+          {nav("down", t("Down"))}
+        </div>
+        <div data-bp-row className="flex gap-4">
+          {nav("back", t("Back"))}
+          <Action
+            label={playing ? t("Pause") : t("Play")}
+            onPress={() => send({ action: "togglePlayback" })}
+          />
+          <Action label={t("chrome.minimize")} onPress={() => setVisible(false)} />
+          <Action label={t("Disconnect")} onPress={close} />
+        </div>
+      </div>
+    ) : (
+      <div className="absolute bottom-[12vh] end-[var(--bp-gutter)] z-[80]">
+        <Action label={name} onPress={() => setVisible(true)} />
+      </div>
+    ),
+    root,
   );
 }

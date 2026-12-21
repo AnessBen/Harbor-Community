@@ -1,3 +1,4 @@
+import type { RemotePlayback } from "@/lib/remote/protocol";
 import {
   Fragment,
   Suspense,
@@ -136,6 +137,8 @@ type BpSourcesTarget = {
   resume: boolean;
   auto: boolean;
   applyPreference: boolean;
+  remote?: RemotePlayback;
+  revision: number;
 };
 
 export function BigPictureShell() {
@@ -438,8 +441,17 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
       resume: boolean,
       auto: boolean,
       applyPreference: boolean,
+      remote?: RemotePlayback,
     ) => {
-      setSources({ meta, episode, resume, auto, applyPreference });
+      setSources((prev) => ({
+        meta,
+        episode,
+        resume,
+        auto,
+        applyPreference,
+        remote,
+        revision: (prev?.revision ?? 0) + 1,
+      }));
     },
     [],
   );
@@ -614,9 +626,10 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
           {sources && (
             <Suspense fallback={<BpRouteFallback />}>
               <BpStreams
-                key={`${sources.meta.id}:${sources.episode?.videoId ?? ""}`}
+                key={sources.revision}
                 meta={sources.meta}
                 episode={sources.episode}
+                remote={sources.remote}
                 resume={sources.resume}
                 autoPlay={sources.auto}
                 applyPreference={sources.applyPreference}

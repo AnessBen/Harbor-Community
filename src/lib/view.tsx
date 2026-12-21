@@ -182,6 +182,8 @@ export type PlayerStreamRef = {
   cachedSlugs?: string[];
 };
 
+export type RemotePick = import("./remote/protocol").RemotePlayback & { onMiss?: () => void };
+
 export type PickerOptions = {
   autoPlay?: boolean;
   attempt?: number;
@@ -189,6 +191,7 @@ export type PickerOptions = {
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
   returnTo?: "previous";
+  remote?: RemotePick;
   contextRequestId?: string;
   continuation?: import("./playback-history").PlaybackContinuation;
   queueItemId?: string;
@@ -285,6 +288,7 @@ export type Frame =
       seasonEpisodes?: PlayEpisode[];
       resume?: boolean;
       returnTo?: "previous";
+      remote?: RemotePick;
       contextRequestId?: string;
       continuation?: import("./playback-history").PlaybackContinuation;
     }
@@ -425,6 +429,7 @@ type ViewValue = {
     seasonEpisodes?: PlayEpisode[];
     resume?: boolean;
     returnTo?: "previous";
+    remote?: RemotePick;
     contextRequestId?: string;
     continuation?: import("./playback-history").PlaybackContinuation;
   } | null;
@@ -831,6 +836,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           seasonEpisodes: top.seasonEpisodes,
           resume: top.resume,
           returnTo: top.returnTo,
+          remote: top.remote,
           contextRequestId: top.contextRequestId,
           continuation: top.continuation,
         }
@@ -1452,7 +1458,16 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      if (opts?.intent !== "download" && sendPhonePlayback(m, ep, opts?.resume)) return;
+      if (
+        opts?.intent !== "download" &&
+        sendPhonePlayback(
+          m,
+          ep,
+          opts?.continuation?.restart ? false : opts?.resume,
+          opts?.continuation?.source,
+        )
+      )
+        return;
       if (opts?.autoPlay) beginMarathonAdvance();
       const pickerRevision = ++pickerRevisionRef.current;
       setNavStack((cur) => {
@@ -1472,6 +1487,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           seasonEpisodes: opts?.seasonEpisodes,
           resume: opts?.resume,
           returnTo: opts?.returnTo,
+          remote: opts?.remote,
           contextRequestId: opts?.contextRequestId,
           continuation: opts?.continuation,
         });
@@ -1489,7 +1505,15 @@ export function ViewProvider({ children }: { children: ReactNode }) {
 
   const openPlayer = useCallback(
     (src: PlayerSrc) => {
-      if (sendPhonePlayback(src.meta, src.episode, src.startFromZero ? false : src.resume)) return;
+      if (
+        sendPhonePlayback(
+          src.meta,
+          src.episode,
+          src.startFromZero ? false : src.resume,
+          src.streamRef,
+        )
+      )
+        return;
       if (src.meta.id?.startsWith("iptv:") && togetherRef.current.snapshot.state === "joined") {
         setPendingLiveSrc(src);
         return;

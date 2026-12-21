@@ -1,4 +1,5 @@
-import { DeviceRoot } from "@/components/device-center";
+import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
+import { DeviceRoot, PairedDestination } from "@/components/device-center";
 import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from "react";
 import { CurfewGuard } from "@/components/curfew-guard";
 import { DeviceUpdateNotice } from "@/components/update/device-update-notice";
@@ -23,7 +24,7 @@ import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { MediaFavoritesProvider } from "@/lib/media-favorites";
 import { OnboardingProvider } from "@/lib/onboarding";
 import { ParentalProvider } from "@/lib/parental";
-import { ProfilesProvider } from "@/lib/profiles";
+import { ProfilesProvider, useActiveKid, useProfiles } from "@/lib/profiles";
 import { RankingsProvider } from "@/lib/rankings";
 import { SearchProvider } from "@/lib/search-context";
 import { SettingsProvider, useSettings } from "@/lib/settings";
@@ -96,6 +97,8 @@ function BpTvSound() {
 
 function BpTvRoot() {
   const active = useBigPictureActive();
+  const kid = useActiveKid();
+  const { activeProfile } = useProfiles();
   const { player } = useView();
 
   // The kid check that used to guard this was the second half of the black screen: the
@@ -115,6 +118,8 @@ function BpTvRoot() {
           tracker sessions kept the previous profile's tokens, and CURFEW WAS NOT
           ENFORCED on the one device children actually use. */}
       <DeviceRoot />
+      <RemoteOpenBridge />
+      {!kid && <PairedDestination key={activeProfile?.id} />}
       <ProfileIdentitySync />
       <HarborAvatarSync />
       <HarborNameSync />

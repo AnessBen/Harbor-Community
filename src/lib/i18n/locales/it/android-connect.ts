@@ -12,6 +12,8 @@ const androidConnect: Record<string, string> = {
   "devices.autoEngine": "Automatico se necessario",
   "devices.network": "Una connessione per Harbor Web e i dispositivi associati.",
   "nav.devices": "I tuoi dispositivi",
+  "devices.pairOutward":
+    "Per controllare Harbor a distanza, avvia qui l’abbinamento con il telefono o il computer.",
   "devices.local": "Questo dispositivo",
   "Changing settings on {device}": "Modifica impostazioni su {device}",
   "Return to this device": "Torna a questo dispositivo",

@@ -13,6 +13,7 @@ import {
 } from "../remote/manga-session";
 import { buildRemoteMusicState, dispatchMusicCommand } from "../remote/music-session";
 import { isChapterScopedCommand } from "../remote/manga-devices";
+import { validRemotePlayback } from "../remote/phone-playback";
 import type { RemoteCommand } from "../remote/protocol";
 import { discoverCastDevices } from "@/lib/cast";
 
@@ -51,10 +52,15 @@ export async function controlRemote(client: number, body: unknown) {
     if (
       (cmd.action === "openMeta" || cmd.action === "playMeta") &&
       (typeof cmd.metaId !== "string" ||
+        !cmd.metaId.trim() ||
+        typeof cmd.metaType !== "string" ||
+        (cmd.name != null && typeof cmd.name !== "string") ||
+        (cmd.poster != null && typeof cmd.poster !== "string") ||
         !/^(movie|series|anime)$/.test(cmd.metaType) ||
         /^(?:local|magnet|file|content|https?|iptv|download|torrent):/i.test(cmd.metaId))
     )
       throw Error("media");
+    if (cmd.action === "playMeta" && !validRemotePlayback(cmd)) throw Error("playback");
     // A recipient must play locally even when both apps selected each other.
     if (cmd.action === "playMeta")
       window.dispatchEvent(new CustomEvent("harbor:paired-remote", { detail: "" }));

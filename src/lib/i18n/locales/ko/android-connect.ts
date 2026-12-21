@@ -11,6 +11,8 @@ const androidConnect: Record<string, string> = {
   "devices.autoEngine": "필요할 때 자동 선택",
   "devices.network": "Harbor Web과 페어링된 기기에 연결 하나를 사용합니다.",
   "nav.devices": "내 기기",
+  "devices.pairOutward":
+    "Harbor를 원격으로 제어하려면 여기에서 휴대폰이나 컴퓨터와 페어링을 시작하세요.",
   "devices.local": "이 기기",
   "Changing settings on {device}": "{device} 설정 변경 중",
   "Return to this device": "이 기기로 돌아가기",

@@ -12,6 +12,8 @@ const androidConnect: Record<string, string> = {
   "devices.autoEngine": "Gerektiğinde otomatik",
   "devices.network": "Harbor Web ve eşleştirilmiş cihazlar için tek bağlantı.",
   "nav.devices": "Cihazların",
+  "devices.pairOutward":
+    "Harbor’ı uzaktan kontrol etmek için telefonunuzla veya bilgisayarınızla eşleştirmeyi buradan başlatın.",
   "devices.local": "Bu cihaz",
   "Changing settings on {device}": "{device} ayarları değiştiriliyor",
   "Return to this device": "Bu cihaza dön",

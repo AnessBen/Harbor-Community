@@ -1,7 +1,60 @@
 import type { Meta } from "../cinemeta";
-import type { PlayEpisode } from "../view";
+import { playbackTransportFingerprint } from "../player/playback-history-source";
+import type { RemotePlayback, RemoteStream } from "./protocol";
+import type { PlayEpisode, PlayerStreamRef } from "../view";
 
-type Send = (meta: Meta, episode: PlayEpisode | undefined, resume: boolean) => void;
+type Send = (
+  meta: Meta,
+  episode: PlayEpisode | undefined,
+  resume: boolean,
+  stream?: RemoteStream,
+) => void;
+
+const hash = /^[a-f0-9]{40}$/i;
+const digest = /^[a-f0-9]{64}$/;
+const index = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+
+// Addon-provided labels can themselves contain signed URLs. Compare fingerprints
+// of the history fields so no provider-controlled text crosses the link.
+export function remoteStream(ref: PlayerStreamRef): RemoteStream | undefined {
+  const stream: RemoteStream = {};
+  if (ref.addonId && /^[a-z0-9._-]{1,256}$/i.test(ref.addonId))
+    stream.addon = playbackTransportFingerprint(ref.addonId);
+  if (ref.parsedTitle)
+    stream.release = playbackTransportFingerprint(
+      JSON.stringify([ref.parsedTitle, ref.resolution, ref.source]),
+    );
+  if (typeof ref.infoHash === "string" && hash.test(ref.infoHash))
+    stream.infoHash = ref.infoHash.toLowerCase();
+  if (!stream.infoHash && !(stream.addon && stream.release)) return;
+  if (ref.fileIdx != null && index(ref.fileIdx)) stream.fileIdx = ref.fileIdx;
+  if (ref.size && index(ref.size)) stream.size = ref.size;
+  return stream;
+}
+
+export function validRemotePlayback({
+  resume,
+  stream,
+  season,
+  episode,
+}: RemotePlayback & { season?: number; episode?: number }): boolean {
+  if ((season !== undefined || episode !== undefined) && (!index(season) || !index(episode)))
+    return false;
+  if (resume !== undefined && typeof resume !== "boolean") return false;
+  if (stream === undefined) return true;
+  if (!stream || typeof stream !== "object" || Object.getPrototypeOf(stream) !== Object.prototype)
+    return false;
+  for (const [key, value] of Object.entries(stream)) {
+    if (key === "addon" || key === "release" || key === "infoHash") {
+      if (typeof value !== "string" || !(key === "infoHash" ? hash : digest).test(value))
+        return false;
+    } else if (key === "fileIdx" || key === "size") {
+      if (!index(value) || (key === "size" && !value)) return false;
+    } else return false;
+  }
+  return !!stream.infoHash || !!(stream.addon && stream.release);
+}
+
 let destination: Send | null = null;
 
 export function bindPhonePlayback(send: Send) {
@@ -12,7 +65,12 @@ export function bindPhonePlayback(send: Send) {
 }
 
 // The host resolves its own streams. Device files and stream credentials stay local.
-export function sendPhonePlayback(meta: Meta, episode?: PlayEpisode, resume = true) {
+export function sendPhonePlayback(
+  meta: Meta,
+  episode?: PlayEpisode,
+  resume = true,
+  ref?: PlayerStreamRef,
+) {
   if (
     !destination ||
     !meta.id ||
@@ -20,6 +78,8 @@ export function sendPhonePlayback(meta: Meta, episode?: PlayEpisode, resume = tr
     /^(?:local|magnet|file|content|https?|iptv|download|torrent):/i.test(meta.id)
   )
     return false;
-  destination(meta, episode, resume);
+  const stream = ref && remoteStream(ref);
+  if (stream) destination(meta, episode, resume, stream);
+  else destination(meta, episode, resume);
   return true;
 }

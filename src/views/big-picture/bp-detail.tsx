@@ -1,3 +1,4 @@
+import type { RemotePlayback } from "@/lib/remote/protocol";
 import {
   useCallback,
   useEffect,
@@ -70,6 +71,7 @@ type DetailProps = {
     resume: boolean,
     auto: boolean,
     applyPreference: boolean,
+    remote?: RemotePlayback,
   ) => void;
 };
 
@@ -221,7 +223,12 @@ function TitlePage({
   );
 
   const play = useCallback(
-    (episode?: PlayEpisode, fromStrip = false, knownResumeTarget = false) => {
+    (
+      episode?: PlayEpisode,
+      fromStrip = false,
+      knownResumeTarget = false,
+      remote?: RemotePlayback,
+    ) => {
       if (!meta) return;
       // A series with no resolvable episode still must not ask addons for
       // series-level streams, so it falls back to the premiere like the desktop.
@@ -239,7 +246,7 @@ function TitlePage({
       const auto =
         settings.playbackSourcePreference === "online" &&
         (settings.instantPlay || (fromStrip && settings.seasonSourceLock));
-      onSources(meta, ep, onResumeTarget, auto, true);
+      onSources(meta, ep, remote?.resume ?? onResumeTarget, auto, true, remote);
     },
     [
       meta,
@@ -336,8 +343,12 @@ function TitlePage({
         const intent = takeBpPlayIntent(metaId);
         if (!intent) return;
         const at = intent.resumeAt;
-        if (at) play(bpEpisodeAt(at.season, at.episode, episodeIds), false, true);
-        else play();
+        play(
+          at ? bpEpisodeAt(at.season, at.episode, episodeIds) : undefined,
+          false,
+          !!at,
+          intent.remote,
+        );
       },
       isSeries && !cwEntry && !hinted ? 500 : 0,
     );
