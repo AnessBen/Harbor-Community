@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 import * as providerLabel from "../src/lib/subtitles/provider-label.ts";
+import * as fileHints from "../src/lib/subtitles/file-hints.ts";
 import type { SubSearchQuery } from "../src/lib/subtitles/types.ts";
 
 function choicesHarness() {
@@ -14,6 +15,7 @@ function choicesHarness() {
       "@/lib/subtitles/addon-source": { gatherSubtitleAddons: async () => [] },
       "@/lib/subtitles/language": { languageName: (lang: string) => lang },
       "@/lib/subtitles/provider-label": providerLabel,
+      "@/lib/subtitles/file-hints": fileHints,
       "@/lib/subtitles/search": {
         rankSubtitleCandidates: (results: unknown[]) => results,
         searchSubtitles: async (query: SubSearchQuery) => {
@@ -65,4 +67,16 @@ test("the subtitle step before playback sends only a real file name", async () =
   });
   await flushPromises();
   assert.equal(named.queries[0].filename, "Movie.2024.1080p.WEB-DL-GROUP.mkv");
+});
+
+test("the subtitle step before playback sends the file's hash and size", async () => {
+  const run = choicesHarness();
+  run.harness.render({
+    url: "https://addon.test/play/opaque",
+    meta: { id: "tt100", type: "movie", name: "Movie" },
+    streamRef: { ...labels, videoHash: "8e245d9679d31e12", videoSize: 652_174_912 },
+  });
+  await flushPromises();
+  assert.equal(run.queries[0].videoHash, "8e245d9679d31e12");
+  assert.equal(run.queries[0].videoSize, 652_174_912);
 });
