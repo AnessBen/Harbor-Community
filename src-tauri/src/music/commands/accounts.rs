@@ -213,6 +213,9 @@ pub(crate) async fn scrobble_track(
     track: &MusicTrack,
     started_at: u64,
 ) -> Result<bool, String> {
+    if track.connector_id.as_deref() == Some("radio") {
+        return Ok(false);
+    }
     if let Err(error) = subsonic::scrobble(app, track, started_at).await {
         eprintln!("[harbor::music] Subsonic scrobble failed: {error}");
     }

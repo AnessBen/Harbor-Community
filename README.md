@@ -399,6 +399,7 @@ Harbor is built to keep your data on your machine.
 - **Discord on Android.** Linking is optional. When sharing is enabled, Harbor sends the activity you allow to Discord. The refresh token is encrypted using Android Keystore and excluded from backups. Unlinking removes the saved token on this device. You can also revoke access in Discord under Authorized Apps.
 - **Watch parties and casting stay yours.** Watch party relays deploy to your own Cloudflare account, and casting runs on your own network.
 - **A built in privacy blocker** at the WebView level, with a live counter.
+- **Live radio.** Radio Browser receives station searches and filters, and stations serve their artwork and streams directly.
 - **You choose your sources.** What metadata and streams Harbor sees is entirely determined by the addons and services you configure.
 
 Some features do use Harbor's community backend at `harborcommunity.site`:

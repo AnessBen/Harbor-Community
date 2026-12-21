@@ -164,7 +164,9 @@ pub async fn music_play_track(
         "session": session, "audioOnly": true, "volume": volume.clamp(0.0, 1.0) * 100.0,
         "title": track.title, "artist": track.artist
     });
-    if id == "local" {
+    if id == "radio" {
+        request["url"] = json!(track.radio_url().await?);
+    } else if id == "local" {
         let uri = track
             .source_id
             .filter(|s| s.starts_with("content://"))

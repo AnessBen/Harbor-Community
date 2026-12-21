@@ -171,7 +171,9 @@ export function MusicDock() {
   const [skipIn, setSkipIn] = useState<number | null>(null);
   const [stayed, setStayed] = useState("");
   const [queueOpen, setQueueOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const live = player.current?.connectorId === "radio";
+  const [showNowPlaying, setExpanded] = useState(false);
+  const expanded = !live && showNowPlaying;
   const [lyricsMode, setLyricsMode] = useState<"karaoke" | "compact" | null>(null);
   const closeLyrics = useCallback(() => setLyricsMode(null), []);
   const [lyricsMenuOpen, setLyricsMenuOpen] = useState(false);
@@ -235,7 +237,28 @@ export function MusicDock() {
   }, [topKind]);
   const { settings: dockSettings } = useSettings();
   const appearance = useMusicAppearance();
-  const dockParts = useMusicDockLayout();
+  const layout = useMusicDockLayout();
+  const dockParts = live
+    ? {
+        ...layout,
+        shuffle: false,
+        repeat: false,
+        source: false,
+        lyrics: false,
+        like: false,
+        time: false,
+        cast: false,
+        download: false,
+        queue: false,
+      }
+    : layout;
+  useEffect(() => {
+    if (!live) return;
+    setExpanded(false);
+    setQueueOpen(false);
+    setLyricsMode(null);
+    setSourceOpen(false);
+  }, [live]);
   const toggleLyrics = useCallback((mode: "karaoke" | "compact") => {
     setLyricsMenuOpen(false);
     setSourceOpen(false);
@@ -285,7 +308,7 @@ export function MusicDock() {
     });
   }, [lyricsMenuOpen]);
   const autoHideEnabled = useMusicDockAutoHide();
-  const { profile: recording, display } = useRecordingProfile(player.current);
+  const { profile: recording, display } = useRecordingProfile(player.current, !live);
   const artworkColor = useMusicArtworkColor(display?.artwork, appearance.artworkColors);
   const [scrub, setScrub] = useState<number | null>(null);
   const [hoverFrac, setHoverFrac] = useState<number | null>(null);
@@ -377,7 +400,7 @@ export function MusicDock() {
   const inset = chromeHidden ? 0 : measuredInset;
   const stuckError = player.error && !player.error.startsWith("music.cast.") ? player.error : null;
   const stuckKey = `${player.current?.connectorId ?? ""}:${player.current?.id ?? ""}`;
-  const hasNext = player.queueIndex >= 0 && player.queueIndex < player.queue.length - 1;
+  const hasNext = !live && player.queueIndex >= 0 && player.queueIndex < player.queue.length - 1;
   const autoHideAllowed = musicDockCanAutoHide({
     enabled: autoHideEnabled,
     visible,
@@ -593,6 +616,13 @@ export function MusicDock() {
 
   const playing = player.phase === "playing";
   const resolving = player.phase === "resolving";
+  const playLabel = t(playing ? (live ? "music.broadcast.stop" : "music.pause") : "music.play");
+  const playIcon =
+    playing && live ? (
+      <span aria-hidden className="size-3 rounded-[2px] bg-current" />
+    ) : (
+      <MusicGlyph name={playing ? "pause" : "play"} size={collapsed ? 15 : 20} aria-hidden="true" />
+    );
   const liked = isMusicLiked(player.likedIds, current);
   const duration = Math.max(player.duration || current.durationSeconds || 0, 1);
   const position = Math.max(0, Math.min(scrub ?? player.currentTime, duration));
@@ -645,7 +675,7 @@ export function MusicDock() {
         className="pointer-events-none fixed bottom-0 z-[120] flex items-end"
       >
         <div className="music-dock-tab pointer-events-auto">
-          <span className="music-dock-tab-line" aria-hidden="true">
+          <span hidden={live} className="music-dock-tab-line" aria-hidden="true">
             <span style={{ inlineSize: `${(position / duration) * 100}%` }} />
           </span>
           <button
@@ -674,7 +704,9 @@ export function MusicDock() {
             </span>
             <span className="music-dock-tab-copy">
               <span className="music-dock-tab-title">{display.title}</span>
-              <span className="music-dock-tab-artist">{display.artist}</span>
+              <span className="music-dock-tab-artist">
+                {live ? t("music.radio.live") : display.artist}
+              </span>
             </span>
           </button>
           <button
@@ -682,25 +714,25 @@ export function MusicDock() {
             onClick={() => previousMusic()}
             aria-label={t("music.previous")}
             data-music-tooltip=""
-            className="music-dock-tab-skip"
+            className={live ? "hidden" : "music-dock-tab-skip"}
           >
             <MusicGlyph name="previous" size={17} aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={toggleMusicPlayback}
-            aria-label={t(playing ? "music.pause" : "music.play")}
+            aria-label={playLabel}
             data-music-tooltip=""
             className="music-dock-tab-play"
           >
-            <MusicGlyph name={playing ? "pause" : "play"} size={15} aria-hidden="true" />
+            {playIcon}
           </button>
           <button
             type="button"
             onClick={() => nextMusic()}
             aria-label={t("music.next")}
             data-music-tooltip=""
-            className="music-dock-tab-skip"
+            className={live ? "hidden" : "music-dock-tab-skip"}
           >
             <MusicGlyph name="next" size={17} aria-hidden="true" />
           </button>
@@ -796,7 +828,7 @@ export function MusicDock() {
             onQueue={openQueue}
           />
         )}
-        {lyricsMode && (
+        {!live && lyricsMode && (
           <MusicKaraoke
             open
             compact={lyricsMode === "compact"}
@@ -807,6 +839,7 @@ export function MusicDock() {
           />
         )}
         <div
+          hidden={live}
           className="music-dock-seek"
           data-dragging={dragging || undefined}
           onPointerMove={(event) => {
@@ -849,7 +882,7 @@ export function MusicDock() {
             max={duration}
             step={1}
             value={position}
-            disabled={resolving}
+            disabled={live || resolving}
             aria-label={t("music.position")}
             aria-valuetext={`${timeLabel(position)} / ${timeLabel(duration)}`}
             onPointerDown={(event) => {
@@ -892,6 +925,7 @@ export function MusicDock() {
             </button>
             <div className="music-dock-track flex min-w-0 flex-1 items-center gap-3 text-start">
               <button
+                disabled={live}
                 data-music-dock-art
                 data-music-tooltip=""
                 type="button"
@@ -902,7 +936,7 @@ export function MusicDock() {
                   setLyricsMode(null);
                   setExpanded((open) => !open);
                 }}
-                onContextMenu={artMenu.onContextMenu}
+                onContextMenu={live ? undefined : artMenu.onContextMenu}
                 className="block size-11 shrink-0 overflow-hidden rounded-md bg-elevated"
               >
                 <Poster
@@ -914,6 +948,7 @@ export function MusicDock() {
               </button>
               <div className="flex min-w-0 max-w-[28ch] flex-col">
                 <button
+                  disabled={live}
                   type="button"
                   onClick={() => {
                     setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
@@ -936,19 +971,23 @@ export function MusicDock() {
                 >
                   {display.title}
                 </button>
-                <MusicArtistLink
-                  name={
-                    artistCreditParts(current.artist).length > 1 ? current.artist : display.artist
-                  }
-                  track={current}
-                  className="text-[12px] text-ink-subtle"
-                  onArtist={(name) => {
-                    setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
-                    setExpanded(false);
-                    setView("music");
-                    requestMusicExplore({ kind: "artist", track: { ...display, artist: name } });
-                  }}
-                />
+                {live ? (
+                  <span className="text-[12px] font-bold text-accent">{t("music.radio.live")}</span>
+                ) : (
+                  <MusicArtistLink
+                    name={
+                      artistCreditParts(current.artist).length > 1 ? current.artist : display.artist
+                    }
+                    track={current}
+                    className="text-[12px] text-ink-subtle"
+                    onArtist={(name) => {
+                      setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
+                      setExpanded(false);
+                      setView("music");
+                      requestMusicExplore({ kind: "artist", track: { ...display, artist: name } });
+                    }}
+                  />
+                )}
               </div>
               <MusicLikeButton
                 key={`${current.connectorId}:${current.sourceId ?? current.id}`}
@@ -979,6 +1018,7 @@ export function MusicDock() {
             </button>
             <button
               type="button"
+              hidden={live}
               onClick={() => previousMusic()}
               aria-label={t("music.previous")}
               className={ICON_BUTTON}
@@ -989,19 +1029,18 @@ export function MusicDock() {
               type="button"
               onClick={toggleMusicPlayback}
               disabled={resolving}
-              aria-label={playing ? t("music.pause") : t("music.play")}
+              aria-label={playLabel}
               className="music-dock-play grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-opacity duration-200 ease-out disabled:opacity-55"
             >
               {resolving ? (
                 <MusicGlyph name="loading" size={20} className="animate-spin" aria-hidden="true" />
-              ) : playing ? (
-                <MusicGlyph name="pause" size={20} aria-hidden="true" />
               ) : (
-                <MusicGlyph name="play" size={20} aria-hidden="true" />
+                playIcon
               )}
             </button>
             <button
               type="button"
+              hidden={live}
               onClick={() => nextMusic()}
               aria-label={t("music.next")}
               className={ICON_BUTTON}
@@ -1024,6 +1063,7 @@ export function MusicDock() {
             </button>
             <button
               type="button"
+              hidden={live}
               onClick={openQueue}
               aria-expanded={queueOpen}
               aria-label={t("music.transport.openQueue")}
@@ -1233,7 +1273,8 @@ export function MusicDock() {
                 />
               )}
               <span className="min-w-0 flex-1 leading-snug text-ink">
-                {player.error.startsWith("music.cast.")
+                {player.error === "music.radio.disconnected" ||
+                player.error.startsWith("music.cast.")
                   ? t(player.error)
                   : t("music.recovery.failed", { source: musicSourceName(current) })}
               </span>
@@ -1282,6 +1323,7 @@ export function MusicDock() {
               </button>
               <button
                 type="button"
+                hidden={live}
                 onClick={changeSource}
                 className="rounded-md bg-ink px-3 py-2 font-semibold text-canvas"
               >

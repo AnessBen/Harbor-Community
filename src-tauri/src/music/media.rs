@@ -31,6 +31,23 @@ pub struct MusicStream {
     pub(super) http_headers: std::collections::BTreeMap<String, String>,
 }
 
+impl MusicTrack {
+    pub(super) async fn radio_url(&self) -> Result<String, String> {
+        let url = self
+            .playback_url
+            .as_deref()
+            .and_then(|raw| reqwest::Url::parse(raw).ok())
+            .filter(|url| {
+                url.scheme() == "https" && url.username().is_empty() && url.password().is_none()
+            })
+            .ok_or("Invalid radio stream")?;
+        crate::http_fetch::resolve_public_target(&url)
+            .await
+            .map_err(|_| "Invalid radio stream")?;
+        Ok(url.to_string())
+    }
+}
+
 impl MusicStream {
     pub(super) fn request_headers(&self) -> Result<reqwest::header::HeaderMap, String> {
         let invalid = || "Music source returned invalid request headers".to_string();

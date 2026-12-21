@@ -78,6 +78,14 @@ async fn resolve_track_inner(
     state: &MusicState,
     track: &MusicTrack,
 ) -> Result<MusicStream, String> {
+    if track.connector_id.as_deref() == Some("radio") {
+        return Ok(MusicStream {
+            url: track.radio_url().await?,
+            http_headers: Default::default(),
+            mime_type: "audio/mpeg".to_string(),
+            bitrate: 0,
+        });
+    }
     state.db.upsert_track(track)?;
     if let Some(url) = track
         .playback_url
