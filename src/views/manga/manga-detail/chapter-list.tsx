@@ -45,6 +45,7 @@ function ChapterContextButton({
   mangaTitle,
   mangaCover,
   chapter,
+  readThroughChapters,
   onClick,
   className,
   children,
@@ -53,6 +54,7 @@ function ChapterContextButton({
   mangaTitle?: string;
   mangaCover?: string;
   chapter: MangaChapter;
+  readThroughChapters?: MangaChapter[];
   onClick: () => void;
   className: string;
   children: ReactNode;
@@ -61,6 +63,8 @@ function ChapterContextButton({
     { id: mangaId, title: mangaTitle ?? "", cover: mangaCover },
     chapter,
     onClick,
+    undefined,
+    readThroughChapters,
   );
   return (
     <button ref={ref} type="button" onClick={onClick} className={className}>
@@ -272,7 +276,13 @@ function writeStored(key: string, value: string): void {
 }
 
 function isCurrentChapter(progress: MangaProgressEntry | undefined, c: MangaChapter): boolean {
-  if (!progress) return false;
+  if (
+    !progress ||
+    progress.completed ||
+    progress.titleStatus === "completed" ||
+    !progress.chapterId
+  )
+    return false;
   return progress.chapterId === c.id;
 }
 
@@ -668,8 +678,9 @@ export function ChapterList({
     usesBuiltInStyles(settings) &&
     (!progress || progress.upNext);
   const readChapter = (chapter: MangaChapter) => {
-    const index = ascending.findIndex((c) => c.id === chapter.id);
-    onRead(ascending, index >= 0 ? index : 0);
+    const readingList = [...scoped].sort((a, b) => (nums.get(a.id) ?? 0) - (nums.get(b.id) ?? 0));
+    const index = readingList.findIndex((c) => c.id === chapter.id);
+    onRead(readingList, index >= 0 ? index : 0);
   };
   const showMore = () => setVisibleCount((n) => n + PAGE_SIZE);
   const refreshButton = onRefresh && (
@@ -740,6 +751,7 @@ export function ChapterList({
         mangaTitle={mangaTitle}
         mangaCover={mangaCover}
         chapter={c}
+        readThroughChapters={pending ? undefined : rawScoped}
         onClick={() => readChapter(c)}
         className={`group relative flex min-h-[64px] w-full items-center justify-between gap-4 ${last ? "" : "border-b border-edge-soft/60 "}px-5 py-3.5 text-start transition-colors hover:bg-elevated/40 ${
           cur ? "bg-accent/5" : ""
@@ -798,6 +810,7 @@ export function ChapterList({
         mangaTitle={mangaTitle}
         mangaCover={mangaCover}
         chapter={c}
+        readThroughChapters={pending ? undefined : rawScoped}
         onClick={() => readChapter(c)}
         className={`group relative flex h-full min-h-[64px] w-full flex-col justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3.5 text-start transition-colors hover:bg-elevated/60 ${
           cur ? "border-accent/70" : "border-edge-soft hover:border-edge"

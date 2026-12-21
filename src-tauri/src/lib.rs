@@ -2260,6 +2260,7 @@ pub fn run() {
             mpv::mpv_set_geometry,
             mpv::mpv_force_below,
             mpv::mpv_export_log,
+            mpv::display_hdr_white_level,
             webview_helpers::webview_reapply_transparency,
             mpv::mpv_on_pip_changed,
             mpv::mpv_screenshot_data_url,
