@@ -1,5 +1,6 @@
 import { isWeb, isWebOsTv, isAndroid, usesAndroidMpv } from "@/lib/platform";
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
+import { isChristmasSeason } from "@/lib/christmas-season";
 import { LANGUAGES } from "@/lib/i18n";
 import { SERVICES } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
@@ -226,12 +227,8 @@ export function bpSettingsControls(
   }
 
   if (id === "playback") {
-    const nativePicture =
-      s.playerEngine !== "html5" &&
-      !isWeb() &&
-      !isWebOsTv() &&
-      (!isAndroid() || usesAndroidMpv()) &&
-      !externalMpvEnabled(s);
+    const native = !isWeb() && !isWebOsTv() && (!isAndroid() || usesAndroidMpv());
+    const nativePicture = native && s.playerEngine !== "html5" && !externalMpvEnabled(s);
     return [
       {
         kind: "options",
@@ -263,28 +260,32 @@ export function bpSettingsControls(
             },
           ]
         : []),
-      {
-        kind: "options",
-        id: "engine",
-        label: t("Player engine"),
-        value: s.playerEngine,
-        options: [
-          { value: "auto", label: t("Auto") },
-          { value: "mpv", label: "mpv" },
-          { value: "html5", label: "HTML5" },
-        ],
-      },
-      {
-        kind: "options",
-        id: "hwdec",
-        label: t("Hardware acceleration"),
-        value: s.mpvHwdec,
-        options: [
-          { value: "auto", label: t("Auto") },
-          { value: "on", label: t("On") },
-          { value: "off", label: t("Off") },
-        ],
-      },
+      ...(native
+        ? [
+            {
+              kind: "options" as const,
+              id: "engine",
+              label: t("Player engine"),
+              value: s.playerEngine,
+              options: [
+                { value: "auto", label: t("Auto") },
+                { value: "mpv", label: "mpv" },
+                { value: "html5", label: "HTML5" },
+              ],
+            },
+            {
+              kind: "options" as const,
+              id: "hwdec",
+              label: t("Hardware acceleration"),
+              value: s.mpvHwdec,
+              options: [
+                { value: "auto", label: t("Auto") },
+                { value: "on", label: t("On") },
+                { value: "off", label: t("Off") },
+              ],
+            },
+          ]
+        : []),
       {
         kind: "options",
         id: "skipIntro",
@@ -332,6 +333,17 @@ export function bpSettingsControls(
         value: boolValue(s.hideWatchedInCatalogs),
         options: onOff(t),
       },
+      ...(isChristmasSeason()
+        ? [
+            {
+              kind: "options" as const,
+              id: "christmas",
+              label: t("christmas.settings.banner"),
+              value: boolValue(s.christmasBanner !== "disabled"),
+              options: onOff(t),
+            },
+          ]
+        : []),
     ];
   }
 

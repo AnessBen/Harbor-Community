@@ -99,6 +99,10 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         update({ hideWatchedInCatalogs: on });
         return;
       }
+      if (id === "christmas") {
+        update({ christmasBanner: on ? "small" : "disabled" });
+        return;
+      }
       if (id === "service") {
         toggleStreaming(value as StreamingService);
         return;
