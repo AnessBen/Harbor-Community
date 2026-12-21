@@ -129,6 +129,8 @@ export function SearchSection(
   const scrollTopRef = useRef(restorable?.scrollTop ?? 0);
   const scrollRestored = useRef(false);
   const [results, setResults] = useState<SubResult[] | null>(null);
+  const shownRowsRef = useRef(results);
+  shownRowsRef.current = results;
   const [loading, setLoading] = useState(false);
   const [hideHI, setHideHI] = useState(restorable?.hideHI ?? false);
   const [forcedOnly, setForcedOnly] = useState(restorable?.forcedOnly ?? false);
@@ -137,6 +139,7 @@ export function SearchSection(
   const [addons, setAddons] = useState<Addon[] | null>(null);
   const [addonsLoading, setAddonsLoading] = useState(true);
   const lastAutoSearchKey = useRef<string | null>(null);
+  const lastAutoTitleKey = useRef<string | null>(null);
   const searchSeq = useRef(0);
   const coordsTouchedRef = useRef(false);
   const [pendingSources, setPendingSources] = useState(0);
@@ -173,7 +176,7 @@ export function SearchSection(
     };
   };
 
-  const cacheKeyFor = (tgt: TitleTarget, filename?: string | null) =>
+  const cacheKeyFor = (tgt: TitleTarget, filename?: string | null, withHash = true) =>
     subtitleSearchCacheKey({
       ...tgt,
       filename,
@@ -182,7 +185,7 @@ export function SearchSection(
         ? [
             playbackContext?.stremioId ?? "",
             ...(playbackContext?.candidateIds ?? []),
-            playbackContext?.videoHash ?? "",
+            withHash ? (playbackContext?.videoHash ?? "") : "",
           ]
         : [],
     });
@@ -235,10 +238,13 @@ export function SearchSection(
     };
   }, [authKey]);
 
-  const run = async (tgt: TitleTarget) => {
+  // `keepRows` searches in the background and swaps the list in once, so the rows being read stay put.
+  const run = async (tgt: TitleTarget, keepRows = false) => {
     const seq = ++searchSeq.current;
-    setLoading(true);
-    setResults(null);
+    if (!keepRows) {
+      setLoading(true);
+      setResults(null);
+    }
     try {
       const enabled = settings.subProvidersEnabled ?? {};
       const titleOnly = !tgt.imdbId && !!tgt.title;
@@ -275,8 +281,9 @@ export function SearchSection(
       };
       searchOpts.onPartial = (partial, stillFetching) => {
         if (seq !== searchSeq.current) return;
-        setResults(partial);
         setPendingSources(stillFetching);
+        if (keepRows) return;
+        setResults(partial);
         if (partial.length > 0) setLoading(false);
       };
       const r = await searchSubtitles(searchQuery, searchOpts);
@@ -320,6 +327,11 @@ export function SearchSection(
     const key = cacheKeyFor(target, playing?.filename);
     if (lastAutoSearchKey.current === key) return;
     lastAutoSearchKey.current = key;
+    // The same title gaining the file's hash refines the rows on screen; anything else replaces them.
+    const titleKey = cacheKeyFor(target, playing?.filename, false);
+    const fileDetailsOnly =
+      lastAutoTitleKey.current === titleKey && (shownRowsRef.current?.length ?? 0) > 0;
+    lastAutoTitleKey.current = titleKey;
     const cached = scope.credentialBound
       ? null
       : readSubtitleSearchCacheEntry(searchCache.get(key));
@@ -330,7 +342,7 @@ export function SearchSection(
       setResults(cached);
       return;
     }
-    void run(target);
+    void run(target, fileDetailsOnly);
   }, [addons, addonsLoading, target, playingTarget, playbackContext, settings]);
 
   useEffect(() => {
