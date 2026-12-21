@@ -221,7 +221,7 @@ test("bare rows stand in when the filename request comes back empty", async (t) 
   );
 });
 
-test("a bare response can win when the filename request stalls", async (t) => {
+test("a stalled filename request holds the bare rows back only for a short grace", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   t.mock.method(globalThis, "fetch", (url: string) =>
     url.includes("filename=") ? new Promise(() => {}) : Promise.resolve(tracks("bare")),
@@ -232,9 +232,37 @@ test("a bare response can win when the filename request stalls", async (t) => {
   });
   t.mock.timers.tick(4_000);
   await flush();
-  assert.equal(settled, false, "the filename request keeps its chance until the addon deadline");
-  t.mock.timers.tick(12_000);
+  t.mock.timers.tick(2_999);
+  await flush();
+  assert.equal(settled, false, "the filename request keeps a short chance after the bare rows");
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(settled, true, "7 s, not the 16 s addon deadline");
   assert.equal((await search)[0]?.label, "bare");
+});
+
+test("a filename match that comes after the grace loses to the bare rows", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (url: string) =>
+      new Promise<Response>((resolve) => {
+        const hinted = url.includes("filename=");
+        setTimeout(() => resolve(tracks(hinted ? "hinted" : "bare")), hinted ? 9_000 : 500);
+      }),
+  );
+  const search = searchSubtitles(query, options);
+  t.mock.timers.tick(4_000);
+  await flush();
+  t.mock.timers.tick(500);
+  await flush();
+  t.mock.timers.tick(3_000);
+  await flush();
+  assert.deepEqual(
+    (await search).map((row) => row.label),
+    ["bare"],
+  );
 });
 
 test("both requests share the original addon deadline", async (t) => {

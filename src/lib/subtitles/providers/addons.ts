@@ -111,6 +111,9 @@ async function fetchAddonSubtitles(
   return subtitles;
 }
 
+/** How long plain rows wait for the file-matched answer once they are in. */
+const HINTED_GRACE_MS = 3_000;
+
 async function callOne(
   addon: Addon,
   type: string,
@@ -137,13 +140,23 @@ async function callOne(
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
     if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
 
-    // The file-matched answer wins unless it comes back empty; bare rows stand in if the shared deadline ends the wait.
+    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which wins whenever it comes first.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
     void bare.then(keepFallback);
-    const rows = await hinted;
-    return rows.length > 0 ? rows : await bare;
+    return await Promise.race([
+      hinted.then((rows) => (rows.length > 0 ? rows : bare)),
+      bare.then((rows) =>
+        rows.length > 0
+          ? withSubtitleTimeout(
+              hinted.then((matched) => (matched.length > 0 ? matched : rows)),
+              HINTED_GRACE_MS,
+              rows,
+            )
+          : hinted,
+      ),
+    ]);
   } catch {
     dlog(`[addons] ${addon.manifest.name} request failed`);
     return [];

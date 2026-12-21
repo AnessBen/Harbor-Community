@@ -336,6 +336,62 @@ test("a source's own file hash keeps the configured SubDL and SubSource searches
   assert.deepEqual(extra?.enabled, { subdl: true, subsource: true }, "the other sources stay on");
 });
 
+test("one stalled addon holds the automatic search for about 7 s, not the 16 s deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    url.includes("filename=")
+      ? new Promise(() => {})
+      : new Promise<Response>((resolve) =>
+          setTimeout(
+            () =>
+              resolve(
+                Response.json({
+                  subtitles: [{ id: "bare", url: "https://cdn.test/bare.srt", lang: "ara" }],
+                }),
+              ),
+            200,
+          ),
+        ),
+  );
+  let settled = false;
+  const run = fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://cdn.test/Movie.2024.1080p.WEB-DL-GROUP.mkv",
+        meta: { id: "tt789", type: "movie", name: "Movie" },
+      } as never,
+      settings: { subProvidersEnabled: { opensubtitles: false } } as never,
+      addons: [
+        {
+          transportUrl: "https://slow.example.test/manifest.json",
+          manifest: { id: "slow", name: "slow", resources: ["subtitles"], types: ["movie"] },
+        } as never,
+      ],
+      langs: ["ar"],
+      searchImdbId: "tt789",
+      candidateIds: ["tt789"],
+      durationSec: 120,
+      autoSelect: false,
+      isActive: () => true,
+    },
+    { prepare: async (input) => prepared(input.url) },
+  ).finally(() => {
+    settled = true;
+  });
+  for (let ms = 0; ms < 7_000; ms += 100) {
+    t.mock.timers.tick(100);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  }
+  assert.equal(settled, false, "the request with file details keeps a short chance");
+  for (let ms = 0; ms < 1_000 && !settled; ms += 100) {
+    t.mock.timers.tick(100);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  }
+  assert.equal(settled, true);
+  assert.equal((await run).found, 1);
+});
+
 test("a search reports every subtitle it found, added or not", async () => {
   const rows = Array.from({ length: 3 }, (_, index): SubResult => ({
     ...top,
