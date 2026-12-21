@@ -2,6 +2,7 @@ import { isWebOsTv } from "@/lib/platform";
 import { SHADER_CATALOG } from "@/lib/player/shader-catalog";
 import { bufferSizeFor } from "@/lib/player/buffer-profile";
 import { supportsProcessedVideo } from "@/lib/player/html5/processor-media-source";
+import { classifySource, processorEligible } from "@/lib/player/html5/source";
 import { WEB_PORT } from "@/lib/remote/protocol";
 import type { Settings } from "@/lib/settings/types";
 import type { TrackInfo } from "@/lib/player/bridge";
@@ -203,6 +204,18 @@ export function releaseStream(stream?: Processed) {
 export function processorBuffer() {
   return bufferSizeFor(currentSettings() ?? {});
 }
+export function androidPlaybackEngine(
+  wanted: Settings["playerEngine"],
+  source: { url: string; isLive?: boolean },
+) {
+  if (wanted !== "auto") return wanted;
+  return deviceOptions().process &&
+    processorEligible(source.url, classifySource(source)) &&
+    processors().some((link) => canProcessSource(link, source.url))
+    ? "html5"
+    : "mpv";
+}
+
 export async function startStream(
   player: HTMLVideoElement,
   url: string,

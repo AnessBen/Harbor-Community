@@ -1,5 +1,6 @@
 import { AUTOMATIC_SUBTITLE_BUFFER_SEC } from "@/lib/subtitles/autoload";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { androidPlaybackEngine } from "@/lib/devices/processing";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   emptySnapshot,
   initialPlayerSnapshot,
@@ -92,7 +93,17 @@ export function usePlayerBridge(params: {
     linuxHdrWindow,
     linuxHdrEmbedded,
   } = mpvWindowPolicy(settings, isLinuxDesktop(), linuxHdrAvailable === true);
-  const html5 = isWeb() || settings.playerEngine === "html5";
+  const isLiveLike = isLivePlaybackSrc(src);
+  // A running HTML5 bridge owns processor changes, including a return to direct playback.
+  const preferred = useMemo(
+    () =>
+      usesAndroidMpv()
+        ? androidPlaybackEngine(settings.playerEngine, { url: src.url, isLive: isLiveLike })
+        : settings.playerEngine,
+    [settings.playerEngine, src.url, isLiveLike],
+  );
+  const fallback = autoFallbackTried && settings.playerEngine === "auto";
+  const html5 = isWeb() || (preferred === "html5" && !fallback);
   const anime4kWanted = !html5 && anime4kWantedFor(settings, src);
   // mpv only compiles a shader chain whose files it can open, and it drops the
   // rest without a word. Presets that name a kernel the installed pack predates
@@ -163,20 +174,19 @@ export function usePlayerBridge(params: {
   useEffect(() => {
     if (svpOn) void svpEnsureRunning().catch(() => {});
   }, [svpOn]);
-  const isLiveLike = isLivePlaybackSrc(src);
   const externalMpv = externalMpvEnabled(settings);
   const chosenEngine =
-    isLiveLike && !src.notWebReady && !usesAndroidMpv()
-      ? "html5"
-      : autoFallbackTried
-        ? "mpv"
-        : settings.playerEngine;
+    isLiveLike && !src.notWebReady && !usesAndroidMpv() ? "html5" : fallback ? "mpv" : preferred;
+  const hdrKey = [
+    usesAndroidMpv() && settings.playerHdrToSdr,
+    settings.mpvTweaks?.["inverse-tone-mapping"],
+  ].join(",");
   // Updates for an HTML5 processor switch its HLS stream in place. Rebuilding
   // the bridge would discard the active subtitle selection and playback clock.
   const bridgeKey =
     html5 && !externalMpv
       ? "html5"
-      : `${chosenEngine}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
+      : `${chosenEngine}|${hdrKey}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
   const [bridgeReady, setBridgeReady] = useState(false);
   useEffect(() => {
     if (svpPending || anime4kPending || linuxHdrPending) return;

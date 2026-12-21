@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { setImmediate as settle } from "node:timers/promises";
+import { JSDOM } from "jsdom";
+
+test("Android Auto and HTML5 failover follow the selected processor", async (t) => {
+  const dom = new JSDOM("<div></div>", { pretendToBeVisual: true });
+  const { window } = dom;
+  const options = { process: true, burn: false, sync: false };
+  let notify = () => {};
+  let online = true;
+  let backup = false;
+  let starts = 0;
+  const link = {
+    host: "example.test",
+    async request(command: string) {
+      if (command !== "start") return;
+      if (starts++ > 0) throw Error("failed");
+      return {
+        id: "1234567890123456",
+        info: {
+          duration: 100,
+          audioIndex: 3,
+          audio: [{ index: 3, language: "fra" }],
+          subtitles: [],
+        },
+      };
+    },
+  };
+  const replacement = { ...link, host: "backup.test" };
+  const network = {
+    deviceOptions: () => options,
+    processors: () => (online ? [link] : backup ? [replacement] : []),
+    subscribeDevices(fn: () => void) {
+      notify = fn;
+      return () => {};
+    },
+  };
+  const globals = {
+    window,
+    self: window,
+    document: window.document,
+    HTMLMediaElement: window.HTMLMediaElement,
+    CustomEvent: window.CustomEvent,
+    network,
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  t.after(() => window.close());
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name === "@/harbor-cursor.css?inline")
+        return { url: "data:text/javascript,export%20default%20%27%27", shortCircuit: true };
+      if (
+        name === "@/lib/devices/network" ||
+        (name === "./network" && context.parentURL?.endsWith("/devices/processing.ts"))
+      ) {
+        const mock = `
+          export const { deviceOptions, processors, subscribeDevices } = globalThis.network;
+          export const currentSettings = () => ({ playerShaders: {}, mpvTweaks: {} });
+          export const canProcessSource = () => true, trackPlayback = () => {};
+          export const supportsProcessorAudio = () => true;
+          export const supportsProcessorBuffer = () => false, supportsProcessorMse = () => false;
+        `;
+        return { url: "data:text/javascript," + encodeURIComponent(mock), shortCircuit: true };
+      }
+      return next(name, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { androidPlaybackEngine } = await import("../src/lib/devices/processing");
+  const url = "https://example.test/movie.mp4";
+  const source = { url, isLive: false };
+  assert.equal(androidPlaybackEngine("auto", source), "html5");
+  assert.equal(androidPlaybackEngine("mpv", source), "mpv");
+  for (const suffix of [".m3u8", ".ts?x=1", "/playlist/123"]) {
+    assert.equal(androidPlaybackEngine("auto", { url: url + suffix }), "mpv");
+  }
+  assert.equal(androidPlaybackEngine("auto", { url, isLive: true }), "mpv");
+  assert.equal(androidPlaybackEngine("auto", { url: "file:///movie.mp4" }), "mpv");
+  options.process = false;
+  assert.equal(androidPlaybackEngine("auto", source), "mpv");
+  assert.equal(androidPlaybackEngine("html5", source), "html5");
+  options.process = true;
+  const { createHtml5Bridge } = await import("../src/lib/player/html5/bridge");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const paused of [true, false]) {
+    online = true;
+    starts = 0;
+    const bridge = createHtml5Bridge();
+    bridge.attach(window.document.querySelector("div")!);
+    const video = window.document.querySelector("video")!;
+    let stopped = paused;
+    const audioTracks = [
+      { language: "en", enabled: true },
+      { language: "fr", enabled: false },
+    ];
+    Object.defineProperties(video, {
+      paused: { get: () => stopped },
+      duration: { value: 100 },
+      audioTracks: { value: audioTracks },
+    });
+    video.pause = () => {
+      stopped = true;
+    };
+    video.play = async () => {
+      stopped = false;
+    };
+    video.load = () => {};
+    try {
+      await bridge.load({ url, startAtSec: paused ? 1 : 40 });
+      video.currentTime = 2;
+      video.dispatchEvent(new window.Event("timeupdate"));
+      assert.match(video.src, /variant.m3u8/);
+      options.sync = !options.sync;
+      notify();
+      t.mock.timers.tick(200);
+      await settle();
+      assert.match(video.src, /variant.m3u8/);
+      assert.equal(starts, 2);
+      assert.equal(stopped, paused);
+      online = false;
+      if (!paused) {
+        backup = true;
+        starts = 0;
+        notify();
+        t.mock.timers.tick(200);
+        await settle();
+        assert.equal(new URL(video.src).hostname, "backup.test");
+        assert.equal(stopped, false);
+        video.currentTime = 0;
+        video.dispatchEvent(new window.Event("timeupdate"));
+        backup = false;
+      }
+      assert.equal(androidPlaybackEngine("auto", source), "mpv");
+      notify();
+      t.mock.timers.tick(200);
+      await settle();
+      assert.equal(video.src, url);
+      video.currentTime = 0;
+      video.dispatchEvent(new window.Event("loadedmetadata"));
+      assert.equal(video.currentTime, paused ? 3 : 42);
+      assert.equal(stopped, paused);
+      assert.deepEqual(
+        audioTracks.map((track) => track.enabled),
+        [false, true],
+      );
+    } finally {
+      bridge.destroy();
+    }
+  }
+});

@@ -18,7 +18,7 @@ import {
   supportsProcessedVideo,
 } from "./processor-media-source";
 import { trackSnapshot } from "./track-snapshot";
-import { classifySource } from "./source";
+import { classifySource, processorEligible } from "./source";
 import { attachWebOsMp4 } from "./webos-mp4";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
@@ -50,7 +50,7 @@ import {
   type PendingSubtitleTranslation,
 } from "@/lib/subtitles/translation-jobs";
 import { markAddedSub } from "@/lib/subtitles/added-subs";
-import { generatedOfferLanguageCode } from "@/lib/subtitles/language";
+import { generatedOfferLanguageCode, normalizeLang } from "@/lib/subtitles/language";
 import type { SubTrack } from "./types";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
 import { bufferedAhead, readAudioTracks, videoAudio } from "./audio-tracks";
@@ -76,6 +76,7 @@ export function createHtml5Bridge(): PlayerBridge {
   let snap: PlayerSnapshot = initialPlayerSnapshot();
   const listeners = new Set<(s: PlayerSnapshot) => void>();
   let pendingStart: number | null = null;
+  let directRestore: { audio?: TrackInfo; index: number } | undefined;
   let releaseMp4: (() => void) | undefined;
   let pipWindow: Window | null = null;
   let pipCleanup: (() => void) | null = null;
@@ -135,6 +136,7 @@ export function createHtml5Bridge(): PlayerBridge {
     probeAudio();
     snap.positionSec =
       processorSeek?.target ??
+      (directRestore ? pendingStart : null) ??
       (stream?.start ?? 0) + (Number.isFinite(video.currentTime) ? video.currentTime : 0);
     snap.durationSec =
       stream?.info.duration || (Number.isFinite(video.duration) ? video.duration : 0);
@@ -463,13 +465,32 @@ export function createHtml5Bridge(): PlayerBridge {
   const onError = () => {
     refreshSnapshot();
   };
+  function restoreStart(v: HTMLVideoElement) {
+    if (pendingStart == null || !Number.isFinite(v.duration)) return;
+    // A handoff resumes even inside the opening and closing resume guards.
+    if (directRestore || (pendingStart > 5 && pendingStart < v.duration - 5)) {
+      v.currentTime = Math.min(pendingStart, v.duration);
+    }
+    pendingStart = null;
+    const tracks = videoAudio(v);
+    if (tracks && directRestore?.audio) {
+      const { audio, index } = directRestore;
+      const available = readAudioTracks(v);
+      const matches = available.filter((track) =>
+        audio.lang ? normalizeLang(track.lang) === normalizeLang(audio.lang) : true,
+      );
+      const selected =
+        matches.find((track) => track.label === audio.title) ??
+        (matches.includes(available[index]) ? available[index] : matches[0]);
+      if (selected) {
+        for (let i = 0; i < tracks.length; i++) tracks[i].enabled = available[i] === selected;
+      }
+    }
+    directRestore = undefined;
+  }
   const onLoaded = () => {
     if (!video) return;
-    if (pendingStart != null && Number.isFinite(video.duration)) {
-      const max = video.duration - 5;
-      if (pendingStart > 5 && pendingStart < max) video.currentTime = pendingStart;
-      pendingStart = null;
-    }
+    restoreStart(video);
     refreshSnapshot();
   };
 
@@ -888,6 +909,7 @@ export function createHtml5Bridge(): PlayerBridge {
     progress = setInterval(report, mediaSource ? 150 : 500);
   }
   function releaseDirectSource() {
+    directRestore = undefined;
     releaseMp4?.();
     releaseMp4 = undefined;
   }
@@ -1014,6 +1036,7 @@ export function createHtml5Bridge(): PlayerBridge {
     const embedded =
       track?.bitmap || current?.info.renderer === "libmpv" ? track?.embeddedIndex : undefined;
     if (
+      reachable &&
       track &&
       !track.bitmap &&
       track.embeddedIndex !== undefined &&
@@ -1067,16 +1090,19 @@ export function createHtml5Bridge(): PlayerBridge {
     const original = video;
     const keepPlaying = processorSeek?.playing ?? !video.paused;
     if (current) video.pause();
-    const next = await startStream(
-      video,
-      sourceUrl,
-      start,
-      caption,
-      caption ? track?.id : undefined,
-      current?.converted,
-      allowMse,
-      audioIndex,
-    );
+    const next =
+      current && !processors().length
+        ? undefined
+        : await startStream(
+            video,
+            sourceUrl,
+            start,
+            caption,
+            caption ? track?.id : undefined,
+            current?.converted,
+            allowMse,
+            audioIndex,
+          );
     if (expected !== revision || !video) {
       await releaseStream(next);
       if (
@@ -1089,7 +1115,8 @@ export function createHtml5Bridge(): PlayerBridge {
         void original.play().catch(() => {});
       return;
     }
-    if (!next && options.process) {
+    // A rejected edit can keep its session. A disconnected host cannot.
+    if (!next && options.process && (!current || processors().includes(current.link))) {
       requestedAudio = current?.info.audioIndex ?? undefined;
       if (processorSeek) finishProcessorSeek();
       else if (keepPlaying) void original.play().catch(() => {});
@@ -1117,6 +1144,9 @@ export function createHtml5Bridge(): PlayerBridge {
       hls?.destroy();
       hls = null;
       pendingStart = start;
+      const audio = processorAudioTracks(current) ?? [];
+      const index = audio.findIndex((track) => track.selected);
+      directRestore = { audio: audio[index], index };
       attachDirectSource(video, sourceUrl);
     }
     lastCueId = "";
@@ -1202,7 +1232,7 @@ export function createHtml5Bridge(): PlayerBridge {
       video.muted = false;
       if (video.volume === 0) video.volume = 1;
 
-      if (!isLiveSrc && !isHls && !isTs && /^https?:/i.test(src.url)) {
+      if (processorEligible(src.url, classification)) {
         sourceUrl = src.url;
         if (deviceOptions().process) {
           const rev = mediaRevision;
@@ -1337,11 +1367,7 @@ export function createHtml5Bridge(): PlayerBridge {
           setTimeout(finish, 4000);
         });
       }
-      if (pendingStart != null && Number.isFinite(v.duration)) {
-        const max = v.duration - 5;
-        if (pendingStart > 5 && pendingStart < max) v.currentTime = pendingStart;
-        pendingStart = null;
-      }
+      restoreStart(v);
       // A video using a network speaker must never enter the autoplay unmute fallback.
       if (options?.preserveMuted) {
         if (autoplayUnmuteTimer != null) clearTimeout(autoplayUnmuteTimer);

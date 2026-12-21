@@ -1,4 +1,7 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { downloadAnime4k } from "@/lib/anime4k";
+import { downloadShader } from "@/lib/shaders";
+import { anime4kChain, type Anime4kMode, type Anime4kTier } from "@/lib/player/anime4k-modes";
 import { setUiLanguage, type UiLanguage } from "@/lib/i18n";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { declineSportsConsent, resetSportsConsent } from "@/lib/sports/consent";
@@ -126,4 +129,65 @@ export function useBpSettingsWriter(): BpSettingsWriter {
   }, []);
 
   return { settings, overscan, commit, auditionSound };
+}
+
+export function useBpShaders() {
+  const { settings, update } = useSettings();
+  const [downloads, setDownloads] = useState<Record<string, "busy" | "failed" | undefined>>({});
+  const pending = useRef(new Set<string>());
+  const latest = useRef(settings);
+  latest.current = settings;
+  useEffect(() => {
+    const active = pending.current;
+    return () => active.clear();
+  }, []);
+
+  function anime(
+    mode = latest.current.playerAnime4kMode as Anime4kMode,
+    tier = latest.current.playerAnime4kTier as Anime4kTier,
+    folder = latest.current.playerAnime4kFolder,
+  ) {
+    update({
+      playerAnime4k: true,
+      playerAnime4kOverride: "auto",
+      playerAnime4kMode: mode,
+      playerAnime4kTier: tier,
+      playerAnime4kFolder: folder,
+      playerAnime4kShaders: anime4kChain(folder, mode, tier),
+    });
+  }
+
+  function shader(id: string, patch: Partial<Settings["playerShaders"][string]>) {
+    const shaders = latest.current.playerShaders;
+    const previous = shaders[id] ?? { enabled: false };
+    const playerShaders = { ...shaders, [id]: { ...previous, ...patch } };
+    // Two downloads can finish before React renders either update.
+    latest.current = { ...latest.current, playerShaders };
+    update({ playerShaders });
+  }
+
+  async function toggle(id: string, enabled: boolean) {
+    const pack = id === "anime4k";
+    const dir = pack ? settings.playerAnime4kFolder : settings.playerShaders[id]?.dir;
+    if (pending.current.has(id)) return;
+    if (!enabled || dir) {
+      if (!pack) shader(id, { enabled });
+      else if (enabled) anime();
+      else update({ playerAnime4k: false });
+      return;
+    }
+    pending.current.add(id);
+    setDownloads((state) => ({ ...state, [id]: "busy" }));
+    try {
+      const folder = await (pack ? downloadAnime4k() : downloadShader(id));
+      if (!pending.current.delete(id)) return;
+      if (pack) anime(undefined, undefined, folder);
+      else shader(id, { enabled: true, dir: folder });
+      setDownloads((state) => ({ ...state, [id]: undefined }));
+    } catch {
+      if (pending.current.delete(id)) setDownloads((state) => ({ ...state, [id]: "failed" }));
+    }
+  }
+
+  return { anime, shader, toggle, downloads };
 }
