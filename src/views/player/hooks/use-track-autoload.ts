@@ -599,6 +599,7 @@ export function useTrackAutoload(params: {
                 .map((track) => track.url ?? "")
                 .filter(Boolean),
             ]);
+            const anotherHash = videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase();
             setInitialSearches((count) => count + 1);
             try {
               const result = await fetchSubtitlesIntoPlayer({
@@ -607,13 +608,13 @@ export function useTrackAutoload(params: {
                 videoHash,
                 videoSize,
                 providers: {
-                  opensubtitles: false,
+                  // OpenSubtitles and addons got the source's own hash in the first search; ask again only for another one.
+                  opensubtitles: anotherHash && enabled.opensubtitles !== false,
                   wyzie: false,
-                  // Addons got the source's own hash in the first search; ask again only for another one.
-                  addons: videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase(),
+                  addons: anotherHash,
                   extras: "hash-only",
                 },
-                // The first search already sent addons the plain request.
+                // The first search already sent addons and OpenSubtitles the plain request.
                 plainAddonFallback: false,
                 shouldAutoSelect: shouldAutoSelectLateHash,
                 skipUrls,

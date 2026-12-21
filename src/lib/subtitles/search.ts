@@ -38,7 +38,7 @@ export type SearchOptions = {
   preferredLangs: string[];
   streamHints?: StreamHints;
   extra?: ProviderCtx;
-  /** False when a plain addon request can only repeat an earlier search's rows. */
+  /** False when a plain addon or OpenSubtitles request can only repeat an earlier search's rows. */
   plainAddonFallback?: boolean;
 };
 
@@ -86,7 +86,11 @@ export async function searchSubtitles(
   if (osOn)
     tasks.push({
       name: "opensubtitles-v3",
-      p: withSubtitleTimeout(searchOpenSubtitlesV3(providerQuery), tmo, []),
+      p: withSubtitleTimeout(
+        searchOpenSubtitlesV3(providerQuery, opts.plainAddonFallback ?? true, tmo),
+        tmo,
+        [],
+      ),
     });
   if (wyzieOn)
     tasks.push({

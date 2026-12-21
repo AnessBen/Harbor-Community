@@ -33,6 +33,7 @@ async function fixture(options: {
   movieHash?: { hash: string; size: number } | null;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
   foundUrls?: string[];
+  subProvidersEnabled?: Record<string, boolean>;
 }): Promise<Fixture> {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
   Object.assign(globalThis, {
@@ -151,7 +152,7 @@ async function fixture(options: {
     preferredAudioLangs: [],
     preferredSubLangs: ["English"],
     trackBlockWords: [],
-    subProvidersEnabled: {},
+    subProvidersEnabled: options.subProvidersEnabled ?? {},
     audioNormalize: false,
     audioProfile: "off",
   };
@@ -245,6 +246,7 @@ test("a hash Harbor computes later also goes to subtitle addons", async () => {
     assert.equal(f.fetches[1].videoHash, "0123456789abcdef");
     assert.equal(f.fetches[1].videoSize, 700_000_000);
     assert.notEqual(f.fetches[1].providers?.addons, false, "addons now get the hash");
+    assert.equal(f.fetches[1].providers?.opensubtitles, true, "so does OpenSubtitles");
     assert.equal(f.fetches[1].providers?.extras, "hash-only");
     assert.equal(f.fetches[1].plainAddonFallback, false, "a plain request could only repeat rows");
     assert.deepEqual(f.hashes, [
@@ -280,9 +282,24 @@ test("the hash stage skips subtitle addons that already got the same hash from t
     );
     assert.equal(f.fetches.length, 2);
     assert.equal(f.fetches[1].providers?.addons, false);
+    assert.equal(f.fetches[1].providers?.opensubtitles, false, "it got the same hash too");
     assert.deepEqual(f.hashes, [
       { url: "https://cdn.test/movie", headers: undefined, size: 652_174_912 },
     ]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the hash stage leaves OpenSubtitles off when the user turned it off", async () => {
+  const f = await fixture({
+    movieHash: { hash: "0123456789abcdef", size: 700_000_000 },
+    subProvidersEnabled: { opensubtitles: false },
+  });
+  try {
+    await f.render(movie(labels, "https://cdn.test/movie"), true);
+    assert.equal(f.fetches.length, 2);
+    assert.equal(f.fetches[1].providers?.opensubtitles, false);
   } finally {
     await f.dispose();
   }

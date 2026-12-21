@@ -90,7 +90,8 @@ function pickAddonId(
   return best;
 }
 
-function extraSegment(q: SubSearchQuery): string {
+/** The Stremio subtitles extra for the playing file: `/videoHash=…&videoSize=…&filename=…`, or "". */
+export function extraSegment(q: SubSearchQuery): string {
   const parts: string[] = [];
   if (q.videoHash) parts.push(`videoHash=${encodeURIComponent(q.videoHash)}`);
   if (q.videoSize != null) parts.push(`videoSize=${q.videoSize}`);
@@ -116,7 +117,7 @@ async function fetchAddonSubtitles(
 }
 
 /** How long plain rows wait for the file-matched answer once they are in. */
-const HINTED_GRACE_MS = 3_000;
+export const HINTED_GRACE_MS = 3_000;
 
 async function callOne(
   addon: Addon,

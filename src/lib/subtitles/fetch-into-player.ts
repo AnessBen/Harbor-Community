@@ -84,7 +84,7 @@ export type SubFetchParams = {
     /** "hash-only" asks only the extra sources that search by the file's hash. */
     extras?: boolean | "hash-only";
   };
-  /** False when a plain addon request can only repeat an earlier search's rows. */
+  /** False when a plain addon or OpenSubtitles request can only repeat an earlier search's rows. */
   plainAddonFallback?: boolean;
   skipUrls?: Set<string>;
   isActive: () => boolean;
