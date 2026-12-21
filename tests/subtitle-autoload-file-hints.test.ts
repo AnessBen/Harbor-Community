@@ -24,6 +24,7 @@ type Fixture = {
   contexts: Array<SubtitleContentContext | null>;
   fetches: SubFetchParams[];
   hashes: unknown[];
+  refresh: () => Promise<void>;
   render: (src: PlayerSrc, firstFrameReady?: boolean) => Promise<void>;
   dispose: () => Promise<void>;
 };
@@ -42,6 +43,7 @@ async function fixture(options: {
   const contexts: Array<SubtitleContentContext | null> = [];
   const fetches: SubFetchParams[] = [];
   const hashes: unknown[] = [];
+  let search: { refresh: () => void } | null = null;
   const bridgeRef = {
     current: {
       setAudioTrack() {},
@@ -81,7 +83,11 @@ async function fixture(options: {
     },
     "@/lib/subtitles/provider-label": providerLabel,
     "@/lib/subtitles/file-hints": fileHints,
-    "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
+    "@/components/player/subtitle-menu/subtitle-search-store": {
+      publishSubtitleSearch: (state: { refresh: () => void } | null) => {
+        if (state) search = state;
+      },
+    },
     "@/components/player/subtitle-menu/subtitle-context-store": {
       publishSubtitleContext: (ctx: SubtitleContentContext | null) => contexts.push(ctx),
     },
@@ -170,6 +176,14 @@ async function fixture(options: {
     contexts,
     fetches,
     hashes,
+    refresh: async () => {
+      assert.ok(search, "the search state was published");
+      await React.act(async () => {
+        search!.refresh();
+        await flush();
+      });
+      await React.act(async () => flush());
+    },
     render: async (src, firstFrameReady = false) => {
       await React.act(async () => {
         root.render(React.createElement(Hook, { src, firstFrameReady }));
@@ -269,6 +283,40 @@ test("the hash stage skips subtitle addons that already got the same hash from t
     assert.deepEqual(f.hashes, [
       { url: "https://cdn.test/movie", headers: undefined, size: 652_174_912 },
     ]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+function latest(f: Fixture) {
+  return f.contexts.at(-1) ?? null;
+}
+
+test("a new src object for the same file keeps the computed hash and the search coordinates", async () => {
+  const f = await fixture({ movieHash: { hash: "0123456789abcdef", size: 700_000_000 } });
+  try {
+    const src = movie(labels, "https://cdn.test/movie");
+    await f.render(src, true);
+    assert.equal(latest(f)?.videoHash, "0123456789abcdef");
+    // Docking picture-in-picture gives the player a new src object for the same URL.
+    await f.render({ ...src, pipDocked: true } as PlayerSrc, true);
+    assert.equal(latest(f)?.videoHash, "0123456789abcdef");
+    assert.equal(latest(f)?.videoSize, 700_000_000);
+    assert.ok(latest(f) && "searchSeason" in latest(f)!, "the anime coordinates stay too");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a manual refresh reuses the computed hash instead of hashing the file again", async () => {
+  const f = await fixture({ movieHash: { hash: "0123456789abcdef", size: 700_000_000 } });
+  try {
+    await f.render(movie(labels, "https://cdn.test/movie"), true);
+    assert.equal(f.hashes.length, 1);
+    await f.refresh();
+    assert.equal(f.hashes.length, 1, "no second pair of range requests");
+    assert.equal(f.fetches.at(-1)?.videoHash, "0123456789abcdef");
+    assert.equal(f.fetches.at(-1)?.videoSize, 700_000_000);
   } finally {
     await f.dispose();
   }

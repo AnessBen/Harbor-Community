@@ -277,10 +277,24 @@ export function useTrackAutoload(params: {
     return () => publishSubtitleSearch(null);
   }, [refreshReady, refreshing, initialSearches, lastAdded, generated, src]);
 
+  // What the search stage learned about the playing URL, so a new src object for it keeps both.
+  const movieHashRef = useRef<{
+    url: string;
+    result: Promise<{ videoHash?: string; videoSize?: number }>;
+    value?: { videoHash?: string; videoSize?: number };
+  } | null>(null);
+  const searchCoordsRef = useRef<{
+    url: string;
+    searchSeason?: number;
+    searchEpisode?: number;
+  } | null>(null);
+
   useEffect(() => {
     if (!resolutionSettled) return;
     const searchImdbId = subtitleSearchImdbId(resolvedImdbId, resolvedImdbVerified);
-    const file = subtitleFileQuery(src.streamRef);
+    const hashed = movieHashRef.current?.url === src.url ? movieHashRef.current.value : null;
+    const file = subtitleFileQuery(src.streamRef, hashed);
+    const coords = searchCoordsRef.current?.url === src.url ? searchCoordsRef.current : null;
     publishSubtitleContext({
       candidateIds: buildStreamIds(
         src.meta.id,
@@ -293,6 +307,7 @@ export function useTrackAutoload(params: {
       release: subtitleStreamDescriptor(src.streamRef) ?? null,
       videoHash: file.videoHash ?? null,
       videoSize: file.videoSize ?? null,
+      ...(coords ? { searchSeason: coords.searchSeason, searchEpisode: coords.searchEpisode } : {}),
     });
     return () => publishSubtitleContext(null);
   }, [resolutionSettled, resolvedImdbId, resolvedImdbVerified, src]);
@@ -410,6 +425,7 @@ export function useTrackAutoload(params: {
           searchSeason,
           searchEpisode,
         });
+      searchCoordsRef.current = { url: src.url, searchSeason, searchEpisode };
       publishContext(streamFile);
       console.info("[subs/autoload] starting unified stage", {
         imdbId: searchImdbId,
@@ -424,6 +440,7 @@ export function useTrackAutoload(params: {
         canResolveVideoHash(src) && !autoSubStagesRef.current.has(movieHashStageKey);
       if (shouldResolveMovieHash) autoSubStagesRef.current.add(movieHashStageKey);
       const movieHashPromise = shouldResolveMovieHash ? resolveVideoHash(src) : null;
+      if (movieHashPromise) movieHashRef.current = { url: src.url, result: movieHashPromise };
       const b = bridgeRef.current;
       if (!b || !isActive()) {
         console.warn("[subs/autoload] no bridge ready, skipping");
@@ -522,7 +539,9 @@ export function useTrackAutoload(params: {
       refetchRef.current = async () => {
         const bridge = bridgeRef.current;
         if (!bridge || !isActive()) return 0;
-        const movieHash = await resolveVideoHash(src);
+        const staged = movieHashRef.current?.url === src.url ? movieHashRef.current.result : null;
+        const known = staged ? await staged : {};
+        const movieHash = known.videoHash ? known : await resolveVideoHash(src);
         if (!isActive()) return 0;
         const skipUrls = new Set(
           (snapRef.current.subtitleTracks ?? []).map((t) => t.url ?? "").filter(Boolean),
@@ -567,6 +586,9 @@ export function useTrackAutoload(params: {
           .then(async ({ videoHash, videoSize }) => {
             if (!videoHash || !isActive()) return;
             console.info("[subs/autoload] moviehash ready", { videoSize });
+            if (movieHashRef.current?.url === src.url) {
+              movieHashRef.current.value = { videoHash, videoSize };
+            }
             publishContext({ videoHash, videoSize });
             const bridge = bridgeRef.current;
             if (!bridge) return;
