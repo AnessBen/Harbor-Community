@@ -6,6 +6,7 @@ import * as seekStep from "../src/lib/seek-step.ts";
 import * as language from "../src/lib/subtitles/language.ts";
 import {
   newScreensaverBackdrop,
+  newScreensaverMedia,
   sanitizeScreensaverMedia,
   screensaverMediaSrc,
   screensaverThumbnailSrc,
@@ -158,6 +159,7 @@ test("stored local subtitle folders preserve exact paths and reject non-string v
 test("remote artwork can be saved as an image screensaver without a file URL conversion", () => {
   const path = "https://image.tmdb.org/t/p/w780/example.jpg";
   const media = newScreensaverBackdrop(path, "Example Backdrop");
+  assert.ok(media);
   assert.equal(media.path, path);
   assert.equal(media.name, "Example Backdrop");
   assert.equal(media.kind, "image");
@@ -174,10 +176,37 @@ test("screensaver thumbnails request TMDB's small rendition only", () => {
     screensaverThumbnailSrc("https://image.tmdb.org/t/p/w500/backdrop.jpg"),
     "https://image.tmdb.org/t/p/w500/backdrop.jpg",
   );
-  assert.equal(
-    screensaverThumbnailSrc("https://cdn.example.test/backdrop.jpg"),
-    "https://cdn.example.test/backdrop.jpg",
-  );
+});
+
+test("unsafe screensaver sources are rejected before creation, restore and rendering", () => {
+  const paths = [
+    "http://image.tmdb.org/t/p/w780/a.jpg",
+    "https://image.tmdb.org.example.test/t/p/w780/a.jpg",
+    "https://user:pass@image.tmdb.org/t/p/w780/a.jpg",
+    "https://image.tmdb.org/other/a.jpg",
+    "https://image.tmdb.org/t/p/w780/a.mp4",
+    "//example.test/a.jpg",
+    "/\t/example.test/a.jpg",
+    "data:image/png,bad.jpg",
+    " https://example.test/a.jpg",
+  ];
+  for (const path of paths) {
+    assert.equal(newScreensaverBackdrop(path, "Example"), null);
+    assert.equal(newScreensaverMedia(path), null);
+    assert.equal(screensaverMediaSrc(path), null);
+    assert.equal(screensaverThumbnailSrc(path), null);
+  }
+  const path = "https://image.tmdb.org/t/p/w780/a.jpg";
+  const good = { id: "good", path, kind: "image", name: "Example" };
+  const f = fixture();
+  f.data.set("harbor.settings", f.complete({
+    screensaverMedia: [
+      ...paths.map((path) => ({ ...good, id: path, path })),
+      { ...good, id: "video", kind: "video" },
+      good,
+    ],
+  }));
+  assert.deepEqual(f.settings.loadStoredSettings().screensaverMedia, [good]);
 });
 
 test("screensaver media ignores duplicate or malformed stored entries", () => {

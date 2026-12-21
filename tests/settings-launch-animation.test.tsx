@@ -147,6 +147,27 @@ test("the launch animation switch is on by default and stores off on this device
   await env.dispose();
 });
 
+test("a failed switch save is announced and a successful retry clears the alert", async () => {
+  const { env, toggle } = await renderSettings();
+  const storage = env.dom.window.Storage.prototype;
+  const save = storage.setItem;
+  try {
+    storage.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    await React.act(async () => toggle()!.click());
+    assert.equal(toggle()!.getAttribute("aria-pressed"), "true");
+    assert.ok(document.querySelector('[role="alert"]'));
+    storage.setItem = save;
+    await React.act(async () => toggle()!.click());
+    assert.equal(toggle()!.getAttribute("aria-pressed"), "false");
+    assert.equal(document.querySelector('[role="alert"]'), null);
+  } finally {
+    storage.setItem = save;
+    await env.dispose();
+  }
+});
+
 test("the switch says why the next launch cannot play the animation", async () => {
   // index.html keeps today's splash for a custom launch logo and Big Picture at start, and
   // reduced motion gets a still logo; the switch is locked with the reason, first one first.

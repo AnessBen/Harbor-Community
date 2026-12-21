@@ -1267,6 +1267,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "screensaver image",
       "add screensaver",
       "screensaver media",
+      "screensaver shuffle",
+      "screensaver rotation",
+      "screensaver playlist",
     ],
   },
   {
@@ -1287,6 +1290,8 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "ambient",
       "what shows when idle",
       "change the screensaver",
+      "screensaver clock",
+      "black screensaver",
     ],
   },
   {

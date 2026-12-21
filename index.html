@@ -312,6 +312,7 @@
           hints = JSON.parse(localStorage.getItem("harbor.boot-hints.v1") || "{}") || {};
           if (
             !aux &&
+            !document.documentElement.hasAttribute("data-harbor-webos") &&
             localStorage.getItem("harbor.launch-animation.v1") !== "off" &&
             hints.bigPicture === false &&
             !document.getElementById("harbor-custom-boot-art") &&

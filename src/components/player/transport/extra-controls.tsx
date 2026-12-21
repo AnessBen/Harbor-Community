@@ -17,7 +17,7 @@ import {
   RotateCw,
   ServerCog,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import {
   HOTKEY_OFF,
@@ -28,14 +28,15 @@ import {
 } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
-import { jumpTimes, setJumpMarksPinned } from "@/lib/player/jump-marks";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { jumpPreviewTimes, jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
 import {
   subscribeThumbnails,
   thumbCacheNearest,
   trickplayCancelRequests,
   trickplayRequestFrames,
 } from "@/lib/trickplay";
-import { EMPTY_WINDOW, seekrTileAt, seekrTilesNear, useSeekrState } from "@/lib/seekr";
+import { EMPTY_WINDOW, seekrTilesNear, useSeekrState } from "@/lib/seekr";
 import {
   BUCKET_SECONDS,
   CARD_HEIGHT,
@@ -483,14 +484,15 @@ function JumpFrame({ time, animate }: { time: number; animate: boolean }) {
   const seekr = useSeekrState();
   const seekrActive = seekr.status === "active";
   const seekrLoading = seekr.status === "loading";
-  const nearby = animate && seekrActive ? seekrTilesNear(time, JUMP_PREVIEW_TILES) : EMPTY_WINDOW;
+  const count = animate ? JUMP_PREVIEW_TILES : 1;
+  const nearby = useMemo(
+    () => (seekrActive ? seekrTilesNear(time, count) : EMPTY_WINDOW),
+    [seekrActive, seekr.session, time, count],
+  );
   const nearbyTiles = nearby.tiles;
-  const seekrTile =
-    nearbyTiles.length > 0
-      ? nearbyTiles[(nearby.index + animationIndex) % nearbyTiles.length]
-      : seekrActive
-        ? seekrTileAt(time)
-        : null;
+  const seekrTile = nearbyTiles.length
+    ? nearbyTiles[(nearby.index + animationIndex) % nearbyTiles.length]
+    : null;
   useEffect(() => {
     // Seekr owns the frame while active, so the trickplay cache needs no work.
     if (seekrActive) return;
@@ -537,6 +539,8 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   const { settings } = useSettings();
   const jump = ctx.extras?.jump;
   const dur = jump?.durationSec ?? 0;
+  const reduceMotion = useReducedMotion();
+  const previews = jumpPreviewTimes(dur);
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [hoveredFrame, setHoveredFrame] = useState<number | null>(null);
@@ -616,7 +620,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
             {t("Jump through video 0-9")}
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1">
-            {jumpTimes(Math.floor(dur)).map((at, d) => (
+            {jumpTargets(dur).map((at, d) => (
               <button
                 key={d}
                 type="button"
@@ -632,7 +636,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
                 onFocus={() => setHoveredFrame(d)}
                 onBlur={() => setHoveredFrame(null)}
               >
-                <JumpFrame time={at} animate={hoveredFrame === d} />
+                <JumpFrame time={previews[d]} animate={!reduceMotion && hoveredFrame === d} />
                 <kbd className="absolute start-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-white/15 bg-black/70 px-1 font-sans text-[11px] font-semibold text-white">
                   {keyFor(d)}
                 </kbd>

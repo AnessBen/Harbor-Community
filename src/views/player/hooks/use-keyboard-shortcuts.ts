@@ -29,7 +29,7 @@ import { dismissChatHistory } from "@/lib/together/chat-history-dismiss";
 import type { ActionFeedback } from "@/components/player/action-indicator";
 import { fmtTime } from "@/components/player/transport/transport-utils";
 import { useT } from "@/lib/i18n";
-import { flashJumpMarks, jumpTimes } from "@/lib/player/jump-marks";
+import { flashJumpMarks, jumpTargets } from "@/lib/player/jump-marks";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
 
 type InputConfBinding = {
@@ -1056,7 +1056,7 @@ export function useKeyboardShortcuts(params: {
       if (digit != null) {
         e.preventDefault();
         flashJumpMarks();
-        if (snap.durationSec > 0) jumpTo(jumpTimes(snap.durationSec)[digit] ?? 0, "jump");
+        if (snap.durationSec > 0) jumpTo(jumpTargets(snap.durationSec)[digit] ?? 0, "jump");
         else if (digit === 0) jumpTo(0, "start");
         return;
       }

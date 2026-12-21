@@ -110,7 +110,19 @@ test("main.tsx hands the splash over when Home is ready, instead of ending it it
     // The next start's colors are read from what Home paints, once it is ready.
     assert.equal(initializer(options.get("rememberColors"))?.getText(), "rememberHomeColors");
   }
-  assert.equal(callsTo(root, "revealRoot").length, 0, "MainRoot never reveals Home itself");
+  const webOs = descendants(root).find(
+    (node): node is ts.IfStatement =>
+      ts.isIfStatement(node) && node.expression.getText() === "isWebOsTv()",
+  );
+  assert.ok(webOs);
+  assert.equal(callsTo(root, "revealRoot").length, 1);
+  assert.equal(callsTo(webOs.thenStatement, "revealRoot").length, 1);
+  const [wait] = callsTo(webOs.thenStatement, "waitForWebOsHome");
+  assert.equal(wait.arguments[0].getText(), "dismissBootSplash");
+  assert.equal(wait.parent.getText(), "stopWaiting = waitForWebOsHome(dismissBootSplash)");
+  assert.ok(descendants(webOs.thenStatement).some(ts.isReturnStatement));
+  const [stop] = callsTo(root, "stopWaiting");
+  assert.ok(ancestors(stop).some(ts.isReturnStatement));
   assert.equal(callsTo(root, "dismissBootSplash").length, 0, "nor fades the splash itself");
 });
 
@@ -124,7 +136,13 @@ test("App saves the boot hints the splash reads before settings load", () => {
   const hint = initializer(options.get("bigPicture"));
   assert.ok(hint && ts.isCallExpression(hint), "a call");
   assert.equal(hint.expression.getText(), "shouldAutoStartBigPicture");
-  const launch = callsTo(app, "shouldAutoStartBigPicture").filter((call) => call !== hint);
+  const launch = callsTo(app, "shouldAutoStartBigPicture").filter(
+    (call) =>
+      call !== hint &&
+      ancestors(call).some(
+        (node) => ts.isCallExpression(node) && node.expression.getText() === "useEffect",
+      ),
+  );
   assert.equal(launch.length, 1, "App's own autostart");
   const asked = properties(hint.arguments[0]);
   const real = properties(launch[0].arguments[0]);

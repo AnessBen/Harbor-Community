@@ -19,7 +19,12 @@ const noop = () => {};
 const KID = { age: 7, curfewMinutes: null, parentPinHash: null };
 const LOGO = "data:image/png;base64,AA==";
 
-type Options = { kid?: boolean; customLogo?: boolean; collapsed?: boolean };
+type Options = {
+  android?: boolean;
+  kid?: boolean;
+  customLogo?: boolean;
+  collapsed?: boolean;
+};
 
 function dependencies(options: Options): Record<string, unknown> {
   const settings = { ...DEFAULT, sidebarCollapsed: options.collapsed ?? false };
@@ -68,7 +73,11 @@ function dependencies(options: Options): Record<string, unknown> {
     "@/lib/app-reload": { reloadAppWindow: noop },
     "@/lib/build-info": { APP_VERSION: "test" },
     "@/lib/config/endpoints": { HARBOR_BUGS_BASE: "https://example.invalid" },
-    "@/lib/context-menu": { useContextMenu: () => ({ open: noop }) },
+    "@/lib/platform": { isAndroid: () => options.android ?? false },
+    "@/lib/context-menu": {
+      useContextMenu: () => ({ open: noop }),
+      useContextMenuActions: () => ({ open: noop }),
+    },
     "@/lib/fullscreen-state": { toggleWindowFullscreen: noop },
     "@/lib/harbor-logo": {
       useHarborLogo: () =>
@@ -164,6 +173,22 @@ function dockKinds(file: string, component: string, options: Options = {}) {
   const html = renderToStaticMarkup(React.createElement(Component));
   return [...html.matchAll(/data-boot-dock="(\w+)"/g)].map((match) => match[1]);
 }
+
+test("the Tauri dock keeps its mark and hides window buttons on Android", () => {
+  const previous = globalThis.window;
+  Object.assign(globalThis, { window: { __TAURI_INTERNALS__: {} } });
+  try {
+    for (const android of [false, true]) {
+      const deps = dependencies({ android });
+      const { TopDock } = load("src/chrome/topdock.tsx", deps);
+      const html = renderToStaticMarkup(React.createElement(TopDock));
+      assert.ok(html.includes('data-boot-dock="mark"'));
+      assert.equal(html.includes("chrome.minimize"), !android);
+    }
+  } finally {
+    globalThis.window = previous;
+  }
+});
 
 const SIDEBAR = "src/chrome/sidebar.tsx";
 const HYBRID = "src/chrome/hybrid-menu-bar.tsx";

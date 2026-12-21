@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ambientVideoProps, markAmbientVideo } from "@/lib/ambient-video";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ambientVideoProps } from "@/lib/ambient-video";
 import { screensaverMediaSrc } from "@/lib/screensaver/media";
 import type { ScreensaverMedia } from "@/lib/settings/types";
 
@@ -41,15 +41,23 @@ export function CustomMediaOverlay({
   const ready = loadedId === displayed.id;
   const [rotationReady, setRotationReady] = useState(false);
   const [videoEnded, setVideoEnded] = useState(false);
-  const src = screensaverMediaSrc(displayed.path);
+  const pending = current.id !== displayed.id;
+  const currentSrc = screensaverMediaSrc(current.path, current.kind);
   const mediaRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const video = mediaRef.current;
-    if (!video) return;
-    if (visible) void video.play().catch(() => {});
-    else video.pause();
-  }, [visible, displayed.id]);
+    if (!visible || pending || !video) return;
+    let cancelled = false;
+    video.muted = true;
+    void video.play().catch(() => {
+      if (!cancelled) onFailRef.current(displayed.id);
+    });
+    return () => {
+      cancelled = true;
+      video.pause();
+    };
+  }, [visible, pending, displayed.id]);
 
   const selectedId = useRef(media.id);
   useEffect(() => {
@@ -71,15 +79,15 @@ export function CustomMediaOverlay({
     setCurrentIndex((index) => (playlist.length > 0 ? index % playlist.length : 0));
   }, [playlist.length, playlistIds]);
 
-  const pending = current.id !== displayed.id;
   useEffect(() => {
-    if (!visible || ready || pending) return;
-    const timer = window.setTimeout(
-      () => onFailRef.current(displayed.id),
-      loadTimeout(displayed.kind),
-    );
+    if (!visible || (!pending && ready)) return;
+    if (!currentSrc) {
+      onFailRef.current(current.id);
+      return;
+    }
+    const timer = window.setTimeout(() => onFailRef.current(current.id), loadTimeout(current.kind));
     return () => window.clearTimeout(timer);
-  }, [visible, ready, pending, displayed.id, displayed.kind]);
+  }, [visible, ready, pending, current.id, current.kind, currentSrc]);
 
   useEffect(() => {
     setRotationReady(false);
@@ -120,64 +128,24 @@ export function CustomMediaOverlay({
     shuffle,
   ]);
 
+  const promote = useCallback(() => {
+    setOutgoing(displayed);
+    setCrossfading(false);
+    setDisplayed(current);
+    setLoadedId(current.id);
+  }, [current, displayed]);
+
   useEffect(() => {
-    if (!visible || !pending) return;
-    const nextSrc = screensaverMediaSrc(current.path);
-    let cancelled = false;
-    const deadline = window.setTimeout(() => {
-      if (cancelled) return;
-      cancelled = true;
-      onFailRef.current(current.id);
-    }, loadTimeout(current.kind));
-    const showWhenReady = () => {
-      if (!cancelled) {
-        window.clearTimeout(deadline);
-        setOutgoing(displayed);
-        setCrossfading(false);
-        setDisplayed(current);
-      }
-    };
-
-    if (current.kind === "video") {
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      markAmbientVideo(video);
-      video.oncanplay = showWhenReady;
-      video.onerror = () => {
-        if (!cancelled) {
-          window.clearTimeout(deadline);
-          onFailRef.current(current.id);
-        }
-      };
-      video.src = nextSrc;
-      video.load();
-      return () => {
-        cancelled = true;
-        video.oncanplay = null;
-        video.onerror = null;
-        window.clearTimeout(deadline);
-        video.removeAttribute("src");
-        video.load();
-      };
-    }
-
+    if (!visible || !pending || !currentSrc || current.kind === "video") return;
     const image = new Image();
-    image.onload = showWhenReady;
-    image.onerror = () => {
-      if (!cancelled) {
-        window.clearTimeout(deadline);
-        onFailRef.current(current.id);
-      }
-    };
-    image.src = nextSrc;
+    image.onload = promote;
+    image.onerror = () => onFailRef.current(current.id);
+    image.src = currentSrc;
     return () => {
-      cancelled = true;
       image.onload = null;
       image.onerror = null;
-      window.clearTimeout(deadline);
     };
-  }, [current, displayed.id, visible, pending]);
+  }, [current, currentSrc, promote, visible, pending]);
 
   useEffect(() => {
     if (!outgoing) return;
@@ -189,6 +157,7 @@ export function CustomMediaOverlay({
     };
   }, [outgoing]);
 
+  const incoming = pending && visible && current.kind === "video" ? current : null;
   return (
     <div
       role="presentation"
@@ -206,66 +175,53 @@ export function CustomMediaOverlay({
         willChange: "opacity",
       }}
     >
-      {outgoing && (
-        <div
-          className={`absolute inset-0 transition-opacity duration-[900ms] ${
-            crossfading ? "opacity-0" : "opacity-100"
-          }`}
-        >
-          {outgoing.kind === "video" ? (
-            <video
-              {...ambientVideoProps}
-              src={screensaverMediaSrc(outgoing.path)}
-              autoPlay
-              muted
-              playsInline
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden
-              className="h-full w-full bg-cover bg-center"
-              style={{ backgroundImage: `url(${screensaverMediaSrc(outgoing.path)})` }}
-            />
-          )}
-        </div>
-      )}
-      <div
-        className={`h-full w-full transition-opacity duration-[900ms] ${
-          outgoing && !crossfading ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        {displayed.kind === "video" ? (
-          <video
-            {...ambientVideoProps}
-            key={src}
-            ref={(el) => {
-              mediaRef.current = el;
-              if (el) el.muted = true;
-            }}
-            src={src}
-            autoPlay
-            loop={rotationSeconds === 0 || playlist.length < 2}
-            muted
-            playsInline
-            disablePictureInPicture
-            onError={() => onFailRef.current(displayed.id)}
-            onLoadedData={() => setLoadedId(displayed.id)}
-            onEnded={() => setVideoEnded(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <img
-            key={src}
-            src={src}
-            alt=""
-            draggable={false}
-            onError={() => onFailRef.current(displayed.id)}
-            onLoad={() => setLoadedId(displayed.id)}
-            className="h-full w-full object-cover"
-          />
-        )}
-      </div>
+      {/* Stable keys promote the prepared video and retain the old element through the fade. */}
+      {[displayed, outgoing?.id === incoming?.id ? null : outgoing, incoming].map((item) => {
+        if (!item) return null;
+        const active = item.id === displayed.id;
+        const preparing = pending && item.id === current.id;
+        const src = item.id === current.id ? currentSrc : screensaverMediaSrc(item.path, item.kind);
+        if (!src) return null;
+        const shown = active ? !outgoing || crossfading : !preparing && !crossfading;
+        const fail = () => {
+          if (visible && item.id === current.id) onFailRef.current(item.id);
+        };
+        return (
+          <div
+            key={item.id}
+            className={`absolute inset-0 transition-opacity duration-[900ms] ${
+              shown ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            {item.kind === "video" ? (
+              <video
+                {...ambientVideoProps}
+                ref={active ? mediaRef : null}
+                src={src}
+                preload="auto"
+                loop={rotationSeconds === 0 || playlist.length < 2}
+                muted
+                playsInline
+                disablePictureInPicture
+                onError={fail}
+                onLoadedData={active ? () => setLoadedId(item.id) : undefined}
+                onCanPlay={preparing && visible ? promote : undefined}
+                onEnded={active ? () => setVideoEnded(true) : undefined}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <img
+                src={src}
+                alt=""
+                draggable={false}
+                onError={fail}
+                onLoad={active ? () => setLoadedId(item.id) : undefined}
+                className="h-full w-full object-cover"
+              />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

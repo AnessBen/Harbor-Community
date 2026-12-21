@@ -150,7 +150,7 @@ type StoredList = {
     id: string;
     name: string;
     config: { customIcons?: Record<string, string> };
-    iconRefs?: Record<string, { profile: string; slot: string }>;
+    iconRefs?: Record<string, string | { profile: string; slot: string }>;
   }>;
   active: Record<string, string>;
   [field: string]: unknown;
@@ -222,14 +222,44 @@ test("an older Harbor shows a copy's icons as default and doesn't lose them", ()
     assert.equal(createProfile("default", "Main", config).ok, true);
     assert.equal(createProfile("default", "Copy", config).ok, true);
     const list = storedList(storage);
-    assert.ok(list.profiles[0].config.customIcons?.back === BIG_ICON, "older Harbor shows Main's");
-    assert.deepEqual(list.profiles[1].config.customIcons, {}, "and the copy's as default");
+    assert.deepEqual(
+      list.profiles.map((p) => p.config.customIcons),
+      [{}, {}],
+    );
+    const id = list.profiles[0].iconRefs?.back;
+    assert.equal(typeof id, "string");
+    assert.equal(list.profiles[1].iconRefs?.back, id);
+    assert.ok(renameProfile(list.profiles[0].id, "Original").ok);
+    assert.equal(storedList(storage).profiles[0].iconRefs?.back, id);
 
     saveInOlderHarbor(storage);
-    assert.ok(iconsOf("Main")?.back === BIG_ICON);
+    assert.ok(iconsOf("Original")?.back === BIG_ICON);
     assert.ok(iconsOf("Copy")?.back === BIG_ICON, "back in this Harbor the copy has its icon");
   });
 });
+
+for (const action of ["change", "delete"]) {
+  test(`a downgrade can ${action} the original profile without changing a copy's icon`, () => {
+    const storage = quotaStorage([], STORE_CHARS);
+    withStorage(storage, () => {
+      const config = { ...withIcon({ back: BIG_ICON }), phoneLayout: true };
+      for (const name of ["Main", "Copy"]) assert.ok(createProfile("default", name, config).ok);
+      const list = storedList(storage);
+      const replacement = icon(2, 4000);
+      if (action === "change") list.profiles[0].config.customIcons = { back: replacement };
+      else list.profiles.shift();
+      storage.setItem(profiles.PROFILE_DB_KEY, JSON.stringify(list));
+      saveInOlderHarbor(storage);
+      if (action === "change") assert.equal(iconsOf("Main")?.back, replacement);
+      assert.ok(iconsOf("Copy")?.back === BIG_ICON);
+      const copy = listProfiles("default").find((p) => p.name === "Copy")!;
+      assert.equal(copy.config.phoneLayout, true);
+      assert.ok(renameProfile(copy.id, "Renamed").ok);
+      assert.equal(storedList(storage).icons, undefined);
+      assert.ok(iconsOf("Renamed")?.back === BIG_ICON);
+    });
+  });
+}
 
 test("an icon set inline wins over a pointer, and a pointer to a gone profile is dropped", () => {
   const storage = quotaStorage([], STORE_CHARS);

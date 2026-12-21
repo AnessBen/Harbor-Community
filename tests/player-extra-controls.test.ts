@@ -46,6 +46,7 @@ function loadExtras(
         key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ""),
     },
     "@/lib/hotkeys": hotkeys,
+    "@/lib/use-reduced-motion": { useReducedMotion: () => false },
     "@/lib/platform": { isAndroid: () => android },
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
     "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {}, ...settings }, update }) },
@@ -492,7 +493,9 @@ test("the jump grid opens on its own cue, ticks nearby and drops the hover when 
   const trickplay = await import("../src/lib/trickplay.ts");
   const thumbPreview = await import("../src/components/player/thumb-preview.tsx");
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = seekrFetch(Array.from({ length: 60 }, (_, index) => index * 10));
+  globalThis.fetch = seekrFetch(
+    Array.from({ length: 60 }, (_, index) => index * 10).filter((start) => start !== 60),
+  );
   let grid: Awaited<ReturnType<typeof openJumpGrid>> | undefined;
   try {
     await seekr.seekrStart({ apiKey: "k", metaId: "tmdb:movie:603", durationSec: 600 });
@@ -502,6 +505,7 @@ test("the jump grid opens on its own cue, ticks nearby and drops the hover when 
       "@/components/player/thumb-preview": thumbPreview,
     });
     await grid.toggle();
+    assert.match(grid.sprite(1) ?? "", /cue-50\.jpg$/, "a static gap uses its closest cue");
     assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "180s shows its own sprite");
     await React.act(async () => {
       grid!
@@ -525,6 +529,32 @@ test("the jump grid opens on its own cue, ticks nearby and drops the hover when 
     seekr.seekrStop();
     globalThis.fetch = originalFetch;
     t.mock.timers.reset();
+  }
+});
+
+test("reduced motion keeps a focused jump preview still", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const grid = await openJumpGrid({
+    "@/lib/use-reduced-motion": { useReducedMotion: () => true },
+    "@/lib/seekr": {
+      useSeekrState: () => ({ status: "active", session: 1 }),
+      seekrTilesNear: (_time: number, count: number) => ({
+        tiles: [{ url: "first" }, { url: "next" }].slice(0, count),
+        index: 0,
+      }),
+    },
+    "@/components/player/thumb-preview": {
+      SeekrSprite: ({ tile }: { tile: { url: string } }) =>
+        React.createElement("img", { src: tile.url }),
+    },
+  });
+  try {
+    await grid.toggle();
+    await React.act(async () => grid.tiles()[1].focus());
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.equal(grid.sprite(1), "first");
+  } finally {
+    await grid.cleanup();
   }
 });
 
@@ -563,7 +593,8 @@ test("the jump grid asks the cache for frames when Seekr is inactive", async () 
   try {
     await grid.toggle();
     assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
-    await grid.toggle();
+    await React.act(async () => grid.tiles()[0].click());
+    assert.deepEqual(grid.seeks, [0]);
     assert.equal(cancelled, 1, "closing the grid stops its queued frames");
   } finally {
     await grid.cleanup();

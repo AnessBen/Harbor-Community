@@ -134,6 +134,7 @@ const pages = new WeakMap();
 const image = load("christmas/christmas-image.tsx", {});
 
 const { ChristmasAdvent } = load("christmas/christmas-advent.tsx", {
+  "@/lib/settings": { useSettings: () => ({ settings: { rowTitleScale: 1.25 } }) },
   "@/lib/christmas": christmas,
   "@/lib/i18n": i18n,
   "./christmas-image": image,
@@ -144,6 +145,11 @@ async function advent(t, date, onOpen = () => {}, entryToken) {
   const doors = [...page.host.querySelectorAll(".christmas-advent-grid > li > *")];
   return { ...page, doors, open: doors.filter((door) => door.tagName === "BUTTON") };
 }
+
+test("the Advent heading follows the chosen row title scale", async (t) => {
+  const { host } = await advent(t, new Date(2026, 11, 8));
+  assert.equal(host.querySelector("h2").style.getPropertyValue("--row-title-scale"), "1.25");
+});
 
 test("the calendar opens one door a day and marks only today's door", async (t) => {
   const opened = [];

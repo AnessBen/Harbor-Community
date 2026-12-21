@@ -17,16 +17,17 @@ export function readLaunchAnimation(): boolean {
   }
 }
 
-export function writeLaunchAnimation(on: boolean): void {
-  if (readLaunchAnimation() === on) return;
+export function writeLaunchAnimation(on: boolean): boolean {
+  if (readLaunchAnimation() === on) return true;
   try {
     if (on) localStorage.removeItem(LAUNCH_ANIMATION_KEY);
     // A full store frees cached data and tries again, as other choices do.
-    else if (!setItemWithRecovery(LAUNCH_ANIMATION_KEY, "off")) return;
+    else if (!setItemWithRecovery(LAUNCH_ANIMATION_KEY, "off")) return false;
   } catch {
-    return;
+    return false;
   }
   window.dispatchEvent(new Event(changed));
+  return true;
 }
 
 export function subscribeLaunchAnimation(listener: () => void): () => void {

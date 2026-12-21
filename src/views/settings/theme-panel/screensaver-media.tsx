@@ -169,7 +169,7 @@ function MediaRow({
   onRemove: () => void;
 }) {
   const t = useT();
-  const src = screensaverThumbnailSrc(media.path);
+  const src = screensaverThumbnailSrc(media.path, media.kind);
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const kind = media.kind === "video" ? t("Video") : media.kind === "gif" ? t("GIF") : t("Image");
   return (
@@ -179,7 +179,7 @@ function MediaRow({
       }`}
     >
       <span className="h-10 w-[68px] shrink-0 overflow-hidden rounded-[6px] bg-canvas">
-        {thumbnailFailed ? (
+        {!src || thumbnailFailed ? (
           <span className="flex h-full items-center justify-center px-1 text-center text-[10px] text-ink-subtle">
             {t("Media unavailable")}
           </span>

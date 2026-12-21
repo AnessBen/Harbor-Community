@@ -102,7 +102,7 @@ function DarkClock({ visible }: { visible: boolean }) {
   const offset = CLOCK_OFFSETS[orbitPosition];
   return (
     <div
-      className="absolute"
+      className="absolute motion-reduce:!transition-none"
       style={{
         ...CLOCK_ANCHORS[anchorPosition],
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,

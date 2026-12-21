@@ -2,7 +2,7 @@ import { openUrl as tauriOpenUrl } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { getWindowFullscreen } from "@/lib/fullscreen-state";
+import { getWindowFullscreen, setNativeFullscreen } from "@/lib/fullscreen-state";
 import { isAndroid, isMacDesktop } from "@/lib/platform";
 import {
   openExternalUrlStrict as dispatchExternalUrlStrict,
@@ -24,7 +24,7 @@ export const minimize = () => win?.minimize();
 export const toggleMaximize = async () => {
   if (!win) return;
   if (IS_MAC) {
-    await setMacFullscreen(!(await readMacFullscreen()));
+    await setNativeFullscreen(!(await readMacFullscreen())).catch(() => {});
     return;
   }
   await win.toggleMaximize().catch(() => {});
@@ -38,10 +38,6 @@ async function readMacFullscreen(): Promise<boolean> {
   return invoke<boolean>("window_fullscreen_query").catch(
     () => win?.isFullscreen().catch(() => false) ?? false,
   );
-}
-
-async function setMacFullscreen(fs: boolean): Promise<void> {
-  await invoke(fs ? "window_fullscreen_enter" : "window_fullscreen_exit").catch(() => {});
 }
 
 export const close = () => win?.close();
@@ -60,15 +56,17 @@ export async function focusWindow(): Promise<void> {
   await win.setFocus().catch(() => {});
 }
 
-export const setWindowFullscreen = async (fs: boolean) => {
-  if (!win) return;
+export const setWindowFullscreen = async (fs: boolean): Promise<boolean> => {
+  if (!win) return false;
   // Native placement persistence must ignore OS fullscreen resize events.
   await invoke("window_geometry_pause", { recordBefore: fs }).catch(() => {});
-  if (IS_MAC) {
-    await setMacFullscreen(fs);
-    return;
+  try {
+    if (IS_MAC) await setNativeFullscreen(fs);
+    else await win.setFullscreen(fs);
+    return true;
+  } catch {
+    return false;
   }
-  await win.setFullscreen(fs).catch(() => {});
 };
 
 export const readWindowFullscreen = async (): Promise<boolean> => {
@@ -99,7 +97,7 @@ export function useMaximized(): boolean {
     let cancelled = false;
     let timer: number | null = null;
     const check = () => {
-      (IS_MAC ? win.isFullscreen() : win.isMaximized()).then((v) => {
+      (IS_MAC ? readWindowFullscreen() : win.isMaximized()).then((v) => {
         if (!cancelled) setMaxed(v);
       });
     };
