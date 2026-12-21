@@ -136,6 +136,7 @@ import { EBookSetup } from "./ebook/ebook-setup";
 import { EBookReader } from "./ebook/ebook-reader";
 import { DEFAULT_PDF_VIEW, type PdfViewSettings } from "@/lib/ebook/pdf-view-settings";
 import { EBookLocalDetailsEditor } from "./ebook/ebook-local-details-editor";
+import { selectedBookDetail } from "@/lib/ebook/selected-detail";
 import { applyLocalEBookDetails, isLocalEBook } from "@/lib/ebook/local-details";
 import { EBookWheelMenu, type EBookWheelTarget } from "./ebook/ebook-wheel-menu";
 import { MangaRail } from "./manga/manga-rail";
@@ -264,7 +265,7 @@ function scheduleEBookBackground(run: () => void, delay = 1_200): () => void {
 
 export function EBookView() {
   const t = useT();
-  const { ebookId, openEBook, topKind } = useView();
+  const { ebookId, ebookPreview, openEBook, topKind } = useView();
   const browsing = !ebookId && topKind === "ebook";
   const listScrollRef = useRef<HTMLElement | null>(null);
   useScrollMemory("ebook", listScrollRef, !ebookId);
@@ -312,7 +313,7 @@ export function EBookView() {
     "ebook.appliedSort",
     "popular",
   );
-  const [selected, setSelected] = useState<EBook | null>(null);
+  const [selected, setSelected] = useState<EBook | null>(ebookPreview ?? null);
   const [wheelTarget, setWheelTarget] = useState<EBookWheelTarget | null>(null);
   const [readIntent, setReadIntent] = useState<string | null>(null);
   const [saved, setSaved] = useState<EBook[]>(() => ebookLibrary());
@@ -680,21 +681,20 @@ export function EBookView() {
     }
     const cached =
       currentItems.get(ebookId) ??
-      [...displayFavorites, ...displaySaved].find((ebook) => ebook.id === ebookId);
+      [...displayFavorites, ...displaySaved].find((ebook) => ebook.id === ebookId) ??
+      ebookPreview;
     setSelected(cached ?? null);
+    let active = true;
     const source = ebookId.startsWith("source:");
     void (source ? sourceEBookDetail(ebookId) : ebookDetail(ebookId))
       .then((detail) => {
-        if (!detail) return;
-        setSelected((current) => {
-          if (!current?.books?.length) return detail;
-          const books = current.books.map((book) => (book.id === detail.id ? detail : book));
-          if (current.id !== detail.id) return { ...current, books };
-          return { ...detail, books };
-        });
+        if (active && detail) setSelected(selectedBookDetail(cached, detail));
       })
       .catch(() => {});
-  }, [currentItems, ebookId, displayFavorites, displaySaved, uiLanguage]);
+    return () => {
+      active = false;
+    };
+  }, [currentItems, ebookId, ebookPreview, displayFavorites, displaySaved, uiLanguage]);
 
   useEffect(() => {
     const onBack = (event: Event) => {
@@ -2530,7 +2530,7 @@ function EBookInformation({ ebook }: { ebook: EBook }) {
   const rows = [
     { label: t("Author"), value: ebook.authors.join(" · ") || t("Not available") },
     {
-      label: t("First aired"),
+      label: t("First release"),
       value: ebook.publishedAt || (ebook.year ? String(ebook.year) : t("Not available")),
     },
     { label: t("Status"), value: ebook.status || t("Not available") },

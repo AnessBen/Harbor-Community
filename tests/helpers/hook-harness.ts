@@ -118,10 +118,10 @@ export function hookHarness(
     ...Object.values(globals),
   );
   return {
-    render(args?: any) {
+    render(...args: any[]) {
       ri = si = mi = ei = 0;
       pending = [];
-      const result = api[exportName](args);
+      const result = api[exportName](...args);
       pending.sort((a, b) => Number(!!b.layout) - Number(!!a.layout));
       for (const { i } of pending) effects[i]?.cleanup?.();
       for (const { i, run, deps, layout } of pending) effects[i] = { deps, cleanup: run(), layout };

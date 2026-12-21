@@ -258,6 +258,7 @@ const sweepA: Record<string, string> = {
   "{n} month ago#few": "{n} 个月前",
   "{n} month ago#one": "{n} 个月前",
   "{n} months ago": "{n} 个月前",
+  "1 more detail": "另有 1 条详细信息",
   "{n} more details": "另有 {n} 条详细信息",
   "{n} ms": "{n} 毫秒",
   "{n} ms round trip": "往返延迟 {n} 毫秒",

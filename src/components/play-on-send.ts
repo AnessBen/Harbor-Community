@@ -212,7 +212,7 @@ async function flushConfig(): Promise<PlayOnConfigReport[]> {
   const config = pendingConfig;
   pendingConfig = null;
   if (!config) return [];
-  const peers = pairedHarbors();
+  const peers = pairedHarbors().filter((peer) => !peer.streamingOnly);
   if (peers.length === 0) return [];
   const self = await selfIdentity();
   const jobs = peers.map(async (peer): Promise<PlayOnConfigReport> => {

@@ -921,7 +921,7 @@ function GamesViewContent({
               collections={personalCollections}
               openCollection={openPersonalCollection}
             />
-            <main className="games-view" ref={scroll} aria-label={t("nav.games")}>
+            <main data-catalog-page className="games-view" ref={scroll} aria-label={t("nav.games")}>
               {/* Keep each browse layer mounted so Back restores its exact card and scroll position. */}
               <div
                 key={"games-browser-v2:" + profileId}

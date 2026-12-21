@@ -1862,6 +1862,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} قناة",
   "{n} characters": "{n} شخصية",
   "{n} min left": "بقي {n} دقيقة",
+  "1 more detail": "تفصيل إضافي واحد",
   "{n} more details": "{n} تفاصيل إضافية",
   "{n} ms round trip": "{n} ms ذهابًا وإيابًا",
   "{n} nominations": "{n} ترشيحًا",

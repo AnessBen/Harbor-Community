@@ -4,6 +4,7 @@ import episodeHeatmap from "./fr/episode-heatmap";
 import reviews from "./fr/reviews";
 import playOrders from "./fr/play-orders";
 import pickerModern from "./fr/picker-modern";
+import androidConnect from "./fr/android-connect";
 import hdrAuto from "./fr/hdr-auto";
 import gameRomLibrary from "./fr/game-rom-library";
 import gameNotes from "./fr/game-notes";
@@ -425,6 +426,7 @@ const fr: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,

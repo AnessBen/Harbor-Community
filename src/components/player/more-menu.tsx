@@ -1,3 +1,5 @@
+import { usesAndroidMpv } from "@/lib/platform";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Check,
   Download,
@@ -6,6 +8,7 @@ import {
   Loader2,
   Magnet,
   MoreHorizontal,
+  Terminal,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +31,7 @@ type MoreRowSpec = {
 
 type MoreMenuProps = {
   visible: boolean;
+  onConsole?: () => void;
   streamUrl: string | null;
   infoHash?: string | null;
   selectedSub?: TrackInfo | null;
@@ -36,6 +40,7 @@ type MoreMenuProps = {
 
 export function MoreMenu({
   visible,
+  onConsole,
   streamUrl,
   infoHash,
   selectedSub,
@@ -64,6 +69,18 @@ export function MoreMenu({
   const magnet = infoHash ? magnetFromHash(infoHash) : null;
 
   const rows: MoreRowSpec[] = [];
+  if (onConsole)
+    rows.push({
+      key: "console",
+      label: t("MPV Console & Log"),
+      icon: Terminal,
+      feedback: "none",
+      run: () => {
+        setOpen(false);
+        onConsole();
+        return true;
+      },
+    });
   if (subUrl) {
     rows.push({
       key: "sub",
@@ -89,6 +106,18 @@ export function MoreMenu({
       feedback: "copied",
       run: () => copyText(httpUrl),
     });
+    if (usesAndroidMpv())
+      rows.push({
+        key: "external",
+        icon: ExternalLink,
+        label: t("Open in another player"),
+        feedback: "none",
+        run: () =>
+          invoke("android_system", { request: { action: "external", url: httpUrl } }).then(() => {
+            setOpen(false);
+            return true;
+          }),
+      });
   }
   if (magnet) {
     rows.push({
@@ -117,7 +146,7 @@ export function MoreMenu({
 
   return (
     <div
-      className={`absolute end-4 top-20 z-30 transition-opacity duration-200 ${
+      className={`relative z-30 transition-opacity duration-200 ${
         visible ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
     >
@@ -138,7 +167,10 @@ export function MoreMenu({
           </button>
         </Tooltip>
         {open && (
-          <div className="absolute end-0 top-[calc(100%+10px)] w-64 max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]">
+          <div
+            role="menu"
+            className="fixed end-4 top-[max(7rem,env(safe-area-inset-top))] w-64 max-w-[calc(100vw-32px)] max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
+          >
             {rows.map((r) => (
               <MoreRow key={r.key} spec={r} />
             ))}

@@ -92,3 +92,16 @@ test("a list saved by an earlier session is shown without waiting for the table"
   assert.deepEqual(await feed.open(), ["Saved"]);
   assert.deepEqual(feed.lookups, []);
 });
+
+test("warming the same bundled table preserves the award index and subscribers", () => {
+  const awards = load("src/lib/awards-history.ts");
+  let changes = 0;
+  awards.subscribeBundledAwards(() => changes++);
+  awards.setBundledAwards(TABLE);
+  const first = awards.bundledAwardsForTitle("Parasite");
+  awards.setBundledAwards(TABLE, true);
+  assert.equal(changes, 1);
+  assert.equal(awards.bundledAwardsForTitle("Parasite"), first);
+  awards.setBundledAwards({ ...TABLE });
+  assert.equal(changes, 2);
+});

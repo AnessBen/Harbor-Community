@@ -193,8 +193,12 @@ test("grouped dismissals delegate to per-source cleanup while single-item behavi
   const homeGroupGuard = homeDismiss.indexOf("item.cwMembers?.length");
   assert.ok(homeGroupGuard >= 0, "grouped home rows must delegate before local cleanup");
 
-  const animeDismiss = anime.match(/onDismiss=\{\(it\) => \{[\s\S]*?\}\}/)?.[0];
-  assert.ok(animeDismiss, "anime room onDismiss must exist");
+  const start = anime.indexOf("const onDismissCw = useCallback(");
+  assert.ok(
+    start >= 0 && anime.includes("onDismiss={onDismissCw}"),
+    "anime room must use onDismissCw",
+  );
+  const animeDismiss = anime.slice(start, anime.indexOf("const cwSig", start));
   const animeGroupGuard = animeDismiss.indexOf("it.cwMembers?.length");
   assert.ok(animeGroupGuard >= 0, "grouped anime rows must delegate before local cleanup");
   const animeClear = animeDismiss.indexOf("clearLocalCw(it._id");

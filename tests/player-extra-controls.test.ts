@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import {
   DEFAULT_DEFAULT_CONFIG,
+  phonePlayerLayout,
   DEFAULT_STREMIO_CONFIG,
   CONTROL_META,
 } from "../src/lib/player-chrome.ts";
@@ -18,6 +19,7 @@ import * as jumpMarks from "../src/lib/player/jump-marks.ts";
 function loadExtras(
   settings: Record<string, unknown> = {},
   update: (patch: Record<string, unknown>) => void = () => {},
+  android = false,
 ) {
   const compiled = ts.transpileModule(
     readFileSync("src/components/player/transport/extra-controls.tsx", "utf8"),
@@ -39,6 +41,7 @@ function loadExtras(
         key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ""),
     },
     "@/lib/hotkeys": hotkeys,
+    "@/lib/platform": { isAndroid: () => android },
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
     "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {}, ...settings }, update }) },
     "@/lib/settings/defaults": { DEFAULT: { clipLengthSec: 30 } },
@@ -147,67 +150,73 @@ test("the GIF button follows the recorder's state and the clip button opens the 
   assert.match(clip, /Right-click or hold for more options/);
 });
 
-test("the clip button's menu changes the clip length and saves with or without subtitles", async () => {
-  const { JSDOM } = await import("jsdom");
-  const { createRoot } = await import("react-dom/client");
-  const dom = new JSDOM("<div id='root'></div>");
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
-  };
-  Object.assign(globalThis, {
-    window: dom.window,
-    document: dom.window.document,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  });
-  const updates: unknown[] = [];
-  const saves: boolean[] = [];
-  const { ExtraControl } = loadExtras({ clipLengthSec: 30 }, (patch) => updates.push(patch));
-  const root = createRoot(dom.window.document.getElementById("root")!);
-  try {
-    await React.act(async () =>
-      root.render(
-        React.createElement(ExtraControl, {
-          id: "clip-record",
-          ctx: {
-            extras: { onClip: () => {}, onClipSave: (subs: boolean) => saves.push(subs) },
-            Button: ({ onClick, ariaLabel, children }: any) =>
-              React.createElement("button", { onClick, "aria-label": ariaLabel }, children),
-            iconSize: 22,
-          },
-        }),
-      ),
-    );
-    const wrap = dom.window.document.querySelector(".relative")!;
-    await React.act(async () => {
-      wrap.dispatchEvent(
-        new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
-      );
+for (const android of [false, true]) {
+  test("clip length and subtitle options on " + (android ? "Android" : "desktop"), async () => {
+    const { JSDOM } = await import("jsdom");
+    const { createRoot } = await import("react-dom/client");
+    const dom = new JSDOM("<div id='root'></div>");
+    const previous = {
+      window: globalThis.window,
+      document: globalThis.document,
+      IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+    };
+    Object.assign(globalThis, {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
     });
-    const byLabel = (label: string) =>
-      dom.window.document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
-    await React.act(async () => byLabel("Longer").click());
-    await React.act(async () => byLabel("Shorter").click());
-    assert.deepEqual(updates, [{ clipLengthSec: 60 }, { clipLengthSec: 20 }]);
-    const items = [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
-    assert.deepEqual(
-      items.map((b) => b.textContent),
-      ["With subtitles", "Without subtitles"],
+    const updates: unknown[] = [];
+    const saves: boolean[] = [];
+    const { ExtraControl } = loadExtras(
+      { clipLengthSec: 30 },
+      (patch) => updates.push(patch),
+      android,
     );
-    await React.act(async () => items[1].click());
-    assert.deepEqual(saves, [false]);
-    assert.equal(
-      dom.window.document.querySelector('[role="menu"]'),
-      null,
-      "saving closes the menu",
-    );
-  } finally {
-    await React.act(async () => root.unmount());
-    Object.assign(globalThis, previous);
-    dom.window.close();
-  }
-});
+    const root = createRoot(dom.window.document.getElementById("root")!);
+    try {
+      await React.act(async () =>
+        root.render(
+          React.createElement(ExtraControl, {
+            id: "clip-record",
+            ctx: {
+              extras: { onClip: () => {}, onClipSave: (subs: boolean) => saves.push(subs) },
+              Button: ({ onClick, ariaLabel, children }: any) =>
+                React.createElement("button", { onClick, "aria-label": ariaLabel }, children),
+              iconSize: 22,
+            },
+          }),
+        ),
+      );
+      const wrap = dom.window.document.querySelector(".relative")!;
+      await React.act(async () => {
+        wrap.dispatchEvent(
+          new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+        );
+      });
+      const byLabel = (label: string) =>
+        dom.window.document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
+      await React.act(async () => byLabel("Longer").click());
+      await React.act(async () => byLabel("Shorter").click());
+      assert.deepEqual(updates, [{ clipLengthSec: 60 }, { clipLengthSec: 20 }]);
+      const items = [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+      assert.deepEqual(
+        items.map((b) => b.textContent),
+        android ? ["Without subtitles"] : ["With subtitles", "Without subtitles"],
+      );
+      await React.act(async () => items[items.length - 1].click());
+      assert.deepEqual(saves, [false]);
+      assert.equal(
+        dom.window.document.querySelector('[role="menu"]'),
+        null,
+        "saving closes the menu",
+      );
+    } finally {
+      await React.act(async () => root.unmount());
+      Object.assign(globalThis, previous);
+      dom.window.close();
+    }
+  });
+}
 
 test("the jump buttons seek to the start, the end and the 0-9 grid, and stay off live", () => {
   const { ExtraControl } = loadExtras();
@@ -322,7 +331,6 @@ test("the new buttons ship hidden in both layouts so no bar changes on update", 
       "jump-start",
       "jump-end",
       "jump-digits",
-      "edit-layout",
     ] as const) {
       const entry = config.controls.find((c) => c.id === id);
       assert.ok(entry, id);
@@ -330,6 +338,15 @@ test("the new buttons ship hidden in both layouts so no bar changes on update", 
     }
   }
   assert.equal(CONTROL_META["reload-source"].label, "Reload source");
+});
+
+test("the default player offers the editor and saved phone positions win over defaults", () => {
+  const base = DEFAULT_DEFAULT_CONFIG;
+  assert.ok(base.controls.some((c) => c.id === "edit-layout" && !c.hidden));
+  const phone = phonePlayerLayout(base);
+  assert.ok(phone.controls.some((c) => c.id === "stats" && c.slot === "top-right" && !c.hidden));
+  const saved = { ...phone, controls: phone.controls.map((c) => ({ ...c, hidden: true })) };
+  assert.equal(phonePlayerLayout(saved), saved);
 });
 
 test("the edit-layout button opens the in-player editor and shows its key", () => {

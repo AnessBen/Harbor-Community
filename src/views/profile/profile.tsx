@@ -159,7 +159,11 @@ export function ProfileView({
   const custom = summary ? resolveCustomization(summary) : null;
   useFontLink(custom?.fontHref ?? "");
 
-  useScrollMemory(`profile:${handle}`, scrollRef);
+  useScrollMemory(
+    `profile:${handle}`,
+    scrollRef,
+    state === "ready" && !!summary && !(editing && summary.isOwner),
+  );
 
   const cloudWatched = summary?.counts.watched ?? 0;
   const cloudManga = summary?.counts.mangaRead ?? 0;
@@ -470,7 +474,7 @@ export function ProfileView({
         />
         <ScrollToTop targetRef={scrollRef} />
 
-        <div className="mx-auto w-full max-w-6xl px-6 pb-16 lg:px-10">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-28 sm:px-6 sm:pb-16 lg:px-10">
           {locked ? (
             <div className="space-y-6" ref={commentsRef}>
               <ProfilePrivate alias={summary.alias} />

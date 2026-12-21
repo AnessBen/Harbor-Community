@@ -79,7 +79,8 @@ export function EpisodeJumper({
     <div
       ref={popoverRef}
       style={{
-        bottom: "calc(4rem + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))",
+        bottom:
+          "calc(4rem + var(--harbor-phone-nav-height, 0px) + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))",
       }}
       className="fixed bottom-16 end-5 z-40"
     >

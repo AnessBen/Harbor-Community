@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { Dropdown } from "@/components/dropdown";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/lib/settings";
@@ -17,7 +18,7 @@ const VOLUME_BOOST_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "6", label: "600%" },
 ];
 
-export function AudioTab() {
+export function AudioTab({ paired = false }: { paired?: boolean } = {}) {
   const t = useT();
   const { settings, update } = useSettings();
   return (
@@ -79,7 +80,7 @@ export function AudioTab() {
           <VolumeBoostPreview max={settings.volumeBoostMax} />
         </div>
       </SettingRow>
-      <AudioOutputRow />
+      {!paired && <AudioOutputRow />}
     </Section>
   );
 }
@@ -91,6 +92,14 @@ function AudioOutputRow() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
+    if (isAndroid()) {
+      setDevices([
+        { name: "audiotrack", description: "Android AudioTrack" },
+        { name: "opensles", description: "OpenSL ES" },
+      ]);
+      setLoading(false);
+      return;
+    }
     listMpvAudioDevices()
       .then((d) => alive && setDevices(d))
       .finally(() => alive && setLoading(false));

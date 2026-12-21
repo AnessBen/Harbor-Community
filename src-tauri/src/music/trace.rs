@@ -102,6 +102,7 @@ pub(super) fn mpv_diagnostic(
     ));
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn music_playback_diagnostics(
     app: tauri::AppHandle,

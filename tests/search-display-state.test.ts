@@ -53,3 +53,12 @@ test("ignores results for a superseded query", () => {
   assert.equal(state.hasResults, false);
   assert.equal(state.noResults, false);
 });
+
+test("a standalone book, music or sports match replaces the loading state", () => {
+  for (const source of ["music", "ebooks", "sports"]) {
+    const query = "single source";
+    const hit = { ...results(query), [source]: [{ id: "hit" }] };
+    assert.equal(getSearchDisplayState(hit, query, "loading").hasResults, true);
+    assert.equal(getSearchDisplayState(hit, query, "done").noResults, false);
+  }
+});

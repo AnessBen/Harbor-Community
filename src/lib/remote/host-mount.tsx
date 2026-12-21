@@ -1,8 +1,10 @@
+import { isAndroidTvBuild } from "@/lib/platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { discoverCastDevices } from "@/lib/cast";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
+import { receiveDevice, releaseDevice } from "@/lib/devices/network";
 import { useSettings } from "@/lib/settings";
 import { useAuth } from "@/lib/auth";
 import { library, libraryMetaType, type LibraryItem } from "@/lib/stremio";
@@ -490,6 +492,11 @@ export function RemoteHostMount() {
 
   useEffect(() => {
     if (!isTauri) return;
+    if (isAndroidTvBuild()) {
+      setRemoteHostName("Harbor TV");
+      if (enabled) pushSnapshot();
+      return;
+    }
     void invoke<{ name: string }>("harbor_lan_identity")
       .then((id) => {
         setRemoteHostName(id.name);
@@ -509,6 +516,16 @@ export function RemoteHostMount() {
       const raw = e.payload?.raw;
       if (!raw) return;
       const clientId = e.payload.clientId;
+      if (raw.startsWith('{"t":"device",')) {
+        try {
+          receiveDevice(clientId, raw, (data) =>
+            sendToRemoteClient(clientId, { t: "ack", ok: true, id: "device", device: 1, ...data }),
+          );
+        } catch {
+          /* Ignore malformed peer frames. */
+        }
+        return;
+      }
       const msg = parseClientMessage(raw);
       if (!msg) {
         sendToRemoteClient(clientId, { t: "error", message: "invalid message" });
@@ -592,6 +609,7 @@ export function RemoteHostMount() {
       }
       if (e.payload?.action === "leave" && typeof e.payload.clientId === "number") {
         scopedClients.delete(e.payload.clientId);
+        releaseDevice(e.payload.clientId);
         hostPairing().release(e.payload.clientId);
         releaseMangaDevice(e.payload.clientId);
       }

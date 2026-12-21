@@ -1,3 +1,5 @@
+import { EpisodeWindow } from "./episode-window";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
 import { lastPlayedEpisode } from "@/lib/resume";
 import { getAnimeCwId } from "@/lib/anime-cw-ids";
@@ -904,7 +906,15 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     () => (settings.episodeSort === "newest" ? displayEpisodes.slice().reverse() : displayEpisodes),
     [displayEpisodes, settings.episodeSort],
   );
-  const windowed = settings.episodeLayout === "list" || settings.episodeLayout === "strip";
+  // The unsplit franchise can briefly contain thousands of rows. Keep the
+  // first batch visible while season metadata resolves, then reserve the
+  // selected season's anchors for remote navigation and jump-to-episode.
+  const reserveList =
+    settings.episodeLayout === "list" &&
+    sceneHomeEnabled() &&
+    !(tvdbPanel.active && !tvdbPanel.panel);
+  const windowed =
+    !reserveList && (settings.episodeLayout === "list" || settings.episodeLayout === "strip");
   const batchSize = settings.episodeLayout === "list" ? LIST_BATCH_SIZE : STRIP_BATCH_SIZE;
   const [renderCount, setRenderCount] = useState(batchSize);
   useEffect(() => {
@@ -1364,19 +1374,36 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
             </div>
           ) : settings.episodeLayout === "list" ? (
             <div className="flex flex-col gap-1">
-              {windowEpisodes.map((ep) => (
-                <AnimeEpisodeRow
-                  key={ep.id}
-                  meta={meta}
-                  ep={ep}
-                  progress={progressFor(ep)}
-                  spoiler={spoilerFor(ep)}
-                  onContextMenu={openWatchedMenu}
-                  metaForEp={routing.metaForEp}
-                  showSeason={showSeason}
-                  forceUpcoming={unairedIds.has(ep.id)}
-                />
-              ))}
+              {windowEpisodes.map((ep, index) => {
+                const renderRow = () => (
+                  <AnimeEpisodeRow
+                    eagerStill={reserveList && windowEpisodes.length > 24}
+                    key={ep.id}
+                    meta={meta}
+                    ep={ep}
+                    progress={progressFor(ep)}
+                    spoiler={spoilerFor(ep)}
+                    onContextMenu={openWatchedMenu}
+                    metaForEp={routing.metaForEp}
+                    showSeason={showSeason}
+                    forceUpcoming={unairedIds.has(ep.id)}
+                  />
+                );
+                if (windowEpisodes.length <= 24 || !reserveList) return renderRow();
+                return (
+                  <EpisodeWindow
+                    key={ep.id}
+                    episode={ep.number}
+                    episodeId={ep.id}
+                    heatmapSeason={ep.imdbSeason ?? ep.seasonNumber}
+                    heatmapEpisode={ep.imdbEpisode ?? ep.number}
+                    label={t("Episode {n}", { n: ep.number })}
+                    initial={index < 10}
+                  >
+                    {renderRow}
+                  </EpisodeWindow>
+                );
+              })}
               {showSentinel && <div ref={sentinelRef} aria-hidden className="h-px w-full" />}
             </div>
           ) : (

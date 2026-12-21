@@ -48,10 +48,22 @@ test("game settings stay out of search and the calendar when Games is disabled",
   assert.match(nav, /\(o\.feature !== "games" \|\| gamesEnabled\)/);
   assert.match(nav, /\(o\.feature !== "library" \|\| libraryEnabled\)/);
 
+  assert.match(nav, /const gamesEnabled = !mobile && features\.games;/);
+  assert.match(
+    nav,
+    /const libraryEnabled = !mobile && quickLibraryAvailable\(features\.games, features\.music\);/,
+  );
+
   const app = read("src/App.tsx");
-  assert.match(app, /gamesAllowed=\{!kid && GAMES_IN_NAV && installFeatures\.games\}/);
-  assert.match(app, /enabled=\{installFeatures\.games && !kid/);
-  assert.match(app, /<GameLibraryDock visible=\{quickLibraryVisible && !gamesTop\} \/>/);
+  assert.match(
+    app,
+    /gamesAllowed=\{!mobilePreview && !kid && GAMES_IN_NAV && installFeatures\.games\}/,
+  );
+  assert.match(app, /enabled=\{!mobilePreview && installFeatures\.games && !kid/);
+  assert.match(
+    app,
+    /\{!mobilePreview && <GameLibraryDock visible=\{quickLibraryVisible && !gamesTop\} \/>\}/,
+  );
 });
 
 test("Quick library remains available while game-only search and navigation stay hidden", () => {

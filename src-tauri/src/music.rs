@@ -37,70 +37,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use tauri::Manager;
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicTrack {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    explicit: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    version: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    media_kind: Option<String>,
-    id: String,
-    connector_id: Option<String>,
-    source_id: Option<String>,
-    playback_url: Option<String>,
-    title: String,
-    artist: String,
-    album: Option<String>,
-    artwork: String,
-    duration_seconds: u64,
-    duration_label: String,
-}
+mod media;
+pub use media::{MusicStream, MusicTrack, MusicVideoStream};
+use media::duration_label;
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicStream {
-    url: String,
-    mime_type: String,
-    bitrate: u64,
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    http_headers: std::collections::BTreeMap<String, String>,
-}
-
-impl MusicStream {
-    fn request_headers(&self) -> Result<reqwest::header::HeaderMap, String> {
-        let invalid = || "Music source returned invalid request headers".to_string();
-        if self.http_headers.len() > 16 {
-            return Err(invalid());
-        }
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (name, value) in &self.http_headers {
-            if name.len() > 128 || value.len() > 8192 {
-                return Err(invalid());
-            }
-            let name =
-                reqwest::header::HeaderName::from_bytes(name.as_bytes()).map_err(|_| invalid())?;
-            let value = reqwest::header::HeaderValue::from_str(value).map_err(|_| invalid())?;
-            headers.insert(name, value);
-        }
-        Ok(headers)
-    }
-}
-
-/// The video rendition of a track. `audio_url` is separate because YouTube only muxes audio
-/// into video up to 720p; above that mpv plays the video and is handed the audio alongside it.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicVideoStream {
-    url: String,
-    audio_url: Option<String>,
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    http_headers: std::collections::BTreeMap<String, String>,
-    /// Heights this upload actually offers, so the picker never lists a ceiling it cannot serve.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    available_heights: Vec<u32>,
-}
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicSourceCandidate {
@@ -277,8 +217,4 @@ pub async fn pause_for_video(app: &tauri::AppHandle) -> Result<bool, String> {
         },
         _ => Ok(false),
     }
-}
-
-fn duration_label(seconds: u64) -> String {
-    format!("{}:{:02}", seconds / 60, seconds % 60)
 }

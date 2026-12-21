@@ -48,7 +48,7 @@ function useBpLetterboxdRows(): HomeRow[] {
 
   useEffect(() => {
     if (!ready) {
-      setRows([]);
+      setRows((prev) => (prev.length ? [] : prev));
       return;
     }
     let cancelled = false;

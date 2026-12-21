@@ -1,4 +1,4 @@
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isTvBuild, isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
@@ -137,6 +137,7 @@ export const DEFAULT: Settings = {
   harborCursorScale: 1,
   serveWebUi: false,
   remoteControlEnabled: false,
+  androidBackground: false,
   controllerSupportEnabled: true,
   controllerBackgroundInput: false,
   controllerDeadzone: 0.35,
@@ -292,7 +293,8 @@ export const DEFAULT: Settings = {
   autoPreDownloadNextEpisode: false,
   autoPreDownloadNotifications: true,
   autoPreDownloadNextEpisodeEnabledAt: 0,
-  playerHdrToSdr: !isWindowsDesktop(),
+  playerHdrToSdr: !isWindowsDesktop() && !usesAndroidMpv(),
+  _phoneHdrV1: usesAndroidMpv(),
   playerLinuxEmbeddedHdr: false,
   playerRtxHdr: false,
   playerRtxVsr: false,
@@ -486,7 +488,7 @@ export const DEFAULT: Settings = {
   tvNavigation: true,
   playerTvNavigation: false,
   bigPictureButton: true,
-  bigPictureAutoStart: false,
+  bigPictureAutoStart: isTvBuild(),
   bigPictureDisplay: AUTO_DISPLAY,
   bigPictureSound: "cinematic",
   bigPictureMosaic: true,
@@ -569,7 +571,7 @@ export const DEFAULT: Settings = {
   metadataSourceLabels: false,
   searchTmdbTopMatch: true,
   cinemetaEnabled: true,
-  animeOnlyInAnimeRoom: true,
+  animeOnlyInAnimeRoom: false,
   animeCwEnd: "hide",
   cwAdvanceNext: true,
   animeIdentityEnabled: false,

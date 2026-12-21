@@ -21,6 +21,8 @@ import { groupByLang, variantTitle } from "@/components/player/subtitle-menu/uti
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
 import { hasImportedSubTitle, markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
+import { isWeb } from "@/lib/platform";
+import { CaptionProcessing } from "@/components/device-center";
 import { useSettings } from "@/lib/settings";
 import { splitTracksByPreferredLanguage } from "@/lib/subtitles/language";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
@@ -211,6 +213,7 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
         >
           {lane === "tracks" && (
             <>
+              {(isWeb() || settings.playerEngine === "html5") && <CaptionProcessing bigPicture />}
               {externalMpv && (
                 <p className={NOTE}>
                   {t(

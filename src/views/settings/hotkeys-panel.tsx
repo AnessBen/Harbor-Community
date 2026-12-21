@@ -301,6 +301,7 @@ export function HotkeysPanel() {
 
           <Section title={t("Behavior")} subtitle={t("How keys behave during playback.")}>
             <ToggleRow
+              desktopOnly
               label={t("Esc exits fullscreen first")}
               sub={t(
                 "When in fullscreen, Esc leaves fullscreen instead of closing the player. Press Esc again to close. Turn off to make Esc always close.",
@@ -618,6 +619,9 @@ function HotkeyRow({
   }, [isCapturing]);
   return (
     <SettingRow
+      desktopOnly={["globalWindowFullscreen", "playerRtxHdrToggle", "playerRtxVsrToggle"].includes(
+        def.id,
+      )}
       label={
         <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
           <span className="min-w-0">{t(def.label)}</span>

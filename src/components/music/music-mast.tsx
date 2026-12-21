@@ -1,3 +1,4 @@
+import { isMobileDesktopPreview, isWeb } from "@/lib/platform";
 import {
   useCallback,
   useEffect,
@@ -408,6 +409,9 @@ function SourceCount({
   }
 
   if (status === "error") {
+    if (isMobileDesktopPreview() && isWeb()) {
+      return <span>{t("Music sources require the desktop app in this preview.")}</span>;
+    }
     return (
       <>
         <span className="max-w-[42ch] truncate" title={error}>

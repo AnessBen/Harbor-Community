@@ -371,7 +371,7 @@ function Header({
   );
   return (
     <header className="flex flex-col gap-5">
-      <div className="flex items-end justify-between gap-6">
+      <div data-library-heading className="flex items-end justify-between gap-6">
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
             {t("My library")}
@@ -427,7 +427,10 @@ function Header({
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-edge-soft [&>button]:shrink-0">
+      <div
+        data-css-tabs=""
+        className="flex items-center gap-1 overflow-x-auto border-b border-edge-soft [&>button]:shrink-0"
+      >
         {tabs
           .filter((entry) => isLibraryTabShown(entry.id, hidden, tab))
           .map((entry) => (

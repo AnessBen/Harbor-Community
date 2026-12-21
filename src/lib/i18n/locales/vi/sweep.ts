@@ -1807,6 +1807,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} kênh",
   "{n} characters": "{n} nhân vật",
   "{n} min left": "Còn {n} phút",
+  "1 more detail": "1 chi tiết khác",
   "{n} more details": "{n} chi tiết khác",
   "{n} ms round trip": "{n} ms khứ hồi",
   "{n} nominations": "{n} đề cử",

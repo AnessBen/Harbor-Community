@@ -755,6 +755,7 @@ function bindingForKey(
 }
 
 export function eventToBinding(e: KeyboardEvent): string {
+  if (e.key.length > 1 && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) return e.key;
   return bindingForKey(e.key, {
     ctrl: e.ctrlKey,
     shift: e.shiftKey,
@@ -1032,6 +1033,19 @@ export function findHotkeyMatch(
   overrides: Record<string, string>,
   scope: HotkeyScope,
 ): HotkeyId | null {
+  // Named keys have no character-layout fallbacks. Reject unrelated actions
+  // before resolving conflicts, which otherwise scans every override per action.
+  if (e.key.length > 1) {
+    const binding = eventToBinding(e);
+    for (let i = 0; i < HOTKEYS.length; i++) {
+      const def = HOTKEYS[i];
+      if (def.scope !== scope) continue;
+      if (def.defaultBinding !== binding && bindingOverride(def.id, overrides) !== binding)
+        continue;
+      if (effectiveBinding(def.id, overrides) === binding) return def.id;
+    }
+    return null;
+  }
   const matches = createHotkeyMatcher(e, overrides, scope);
   return HOTKEYS.find(({ id }) => matches(id))?.id ?? null;
 }

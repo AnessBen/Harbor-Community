@@ -56,6 +56,11 @@ test("Home builds cards only for activated rows and preserves unchanged row subt
     "./row-controls": {},
     "@/lib/watched-title": { collapseWatchedKeys: (keys) => keys },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/platform": {
+      isMobilePhoneLayout: () => false,
+      isAndroid: () => false,
+      isWebOsTv: () => false,
+    },
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/views/home/customizable-rows.tsx", import.meta.url), "utf8"),

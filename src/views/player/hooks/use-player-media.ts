@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { useAuth } from "@/lib/auth";
 import { downloadText } from "@/lib/download-text";
 import { getCuesAnySource, subtitleDownloadError } from "@/lib/subtitles/extract";
 import { invoke } from "@tauri-apps/api/core";
 import { toSrt } from "@/lib/subtitles/serialize";
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import { isAssTrack, isImageSubTrack } from "@/lib/player/sub-format";
 import { hasCustomMpvSubtitleStyle } from "@/lib/player/mpv-tuning";
 import { clearImportedSubs } from "@/lib/player/imported-subs";
@@ -102,7 +103,13 @@ export function usePlayerMedia(params: {
     torrentPlaybackArmedRef.current = false;
   }, [src.url]);
   useEffect(() => {
-    progressRef.current = snap.durationSec > 0 ? snap.positionSec / snap.durationSec : 0;
+    const updateProgress = () => {
+      progressRef.current = snap.durationSec > 0 ? getPlaybackPosition() / snap.durationSec : 0;
+    };
+    updateProgress();
+    return subscribePlaybackClock(updateProgress);
+  }, [src.url, snap.durationSec]);
+  useEffect(() => {
     const ready = snap.firstFrameReady || snap.positionSec > 0.3;
     if (!ready) {
       torrentPlaybackArmedRef.current = true;
@@ -240,7 +247,8 @@ export function usePlayerMedia(params: {
     prepareLiveSync,
   ]);
 
-  const videoInHarborWebview = engine === "mpv" && params.embedActive;
+  const phone = usesAndroidMpv();
+  const videoInHarborWebview = engine === "mpv" && (params.embedActive || phone);
   const subEmbed = engine === "mpv" && videoInHarborWebview;
   const mpvNativeWindow = engine === "mpv" && !videoInHarborWebview;
   const hdrNativeSurface =
@@ -257,7 +265,8 @@ export function usePlayerMedia(params: {
   const subAssNative = subEmbed && selectedAssSub;
   // Advanced mpv.conf subtitle styling needs libmpv's native renderer:
   // the HTML cue overlay cannot interpret those options.
-  const customNativeSubStyle = subEmbed && hasCustomMpvSubtitleStyle(settings.mpvExtraOptions);
+  const customNativeSubStyle =
+    !phone && subEmbed && hasCustomMpvSubtitleStyle(settings.mpvExtraOptions);
   const subNativeRender =
     subAssNative || mpvNativeWindow || customNativeSubStyle || (subEmbed && selectedImageSub);
   const assNativeActive = selectedAssSub && (subNativeRender || !subEmbed);
@@ -284,7 +293,13 @@ export function usePlayerMedia(params: {
     !selectedSubTrack?.foreignOnly &&
     sdhSafeForLanguage(selectedSubTrack?.lang);
   const hideSdh = settings.subHideSdh && sdhFilterAllowed;
-  const controlsInset = useSubtitleLiftCover(settings.subLiftAboveControls, settings.subMarginY);
+  // The HTML overlay measures its own lift. Only mpv needs that measurement
+  // propagated through the player to reposition native subtitles.
+  const controlsInset = useSubtitleLiftCover(
+    settings.subLiftAboveControls,
+    settings.subMarginY,
+    engine === "mpv",
+  );
   const subLiftPct = useSubStyleApply({
     embedActive: params.embedActive,
     engine,

@@ -1,4 +1,4 @@
-import { SettingGroup } from "./kit";
+import { ROW_ACTION, SettingGroup } from "./kit";
 import { useSettings } from "@/lib/settings";
 import { useEffect, useState } from "react";
 import { Info, Link2 } from "./icons";
@@ -20,6 +20,7 @@ import { AccountProviderPanel } from "./account/account-provider-panel";
 import { NuvioProfilesTab } from "./account/nuvio-profiles-tab";
 
 import { useProfiles } from "@/lib/profiles";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
 
 import { SecondaryPrivilegesCard } from "./account/secondary-privileges-card";
@@ -176,7 +177,20 @@ export function AccountStub() {
       <div key={tab} className="harbor-cascade flex flex-col gap-10">
         {tab === "provider" && <AccountProviderPanel />}
         {tab === "you" && <IdentityTab />}
-        {tab === "profiles" && <ProfilesTab />}
+        {tab === "profiles" && (
+          <>
+            {isMobilePhoneLayout() && (
+              <button
+                type="button"
+                className={`${ROW_ACTION} self-start`}
+                onClick={() => openPicker({ kind: "list" })}
+              >
+                {t("Switch profile")}
+              </button>
+            )}
+            <ProfilesTab />
+          </>
+        )}
         {tab === "harbor" && <HarborAccountPanel />}
         {tab === "stremio" && <StremioTab />}
         {tab === "nuvio" && <NuvioTab />}

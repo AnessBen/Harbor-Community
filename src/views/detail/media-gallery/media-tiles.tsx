@@ -1,3 +1,4 @@
+import { PacedImage } from "@/components/paced-image";
 import { Check, Download, ImagePlus, RotateCcw } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { HoverTooltip } from "@/components/hover-tooltip";
@@ -52,7 +53,7 @@ export function VideoTile({
           onClick={onPlay}
           className="relative block aspect-video w-full overflow-hidden rounded-xl bg-elevated/40 text-start"
         >
-          <img
+          <PacedImage
             src={VIDEO_THUMB(v.ytId)}
             alt={v.name}
             loading="lazy"
@@ -114,7 +115,7 @@ export function ImageTile({
           posterPinned || backdropPinned ? "ring-2 ring-accent/60" : ""
         }`}
       >
-        <img
+        <PacedImage
           src={src}
           alt=""
           loading="lazy"
@@ -193,7 +194,7 @@ export function LogoTile({
           pinned ? "border-accent/50 bg-canvas/40" : "border-edge-soft bg-canvas/30"
         }`}
       >
-        <img
+        <PacedImage
           src={src}
           alt=""
           loading="lazy"

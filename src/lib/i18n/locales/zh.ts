@@ -4,6 +4,7 @@ import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
 import playOrders from "./zh/play-orders";
 import pickerModern from "./zh/picker-modern";
+import androidConnect from "./zh/android-connect";
 import hdrAuto from "./zh/hdr-auto";
 import gameRomLibrary from "./zh/game-rom-library";
 import gameNotes from "./zh/game-notes";
@@ -379,6 +380,7 @@ const zh: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,

@@ -91,6 +91,10 @@ async function fixture({
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "lucide-react": lucide,
+    "@/lib/platform": { usesAndroidMpv: () => false },
+    "@tauri-apps/api/core": {
+      invoke: () => assert.fail("Desktop should not launch Android playback"),
+    },
     "@/lib/context-menu": menu,
     "@/lib/context-quick-actions": quickActions,
     "@/lib/context-actions": actions,

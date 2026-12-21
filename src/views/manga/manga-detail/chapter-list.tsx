@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { VirtualGrid } from "@/components/virtual-grid";
+import { useSettings } from "@/lib/settings";
+import { usesBuiltInStyles } from "@/lib/theme";
+import { isWebOsTv } from "@/lib/platform";
 import {
   BookOpen,
   Check,
@@ -70,6 +73,10 @@ type ChapterView = "grid" | "list";
 const VIEW_KEY = "harbor.manga.chapterview";
 const PAGE_SIZE = 200;
 const VIRTUALIZE_AT = 200;
+// The two label lines, metadata and download target occupy 108px.
+// Keep room for the adaptation badge when one chapter has it.
+const chapterHeight = () => 108;
+const chapterBadgeHeight = () => 112;
 
 function readView(): ChapterView {
   const v = typeof localStorage !== "undefined" ? localStorage.getItem(VIEW_KEY) : null;
@@ -477,6 +484,7 @@ export function ChapterList({
   scrollRoot?: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
+  const { settings } = useSettings();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest">("oldest");
   const [view, setView] = useState<ChapterView>(readView);
@@ -652,13 +660,13 @@ export function ChapterList({
   const remaining = ordered.length - visible.length;
   const useVirtual = view === "list" && ordered.length > VIRTUALIZE_AT && scrollRoot != null;
   const renderSource = useVirtual ? ordered : visible;
-  const listVirtualizer = useVirtualizer({
-    count: useVirtual ? ordered.length : 0,
-    getScrollElement: () => scrollRoot?.current ?? null,
-    estimateSize: () => 92,
-    measureElement: (el) => el.getBoundingClientRect().height,
-    overscan: 8,
-  });
+  const virtualizeChapters = useVirtual || (isWebOsTv() && renderSource.length > 36);
+  const recycleCards =
+    view === "grid" &&
+    virtualizeChapters &&
+    isWebOsTv() &&
+    usesBuiltInStyles(settings) &&
+    (!progress || progress.upNext);
   const readChapter = (chapter: MangaChapter) => {
     const index = ascending.findIndex((c) => c.id === chapter.id);
     onRead(ascending, index >= 0 ? index : 0);
@@ -777,6 +785,65 @@ export function ChapterList({
       </ChapterContextButton>
     );
     return volumeHead ? [volumeHead, row] : row;
+  };
+
+  const renderChapterRow = (c: MangaChapter, i: number) =>
+    renderListRow(c, i, renderSource, i === renderSource.length - 1);
+  const renderChapterCard = (c: MangaChapter) => {
+    const cur = isCurrentChapter(progress, c);
+    return (
+      <ChapterContextButton
+        key={recycleCards ? undefined : c.id}
+        mangaId={mangaId ?? ""}
+        mangaTitle={mangaTitle}
+        mangaCover={mangaCover}
+        chapter={c}
+        onClick={() => readChapter(c)}
+        className={`group relative flex h-full min-h-[64px] w-full flex-col justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3.5 text-start transition-colors hover:bg-elevated/60 ${
+          cur ? "border-accent/70" : "border-edge-soft hover:border-edge"
+        }`}
+      >
+        {!cur && isRead(c) && (
+          <span className="absolute end-3 top-2.5">
+            <ReadTag />
+          </span>
+        )}
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-2">
+            <span className={`text-[12px] ${cur ? "text-accent" : "text-ink-subtle"}`}>
+              {c.chapter == null ? t("Oneshot") : t("Ch. {n}", { n: c.chapter })}
+            </span>
+            {c.id === animeEndId && <AnimeEndTag />}
+          </div>
+          <span className="line-clamp-1 text-[15px] font-semibold text-ink">
+            {c.title?.trim() ? c.title : chapterLabel(c.chapter)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <ChapterMeta chapter={c} />
+            {cur && progress && !progress.upNext && (
+              <ChapterProgress page={progress.page} total={progress.totalPages} />
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ChapterDownloadButton
+              mangaId={mangaId ?? ""}
+              chapterId={c.id}
+              altChapterIds={(sameChapterIds.get(chapterGroupKey(c)) ?? [c.id]).filter(
+                (id) => id !== c.id,
+              )}
+              info={{ title: mangaTitle, cover: mangaCover, chapter: c.chapter }}
+              serverDownloaded={c.downloaded}
+            />
+            <BookOpen
+              size={16}
+              className="shrink-0 text-ink-subtle transition-colors group-hover:text-accent"
+            />
+          </div>
+        </div>
+      </ChapterContextButton>
+    );
   };
 
   return (
@@ -973,93 +1040,37 @@ export function ChapterList({
         <div className="rounded-2xl border border-edge-soft bg-surface/40 px-6 py-14 text-center">
           <p className="text-[15px] text-ink-muted">{t("No chapters match your search.")}</p>
         </div>
+      ) : virtualizeChapters && scrollRoot ? (
+        <VirtualGrid
+          key={view}
+          items={renderSource}
+          scrollRef={scrollRoot}
+          className={
+            view === "list"
+              ? "overflow-hidden rounded-2xl border border-edge-soft bg-surface/40"
+              : ""
+          }
+          minColumnWidth={view === "list" ? "full" : 240}
+          estimateRowHeight={view === "list" ? 92 : 108}
+          uniformHeight={
+            recycleCards ? (animeEndId ? chapterBadgeHeight : chapterHeight) : undefined
+          }
+          gapX={12}
+          gapY={view === "list" ? 0 : 12}
+          overscan={view === "list" ? 8 : 2}
+          getKey={(c) => c.id}
+          renderItem={view === "list" ? renderChapterRow : renderChapterCard}
+        />
       ) : view === "list" ? (
         <div className="overflow-hidden rounded-2xl border border-edge-soft bg-surface/40">
-          {useVirtual ? (
-            <div className="relative w-full" style={{ height: listVirtualizer.getTotalSize() }}>
-              {listVirtualizer.getVirtualItems().map((v) => {
-                const c = ordered[v.index];
-                if (!c) return null;
-                return (
-                  <div
-                    key={v.key}
-                    data-index={v.index}
-                    ref={listVirtualizer.measureElement}
-                    className="absolute start-0 top-0 w-full"
-                    style={{ transform: `translateY(${v.start}px)` }}
-                  >
-                    {renderListRow(c, v.index, ordered, v.index === ordered.length - 1)}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            renderSource.map((c, i) =>
-              renderListRow(c, i, renderSource, i === renderSource.length - 1),
-            )
-          )}
+          {renderSource.map(renderChapterRow)}
         </div>
       ) : (
         <div
           className="grid gap-3"
           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}
         >
-          {visible.map((c) => {
-            const cur = isCurrentChapter(progress, c);
-            return (
-              <ChapterContextButton
-                key={c.id}
-                mangaId={mangaId ?? ""}
-                mangaTitle={mangaTitle}
-                mangaCover={mangaCover}
-                chapter={c}
-                onClick={() => readChapter(c)}
-                className={`group relative flex min-h-[64px] flex-col justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3.5 text-start transition-colors hover:bg-elevated/60 ${
-                  cur ? "border-accent/70" : "border-edge-soft hover:border-edge"
-                }`}
-              >
-                {!cur && isRead(c) && (
-                  <span className="absolute end-3 top-2.5">
-                    <ReadTag />
-                  </span>
-                )}
-                <div className="flex flex-col gap-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className={`text-[12px] ${cur ? "text-accent" : "text-ink-subtle"}`}>
-                      {c.chapter == null ? t("Oneshot") : t("Ch. {n}", { n: c.chapter })}
-                    </span>
-                    {c.id === animeEndId && <AnimeEndTag />}
-                  </div>
-                  <span className="line-clamp-1 text-[15px] font-semibold text-ink">
-                    {c.title?.trim() ? c.title : chapterLabel(c.chapter)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <ChapterMeta chapter={c} />
-                    {cur && progress && !progress.upNext && (
-                      <ChapterProgress page={progress.page} total={progress.totalPages} />
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <ChapterDownloadButton
-                      mangaId={mangaId ?? ""}
-                      chapterId={c.id}
-                      altChapterIds={(sameChapterIds.get(chapterGroupKey(c)) ?? [c.id]).filter(
-                        (id) => id !== c.id,
-                      )}
-                      info={{ title: mangaTitle, cover: mangaCover, chapter: c.chapter }}
-                      serverDownloaded={c.downloaded}
-                    />
-                    <BookOpen
-                      size={16}
-                      className="shrink-0 text-ink-subtle transition-colors group-hover:text-accent"
-                    />
-                  </div>
-                </div>
-              </ChapterContextButton>
-            );
-          })}
+          {visible.map(renderChapterCard)}
         </div>
       )}
       {remaining > 0 && (view === "grid" || !useVirtual) && (

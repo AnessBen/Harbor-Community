@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { ArrowLeft, Monitor } from "lucide-react";
 import { useContextMenu } from "@/lib/context-menu";
 import { Search } from "@/components/icons/search-icon";
@@ -86,7 +87,7 @@ export function FloatingTop() {
           onOpenSettings={() => setView("settings")}
           settingsActive={view === "settings"}
         />
-        {IS_TAURI && !settings.useNativeTitleBar && !settings.hybridTitleBar && (
+        {IS_TAURI && !isAndroid() && !settings.useNativeTitleBar && !settings.hybridTitleBar && (
           <div className="ms-1 flex items-center gap-1">
             <WinBtn onClick={minimize} label={t("chrome.minimize")}>
               <path d="M3 6.5h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

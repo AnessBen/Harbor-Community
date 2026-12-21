@@ -5,7 +5,15 @@ import { LibraryIcon } from "@/components/icons/library-icon";
 import { MoviesIcon } from "@/components/icons/movies-icon";
 import { SettingsIcon } from "@/components/icons/settings-icon";
 import { TvIcon } from "@/components/icons/tv-icon";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useGamepads } from "@/lib/gamepad/store";
 import { useParental, type HiddenTabs, type LockableTab } from "@/lib/parental";
 import { useSettings } from "@/lib/settings";
@@ -22,14 +30,14 @@ import { useHarborLogo } from "@/lib/harbor-logo";
 import { goBigPictureTab, type BigPictureTabKind } from "@/lib/big-picture";
 import type { NavItemId } from "@/chrome/nav-items";
 
-function useClock(): string {
+const BpClock = memo(function BpClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 20000);
     return () => window.clearInterval(id);
   }, []);
   return now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
+});
 
 type BpTab = {
   kind: BigPictureTabKind;
@@ -238,7 +246,7 @@ function BpTabHint({ hint }: { hint: BpHint }) {
   );
 }
 
-function BpTabButton({
+const BpTabButton = memo(function BpTabButton({
   tab,
   on,
   compact,
@@ -279,7 +287,7 @@ function BpTabButton({
       {!compact && on && <span className="hidden min-[1400px]:inline">{title}</span>}
     </button>
   );
-}
+});
 
 function BpShoulderHint({ label }: { label: string }) {
   return (
@@ -294,7 +302,6 @@ function BpShoulderHint({ label }: { label: string }) {
 
 export function BpTopBar({ active }: { active: BigPictureTabKind }) {
   const t = useBpT();
-  const clock = useClock();
   const { mark: customMark, wordmark: customWordmark } = useHarborLogo();
   const usingPad = useGamepads().length > 0;
   const gate = useBpTabGate();
@@ -328,22 +335,33 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
     const track = trackRef.current;
     if (!track) return;
     const reveal = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      if (max <= 0) return;
       const el = track.querySelector<HTMLElement>("[data-bp-tab-on='true']");
       if (!el) return;
       const t = track.getBoundingClientRect();
       const e = el.getBoundingClientRect();
       const isRtl = getComputedStyle(track).direction === "rtl";
-      const max = Math.max(0, track.scrollWidth - track.clientWidth);
       const left = track.scrollLeft + (e.left - t.left) - (t.width - e.width) / 2;
       const target = isRtl ? Math.max(-max, Math.min(0, left)) : Math.max(0, Math.min(max, left));
       track.scrollTo({ left: target, behavior: "auto" });
     };
-    reveal();
+    // The initial observation runs after layout. Reading the track here
+    // would synchronously lay out the incoming page during the tab click.
     const ro = new ResizeObserver(reveal);
     ro.observe(track);
     return () => ro.disconnect();
   }, [active, tabs.length]);
 
+  const buttons = strip.map((tab) => (
+    <BpTabButton
+      key={tab.kind}
+      tab={tab}
+      on={tab.kind === active}
+      title={t(tab.label)}
+      onHint={onHint}
+    />
+  ));
   return (
     <header
       data-bp-top-bar
@@ -397,15 +415,7 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
       >
         {usingPad && <BpShoulderHint label="L1" />}
         <div ref={trackRef} data-bp-scroll-x className={TAB_TRACK}>
-          {strip.map((tab) => (
-            <BpTabButton
-              key={tab.kind}
-              tab={tab}
-              on={tab.kind === active}
-              title={t(tab.label)}
-              onHint={onHint}
-            />
-          ))}
+          {buttons}
           {/* The profile joins Settings in the same track for the same reason
               Settings is here: column 3 sits outside [data-bp-row], so a
               focusable there dies on a boundary. It is not a tab because every
@@ -438,7 +448,7 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
           data-bp-clock
           className="font-mono text-[clamp(14px,1.9vh,22px)] font-semibold tabular-nums leading-none text-ink"
         >
-          {clock}
+          <BpClock />
         </span>
       </div>
     </header>

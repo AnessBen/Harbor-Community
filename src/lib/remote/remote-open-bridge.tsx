@@ -81,7 +81,11 @@ export function RemoteOpenBridge() {
       const meta = toMeta(d);
       if (isBigPictureActive()) {
         const metaId = `${meta.type}:${meta.id}`;
-        if (d.action === "playMeta") requestBpPlay(metaId);
+        if (d.action === "playMeta")
+          requestBpPlay(
+            metaId,
+            d.season != null && d.episode != null ? { season: d.season, episode: d.episode } : null,
+          );
         pushBigPicture({ kind: "detail", metaId });
         return;
       }

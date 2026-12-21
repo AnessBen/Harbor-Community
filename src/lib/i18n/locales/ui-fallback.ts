@@ -1,5 +1,27 @@
 // Newly introduced UI copy remains usable until each locale provides an override.
 const uiFallback: Record<string, string> = {
+  "Access token": "Access token",
+  "Check the link and try again.": "Check the link and try again.",
+  "Check the server address and credentials.": "Check the server address and credentials.",
+  Connect: "Connect",
+  "Could not load music. Try searching or reconnecting.":
+    "Could not load music. Try searching or reconnecting.",
+  "Could not open link.": "Could not open link.",
+  Disconnect: "Disconnect",
+  Link: "Link",
+  "Load player": "Load player",
+  "Loading…": "Loading…",
+  "Music source": "Music source",
+  "No results": "No results",
+  "On this device": "On this device",
+  Password: "Password",
+  "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.":
+    "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.",
+  "Paste a YouTube Music song or playlist link. Some videos only play on YouTube.":
+    "Paste a YouTube Music song or playlist link. Some videos only play on YouTube.",
+  Search: "Search",
+  "Search for a song to start listening.": "Search for a song to start listening.",
+  "Server URL": "Server URL",
   "music.lyrics.providers": "Lyrics providers",
   "music.lyrics.primary": "Primary lyrics provider",
   "music.lyrics.primaryHelp": "Used first for synchronized and plain lyrics.",
@@ -13,6 +35,21 @@ const uiFallback: Record<string, string> = {
     "Could not copy diagnostics. If a report appears below, copy it manually.",
   "music.recovery.diagnosticsCollecting": "Collecting playback diagnostics...",
   "Continuous scrolling": "Continuous scrolling",
+  "Unable to play this stream.": "Unable to play this stream.",
+  "Choose audio files": "Choose audio files",
+  "Choose audio files on this device to play with mpv.":
+    "Choose audio files on this device to play with mpv.",
+  Track: "Track",
+  "Could not open the file picker.": "Could not open the file picker.",
+  "Explore Harbor": "Explore Harbor",
+  "Music sources require the desktop app in this preview.":
+    "Music sources require the desktop app in this preview.",
+  "Close filters": "Close filters",
+  "Music playback is available in the desktop app.":
+    "Music playback is available in the desktop app.",
+  "Sign in or create an account": "Sign in or create an account",
+  "Notification center": "Notification center",
+  "Settings pages": "Settings pages",
   "Search their ratings": "Search their ratings",
   "Other ratings": "Other ratings",
   "No other ratings yet.": "No other ratings yet.",

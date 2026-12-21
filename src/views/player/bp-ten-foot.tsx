@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Captions, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
+import { ProcessorControls } from "@/components/device-center";
+import { Captions, Layers, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
 import { AllAddonsIcon } from "@/components/icons/harbor-glyphs";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
@@ -16,7 +17,6 @@ import { switchMediaServerQuality } from "@/lib/media-server/playback";
 import type { MediaServerQuality } from "@/lib/media-server/types";
 import { useBpT } from "@/views/big-picture/bp-i18n";
 import { BpConnecting } from "@/views/big-picture/player/bp-connecting";
-import { pushBpBack } from "@/views/big-picture/bp-back";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
 import { useBpPlayer } from "@/views/big-picture/player/bp-player-context";
 import { BpPlayerAudio, BpPlayerSources } from "@/views/big-picture/player/bp-player-sources";
@@ -31,6 +31,8 @@ import { SkipPillContainer } from "./skip-pill-container";
 const RESUME_PANEL = "resume";
 
 export type BpTenFootProps = {
+  ownsVisibility: boolean;
+  onExit: () => void;
   src: PlayerSrc;
   snap: PlayerSnapshot;
   engine: "html5" | "mpv";
@@ -160,7 +162,12 @@ function BpTenFoot(props: BpTenFootProps) {
     <>
       {/* The resume fork blocks everything, so it takes the shell over rather
           than sitting beside panels the viewer could still drive behind it. */}
-      <BpPlayerShell src={src} forcePanel={resuming ? RESUME_PANEL : null}>
+      <BpPlayerShell
+        ownsVisibility={props.ownsVisibility}
+        onExit={props.onExit}
+        src={src}
+        forcePanel={resuming ? RESUME_PANEL : null}
+      >
         <BpPlayerSlot area="stage">
           <SkipPillContainer
             tenFoot
@@ -224,6 +231,31 @@ function BpTenFoot(props: BpTenFootProps) {
           </BpPlayerSlot>
         )}
 
+        {!resuming && !src.isLive && engine === "html5" && (
+          <BpPlayerSlot
+            area="panel"
+            id="processor"
+            label={t("Video processing")}
+            shellNav
+            icon={<Layers size={21} />}
+          >
+            <div
+              data-bp-dialog
+              className="flex h-full items-center justify-end px-[var(--bp-gutter)]"
+            >
+              <div
+                data-bp-scroll-y
+                className="max-h-[80vh] w-[min(40rem,75vw)] overflow-y-auto rounded-[var(--bp-r-md)] bg-[var(--bp-panel)] p-5 text-ink"
+              >
+                <h2 className="mb-4 font-display text-2xl font-semibold">
+                  {t("Video processing")}
+                </h2>
+                <ProcessorControls bigPicture />
+              </div>
+            </div>
+          </BpPlayerSlot>
+        )}
+
         {!resuming && !src.isLive && (
           <BpPlayerSlot
             area="panel"
@@ -282,8 +314,7 @@ function BpTenFoot(props: BpTenFootProps) {
 // PlayerOverlayLayersProps is type-only and erases at compile time.
 export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
   const { settings, update } = useSettings();
-  const closeRef = useRef<() => void>(() => {});
-  closeRef.current = () => {
+  const requestExit = () => {
     if (p.src.sportsDocked === false && !p.drawMode) {
       p.onBack();
       return;
@@ -298,17 +329,10 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
     });
   };
 
-  useEffect(
-    () =>
-      pushBpBack(() => {
-        closeRef.current();
-        return true;
-      }),
-    [],
-  );
-
   return (
     <BpTenFoot
+      ownsVisibility={p.bpOwnsVisibility}
+      onExit={requestExit}
       src={p.src}
       snap={p.snap}
       engine={p.engine}

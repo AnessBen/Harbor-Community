@@ -164,7 +164,8 @@ function player(localStorage: unknown) {
         pinSourceFor: () => {},
         unpinSourceFor: () => {},
       },
-      "@/lib/platform": { isWindowsDesktop: () => false },
+      "@/lib/platform": { isWindowsDesktop: () => false, usesAndroidMpv: () => false },
+      "./android-engine": {},
       "./queue-order": { MusicQueueOrder, queueTrackKey },
       "./track-identity": { dedupeMusicTracks, sameMusicTrack },
       "./deck-sync": {

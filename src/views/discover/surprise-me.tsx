@@ -94,8 +94,9 @@ export function SurpriseMe({ pool }: { pool: Meta[] }) {
     setTiles((current) => reconcileSurpriseTiles(current, eligible, seed));
   }, [eligible]);
 
+  const disabled = !eligible.length || checkingStremio;
   const surprise = () => {
-    if (!eligible.length || checkingStremio) return;
+    if (disabled) return;
     let pick = eligible[Math.floor(Math.random() * eligible.length)];
     if (eligible.length > 1) {
       while (pick.id === lastRef.current)
@@ -143,7 +144,7 @@ export function SurpriseMe({ pool }: { pool: Meta[] }) {
       </div>
       <button
         type="button"
-        disabled={eligible.length === 0 || checkingStremio}
+        disabled={disabled}
         onClick={surprise}
         className="group relative flex min-h-[56px] flex-1 items-center overflow-hidden rounded-2xl ring-1 ring-edge-soft/50 disabled:cursor-not-allowed disabled:opacity-60"
       >

@@ -77,6 +77,7 @@ const catalog: Record<string, string> = {
   "{n} month ago#few": "{n} bulan lalu",
   "{n} month ago#one": "{n} bulan lalu",
   "{n} months ago": "{n} bulan lalu",
+  "1 more detail": "1 detail lainnya",
   "{n} more details": "{n} detail lainnya",
   "{n} ms": "{n} ms",
   "{n} ms round trip": "{n} ms pulang-pergi",

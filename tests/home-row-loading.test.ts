@@ -24,6 +24,15 @@ const loaded: HomeRow = {
   hasMore: false,
 };
 
+test("an addon stage with no new rows keeps Home stable without masking reordering", () => {
+  const shows = { ...firstPage, key: "shows" };
+  const current = [firstPage, shows];
+  assert.equal(mergeLoadedHomeRows(current, [...current]), current);
+  assert.deepEqual(mergeLoadedHomeRows(current, [shows, firstPage]), [shows, firstPage]);
+  const empty: HomeRow[] = [];
+  assert.equal(mergeLoadedHomeRows(empty, []), empty);
+});
+
 test("a late addon stage cannot remove the seventh poster or reset pagination", () => {
   const addon: HomeRow = { ...firstPage, key: "addon:movies", name: "Addon movies" };
   const merged = mergeLoadedHomeRows([loaded], [firstPage, addon]);

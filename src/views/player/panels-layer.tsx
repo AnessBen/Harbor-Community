@@ -148,7 +148,9 @@ export const PanelsLayer = memo(function PanelsLayer({
       )}
 
       {showHeaderWarning && <HeaderWarning onPickAnother={onPickAnother} />}
-      {showNoAudioWarning && <NoAudioWarning onUseMpv={onUseMpv} onDismiss={onDismissNoAudio} />}
+      {showNoAudioWarning && (
+        <NoAudioWarning tenFoot={tenFoot} onUseMpv={onUseMpv} onDismiss={onDismissNoAudio} />
+      )}
     </>
   );
 });

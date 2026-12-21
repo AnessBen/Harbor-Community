@@ -47,7 +47,7 @@ export function TopPeopleCta({ title }: { title?: string }) {
         </div>
 
         {top.length > 0 ? (
-          <ol className="grid grid-cols-4 gap-2.5 md:grid-cols-6">
+          <ol data-css-artwork="" className="grid grid-cols-4 gap-2.5 md:grid-cols-6">
             {top.map((p, i) => (
               <li
                 key={p.id}

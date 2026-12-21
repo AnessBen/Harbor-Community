@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
 import { BpAnimeHero } from "./bp-anime-hero";
 import { animeCardBadges, BpAnimeRailBody } from "./bp-anime-row";
+import { BpSceneCatalog } from "./bp-scene-catalog";
+import type { BpRowLead } from "./bp-row-header";
+import { sceneHomeEnabled } from "../home/scene-home";
 import { BpCatalogPage } from "./bp-catalog-page";
 import { useBpT } from "./bp-i18n";
 import { BpPageMessage } from "./bp-page-message";
@@ -17,10 +20,25 @@ import { bpRailSignature } from "./use-bp-row-layout";
 const SKELETON_MAX_MS = 9000;
 const VISIBLE_ROWS = 60;
 
-export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
+type AnimePageProps = { onSelect: (m: Meta) => void };
+
+// Match Standard's visit lifetime. Keep the provider results while the
+// viewer opens a show, but detach the hero, remote listeners and GPU rows.
+export function BpAnime({
+  onSelect,
+  dormant,
+  render,
+}: AnimePageProps & { dormant: boolean; render?: (body: ReactNode) => ReactNode }) {
+  const data = useBpAnime(dormant);
+  return render?.(<AnimePage onSelect={onSelect} data={data} />) ?? null;
+}
+
+const AnimePage = memo(function AnimePage({
+  onSelect,
+  data,
+}: AnimePageProps & { data: ReturnType<typeof useBpAnime> }) {
   const t = useBpT();
   const { settings } = useSettings();
-  const data = useBpAnime();
   const grid = useBpRowGrid();
   // use-bp-anime derives loading as !hasContent && !failed, so a settled-empty
   // anime page leaves it true forever and the skeleton's bp-shimmer runs at rest
@@ -58,6 +76,14 @@ export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
       const rows = data.cwRow ? [data.cwRow, ...data.rows] : data.rows;
       const row = rows.find((r) => r.group === group || r.id === group);
       if (!row) return;
+      const scene = document.querySelector<HTMLElement>('[data-scene-catalog="anime"]');
+      if (scene) {
+        setBpFocus(scene, { silent: true });
+        scene.dispatchEvent(
+          new CustomEvent("harbor:scene-jump", { detail: row.cwItems ? "cw" : row.id }),
+        );
+        return;
+      }
       const section = document.querySelector<HTMLElement>(
         `[data-bp-rail-row] [data-bp-row-key="${CSS.escape(row.id)}"]`,
       );
@@ -94,6 +120,7 @@ export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
   // is pushed unconditionally so a band with nothing in it keeps its number:
   // BpRow and BpAnimeRailBody both render null when empty, and BpRailRow's
   // empty:hidden collapses the wrapper.
+  const leads = new Map<string, BpRowLead>();
   const entries: BpRailEntry[] = [
     {
       key: "cw",
@@ -112,19 +139,13 @@ export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
     },
     ...visible.map((row) => {
       const source = row.source;
+      const open = source
+        ? () => grid.open({ row: source, title: row.title, rowKey: row.id })
+        : undefined;
+      if (open) leads.set(row.id, { rowKey: row.id, title: row.title, action: t("See all"), open });
       return {
         key: row.id,
-        node: (
-          <BpAnimeRailBody
-            row={row}
-            onSelect={onSelect}
-            onSeeAll={
-              source
-                ? () => grid.open({ row: source, title: row.title, rowKey: row.id })
-                : undefined
-            }
-          />
-        ),
+        node: <BpAnimeRailBody row={row} onSelect={onSelect} onSeeAll={open} />,
       };
     }),
   ];
@@ -143,6 +164,34 @@ export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
   return (
     <BpCatalogPage
       routeKey="anime"
+      renderRail={
+        sceneHomeEnabled() && !visible.some((row) => row.notice)
+          ? (rail) => (
+              <BpSceneCatalog
+                catalog="anime"
+                onSelect={onSelect}
+                leads={leads}
+                // The hero already uses this filtered snapshot while the
+                // DOM rail settles. Reserve its real place in the scene
+                // before starting the first viewport of poster requests.
+                cw={data.cwRow?.loading ? data.cwItems : data.cwRow?.cwItems}
+                resumeTitle={data.cwRow?.title}
+                ranks={new Set(visible.filter((row) => row.ranked).map((row) => row.id))}
+                rows={[
+                  {
+                    key: "picks",
+                    name: t("Top Picks for You"),
+                    metas: data.topPicks,
+                    stageRefresh: true,
+                  },
+                  ...visible.map((row) => ({ key: row.id, name: row.title, metas: row.metas })),
+                ]}
+              >
+                {rail}
+              </BpSceneCatalog>
+            )
+          : undefined
+      }
       signature={signature}
       entries={entries}
       hero={({ phase }) => (
@@ -157,4 +206,4 @@ export function BpAnime({ onSelect }: { onSelect: (m: Meta) => void }) {
       )}
     />
   );
-}
+});

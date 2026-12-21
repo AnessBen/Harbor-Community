@@ -3,7 +3,7 @@ import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePluginCataloguesAvailable } from "@/lib/streams/plugins/available";
 import { useInstallFeatures } from "@/lib/features/install";
 import { SportsNavIcon } from "@/components/icons/sports-nav-icon";
-import { Popcorn, Puzzle } from "lucide-react";
+import { MonitorSmartphone, Popcorn, Puzzle } from "lucide-react";
 import { NavGlyph } from "@/components/icons/nav-glyph";
 import { NavLottie } from "@/components/icons/nav-lottie";
 import lotHome from "@/assets/lottie/nav/home.json";
@@ -74,6 +74,7 @@ export type NavItemId =
   | "calendar"
   | "library"
   | "collections"
+  | "devices"
   | "downloads"
   | "addons"
   | "settings";
@@ -285,6 +286,13 @@ const NAV_ITEMS_ALL: NavItem[] = [
       />
     ),
     view: "downloads",
+  },
+  {
+    id: "devices",
+    label: "nav.devices",
+    render: (active) => <MonitorSmartphone size={22} strokeWidth={active ? 2.3 : 1.8} />,
+    view: "devices",
+    pinGated: true,
   },
   {
     id: "addons",

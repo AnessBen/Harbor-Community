@@ -65,6 +65,15 @@ test("offscreen rails do not fetch until near the scroll viewport", () => {
   fixture.cleanup();
 });
 
+test("TV requests metadata before shelves enter the mount window", () => {
+  const fixture = railFixture(railSource, true, true);
+  assert.deepEqual(fixture.requests, []);
+  assert.equal(fixture.options().rootMargin, "4400px 0px");
+  fixture.intersect(true);
+  assert.deepEqual(fixture.requests, ["fixture"]);
+  fixture.cleanup();
+});
+
 test("parked Discover does not fetch or paginate rails", () => {
   const fixture = railFixture(railSource, false);
   fixture.intersect(true);

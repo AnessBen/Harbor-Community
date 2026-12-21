@@ -1,4 +1,5 @@
 import type { Meta } from "../cinemeta";
+import { isWebOsTv } from "../platform";
 import { isPageMoving } from "../scroll-activity";
 import { createDismissListeners } from "./dismiss-listeners";
 import { assemblePreviewData, type PreviewArt, type PreviewAssembly } from "./preview-data";
@@ -13,7 +14,14 @@ import {
 export { publishResumeStates } from "./resume-index";
 export type { AnchorRect, HoverGates, HoverPreviewSnapshot, PreviewPayload } from "./store-types";
 
-import type { AnchorRect, HoverGates, HoverPreviewSnapshot, Morph, Pending } from "./store-types";
+import type {
+  AnchorRect,
+  HoverGates,
+  HoverPreviewSnapshot,
+  Morph,
+  Pending,
+  PreviewAnchor,
+} from "./store-types";
 
 let gates: HoverGates = {
   enabled: false,
@@ -34,7 +42,7 @@ let snapshot: HoverPreviewSnapshot = {
 };
 
 let pending: Pending | null = null;
-let open: { meta: Meta; el: HTMLElement; assembly: PreviewAssembly } | null = null;
+let open: { meta: Meta; el: PreviewAnchor; assembly: PreviewAssembly } | null = null;
 let morph: Morph | null = null;
 let panelEl: HTMLElement | null = null;
 let insideAnchor = false;
@@ -184,13 +192,17 @@ function tryCommit(p: Pending): void {
   });
 }
 
-function startPending(meta: Meta, el: HTMLElement): void {
+function startPending(meta: Meta, el: PreviewAnchor): void {
   clearPending();
   const p: Pending = { meta, el, assembly: null, intentTimer: 0, dwellTimer: 0, deadlineTimer: 0 };
   pending = p;
-  p.intentTimer = window.setTimeout(() => {
-    if (pending === p && !p.assembly) p.assembly = assemblePreviewData(meta);
-  }, FETCH_INTENT_MS);
+  // On webOS an intent fetch for every intermediate focus causes
+  // network and layout work during remote repeats. tryCommit already
+  // assembles the same preview once the dwell is confirmed.
+  if (!isWebOsTv())
+    p.intentTimer = window.setTimeout(() => {
+      if (pending === p && !p.assembly) p.assembly = assemblePreviewData(meta);
+    }, FETCH_INTENT_MS);
   p.dwellTimer = window.setTimeout(() => tryCommit(p), DWELL_MS);
   syncListeners();
 }
@@ -258,17 +270,37 @@ function commitMorph(m: Morph): void {
   });
 }
 
-function armMorph(meta: Meta, el: HTMLElement): void {
+function armMorph(meta: Meta, el: PreviewAnchor): void {
   if (!open) return;
   if (morph?.el === el) return;
   clearMorph();
   const m: Morph = { meta, el, assembly: null, settleTimer: 0, deadlineTimer: 0 };
   morph = m;
   clearGraceTimer();
-  m.settleTimer = window.setTimeout(() => commitMorph(m), MORPH_SETTLE_MS);
+  m.settleTimer = window.setTimeout(() => commitMorph(m), isWebOsTv() ? DWELL_MS : MORPH_SETTLE_MS);
 }
 
-export function hoverPreviewEnter(meta: Meta, el: HTMLElement, buttons = 0): void {
+// Blink dispatches pointerenter when a route mounts underneath the parked
+// Magic Remote cursor. Only a real move should start that card's dwell.
+const awaitingMotion = new WeakMap<HTMLElement, Meta>();
+
+function onAnchorMove(this: HTMLElement, event: PointerEvent) {
+  const meta = awaitingMotion.get(this);
+  awaitingMotion.delete(this);
+  if (meta && this.isConnected) beginDwell(meta, this, event.buttons);
+}
+
+export function hoverPreviewEnter(meta: Meta, el: PreviewAnchor, buttons = 0): void {
+  if (isWebOsTv() && el instanceof HTMLElement && el !== open?.el) {
+    if (buttons || !gatesPass()) return;
+    awaitingMotion.set(el, meta);
+    el.addEventListener("pointermove", onAnchorMove, { once: true, passive: true });
+    return;
+  }
+  beginDwell(meta, el, buttons);
+}
+
+function beginDwell(meta: Meta, el: PreviewAnchor, buttons: number): void {
   if (!gatesPass() || buttons !== 0) return;
   // A card that slides under a still pointer while the page scrolls did not earn
   // a dwell: the pointer did not move, the page did. Starting the intent fetch
@@ -288,7 +320,10 @@ export function hoverPreviewEnter(meta: Meta, el: HTMLElement, buttons = 0): voi
   startPending(meta, el);
 }
 
-export function hoverPreviewLeave(el: HTMLElement): void {
+export function hoverPreviewLeave(el: PreviewAnchor): void {
+  if (isWebOsTv() && el instanceof HTMLElement && awaitingMotion.delete(el)) {
+    el.removeEventListener("pointermove", onAnchorMove);
+  }
   if (pending?.el === el) {
     clearPending();
     syncListeners();
@@ -306,7 +341,7 @@ export function hoverPreviewLeave(el: HTMLElement): void {
 export function hoverPreviewFocus(meta: Meta, cardEl: HTMLElement): void {
   if (!cardEl.matches(":focus-visible")) return;
   const anchor = cardEl.querySelector<HTMLElement>("[data-preview-anchor]") ?? cardEl;
-  hoverPreviewEnter(meta, anchor, 0);
+  beginDwell(meta, anchor, 0);
 }
 
 export function hoverPreviewBlur(cardEl: HTMLElement): void {

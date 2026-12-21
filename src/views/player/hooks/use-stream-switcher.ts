@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, usePlaybackFlag } from "@/lib/player/playback-clock";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { isLocalUrl } from "@/lib/player/local-url";
 import { pinPickerCache, unpinPickerCache } from "@/lib/picker-cache";
 import { readResumeMs } from "@/lib/resume";
 import { SHORT_PLAYBACK_SEC } from "@/lib/dead-streams";
@@ -32,7 +33,9 @@ export function useStreamSwitcher(params: {
 
   const checkShownRef = useRef(false);
   const [streamCheckOpen, setStreamCheckOpen] = useState(false);
-  const isLive = src.meta.id?.startsWith("iptv:") ?? false;
+  // A file opened over HTTP still has a local identity. Neither files
+  // nor pasted URLs have a catalog picker to offer another stream.
+  const canCheckStream = !isLocalUrl(src.url) && !/^(?:iptv|local|url):/.test(src.meta.id);
   const startedEnough = usePlaybackFlag(() => getPlaybackPosition() >= 1.5);
   useEffect(() => {
     checkShownRef.current = false;
@@ -41,12 +44,12 @@ export function useStreamSwitcher(params: {
   useEffect(() => {
     if (checkShownRef.current) return;
     if (checkShownThisSession) return;
-    if (isLive) return;
+    if (!canCheckStream) return;
     if (snap.status !== "playing" || !startedEnough) return;
     checkShownRef.current = true;
     checkShownThisSession = true;
     setStreamCheckOpen(true);
-  }, [snap.status, startedEnough, src.url, isLive]);
+  }, [snap.status, startedEnough, src.url, canCheckStream]);
   useEffect(() => {
     if (!streamCheckOpen) return;
     const t = window.setTimeout(() => setStreamCheckOpen(false), 5500);

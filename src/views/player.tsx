@@ -40,6 +40,7 @@ import { useEngineStats } from "./player/hooks/use-engine-stats";
 import { useContentAdvisory } from "./player/hooks/use-content-advisory";
 import {
   getPlaybackPosition,
+  getPlaybackBuffered,
   subscribePlaybackClock,
   resolvePlaybackDownloadedFraction,
   setPlaybackDownloaded,
@@ -52,7 +53,7 @@ import {
   restartCastServer,
 } from "@/lib/stremio-server";
 import { playbackStartupProfile } from "@/lib/player/startup-profile";
-import { isWeb } from "@/lib/platform";
+import { isWeb, isAndroid, isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
 import { usePauseOnInactive } from "./player/hooks/use-pause-on-inactive";
 import { spoilerMaskFor } from "@/lib/spoilers";
 import { usePlayerWatched } from "./player/hooks/use-player-watched";
@@ -297,7 +298,13 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
       setPlaybackDownloaded(1);
     } else if (!isLive && !isHls) {
       const dur = snap.durationSec || 0;
-      setPlaybackDownloaded(dur > 0 ? Math.min(1, (snap.positionSec + snap.bufferedSec) / dur) : 0);
+      const updateBuffer = () => {
+        setPlaybackDownloaded(
+          dur > 0 ? Math.min(1, (getPlaybackPosition() + getPlaybackBuffered()) / dur) : 0,
+        );
+      };
+      updateBuffer();
+      return subscribePlaybackClock(updateBuffer);
     } else {
       setPlaybackDownloaded(0);
     }
@@ -309,8 +316,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     isLocalSrc,
     src.isLive,
     src.meta.id,
-    snap.positionSec,
-    snap.bufferedSec,
     snap.durationSec,
   ]);
   const shellSnapRef = useRef(snap);
@@ -394,13 +399,29 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     sendDraw,
   });
 
-  const { chromeVisible, wakeChrome, hideForResume, setAnyMenuOpen, cursorStyle } =
+  // The desktop play-picker is a mouse surface, so while it is up the ten-foot
+  // chrome stands aside rather than layering a D-pad surface over something a
+  // remote cannot drive. PiP and draw are mouse modes for the same reason.
+  const tenFoot =
+    bigPictureActive &&
+    settings.bigPicturePlayerUi !== "desktop" &&
+    !picker &&
+    !pipMode &&
+    !drawMode;
+  // The TV shell publishes its own focus and cursor visibility. Room chat
+  // still follows the player's controls when watching with others.
+  const bpOwnsVisibility = tenFoot && isWebOsTv() && !inRoom && !docked && !src.pipDocked;
+  const phonePlayer = isAndroid() && isMobilePhoneLayout();
+  const { chromeVisible, wakeChrome, hideChrome, hideForResume, setAnyMenuOpen, cursorStyle } =
     useChromeVisibility({
+      external: bpOwnsVisibility,
+      phonePlayer,
       playing,
       drawMode,
       pipMode,
       setChromeHidden,
-      keyboardPauseShowsControls: settings.keyboardPauseShowsControls,
+      keyboardPauseShowsControls:
+        settings.keyboardPauseShowsControls || (isWebOsTv() && settings.tvNavigation),
     });
   const {
     enabled: screenLockEnabled,
@@ -729,15 +750,44 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     return () => window.removeEventListener("harbor:local-back", onLocalBack);
   }, [backFromPlayer]);
 
+  const playerNavigation =
+    settings.tvNavigation && settings.playerTvNavigation && !screenLocked && !src.pipDocked;
+  const lgRemote =
+    isWebOsTv() && settings.tvNavigation && !screenLocked && !src.pipDocked && !pipMode && !docked;
+  const [remoteControls, setRemoteControls] = useState(false);
+  useEffect(() => {
+    if (!chromeVisible || !lgRemote) setRemoteControls(false);
+  }, [chromeVisible, lgRemote]);
   useKeyboardNavigation({
-    // TV focus navigation intentionally owns arrows and Space while enabled.
-    // Keep it opt-in so standard player hotkeys remain the default.
-    enabled:
-      settings.tvNavigation && settings.playerTvNavigation && !screenLocked && !src.pipDocked,
+    // Big Picture owns its panel, transport and idle Back chain. The
+    // desktop capture listener would otherwise exit playback underneath it.
+    enabled: !tenFoot && (playerNavigation || lgRemote),
     wrap: true,
-    arrows: chromeVisible && !pipMode,
+    arrows: chromeVisible && !pipMode && (playerNavigation || remoteControls),
+    // OK opens the shared transport. Outside it, leave arrows available
+    // for seeking unless the viewer opted into directional player navigation.
+    revealControls: lgRemote
+      ? (input) => {
+          if (input === "direction" && !playerNavigation && !remoteControls) return null;
+          const stage = stageRef.current;
+          if (!stage || stage.closest("[inert],[hidden],[data-layer-inactive]")) return null;
+          wakeChrome();
+          if (chromeVisible && remoteControls && stage.contains(document.activeElement))
+            return null;
+          const control =
+            stage.querySelector<HTMLElement>("[data-player-play-pause]:not(:disabled)") ??
+            stage.querySelector<HTMLElement>("button:not(:disabled)");
+          if (control) setRemoteControls(true);
+          return control;
+        }
+      : undefined,
     onBack: () => {
       if (dismissChatHistory()) return true;
+      if (lgRemote && remoteControls && chromeVisible) {
+        hideChrome();
+        stageRef.current?.focus({ preventScroll: true });
+        return true;
+      }
       void backFromPlayer();
       return true;
     },
@@ -1639,15 +1689,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     swapResolvingKey,
   });
   const [loaderShowing, setLoaderShowing] = useState(false);
-  // The desktop play-picker is a mouse surface, so while it is up the ten-foot
-  // chrome stands aside rather than layering a D-pad surface over something a
-  // remote cannot drive. PiP and draw are mouse modes for the same reason.
-  const tenFoot =
-    bigPictureActive &&
-    settings.bigPicturePlayerUi !== "desktop" &&
-    !picker &&
-    !pipMode &&
-    !drawMode;
   // One lever. showChrome feeds the transport, the quick tools, the ad-report
   // button, the X-ray overlay and the P2P chip, and none of them belong on a
   // television. Big Picture renders its own.
@@ -1716,6 +1757,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   }, [src]);
 
   const playerExtras: PlayerExtras = {
+    androidTools: isAndroid()
+      ? {
+          streamUrl: activeUrlRef.current,
+          onConsole: settings.mpvConsole ? () => setShowConsole(true) : undefined,
+        }
+      : undefined,
     stats: { on: showStats, toggle: toggleStats },
     jump: isLiveLike ? undefined : { to: seekTo, durationSec: snap.durationSec },
     loop: quickToolsEnabled ? ab : undefined,
@@ -1732,8 +1779,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onEditLayout: tenFoot ? undefined : () => setLayoutEditorOpen(true),
   };
 
+  const onStageClick = () => {
+    if (!phonePlayer) return playPauseToggle();
+    if (chromeVisible) hideChrome();
+    else wakeChrome();
+  };
   const overlayProps: PlayerOverlayLayersProps = {
     tenFoot,
+    bpOwnsVisibility,
     playerExtras,
     snap,
     engine,
@@ -1741,7 +1794,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     homeServerQualityControl: (
       <HomeServerQualityControl
         src={src}
-        positionMs={Math.max(0, snap.positionSec * 1000)}
         playing={playing}
         theme={resolveChromeTheme(settings.theme, settings.playerChromeTheme)}
         replace={replacePlayerSrc}
@@ -1779,6 +1831,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     cast,
     pickAnother,
     pickAnotherOrGuide,
+    onStageClick,
     playPauseToggle,
     toggleFullscreen,
     onVolumeWheel,
@@ -1959,10 +2012,15 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         : prefetchNextEpisode,
     [prefetchNextEpisode, src.meta.id, src.episode?.sourceMetaId],
   );
+  // A cursor change on the whole stage forces inherited style updates
+  // throughout both control bars on webOS. The click surface covers the video.
+  const surfaceCursor = isWebOsTv() && !screenLocked && !drawMode && !docked && !pipMode;
   return (
     <main
       ref={stageRef}
       data-harbor-player
+      data-hide-video-cursor={(surfaceCursor && cursorStyle.cursor === "none") || undefined}
+      data-tv-focus-scope={(!tenFoot && lgRemote) || undefined}
       data-detached={src.pipDocked || undefined}
       inert={src.pipDocked || undefined}
       data-docked={docked}
@@ -1972,12 +2030,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
       dir="ltr"
       className={`fixed z-[100] overflow-hidden ${docked ? "sports-player-dock" : "inset-0"} ${stageBg}`}
       style={{
-        ...(screenLocked ? { cursor: "var(--harbor-cursor-default, default)" } : cursorStyle),
+        ...(screenLocked || surfaceCursor
+          ? { cursor: "var(--harbor-cursor-default, default)" }
+          : cursorStyle),
         ...dockDrag.style,
         ...(src.pipDocked ? { visibility: "hidden", pointerEvents: "none" } : {}),
       }}
-      onMouseMove={wakeChrome}
-      onMouseEnter={wakeChrome}
+      onMouseMove={phonePlayer ? undefined : wakeChrome}
+      onMouseEnter={phonePlayer ? undefined : wakeChrome}
     >
       {prefetchNextEpisode && prefetchAddonId && (
         <NextEpisodePrefetch
@@ -2012,6 +2072,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           if (e.target !== e.currentTarget) return;
           if (drawMode || pipMode) return;
           if (holdSpeed.consumeClick()) return;
+          if (phonePlayer) return onStageClick();
           if (dismissedJustNow()) {
             clearOverlayDismiss();
             return;

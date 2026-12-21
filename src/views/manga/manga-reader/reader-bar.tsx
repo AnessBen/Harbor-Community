@@ -85,6 +85,7 @@ export function ReaderBar({
   const t = useT();
   return (
     <div
+      data-manga-reader-bar
       data-tauri-drag-region
       className={`flex h-14 shrink-0 items-center gap-3 border-b border-edge-soft bg-canvas/70 px-3 text-ink backdrop-blur-xl transition-opacity duration-300 ${visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
     >
@@ -276,7 +277,11 @@ function ChapterMenu({
   const current = chapters[index];
 
   return (
-    <div ref={ref} className="relative flex shrink-0 flex-col items-center">
+    <div
+      ref={ref}
+      data-manga-reader-chapters
+      className="relative flex shrink-0 flex-col items-center"
+    >
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -296,6 +301,7 @@ function ChapterMenu({
       {open && (
         <div
           data-reader-keyboard-overlay
+          data-manga-reader-chapter-menu
           className={`absolute top-[calc(100%+10px)] z-50 w-72 origin-top overflow-hidden rounded-2xl border border-edge bg-surface/95 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-200 ${shown ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`}
         >
           <div className="relative flex items-center justify-between gap-2 border-b border-edge-soft/70 px-3.5 py-2.5">

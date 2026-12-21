@@ -1,7 +1,9 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/i18n";
+import { captureFocusReturn } from "@/lib/keyboard-navigation";
+import { isBackKey } from "@/lib/keyboard-navigation/geometry";
 
 export function Lightbox({
   images,
@@ -21,30 +23,42 @@ export function Lightbox({
   const prev = useCallback(() => setIndex((i) => (i - 1 + total) % total), [total]);
   const next = useCallback(() => setIndex((i) => (i + 1) % total), [total]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft") prev();
-      else if (e.key === "ArrowRight") next();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, prev, next]);
-
-  useEffect(() => {
+  const viewer = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const restore = captureFocusReturn();
+    const dialog = viewer.current!;
     const prevOverflow = document.body.style.overflow;
+    dialog.showModal();
     document.body.style.overflow = "hidden";
     return () => {
+      dialog.close();
       document.body.style.overflow = prevOverflow;
+      restore();
     };
   }, []);
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[170] flex items-center justify-center bg-canvas/95 p-10"
+    <dialog
+      ref={viewer}
+      data-tv-focus-scope
+      data-local-keyboard
+      className="fixed inset-0 z-[170] m-0 flex h-full max-h-none w-full max-w-none items-center justify-center overflow-hidden border-0 bg-canvas/95 p-10 backdrop:bg-transparent"
       role="dialog"
       aria-modal="true"
       aria-label={t("{title} image viewer", { title })}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (isBackKey(e.nativeEvent)) onClose();
+        else if (e.key === "ArrowLeft") prev();
+        else if (e.key === "ArrowRight") next();
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       onClick={onClose}
     >
       <div
@@ -54,12 +68,18 @@ export function Lightbox({
         <span className="font-display text-[18px] font-medium tracking-tight text-ink">
           {title}
         </span>
-        <span className="text-[12px] uppercase tracking-[0.18em] text-ink-subtle">
+        <span
+          aria-live="polite"
+          className="text-[12px] uppercase tracking-[0.18em] text-ink-subtle"
+        >
           {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
         </span>
       </div>
+
       <button
         type="button"
+        data-tv-modal-close
+        data-tv-initial-focus
         onClick={(e) => {
           e.stopPropagation();
           onClose();
@@ -69,6 +89,7 @@ export function Lightbox({
       >
         <X size={22} />
       </button>
+
       {total > 1 && (
         <>
           <button
@@ -95,6 +116,7 @@ export function Lightbox({
           </button>
         </>
       )}
+
       <img
         key={images[index]}
         src={images[index]}
@@ -102,6 +124,7 @@ export function Lightbox({
         onClick={(e) => e.stopPropagation()}
         className="max-h-[86vh] max-w-[90vw] rounded-xl border border-edge-soft object-contain shadow-2xl"
       />
+
       {total > 1 && (
         <div
           className="absolute inset-x-0 bottom-8 flex justify-center gap-1.5"
@@ -120,7 +143,7 @@ export function Lightbox({
           ))}
         </div>
       )}
-    </div>,
+    </dialog>,
     document.body,
   );
 }

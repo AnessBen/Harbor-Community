@@ -43,7 +43,7 @@ import {
   type Quality,
   type TrailerInfo,
 } from "@/lib/trailer";
-import { useView } from "@/lib/view";
+import { useHomeTrailerAllowed, useViewActions } from "@/lib/view";
 import { useProfiles } from "@/lib/profiles";
 import {
   getHeroMuted,
@@ -73,6 +73,7 @@ export const Hero = memo(function Hero({
   bottomAlign = false,
   playSquare = false,
   moreInfo = false,
+  compact = false,
 }: {
   meta: Meta;
   rank?: { label: string; position: number; sources?: Array<{ label: string; rank: number }> };
@@ -85,9 +86,13 @@ export const Hero = memo(function Hero({
   bottomAlign?: boolean;
   playSquare?: boolean;
   moreInfo?: boolean;
+  compact?: boolean;
 }) {
   const { settings } = useSettings();
-  const { openMeta, meta: activeDetail, player, picker, view } = useView();
+  const { openMeta } = useViewActions();
+  // A drag pauses playback without resetting the current slide's dwell time.
+  const trackTrailer = playTrailer || (active && warmTrailer);
+  const trailerAllowed = useHomeTrailerAllowed(trackTrailer);
   const { pickerOpen: profilePickerOpen } = useProfiles();
   const t = useT();
   // Hero-feed items carry IMDb ids, so translateDescriptions has to resolve them to TMDB ids.
@@ -122,8 +127,7 @@ export const Hero = memo(function Hero({
   const omdb = useOmdbScores(resolvedImdb ?? undefined);
   const imdbRating = useImdbRating(meta, resolvedImdb);
   const pageVisible = usePageVisible();
-  const overlayed = !!(activeDetail || player || picker) || profilePickerOpen || view !== "home";
-  const onScreen = pageVisible && !overlayed && visibleRatio > 0.12;
+  const onScreen = trailerAllowed && pageVisible && !profilePickerOpen && visibleRatio > 0.12;
   const wantsPlayback =
     !!playTrailer && !!trailerInfo && !overControls && onScreen && lingered && !ended;
   const {
@@ -147,7 +151,7 @@ export const Hero = memo(function Hero({
   });
 
   useEffect(() => {
-    setTrailerCandidates([]);
+    setTrailerCandidates((prev) => (prev.length ? [] : prev));
     setTrailerResult(null);
     setEnded(getHeroEnded(meta.id));
   }, [meta.id]);
@@ -253,7 +257,7 @@ export const Hero = memo(function Hero({
 
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el) return;
+    if (!el || !trackTrailer) return;
     if (!audioHero) {
       const io = new IntersectionObserver(
         (entries) => {
@@ -272,7 +276,7 @@ export const Hero = memo(function Hero({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [audioHero]);
+  }, [audioHero, trackTrailer]);
 
   useEffect(() => {
     if (!onScreen) {
@@ -283,13 +287,18 @@ export const Hero = memo(function Hero({
     return () => window.clearTimeout(id);
   }, [onScreen]);
 
-  const actionRadius = playSquare ? "rounded-md" : "rounded-full";
+  const actionRadius = playSquare && !compact ? "rounded-md" : "rounded-full";
+  const openTitle = () => openMeta({ ...meta, logo: logo ?? meta.logo });
+  const secondaryClass = compact
+    ? "grid size-12 shrink-0 place-items-center rounded-full border border-white/30 bg-black/40 text-white backdrop-blur-sm active:scale-95"
+    : `flex h-12 items-center gap-2.5 ${actionRadius} bg-canvas/80 px-6 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-canvas/95`;
 
   return (
     <section
       onContextMenu={onContextMenu}
       ref={sectionRef}
-      onClick={() => openMeta({ ...meta, logo: logo ?? meta.logo })}
+      onClick={openTitle}
+      data-compact-hero={compact || undefined}
       className={`harbor-hero-stage group relative cursor-pointer overflow-hidden bg-canvas ${full ? "h-[78vh] min-h-[640px] rounded-none" : "h-[560px] rounded-2xl"}`}
       style={{ isolation: "isolate" }}
     >
@@ -334,11 +343,17 @@ export const Hero = memo(function Hero({
           {ended ? <RotateCcw size={18} /> : muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
       )}
-      <div
-        className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/85 via-50% to-transparent rtl:bg-gradient-to-l"
-        style={{ opacity: settings.heroShadow / 100 }}
-      />
-      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-canvas via-canvas/70 via-50% to-transparent" />
+      {compact ? (
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
+      ) : (
+        <>
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/85 via-50% to-transparent rtl:bg-gradient-to-l"
+            style={{ opacity: settings.heroShadow / 100 }}
+          />
+          <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-canvas via-canvas/70 via-50% to-transparent" />
+        </>
+      )}
       <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
 
       <div
@@ -346,7 +361,9 @@ export const Hero = memo(function Hero({
       >
         <div className="max-w-2xl">
           {rank && (
-            <div className="group/rank relative mb-5 inline-flex self-start">
+            <div
+              className={`group/rank relative inline-flex self-start ${compact ? "mb-2" : "mb-5"}`}
+            >
               <div className="inline-flex cursor-help items-center gap-1.5 rounded-md bg-canvas/85 px-2.5 py-1 text-[12px] font-semibold text-ink">
                 <TrendingUp size={12} className="text-accent" />
                 <span>
@@ -399,28 +416,41 @@ export const Hero = memo(function Hero({
               setLogoResolved(true);
             }}
           />
-          {description && (
+          {!compact && description && (
             <p className="mt-6 line-clamp-3 max-w-xl text-[16px] leading-relaxed text-ink-muted">
               {description}
             </p>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-[14px]">
-            {meta.releaseInfo && <Stat label={t("Year")} value={meta.releaseInfo} />}
+          <div
+            className={
+              compact
+                ? "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-white/80"
+                : "mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-[14px]"
+            }
+          >
+            {meta.releaseInfo &&
+              (compact ? (
+                <span>{meta.releaseInfo}</span>
+              ) : (
+                <Stat label={t("Year")} value={meta.releaseInfo} />
+              ))}
             {settings.showImdbBadge && imdbRating && (
               <span className="flex items-center gap-2">
                 <ImdbIcon className="h-[18px] w-auto rounded-[4px] shadow-[0_1px_3px_rgba(0,0,0,0.35)]" />
                 <span className="font-semibold text-ink">{imdbRating}</span>
               </span>
             )}
-            {settings.showRtBadge && omdb?.rtCritics != null && (
+            {!compact && settings.showRtBadge && omdb?.rtCritics != null && (
               <span className="flex items-center gap-2">
                 <RtBadge score={omdb.rtCritics} className="h-[18px] w-auto" />
                 <span className="font-semibold text-ink">{omdb.rtCritics}%</span>
               </span>
             )}
-            {meta.runtime && <Stat label={t("Runtime")} value={meta.runtime} />}
+            {compact && meta.genres?.[0] && <span>{meta.genres[0]}</span>}
+            {!compact && meta.runtime && <Stat label={t("Runtime")} value={meta.runtime} />}
           </div>
           <div
+            data-harbor-hero-actions
             className="mt-9 flex gap-3"
             onMouseEnter={() => setOverControls(true)}
             onMouseLeave={() => setOverControls(false)}
@@ -428,26 +458,14 @@ export const Hero = memo(function Hero({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                openMeta({ ...meta, logo: logo ?? meta.logo });
+                openTitle();
               }}
               className={`flex h-12 items-center gap-2.5 ${actionRadius} bg-ink px-7 text-[15px] font-semibold text-canvas transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]`}
             >
               <Play size={18} fill="currentColor" />
               {t("Play")}
             </button>
-            {moreInfo ? (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openMeta({ ...meta, logo: logo ?? meta.logo });
-                }}
-                className={`flex h-12 items-center gap-2.5 ${actionRadius} bg-canvas/80 px-6 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-canvas/95`}
-              >
-                <Info size={18} strokeWidth={2} />
-                {t("More info")}
-                <ChevronRight size={16} strokeWidth={2} className="dir-icon opacity-65" />
-              </button>
-            ) : (
+            {(compact || !moreInfo) && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -461,14 +479,34 @@ export const Hero = memo(function Hero({
                     videos: meta.videos,
                   });
                 }}
-                className={`flex h-12 items-center gap-2.5 ${actionRadius} bg-canvas/80 px-6 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-canvas/95`}
+                aria-label={compact ? t(inWatchlist ? "In library" : "Save to library") : undefined}
+                aria-pressed={compact ? inWatchlist : undefined}
+                className={secondaryClass}
               >
                 {inWatchlist ? (
                   <Check size={18} strokeWidth={2.4} />
                 ) : (
                   <Plus size={18} strokeWidth={2} />
                 )}
-                {inWatchlist ? t("In library") : t("Save to library")}
+                {!compact && (inWatchlist ? t("In library") : t("Save to library"))}
+              </button>
+            )}
+            {(compact || moreInfo) && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openTitle();
+                }}
+                aria-label={compact ? t("More info") : undefined}
+                className={secondaryClass}
+              >
+                <Info size={18} strokeWidth={2} />
+                {!compact && (
+                  <>
+                    {t("More info")}
+                    <ChevronRight size={16} strokeWidth={2} className="dir-icon opacity-65" />
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -494,7 +532,7 @@ function HeroTitlePlate({
   onError: () => void;
 }) {
   return (
-    <div className="relative flex min-h-[112px] items-end">
+    <div data-harbor-hero-title className="relative flex min-h-[112px] items-end">
       {logo ? (
         <img
           ref={(el) => {

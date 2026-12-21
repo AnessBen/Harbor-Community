@@ -1,3 +1,5 @@
+import { usesAndroidMpv, isMobileDesktopPreview, isWeb, isWebOsTv } from "@/lib/platform";
+import { MusicPreview } from "./music/music-preview";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { MusicQuickListenIcon } from "@/components/music/music-quick-listen-icon";
 import { MusicSurpriseButton } from "@/components/music/music-surprise-button";
@@ -145,7 +147,10 @@ const MusicQuickListen = lazy(() =>
   })),
 );
 
+const AndroidSources = lazy(() => import("./music/android-sources"));
+
 export function MusicView({ active }: { active: boolean; shellBackAvailable?: boolean }) {
+  if (isWebOsTv()) return <MusicPreview active={active} />;
   return (
     <MusicConnectionsProvider active={active}>
       <MusicSourcePickerProvider active={active}>
@@ -159,6 +164,7 @@ export function MusicView({ active }: { active: boolean; shellBackAvailable?: bo
 
 function MusicViewContent({ active }: { active: boolean }) {
   const t = useT();
+  const browserPreview = isMobileDesktopPreview() && isWeb();
   useMusicSourceConsent();
   const player = useMusicPlayback();
   const { openSourcePicker } = useMusicSourcePicker();
@@ -186,11 +192,6 @@ function MusicViewContent({ active }: { active: boolean }) {
   const tasteRows = useMusicTasteRows(tastes);
 
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
   useScrollMemory("music", scrollRef, active);
 
   const [genre, setGenre] = useSessionState<MusicGenreEntry | null>("music.genre", null);
@@ -1216,7 +1217,10 @@ function MusicViewContent({ active }: { active: boolean }) {
     player,
     connections,
     connectionsStatus,
-    connectionsError,
+    connectionsError:
+      browserPreview && connectionsError
+        ? t("Music sources require the desktop app in this preview.")
+        : connectionsError,
     reloadConnections,
     slots,
     chartsInFresh: player.recents.length === 0 && chartsTracks > 0,
@@ -1402,7 +1406,8 @@ function MusicViewContent({ active }: { active: boolean }) {
   return (
     <MusicNavigateProvider value={navigate}>
       <main
-        ref={scrollCb}
+        data-catalog-page
+        ref={scrollRef}
         data-music-view
         data-music-opening={openingDetail === resolveGeneration.current || undefined}
         aria-busy={openingDetail === resolveGeneration.current || undefined}
@@ -1412,7 +1417,7 @@ function MusicViewContent({ active }: { active: boolean }) {
         // The shared video surface cuts its native aperture through this painted page.
         className={`min-h-0 min-w-0 w-full flex-1 overflow-x-hidden px-5 pt-28 pb-14 text-ink bg-canvas sm:px-8 lg:px-12 ${ytm && discoveryPage !== "videos" ? "overflow-y-hidden" : "overflow-y-auto"}`}
       >
-        <ScrollRootContext.Provider value={scrollEl}>
+        <ScrollRootContext.Provider value={scrollRef}>
           <div
             data-music-consolidated-back
             className="mx-auto flex w-full max-w-[1480px] flex-col gap-6 pb-24 [&_[data-music-inner-back]]:hidden"
@@ -1718,10 +1723,13 @@ function MusicViewContent({ active }: { active: boolean }) {
                     </>
                   )}
                   {visibleTab === "sources" ? (
-                    <MusicConnections
-                      key={sourceRequest?.focusId ?? "all"}
-                      focusId={sourceRequest?.focusId}
-                    />
+                    <>
+                      {usesAndroidMpv() && <AndroidSources />}
+                      <MusicConnections
+                        key={sourceRequest?.focusId ?? "all"}
+                        focusId={sourceRequest?.focusId}
+                      />
+                    </>
                   ) : null}
                   {tab === "library" && (
                     <div style={{ display: visibleTab === "library" ? "contents" : "none" }}>
@@ -1754,7 +1762,14 @@ function MusicViewContent({ active }: { active: boolean }) {
                     </div>
                   )}
                   {visibleTab !== "forYou" ? null : stalled ? (
-                    <MusicStalled message={data.homeError} onRetry={retry} />
+                    <MusicStalled
+                      message={
+                        browserPreview
+                          ? t("Music playback is available in the desktop app.")
+                          : data.homeError
+                      }
+                      onRetry={retry}
+                    />
                   ) : (
                     <MusicBandStack
                       bands={visible}

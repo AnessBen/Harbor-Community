@@ -146,7 +146,8 @@ function fixture(respond?: (command: string, args?: any) => unknown, realCasting
     },
     "./recent-destinations": { hydrateMusicDestinations: async () => {} },
     "./pinned-playlists": { hydratePinnedMusicPlaylists: async () => {} },
-    "@/lib/platform": { isWindowsDesktop: () => false },
+    "@/lib/platform": { isWindowsDesktop: () => false, usesAndroidMpv: () => false },
+    "./android-engine": {},
     "./queue-order": { queueTrackKey },
     "./track-identity": { dedupeMusicTracks, sameMusicTrack },
     "./deck-sync": {

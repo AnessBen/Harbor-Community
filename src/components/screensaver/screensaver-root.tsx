@@ -1,7 +1,7 @@
 import { setScreensaverActive } from "@/lib/screensaver/state";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
-import { useBigPicture } from "@/lib/big-picture";
+import { useBigPictureActive } from "@/lib/big-picture";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { usePlaybackStatus } from "@/lib/player/playback-clock";
@@ -45,7 +45,7 @@ function toItems(metas: Meta[]): AmbientItem[] {
 export function ScreensaverRoot() {
   const { settings } = useSettings();
   const { player, picker, topKind } = useView();
-  const { active: bigPicture } = useBigPicture();
+  const bigPicture = useBigPictureActive();
   const playerStatus = usePlaybackStatus();
   const enabled = settings.screensaver;
   const catBoat = settings.screensaverStyle === "catBoat";

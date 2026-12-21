@@ -1,7 +1,7 @@
 import { usePinnedCatalogRows } from "./home/hooks/use-pinned-rows";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { CatalogRows } from "@/components/catalog/catalog-rows";
+import { CatalogRows, MAX_PER_ROW } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { CinemaHero } from "@/components/cinema-hero";
 import { Row, ScrollRootContext } from "@/components/row";
@@ -23,8 +23,6 @@ import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
 import type { HomeRow } from "./home/home-types";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { buildMovieHero, HERO_POOL_TARGET, movieSpecs, rotateDaily } from "./movies/movie-specs";
-
-const MAX_PER_ROW = 30;
 
 // A stable array so memoizing CatalogRows is not defeated by a fresh literal on every render.
 const MOVIE_RERUN_KEYS = ["coming-soon"];
@@ -51,7 +49,6 @@ export function Movies({ active = true }: { active?: boolean }) {
   const rowsRef = useRef<MovieRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     rowsRef.current = rows;
@@ -98,11 +95,6 @@ export function Movies({ active = true }: { active?: boolean }) {
     letterboxd.session,
     letterboxd.listRefs,
   ]);
-
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -305,8 +297,12 @@ export function Movies({ active = true }: { active?: boolean }) {
   }, [top10, rows, allRestRows]);
 
   return (
-    <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
-      <ScrollRootContext.Provider value={scrollEl}>
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas"
+    >
+      <ScrollRootContext.Provider value={scrollRef}>
         <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
           <CatalogCustomizeBar

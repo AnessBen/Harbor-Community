@@ -18,6 +18,7 @@ export type LanSelf = { id: string; name: string; platform: string; version: str
 export type TrustPeerRef = { id: string; host: string; port: number };
 
 export type PairedHarbor = {
+  streamingOnly?: boolean;
   peerId: string;
   token: string;
   name: string;
@@ -30,6 +31,7 @@ export type PairedHarbor = {
 export type LanTrustHello = { t: "hello"; proto: number; server: string; trust?: string };
 
 export type LanTrustAck = {
+  streamingOnly?: boolean;
   t: "ack";
   id: string;
   ok: boolean;
@@ -59,6 +61,7 @@ function sane(row: unknown): PairedHarbor | null {
   if (!peerId || !validToken(token)) return null;
   return {
     peerId,
+    ...(r.streamingOnly === true ? { streamingOnly: true } : {}),
     token,
     name: typeof r.name === "string" ? r.name : "",
     platform: typeof r.platform === "string" ? r.platform : "",
@@ -117,7 +120,8 @@ export function pairedHarbor(peerId: string): PairedHarbor | null {
 }
 
 export function trustTokenFor(peerId: string): string | null {
-  return pairedHarbor(peerId)?.token ?? null;
+  const peer = pairedHarbor(peerId);
+  return peer?.streamingOnly ? null : (peer?.token ?? null);
 }
 
 export function rememberPairing(record: PairedHarbor): void {
@@ -148,7 +152,7 @@ export function usePairedHarbors(): PairedHarbor[] {
 
 export function useIsPaired(peerId: string): boolean {
   const rows = usePairedHarbors();
-  return rows.some((row) => row.peerId === peerId);
+  return rows.some((row) => !row.streamingOnly && row.peerId === peerId);
 }
 
 export function normalizePairCode(input: string): string {
@@ -230,7 +234,9 @@ export class LanPairSession {
   private readonly target: TrustPeerRef;
   private readonly self: LanSelf | null;
 
-  constructor(target: TrustPeerRef, self: LanSelf | null) {
+  private readonly streamingOnly: boolean;
+  constructor(target: TrustPeerRef, self: LanSelf | null, streamingOnly = false) {
+    this.streamingOnly = streamingOnly;
     this.target = target;
     this.self = self;
   }
@@ -249,11 +255,16 @@ export class LanPairSession {
           t: "pair",
           proto: LAN_TRUST_PROTO,
           step: "begin",
+          ...(this.streamingOnly ? { streamingOnly: true } : {}),
           peer: this.identity(),
         },
         BEGIN_MS,
       );
       if (!ack.ok) return { ok: false, code: ack.code || "refused" };
+      if (this.streamingOnly && ack.streamingOnly !== true) {
+        this.close();
+        return { ok: false, code: "refused" };
+      }
       const expiresAt = typeof ack.expiresAt === "number" ? ack.expiresAt : 0;
       const asked = typeof ack.len === "number" ? Math.round(ack.len) : PAIR_CODE_LEN;
       const len = asked >= 4 && asked <= 16 ? asked : PAIR_CODE_LEN;
@@ -282,11 +293,19 @@ export class LanPairSession {
       );
       if (!ack.ok) return { ok: false, code: ack.code || "refused" };
       const claimed = typeof ack.peer?.id === "string" ? ack.peer.id : "";
-      if (claimed && claimed !== this.target.id) return { ok: false, code: "mismatch" };
+      if (
+        this.target.id
+          ? claimed && claimed !== this.target.id
+          : !claimed ||
+            claimed.length > 128 ||
+            (pairedHarbor(claimed) && pairedHarbor(claimed)?.host !== this.target.host)
+      )
+        return { ok: false, code: "mismatch" };
       const token = pairTokenFromAck(ack, proposed);
       if (!validToken(token)) return { ok: false, code: "refused" };
       const record: PairedHarbor = {
-        peerId: this.target.id,
+        ...(this.streamingOnly ? { streamingOnly: true } : {}),
+        peerId: this.target.id || claimed,
         token,
         name: typeof ack.peer?.name === "string" ? ack.peer.name : "",
         platform: typeof ack.peer?.platform === "string" ? ack.peer.platform : "",

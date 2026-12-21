@@ -40,18 +40,22 @@ export function useBpScreensaver(blocked: boolean): {
   const [active, setActive] = useState(false);
   const [items, setItems] = useState<AmbientItem[]>([]);
   const activeRef = useRef(false);
-  activeRef.current = active;
+  const changeActive = useCallback((value: boolean) => {
+    if (activeRef.current === value) return;
+    activeRef.current = value;
+    setActive(value);
+  }, []);
   const lastRef = useRef(0);
   const fetchedRef = useRef("");
 
   const wake = useCallback(() => {
     lastRef.current = performance.now();
-    setActive(false);
-  }, []);
+    changeActive(false);
+  }, [changeActive]);
 
   useEffect(() => {
     if (!enabled || suppressed) {
-      setActive(false);
+      changeActive(false);
       return;
     }
     lastRef.current = performance.now();
@@ -68,7 +72,7 @@ export function useBpScreensaver(blocked: boolean): {
     document.addEventListener("visibilitychange", bump);
     const id = window.setInterval(() => {
       if (activeRef.current || !seen()) return;
-      if (performance.now() - lastRef.current >= delayMs) setActive(true);
+      if (performance.now() - lastRef.current >= delayMs) changeActive(true);
     }, TICK_MS);
     return () => {
       for (const ev of ACTIVITY) window.removeEventListener(ev, wake, true);
@@ -76,7 +80,7 @@ export function useBpScreensaver(blocked: boolean): {
       document.removeEventListener("visibilitychange", bump);
       window.clearInterval(id);
     };
-  }, [enabled, suppressed, delayMs, wake]);
+  }, [enabled, suppressed, delayMs, wake, changeActive]);
 
   useEffect(() => {
     if (!active) return;

@@ -78,7 +78,7 @@ export function SidePanel({
           {String(activeIndex + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div data-css-artwork="stills" className="grid grid-cols-2 gap-2">
         {tiles.map((src, i) => (
           <Still
             meta={meta}
@@ -127,12 +127,13 @@ function Still({
 }) {
   const onContextMenu = useTitleContext(meta, src);
   if (!src) {
-    return <div className="aspect-[16/9] rounded-md bg-elevated/45" />;
+    return <div data-preview-still className="aspect-[16/9] rounded-md bg-elevated/45" />;
   }
   if (!onClick) {
     return (
       <div
         onContextMenu={onContextMenu}
+        data-preview-still
         className="relative aspect-[16/9] overflow-hidden rounded-md border border-edge-soft"
       >
         <img
@@ -150,6 +151,7 @@ function Still({
       onClick={onClick}
       onContextMenu={onContextMenu}
       aria-label={expandLabel}
+      data-preview-still
       className="group/still relative aspect-[16/9] overflow-hidden rounded-md border border-edge-soft transition-colors duration-200 hover:border-ink"
     >
       <img

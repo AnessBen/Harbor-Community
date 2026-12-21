@@ -818,6 +818,7 @@ async function tryTorrentEngine(
       fallback = "unreachable";
     }
   }
+  if (remoteStreamServerStrict()) return { ok: false, failure: fallback ?? "unreachable" };
   const local = await tryLocalEngine(stream, signal, hint, selection);
   if (local.ok) return local;
   return local.failure != null ? local : { ok: false, failure: fallback };

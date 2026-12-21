@@ -1,3 +1,4 @@
+import { PacedImage } from "@/components/paced-image";
 import { Radio, Tv, Play } from "lucide-react";
 import type { LiveTvHit } from "@/lib/search";
 import { useView } from "@/lib/view";
@@ -62,10 +63,9 @@ export function LiveTvRow({ items, onClose }: { items: LiveTvHit[]; onClose: () 
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-canvas">
               {hit.logo ? (
-                <img
+                <PacedImage
                   src={hit.logo}
                   alt=""
-                  loading="lazy"
                   draggable={false}
                   className="h-full w-full object-contain"
                 />

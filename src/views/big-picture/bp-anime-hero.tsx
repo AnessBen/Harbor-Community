@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
 import type { Meta } from "@/lib/cinemeta";
+import { isWebOsTv } from "@/lib/platform";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 import { useSettings } from "@/lib/settings";
 import type { LibraryItem } from "@/lib/stremio";
 import { useTitleLogo } from "@/lib/title-logo";
-import { BP_COPY_IN, BP_COPY_OUT, useBpCopyGate } from "./bp-backdrop-commit";
+import { BP_COPY_IN, BP_COPY_OUT, BP_META_SETTLE_MS, useBpCopyGate } from "./bp-backdrop-commit";
 import { BpAnimeHeroActions } from "./bp-anime-hero-actions";
 import { BpAnimeHeroAvailability, BpAnimeHeroMeta } from "./bp-anime-hero-meta";
 import type { BpPagePhase } from "./bp-catalog-page";
@@ -101,14 +102,12 @@ export function BpAnimeHero({
     [heroSlide, leadCw, slides, topPicks],
   );
 
-  const subject = useBpFocusedMeta() ?? lead;
+  // TV poster navigation already knows when a burst of presses ends.
+  // Use that signal for copy and artwork together. The hero buttons still
+  // follow their own focus immediately.
+  const subject = useBpFocusedMeta(isWebOsTv() && phase === "row" ? BP_META_SETTLE_MS : 0) ?? lead;
 
-  // Logo resolution is the only thing here that runs off a settled subject.
-  // Jikan metas carry no logo, so every card is a miss, and resolveLogo is a
-  // sequential kitsu then tvdb then tmdb chain: undebounced, holding one arrow
-  // press down spent up to five requests per card crossed. Everything else in
-  // this hero is already gated (ambient 200, enrich 140, copy 180) and the map
-  // this returns is keyed by id, so an already-resolved logo still paints at once.
+  // Avoid a Kitsu/TVDB/TMDB logo lookup for every title crossed.
   const settled = useBpFocusedMeta(200) ?? lead;
   const near = useMemo(() => (settled ? [settled] : []), [settled]);
   const logos = useHeroLogos(near, settings);
@@ -139,6 +138,7 @@ export function BpAnimeHero({
   // else. A filled box would draw a hard edge across the ambient.
   return (
     <section
+      data-bp-anime-hero
       aria-label={subject?.name}
       className={`relative z-20 shrink-0 transition-[height] duration-[var(--bp-dur-slow)] ease-[var(--bp-ease)] motion-reduce:transition-none [animation:bp-hero-land_var(--bp-dur-slow)_var(--bp-ease)_backwards] motion-reduce:[animation:none] ${HERO_H[phase]}`}
     >

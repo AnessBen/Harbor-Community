@@ -4,6 +4,7 @@ import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
+import androidConnect from "./ko/android-connect";
 import hdrAuto from "./ko/hdr-auto";
 import gameRomLibrary from "./ko/game-rom-library";
 import gameNotes from "./ko/game-notes";
@@ -385,6 +386,7 @@ const ko: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,

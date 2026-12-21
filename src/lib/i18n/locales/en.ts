@@ -1,3 +1,4 @@
+import androidConnect from "./en/android-connect";
 import hdrAuto from "./en/hdr-auto";
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
@@ -512,6 +513,7 @@ const en: Record<string, string> = {
   ...ebookPdf,
   ...readerTools,
   ...hdrAuto,
+  ...androidConnect,
 };
 
 export default en;

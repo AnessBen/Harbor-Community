@@ -103,7 +103,7 @@ function HostPairPanel({
         </header>
         <div className="flex flex-col gap-3.5 px-5 py-5">
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            {t("Type this code on that computer. Only pair computers you trust.")}
+            {pending.streamingOnly ? t("devices.streamScope") : t("devices.fullScope")}
           </p>
           <p
             className="select-all rounded-xl border border-edge bg-canvas/60 py-3 text-center font-mono text-[26px] font-semibold tracking-[0.25em] text-ink"

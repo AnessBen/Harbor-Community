@@ -58,7 +58,7 @@ export function GroupHero({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5 [overflow-wrap:anywhere]">
           <h1 className="font-display text-[32px] font-medium leading-[1.08] tracking-tight text-ink sm:text-[40px]">
             {detail.name}
           </h1>
@@ -100,7 +100,7 @@ export function GroupHero({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(detail.isOwner || detail.isMember) && (
             <button
               type="button"

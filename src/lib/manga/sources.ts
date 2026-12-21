@@ -1,8 +1,10 @@
 import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { isMobileDesktopPreview } from "@/lib/platform";
 import type { MangaProvider } from "./types";
 import { aggregateProvider } from "./sources/aggregate";
 import { makeSuwayomiProvider } from "./sources/suwayomi/provider";
 import { makeLocalProvider } from "./sources/local";
+import { mobilePreviewMangaProvider } from "./sources/mobile-preview";
 import { makeHtmlProvider, type HtmlSourceConfig } from "./sources/html";
 import {
   communityCatalog,
@@ -43,6 +45,13 @@ export type MangaSource = {
 };
 
 const BUILTIN_PROVIDERS: Record<string, MangaProvider> = {};
+const MOBILE_PREVIEW_SOURCE: MangaSource = {
+  id: mobilePreviewMangaProvider.id,
+  name: mobilePreviewMangaProvider.name,
+  baseUrl: "",
+  builtin: true,
+};
+let mobilePreviewSelection = MOBILE_PREVIEW_SOURCE.id;
 
 const CONFIGURED_KEY = "harbor.manga.configured.v1";
 const CUSTOM_KEY = "harbor.manga.sources.v1";
@@ -250,11 +259,12 @@ export function listMangaSources(): MangaSource[] {
     });
   }
   out.push(...subs);
+  if (isMobileDesktopPreview()) out.unshift(MOBILE_PREVIEW_SOURCE);
   return out;
 }
 
 export function hasAnyMangaSource(): boolean {
-  return configuredSources().length > 0;
+  return isMobileDesktopPreview() || configuredSources().length > 0;
 }
 
 setSuwayomiBaseResolver((sourceId) => {
@@ -270,6 +280,11 @@ export function isSourceConfigured(id: string): boolean {
 
 export function activeMangaSourceId(): string {
   const list = listMangaSources();
+  if (isMobileDesktopPreview()) {
+    return list.some((s) => s.id === mobilePreviewSelection)
+      ? mobilePreviewSelection
+      : MOBILE_PREVIEW_SOURCE.id;
+  }
   try {
     const v = localStorage.getItem(ACTIVE_KEY);
     if (v && list.some((s) => s.id === v)) return v;
@@ -289,6 +304,9 @@ export function activeMangaSource(): MangaSource {
 }
 
 function providerForSource(src: MangaSource, background = false): MangaProvider {
+  if (src.id === MOBILE_PREVIEW_SOURCE.id && isMobileDesktopPreview()) {
+    return mobilePreviewMangaProvider;
+  }
   if (src.kind === "suwayomi")
     return { ...makeSuwayomiProvider(src.baseUrl, undefined, background), id: src.id };
   if (src.kind === "local") return { ...makeLocalProvider(src.baseUrl), id: src.id };
@@ -315,6 +333,9 @@ export function sourceIconUrl(s: MangaSource): string | undefined {
 }
 
 export function aggregateSubProviders(background = false): MangaProvider[] {
+  if (isMobileDesktopPreview() && activeMangaSourceId() === MOBILE_PREVIEW_SOURCE.id) {
+    return [mobilePreviewMangaProvider];
+  }
   return configuredSources()
     .map((s) => providerForSource(s, background))
     .filter((p) => p.id !== "");
@@ -339,6 +360,11 @@ export function activeMangaProvider(): MangaProvider {
 
 export function setActiveMangaSource(id: string): void {
   const src = listMangaSources().find((s) => s.id === id) ?? activeMangaSource();
+  if (isMobileDesktopPreview()) {
+    mobilePreviewSelection = src.id;
+    notify();
+    return;
+  }
   try {
     localStorage.setItem(ACTIVE_KEY, src.id);
   } catch {

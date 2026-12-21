@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useSettings } from "@/lib/settings";
 import { readBpRowPosition, restoreKeyOf, rowKeyOf } from "./bp-restore";
 import { revealBpRows } from "./bp-focus-core";
-import { bpFocusables, bpOverlayOpen, recoverBpFocus, setBpFocus } from "./use-bp-focus";
+import { bpFirstFocusable, bpOverlayOpen, recoverBpFocus, setBpFocus } from "./use-bp-focus";
 
 export type BpPinnedRows = { cwHidden: boolean; collectionsHidden: boolean };
 
@@ -91,14 +91,14 @@ export function useBpLayoutReflow({ railRef, signature, routeKey }: BpReflow): v
     // content-visibility: auto on every row that does not contain the ring. Skipped
     // content reports a zero rect and refuses focus(), so without revealing first the
     // last two fallbacks are measured against rows the browser is not laying out:
-    // firstCellOf returns null for anything off screen and bpFocusables(rail)[0] is the
+    // firstCellOf returns null for anything off screen and bpFirstFocusable(rail) is the
     // first cell that happens to be in frame rather than the first cell in the rail.
     const revert = revealBpRows(rail);
     const target =
       cellOf(rail, cell) ??
       cellOf(rail, remembered ?? "") ??
       firstCellOf(rail, row) ??
-      bpFocusables(rail)[0] ??
+      bpFirstFocusable(rail) ??
       null;
     // setBpFocus(null) returns false WITHOUT scheduling recovery, so an empty rail left
     // the ring nowhere and the next D-pad press teleported to the autofocus seed.
@@ -115,5 +115,5 @@ function cellOf(rail: HTMLElement, key: string): HTMLElement | null {
 function firstCellOf(rail: HTMLElement, rowKey: string): HTMLElement | null {
   if (!rowKey) return null;
   const row = rail.querySelector<HTMLElement>(`[data-bp-row-key="${CSS.escape(rowKey)}"]`);
-  return row ? (bpFocusables(row)[0] ?? null) : null;
+  return bpFirstFocusable(row);
 }

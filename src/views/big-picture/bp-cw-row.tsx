@@ -1,3 +1,4 @@
+import { isWebOsTv } from "@/lib/platform";
 import { useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { pushBigPicture } from "@/lib/big-picture";
@@ -12,7 +13,7 @@ import {
 import { forceBpMeta, publishBpMeta, registerBpTarget } from "./bp-focus-meta";
 import { requestBpPlay } from "./bp-play-request";
 import { useBpT } from "./bp-i18n";
-import { BP_FLUID_BOX, bpBoxCss, bpBoxPx, bpHeroArt, type BpArtBox } from "./bp-art";
+import { BP_FLUID_BOX, bpBoxCss, bpBoxPx, bpHeroArt, CW_CARD_BOX } from "./bp-art";
 import { BpArt } from "./bp-art-img";
 import { useBpArt } from "./use-bp-art";
 import {
@@ -22,9 +23,8 @@ import {
   bpCwCardLabel,
   useBpCwCardMeta,
 } from "./bp-cw-card-meta";
-import { BpRowHeader, type BpRowLead } from "./bp-row-header";
+import { BP_ROW_TRACK, BpRowHeader, type BpRowLead } from "./bp-row-header";
 
-const CW_CARD_BOX: BpArtBox = { min: 268, vw: 23, max: 452 };
 const CW_CARD_WIDTH = bpBoxCss(CW_CARD_BOX);
 const CW_CARD_HEIGHT = `calc(${CW_CARD_WIDTH} * 0.5625)`;
 
@@ -94,15 +94,31 @@ function bpCwResume(item: LibraryItem, progress: number): BpCwResume | null {
   return { resumeAt: { season: at.season, episode: at.episode } };
 }
 
+export function activateBpResume(
+  item: LibraryItem,
+  meta: Meta,
+  progress: number,
+  onSelect: (m: Meta) => void,
+) {
+  const resume = bpCwResume(item, progress);
+  if (!resume) return onSelect(meta);
+  const metaId = `${meta.type}:${meta.id}`;
+  forceBpMeta(meta);
+  requestBpPlay(metaId, resume.resumeAt);
+  pushBigPicture({ kind: "detail", metaId });
+}
+
 export function BpCwCard({
   item,
   onSelect,
   autofocus,
+  eager,
   fluid,
 }: {
   item: LibraryItem;
   onSelect: (m: Meta) => void;
   autofocus?: boolean;
+  eager?: boolean;
   fluid?: boolean;
 }) {
   const dur = item.state?.duration ?? 0;
@@ -142,15 +158,7 @@ export function BpCwCard({
   const onPress = () => {
     // Anything this card cannot name goes to the detail page, which can take its
     // time resolving the right episode without a half-second deadline.
-    const resume = bpCwResume(item, progress);
-    if (!resume) {
-      onSelect(meta);
-      return;
-    }
-    const metaId = `${meta.type}:${meta.id}`;
-    forceBpMeta(meta);
-    requestBpPlay(metaId, resume.resumeAt);
-    pushBigPicture({ kind: "detail", metaId });
+    activateBpResume(item, meta, progress, onSelect);
   };
 
   return (
@@ -173,6 +181,7 @@ export function BpCwCard({
       style={{ width: fluid ? undefined : CW_CARD_WIDTH, aspectRatio: "16 / 9" }}
     >
       <BpArt
+        eager={eager}
         src={src}
         onLoad={() => setLoaded(true)}
         onError={art.onError}
@@ -266,15 +275,13 @@ export function BpCwRow({
       className="relative"
     >
       <BpRowHeader title={title} lead={lead} />
-      <div
-        data-bp-scroll-x
-        className="flex gap-[var(--bp-track-gap)] overflow-x-auto px-[var(--bp-gutter)] pt-[clamp(12px,1.5vh,24px)] pb-[60px] -mb-[38px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
+      <div data-bp-scroll-x data-bp-linear className={BP_ROW_TRACK}>
         {items.map((item, i) => (
           <BpCwCard
             key={item._id}
             item={item}
             onSelect={onSelect}
+            eager={isWebOsTv() && i < 8}
             autofocus={autofocusFirst && i === 0}
           />
         ))}

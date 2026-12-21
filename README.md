@@ -394,7 +394,9 @@ Awards laurels surface across detail pages, covering Oscar, Emmy, BAFTA, Golden 
 Harbor is built to keep your data on your machine.
 
 - **No telemetry.** Harbor collects no analytics, usage tracking or crash telemetry.
-- **Your keys stay local.** TMDB, RPDB, OMDB and debrid credentials live on your device and go only to those providers.
+- **Video processing and device settings.** If enabled, a [paired processor](docs/webos.md#video-processing) receives the source URL, including any access token in it, and the playback options for that stream. Subtitle sync sends cue times. Burning in subtitles sends the selected ASS text. The processor contacts the provider directly and may download Harbor shader packs. The separate settings permission lets paired devices read and change supported preferences. Device commands use encryption after pairing. Initial pairing and the returned video stream use the local network without TLS. Use only devices and networks you trust.
+- **Remote pairing.** A paired remote can control playback and receive activity and metadata settings, including TMDB, RPDB and TVDB keys. Pair only on a trusted network. The local connection is unencrypted. Treat the pairing link and QR code as private.
+- **Discord on Android.** Linking is optional. When sharing is enabled, Harbor sends the activity you allow to Discord. The refresh token is encrypted using Android Keystore and excluded from backups. Unlinking removes the saved token on this device. You can also revoke access in Discord under Authorized Apps.
 - **Watch parties and casting stay yours.** Watch party relays deploy to your own Cloudflare account, and casting runs on your own network.
 - **A built in privacy blocker** at the WebView level, with a live counter.
 - **You choose your sources.** What metadata and streams Harbor sees is entirely determined by the addons and services you configure.

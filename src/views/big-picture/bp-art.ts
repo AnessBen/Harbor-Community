@@ -1,4 +1,4 @@
-import { isAndroidTv } from "@/lib/platform";
+import { isTvDevice, isWebOsTv } from "@/lib/platform";
 
 const TMDB_SIZE = /\/t\/p\/(w\d+|h\d+|original)\//;
 const METAHUB_SIZE = /\/(small|medium|large)\//;
@@ -18,7 +18,9 @@ const DPR_CAP_DEFAULT = 1.5;
 // set window.__bpArtDpr and the next tile to render asks for the new size.
 export function bpArtDpr(): number {
   if (typeof window === "undefined") return DPR_CAP_DEFAULT;
-  return window.__bpArtDpr ?? DPR_CAP_DEFAULT;
+  // Keep a 220px LG poster inside the 300px CDN tier. The next tier
+  // needs almost three times the decoded memory for the same tile.
+  return window.__bpArtDpr ?? (isWebOsTv() ? 1.25 : DPR_CAP_DEFAULT);
 }
 
 export type BpHeroShape = "wide" | "portrait";
@@ -31,9 +33,9 @@ export function bpHeroArt(
   if (!url) return url;
 
   if (TMDB_SIZE.test(url)) {
-    // Android TV keeps its measured decode budget; desktop can opt into the
+    // TVs keep their decode budget; desktop can opt into the
     // original hero without inflating every card that also uses this helper.
-    if (fullQuality && !isAndroidTv()) return url.replace(TMDB_SIZE, "/t/p/original/");
+    if (fullQuality && !isTvDevice()) return url.replace(TMDB_SIZE, "/t/p/original/");
     const want = Math.ceil((bpViewportHeight() * 16) / 9);
     const bucket = TMDB_BUCKETS.find((b) => b >= want) ?? TMDB_BUCKETS[TMDB_BUCKETS.length - 1];
     const size = shape === "portrait" ? "w780" : `w${bucket}`;
@@ -147,7 +149,7 @@ export const BP_UP = 1;
 // bucket that matches the size bpBoxCss draws them at rather than reading soft.
 export function bpBoxUpscale(): number {
   if (typeof window === "undefined") return 1;
-  if (isAndroidTv()) return 1;
+  if (isTvDevice()) return 1;
   return bpViewportHeight() >= 800 ? BP_UP : 1;
 }
 
@@ -211,6 +213,8 @@ export function bpBoxPx(box: BpArtBox): number {
   return base * bpBoxUpscale();
 }
 
+export const CW_CARD_BOX: BpArtBox = { min: 268, vw: 23, max: 452 };
+
 export const BP_TILE_BOX: Record<"poster" | "wide", BpArtBox> = {
   poster: { min: 177, vw: 13, max: 220 },
   wide: { min: 230, vw: 19, max: 380 },
@@ -226,14 +230,41 @@ export function bpTileArtWidth(shape: "poster" | "wide"): number {
 
 // A wide continue watching card renders far larger than a poster tile, so a
 // single bucket for every card either upscales the big ones or wastes bytes.
-export function bpCardArt(url: string | undefined, targetWidth: number): string | undefined {
+// Kitsu's small banner is 1680 x 400. A cover crop must fit both
+// dimensions. The large JPEG can stall Chromium's canvas upload for
+// hundreds of milliseconds even after HTMLImageElement.decode().
+export function bpCardArt(
+  url: string | undefined,
+  targetWidth: number,
+  targetHeight?: number,
+): string | undefined {
   if (!url) return url;
-
+  if (
+    targetHeight &&
+    targetHeight <= 400 &&
+    targetWidth <= 1680 &&
+    /^https:\/\/media\.kitsu\.app\/anime\/cover_images\/\d+\/large\.jpg(?:[?#]|$)/.test(url) &&
+    isWebOsTv()
+  )
+    return url.replace("/large.jpg", "/small.jpg");
   const dpr =
     typeof window === "undefined" ? 1 : Math.min(bpArtDpr(), window.devicePixelRatio || 1);
-  const want = targetWidth * dpr;
+  // The 442px landscape slots are rasterized at their canvas size.
+  // A 500px source covers the focus zoom without jumping to a 780px poster.
+  const wideCard = targetHeight && targetHeight < targetWidth && targetWidth <= 470 && isWebOsTv();
+  const want = wideCard ? Math.min(500, targetWidth * dpr) : targetWidth * dpr;
 
   if (TMDB_SIZE.test(url)) {
+    // The Standard TV grid paints a 161 × 242 cover at one canvas pixel
+    // per CSS pixel. Leave room for the focus zoom on both axes.
+    if (
+      targetHeight &&
+      targetHeight > targetWidth &&
+      targetWidth * 1.05 <= 185 &&
+      targetHeight * 1.05 <= 277 &&
+      isWebOsTv()
+    )
+      return url.replace(TMDB_SIZE, "/t/p/w185/");
     const bucket = TMDB_BUCKETS.find((b) => b >= want);
     return url.replace(TMDB_SIZE, `/t/p/${bucket ? `w${bucket}` : "original"}/`);
   }
@@ -247,7 +278,13 @@ export function bpCardArt(url: string | undefined, targetWidth: number): string 
     return `${url.slice(0, dot)}_t${url.slice(dot)}`;
   }
   if (url.includes("metahub.space")) {
-    const tiers = METAHUB_TIERS[METAHUB_KIND.exec(url)?.[1] ?? ""];
+    const kind = METAHUB_KIND.exec(url)?.[1] ?? "";
+    // LG reports DPR 2 for the 1080p app canvas. Its 442px Home cards
+    // otherwise each decode a full 1920px backdrop instead of a 480px still.
+    if (kind === "background" && targetWidth <= 480 && isWebOsTv()) {
+      return url.replace(METAHUB_SIZE, "/small/");
+    }
+    const tiers = METAHUB_TIERS[kind];
     if (!tiers) return url.replace(METAHUB_SIZE, want > 500 ? "/large/" : "/medium/");
     // Rounding up is right when the tiers are close together and ruinous when
     // they are not. Metahub backgrounds are 480 then 1920 with nothing between,

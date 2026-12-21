@@ -4,7 +4,7 @@ import { get, IMG, effectiveTmdbLanguage } from "./tmdb-client";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { pickLogo, fetchMovieAssets, textlessTmdbBackdrops } from "./tmdb-images";
-import { imageLangParam, imageLangRank } from "./tmdb-image-lang";
+import { imageLangParam, preferredImagePath } from "./tmdb-image-lang";
 import {
   mergeTrailerVideoGroups,
   pickTrailerVideos,
@@ -277,7 +277,13 @@ export async function tmdbDetails(
     language: metaLang,
     include_image_language: imageLangParam(),
   });
-  if (!raw) return null;
+  // Reject list and error payloads before starting related requests.
+  if (!Number.isSafeInteger(raw?.id) || raw.id <= 0) return null;
+  const titleText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  const original = titleText(raw.original_title) || titleText(raw.original_name);
+  const requestedTitle =
+    titleText(raw.title) || titleText(raw.name) || original || titleText(meta.name);
+  if (!requestedTitle) return null;
 
   const metaLangBase = metaLang.split("-")[0]?.toLowerCase() ?? "";
   let enNameById: Map<number, string> | null = null;
@@ -524,8 +530,7 @@ export async function tmdbDetails(
           : undefined;
 
   const anime = isAnimeItem(raw);
-  const requestedTitle = raw.title || raw.name;
-  const originalTitle = raw.original_title || raw.original_name || requestedTitle;
+  const originalTitle = original || requestedTitle;
 
   let overview = raw.overview ?? "";
   let tagline = raw.tagline ?? "";
@@ -538,18 +543,13 @@ export async function tmdbDetails(
 
   let finalPosterPath = raw.poster_path;
   if (!settings.posterBaseUrl && posterSource?.length) {
-    const best = [...posterSource].sort(
-      (a: any, b: any) =>
-        imageLangRank(b.iso_639_1, origLang) - imageLangRank(a.iso_639_1, origLang) ||
-        (b.vote_average ?? 0) - (a.vote_average ?? 0),
-    )[0];
-    if (best) finalPosterPath = best.file_path;
+    finalPosterPath = preferredImagePath(posterSource, origLang) ?? finalPosterPath;
   }
 
   const useEnglishForAnime = anime && !settings.translateTitles;
   const useEnglishForFallback = shouldUseEnglishTitle({
     localized: requestedTitle,
-    original: raw.original_title || raw.original_name || "",
+    original,
     originalLanguage: raw.original_language,
     targetLanguage: metaLang,
     translateTitles: settings.translateTitles,
@@ -565,7 +565,7 @@ export async function tmdbDetails(
         : settings.translateTitles
           ? requestedTitle
           : originalTitle,
-    originalTitle: raw.original_title ?? raw.original_name ?? "",
+    originalTitle: original,
     tagline,
     overview,
     poster: tmdbPosterUrl(finalPosterPath),

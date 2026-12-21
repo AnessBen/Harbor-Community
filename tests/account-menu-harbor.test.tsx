@@ -234,7 +234,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
     React.act(async () => {
       element.click();
     });
-  const renderSidebar = async () => {
+  const renderSidebar = async (withGroups = false) => {
     const { SettingsSidebar } = load("views/settings/settings-sidebar.tsx", {
       ...dependencies,
       "@/lib/account/avatar-sync": { syncAvatar: () => {} },
@@ -246,7 +246,19 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
           throw new Error("Unexpected avatar upload");
         },
       },
-      "./groups": { TOP_GROUPS: [] },
+      "./mobile-settings-account": {
+        MobileSettingsAccount: () => null,
+        MobileSettingsSocial: () => null,
+      },
+      "./groups": {
+        TOP_GROUPS: withGroups
+          ? [
+              { section: "SETUP", children: ["account", "addons"] },
+              { section: "WATCHING", children: ["player", "subtitles"] },
+            ]
+          : [],
+      },
+      "./paired-navigation": load("views/settings/paired-navigation.ts", dependencies),
       "./section-icons": { SECTION_ICONS: {} },
       "./set-icon": { SetIcon: () => null },
       "./tab-registry": { tabsFor: () => [] },
@@ -258,7 +270,9 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
         React.createElement(SettingsSidebar, {
           active: "account",
           activeTab: "harbor",
-          meta: {},
+          meta: Object.fromEntries(
+            ["account", "addons", "player", "subtitles"].map((id) => [id, { label: id }]),
+          ),
           onSelect() {},
         }),
       ),
@@ -414,6 +428,28 @@ test("the signed-out subtitle opens Harbor authentication separately from the pr
     assert.ok(document.querySelector(".harbor-profile-dropdown"));
     assert.equal(document.querySelector("[role='dialog']"), null);
     assert.equal(f.signOuts(), 0);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Settings keeps collapsed groups addressable without mounting their rows", async () => {
+  const f = await fixture();
+  try {
+    await f.renderSidebar(true);
+    const button = document.querySelector<HTMLButtonElement>(
+      ".hset-rail-category[aria-expanded=false]",
+    )!;
+    const panel = document.getElementById(button.getAttribute("aria-controls")!)!;
+    assert.equal(panel.hidden, true);
+    assert.equal(panel.childElementCount, 0);
+    await f.click(button);
+    assert.equal(panel.hidden, false);
+    assert.equal(panel.querySelectorAll("button").length, 2);
+    await f.click(button);
+    assert.equal(panel.hidden, true);
+    assert.equal(panel.childElementCount, 0);
+    assert.equal(document.querySelectorAll(".hset-category-pages button").length, 2);
   } finally {
     await f.close();
   }

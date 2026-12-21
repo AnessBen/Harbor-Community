@@ -22,7 +22,8 @@ export type BigPictureRoute =
   // base, never addonId: two installs of one addon share an id and only the
   // transport URL tells their catalogs apart.
   | { kind: "addon"; addonId: string; name: string; base: string; logo?: string }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  | { kind: "devices" };
 
 type State = {
   active: boolean;
@@ -122,6 +123,11 @@ export function routeKey(route: BigPictureRoute): string {
   if (route.kind === "addon") return `addon:${route.base}`;
   if (route.kind === "sports-event") return `sports-event:${route.game.id}`;
   return route.kind;
+}
+
+// Shells outside the route stack only need to render on entry and exit.
+export function useBigPictureActive(): boolean {
+  return useSyncExternalStore(subscribeBigPicture, isBigPictureActive, isBigPictureActive);
 }
 
 export function useBigPicture(): State {

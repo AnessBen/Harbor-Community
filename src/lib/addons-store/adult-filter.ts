@@ -192,48 +192,47 @@ const LEET_MAP: Record<string, string> = {
   "!": "i",
 };
 
-function normalize(s: string): string {
-  if (!s) return "";
-  let out = s.normalize("NFKD").toLowerCase();
-  out = out.replace(/[̀-ͯ]/g, "");
-  out = out
-    .split("")
-    .map((c) => LEET_MAP[c] ?? c)
-    .join("");
-  out = out.replace(/[^a-z]+/g, "");
-  return out;
+// Anime and add-on catalogs pass every title through here. Fold accents
+// and leetspeak once, without allocating two arrays of characters per field.
+const LEET_RX = /[0134578@$!]/g;
+const leetLetter = (ch: string) => LEET_MAP[ch];
+function searchText(fields: Array<string | null | undefined>) {
+  let normalized = "",
+    tokens = "";
+  for (const field of fields) {
+    if (!field) continue;
+    const folded = field
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(LEET_RX, leetLetter);
+    normalized += " " + folded.replace(/[^a-z]+/g, "");
+    tokens += " " + folded.replace(/[^a-z0-9]+/g, " ");
+  }
+  return { normalized, tokens };
 }
 
-function lowerTokens(s: string): string {
-  if (!s) return "";
-  let out = s.normalize("NFKD").toLowerCase();
-  out = out.replace(/[̀-ͯ]/g, "");
-  out = out
-    .split("")
-    .map((c) => LEET_MAP[c] ?? c)
-    .join("");
-  out = out.replace(/[^a-z0-9]+/g, " ").trim();
-  return ` ${out} `;
-}
-
+const SUBSTRING_RX = new RegExp(
+  SUBSTRING_TERMS.map((term) => term.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")).join("|"),
+);
 const WORD_TERMS_RX = new RegExp(`(?:^| )(?:${WORD_TERMS.join("|")})(?:$| )`, "i");
 
 export function isAdultText(...fields: Array<string | undefined | null>): boolean {
-  const normalized = fields.map((f) => normalize(f ?? "")).join(" ");
-  for (const term of SUBSTRING_TERMS) {
-    if (normalized.includes(term)) return true;
-  }
-  const tokens = fields.map((f) => lowerTokens(f ?? "")).join("");
-  if (tokens.length > 0 && WORD_TERMS_RX.test(tokens)) return true;
-  return false;
+  const { normalized, tokens } = searchText(fields);
+  return SUBSTRING_RX.test(normalized) || WORD_TERMS_RX.test(tokens);
 }
+
+let cachedAdultPreference: { raw: string; hidden: boolean } | undefined;
 
 export function adultContentHidden(): boolean {
   try {
     const raw = localStorage.getItem("harbor.settings");
     if (!raw) return true;
+    if (cachedAdultPreference?.raw === raw) return cachedAdultPreference.hidden;
     const parsed = JSON.parse(raw) as { hideContent?: { adult?: boolean } };
-    return parsed.hideContent?.adult !== false;
+    const hidden = parsed.hideContent?.adult !== false;
+    cachedAdultPreference = { raw, hidden };
+    return hidden;
   } catch {
     return true;
   }
@@ -247,11 +246,10 @@ export function isAdultAnime(meta: { name?: string; genres?: string[] }): boolea
 }
 
 export function debugMatchAdult(...fields: Array<string | undefined | null>): string | null {
-  const normalized = fields.map((f) => normalize(f ?? "")).join(" ");
+  const { normalized, tokens } = searchText(fields);
   for (const term of SUBSTRING_TERMS) {
     if (normalized.includes(term)) return `substring:${term}`;
   }
-  const tokens = fields.map((f) => lowerTokens(f ?? "")).join("");
   if (tokens.length > 0) {
     for (const term of WORD_TERMS) {
       const rx = new RegExp(`(?:^| )${term}(?:$| )`, "i");

@@ -31,6 +31,9 @@ export function BpCollectionDetail({
 
   return (
     <BpCollectionShell
+      title={detail.name}
+      metas={detail.parts}
+      onSelect={onSelect}
       backdrop={backdrop}
       header={
         <>

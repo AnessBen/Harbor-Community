@@ -10,12 +10,6 @@ const SPIN_MS = 1200;
 const SETTLE_MS = 460;
 const SVG_CLASS = "h-[26px] w-[26px] overflow-visible p-[2px]";
 
-function currentAngle(el: Element): number {
-  const m = new DOMMatrix(getComputedStyle(el).transform);
-  const deg = (Math.atan2(m.b, m.a) * 180) / Math.PI;
-  return ((deg % 360) + 360) % 360;
-}
-
 export function DiscoverIcon({ active = false }: { active?: boolean }) {
   const reducedMotion = useReducedMotion();
   const needleRef = useRef<HTMLSpanElement>(null);
@@ -48,7 +42,9 @@ export function DiscoverIcon({ active = false }: { active?: boolean }) {
     }
     const spin = spinRef.current;
     if (!spin) return;
-    const start = currentAngle(el);
+    // Sampling the transform here would force style resolution for the
+    // entire incoming page. The needle makes one linear turn per iteration.
+    const start = (spin.effect?.getComputedTiming().progress ?? 0) * 360;
     spin.cancel();
     spinRef.current = null;
     if (start === 0) return;

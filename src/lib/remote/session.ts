@@ -331,7 +331,7 @@ export function buildRemoteSnapshot(positionSec?: number): RemoteSnapshot {
   };
 }
 
-function buildRemoteSnapshotInner(positionSec?: number): RemoteSnapshot {
+export function buildRemoteSnapshotInner(positionSec?: number): RemoteSnapshot {
   const b = binding;
   if (!b?.src) {
     if (sticky) return snapshotFromSticky();

@@ -1,25 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { HomeRow } from "@/views/home/home-types";
 import { pushBigPicture } from "@/lib/big-picture";
-import { isAndroidTv } from "@/lib/platform";
+import { isTvDevice, isWebOsTv } from "@/lib/platform";
 import { useSettings, type StreamingService } from "@/lib/settings";
-import { useMobileCw, useMobileCwReady } from "@/views/mobile/mobile-cw-row";
-import { useBpCwAdvance } from "./use-bp-cw";
+import { useMobileCwReady } from "@/views/mobile/mobile-cw-row";
+import { useBpResume } from "./bp-resume";
 import { BpPageSkeleton } from "./bp-page-skeleton";
 import { BpSpotlight } from "./bp-spotlight";
 import { useBpHeroCycle } from "./use-bp-hero-cycle";
 import { BpCwRow, cwMeta } from "./bp-cw-row";
+import { SceneHome } from "../home/scene-home";
+import { orderSceneRows, type SceneRow } from "../home/scene-model";
+import { collectionShelf } from "./bp-collections-band";
+import { useBpCuratedRow } from "./use-bp-collection-feed";
+import { BpLiveHero } from "./bp-live-hero";
+import { BpSceneCatalog } from "./bp-scene-catalog";
 import { seedBpMeta, unpinBpMeta } from "./bp-focus-meta";
 import { BpRail, type BpRailEntry } from "./bp-rail";
-import { useBpPagePhase } from "./bp-catalog-page";
+import { useBpPagePhase, type BpPagePhase } from "./bp-catalog-page";
 import { useBpRail } from "./use-bp-rail";
 import { BpRow, bpRowShape, useBpNumerals } from "./bp-row";
 import { BpBandIdentity } from "./bp-section";
 import { BpCollectionsRow } from "./bp-collections-row";
-import { BpLiveRow } from "./bp-live-row";
-import { BpServiceRow } from "./bp-service-row";
-import { useBpCatalog } from "./use-bp-catalog";
+import { BpLiveRow, useGuideShelf } from "./bp-live-row";
+import { BpServiceRow, useServiceShelf } from "./bp-service-row";
+import type { BpCatalog } from "./use-bp-catalog";
 import {
   bpHomeSignature,
   bpRailSignature,
@@ -27,25 +33,27 @@ import {
   useBpPinnedRows,
 } from "./use-bp-row-layout";
 import { useBpT } from "./bp-i18n";
-import { forgetBpPosition, forgetBpRowPosition } from "./bp-restore";
+import {
+  forgetBpPosition,
+  forgetBpRowPosition,
+  readBpPosition,
+  readBpRowPosition,
+} from "./bp-restore";
 import type { BpRowLead } from "./bp-row-header";
 import { BAND_SETTLE_MS, publishBpBand, useBpBandState } from "./use-bp-sections";
 
 const VISIBLE_ROWS = 60;
 const SERVICES_SLOT = 2;
 
-export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
-  const { rows, loading, failed } = useBpCatalog();
-  const cwAll = useBpCwAdvance(useMobileCw(40, true));
+export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m: Meta) => void }) {
+  const { rows, loading, failed } = catalog;
+  const cwAll = useBpResume();
   const cwReady = useMobileCwReady();
   const { cwHidden, collectionsHidden } = useBpPinnedRows();
   const cw = cwReady && !cwHidden ? cwAll.slice(0, 16) : [];
   const t = useBpT();
   const { settings } = useSettings();
   const numerals = useBpNumerals();
-  const { band, art: bandArt } = useBpBandState(BAND_SETTLE_MS);
-  const [identityUp, setIdentityUp] = useState(false);
-
   const services = useMemo(
     () =>
       settings.tmdbKey
@@ -61,10 +69,6 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
   const signature = bpHomeSignature(cwShown, showServices, showCollections, rows);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const phase = useBpPagePhase(pageRef);
-  const { railRef, activeRow, railShift } = useBpRail(
-    bpRailSignature([signature, String(cw.length)]),
-  );
-  useBpLayoutReflow({ railRef, signature, routeKey: "home" });
   const head = rows.slice(0, SERVICES_SLOT);
   const tail = rows.slice(SERVICES_SLOT, VISIBLE_ROWS);
 
@@ -73,7 +77,7 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
   const seed = useMemo(() => (seedItem ? cwMeta(seedItem) : seedMeta), [seedItem, seedMeta]);
 
   const heroPool = useMemo(() => (rows[0]?.metas ?? []).slice(0, 8), [rows]);
-  useBpHeroCycle(heroPool, heroPool.length > 1 && !isAndroidTv());
+  useBpHeroCycle(heroPool, heroPool.length > 1 && (!isTvDevice() || isWebOsTv()));
 
   // Continue watching and the catalogs resolve at different moments. Emitting a
   // seed before both have settled hands data-bp-autofocus from one row to
@@ -88,11 +92,12 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
   }
   const seedRow: "cw" | "catalog" | "live" = seedRowRef.current ?? "live";
 
-  // Continue watching reorders by recency, so a remembered card points at a
-  // different title on the way back. Home always opens on the first one, and
-  // only that row forgets: every other row keeps its per-row memory.
+  // Continue watching reorders by recency. Keep its fresh start, but let
+  // TV remotes return to the catalog card that opened a detail page.
   useEffect(() => {
-    forgetBpPosition("home");
+    if (!isTvDevice() || readBpPosition("home")?.key === readBpRowPosition("home", "cw")) {
+      forgetBpPosition("home");
+    }
     forgetBpRowPosition("home", "cw");
     unpinBpMeta();
   }, []);
@@ -101,15 +106,6 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
     unpinBpMeta();
     seedBpMeta(seed ?? null);
   }, [seed?.id]);
-
-  useEffect(() => () => publishBpBand(null), []);
-
-  // Only a band that owns its own backdrop has nothing better to put in the
-  // hero. A card-owning band already has the focused title, so flashing its
-  // label first just delays the hero and reads as the page loading twice.
-  useEffect(() => {
-    setIdentityUp(band?.owns === "band");
-  }, [band]);
 
   // Every row declares the tab it belongs to, and that is the whole link-out
   // now: Left at the start of the row lands the ring on that tab rather than on
@@ -143,6 +139,30 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
 
   // Indices come from position in this list, never from arithmetic: a gap in
   // data-bp-rail-row is what breaks vertical navigation outright.
+  const cwLead: BpRowLead = {
+    rowKey: "cw",
+    title: t("Jump back in"),
+    action: t("Your library"),
+    tab: "library",
+  };
+  const servicesLead: BpRowLead = {
+    rowKey: "services",
+    title: t("Your streaming"),
+    action: t("Manage"),
+    tab: "settings",
+  };
+  const liveLead: BpRowLead = {
+    rowKey: "live",
+    title: t("Guide"),
+    action: t("Live TV"),
+    tab: "live",
+  };
+  const collectionsLead: BpRowLead = {
+    rowKey: "collections",
+    title: t("Collections"),
+    action: t("View all"),
+    tab: "collections",
+  };
   const entries: BpRailEntry[] = [];
 
   // Pushed UNCONDITIONALLY, so a hidden row keeps its index (BpCwRow returns null and
@@ -159,12 +179,7 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
           loading={!cwReady && !cwHidden}
           onSelect={onSelect}
           autofocusFirst={seedRow === "cw"}
-          lead={{
-            rowKey: "cw",
-            title: t("Jump back in"),
-            action: t("Your library"),
-            tab: "library",
-          }}
+          lead={cwLead}
         />
       ),
     });
@@ -177,12 +192,7 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
       <BpServiceRow
         services={services}
         onOpen={(s) => pushBigPicture({ kind: "service", service: s })}
-        lead={{
-          rowKey: "services",
-          title: t("Your streaming"),
-          action: t("Manage"),
-          tab: "settings",
-        }}
+        lead={servicesLead}
       />
     ) : null,
   });
@@ -193,23 +203,14 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
   entries.push({
     key: "live",
     band: "live",
-    node: (
-      <BpLiveRow
-        autofocusFirst={seedRow === "live"}
-        lead={{
-          rowKey: "live",
-          title: t("Guide"),
-          action: t("Live TV"),
-          tab: "live",
-        }}
-      />
-    ),
+    node: <BpLiveRow autofocusFirst={seedRow === "live"} lead={liveLead} />,
   });
 
   head.forEach((row, i) => {
     entries.push({
       key: row.key,
       band: "catalog",
+      catalogCards: row.metas.length > 0,
       node: (
         <BpRow
           title={row.name}
@@ -237,12 +238,7 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
             image: c.image,
           })
         }
-        lead={{
-          rowKey: "collections",
-          title: t("Collections"),
-          action: t("View all"),
-          tab: "collections",
-        }}
+        lead={collectionsLead}
       />
     ) : null,
   });
@@ -251,6 +247,7 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
     entries.push({
       key: row.key,
       band: "more",
+      catalogCards: row.metas.length > 0,
       node: (
         <BpRow
           title={row.name}
@@ -264,30 +261,144 @@ export function BpHome({ onSelect }: { onSelect: (m: Meta) => void }) {
     });
   }
 
+  const visible = rows.slice(0, VISIBLE_ROWS);
+  const links = new Map(visible.map((row) => [row.key, catalogLead(row)]));
+  for (const lead of [cwLead, servicesLead, liveLead, collectionsLead])
+    links.set(lead.rowKey, lead);
+
   return (
     <div ref={pageRef} className="relative flex h-full flex-col">
-      {/* data-bp-home-hero is the anchor for --bp-hero-give in bp-tokens, which
-          is television only. Home is the one surface that keeps expanded={true}
-          forever instead of collapsing the hero off row 0, so it is the one
-          surface whose row band does not fit above --bp-hint-h at 641px. The
-          attribute stays on this wrapper rather than on the spotlight so the
-          give is inherited rather than restated, and nothing here is inside the
-          rail, so no rail-row parent chain is touched. */}
-      <div data-bp-home-hero className="relative z-20 shrink-0 pt-[var(--bp-page-top)]">
-        <div className="relative">
-          <div
-            className={`motion-reduce:transition-none ${
-              identityUp
-                ? "opacity-0 transition-opacity duration-[180ms] ease-[var(--bp-ease-in)]"
-                : "opacity-100 transition-opacity duration-[300ms] delay-[140ms] ease-[var(--bp-ease)]"
-            }`}
+      <HomeHero phase={phase} />
+      <BpSceneCatalog
+        renderShelves={(shelves, leads, fallback) => (
+          <HomeShelves
+            shelves={shelves}
+            leads={leads}
+            services={services}
+            showCollections={showCollections}
+            order={entries}
           >
-            <BpSpotlight phase={phase} />
-          </div>
-          <BpBandIdentity band={band} art={bandArt} up={identityUp} />
+            {fallback}
+          </HomeShelves>
+        )}
+        rows={visible}
+        leads={links}
+        ranks={numerals}
+        cw={cw}
+        onSelect={onSelect}
+      >
+        <HomeRail entries={entries} signature={signature} resumeCount={cw.length} />
+      </BpSceneCatalog>
+    </div>
+  );
+}
+
+function HomeShelves({
+  shelves,
+  leads,
+  services,
+  showCollections,
+  order,
+  children,
+}: {
+  shelves: SceneRow[];
+  leads: Map<string, BpRowLead>;
+  services: StreamingService[];
+  showCollections: boolean;
+  order: BpRailEntry[];
+  children: ReactNode;
+}) {
+  const t = useBpT();
+  const { shelf: guide, hot, onHot } = useGuideShelf();
+  const layout = useRef(order);
+  layout.current = order;
+  const onShelfChange = useCallback(
+    (key: string | null) => {
+      if (key !== "live") onHot(null);
+      publishBpBand(layout.current.find((row) => row.key === key)?.band ?? null);
+    },
+    [onHot],
+  );
+  const { entries } = useBpCuratedRow(30, showCollections);
+  const service = useServiceShelf(services, t("Your streaming"), (s) =>
+    pushBigPicture({ kind: "service", service: s }),
+  );
+  const collections =
+    showCollections && entries.length ? collectionShelf(entries, t, false) : undefined;
+  // Discover uses a full-width band title. Home needs the same header and
+  // action clearance as the adjacent poster rows.
+  const rows = orderSceneRows(order, [...shelves, service, guide, collections]).map((row) =>
+    row.trackClass ? { ...row, trackHeading: true } : row,
+  );
+  return (
+    <>
+      {guide && <BpLiveHero item={hot} />}
+      <SceneHome picture leads={leads} rows={rows} onShelfChange={onShelfChange}>
+        {children}
+      </SceneHome>
+    </>
+  );
+}
+
+// Keep rail movement and delayed hero changes local. Recreating the catalog
+// entries on each focus change makes every mounted row render again.
+function HomeRail({
+  entries,
+  signature,
+  resumeCount,
+}: {
+  entries: BpRailEntry[];
+  signature: string;
+  resumeCount: number;
+}) {
+  const { railRef, activeRow, railShift } = useBpRail(
+    bpRailSignature([signature, String(resumeCount)]),
+  );
+  useBpLayoutReflow({ railRef, signature, routeKey: "home" });
+  // On return the saved tile must exist before the focus engine restores it.
+  const savedRow = useRef(readBpPosition("home")?.rowKey);
+  const restoreIndex = isWebOsTv()
+    ? entries.findIndex((e) => e.key === savedRow.current)
+    : undefined;
+  return (
+    <BpRail
+      independentFocus
+      restoreIndex={restoreIndex}
+      railRef={railRef}
+      entries={entries}
+      activeRow={activeRow}
+      railShift={railShift}
+    />
+  );
+}
+
+function HomeHero({ phase }: { phase: BpPagePhase }) {
+  const { band, art: bandArt } = useBpBandState(BAND_SETTLE_MS);
+  const [identityUp, setIdentityUp] = useState(false);
+
+  useEffect(() => () => publishBpBand(null), []);
+
+  // Only a band that owns its own backdrop has nothing better to put in the
+  // hero. A card-owning band already has the focused title, so flashing its
+  // label first just delays the hero and reads as the page loading twice.
+  useEffect(() => {
+    setIdentityUp(band?.owns === "band");
+  }, [band]);
+
+  return (
+    <div data-bp-home-hero className="relative z-20 shrink-0 pt-[var(--bp-page-top)]">
+      <div className="relative">
+        <div
+          className={`motion-reduce:transition-none ${
+            identityUp
+              ? "opacity-0 transition-opacity duration-[180ms] ease-[var(--bp-ease-in)]"
+              : "opacity-100 transition-opacity duration-[300ms] delay-[140ms] ease-[var(--bp-ease)]"
+          }`}
+        >
+          <BpSpotlight phase={phase} />
         </div>
+        <BpBandIdentity band={band} art={bandArt} up={identityUp} />
       </div>
-      <BpRail railRef={railRef} entries={entries} activeRow={activeRow} railShift={railShift} />
     </div>
   );
 }

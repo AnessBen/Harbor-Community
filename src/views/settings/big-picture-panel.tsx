@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { Section, Segmented, ToggleRow } from "./shared";
@@ -10,7 +11,7 @@ import {
   bpSoundLabel,
 } from "../big-picture/bp-settings-catalog";
 
-export function BigPicturePanel() {
+export function BigPicturePanel({ paired = false }: { paired?: boolean } = {}) {
   const t = useT();
   const { settings, update } = useSettings();
 
@@ -28,14 +29,18 @@ export function BigPicturePanel() {
           value={settings.bigPictureAutoStart}
           onChange={(v) => update({ bigPictureAutoStart: v })}
         />
-        {settings.bigPictureAutoStart && (
-          <DisplayPickerRow
-            label={t("Big Picture display")}
-            desc={t("Which monitor Big Picture opens on at startup.")}
-            newId="bigPicture:display"
-            value={settings.bigPictureDisplay}
-            onChange={(bigPictureDisplay) => update({ bigPictureDisplay })}
-          />
+        {paired ? null : isAndroid() ? (
+          <SettingRow desktopOnly label={t("Big Picture display")} />
+        ) : (
+          settings.bigPictureAutoStart && (
+            <DisplayPickerRow
+              label={t("Big Picture display")}
+              desc={t("Which monitor Big Picture opens on at startup.")}
+              newId="bigPicture:display"
+              value={settings.bigPictureDisplay}
+              onChange={(bigPictureDisplay) => update({ bigPictureDisplay })}
+            />
+          )
         )}
       </Section>
 

@@ -40,6 +40,7 @@ export function GroupView({
 
   return (
     <div
+      data-scene-page="primary"
       className="relative h-full overflow-y-auto bg-canvas"
       style={{
         background: custom?.background || undefined,
@@ -63,7 +64,7 @@ export function GroupView({
         </div>
       )}
 
-      <div className="relative mx-auto w-full max-w-[980px] px-6 pb-24 pt-28 sm:px-10">
+      <div className="relative mx-auto w-full max-w-[980px] px-4 pb-28 pt-20 sm:px-10 sm:pt-28">
         {g.phase === "loading" && (
           <div className="grid place-items-center py-28 text-ink-subtle">
             <Loader2 size={24} className="animate-spin" />
@@ -121,13 +122,13 @@ export function GroupView({
               </div>
             )}
 
-            <nav className="sticky top-20 z-10 -mx-1 mb-5 mt-9 flex items-center gap-1 rounded-full bg-canvas/85 px-1 py-1 backdrop-blur-md">
+            <nav className="sticky top-20 z-10 -mx-1 mb-5 mt-9 flex items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-canvas/85 px-1 py-1 backdrop-blur-md">
               {tabs.map((x) => (
                 <button
                   key={x.key}
                   type="button"
                   onClick={() => setTab(x.key)}
-                  className={`relative flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors duration-150 ${
+                  className={`relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap sm:h-9 rounded-full px-4 text-[13px] font-semibold transition-colors duration-150 ${
                     tab === x.key ? "bg-elevated text-ink" : "text-ink-subtle hover:text-ink-muted"
                   }`}
                 >

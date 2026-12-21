@@ -154,6 +154,25 @@ export const BP_TOKENS = `
   --service-logo-filter: brightness(0) invert(1);
 }
 
+/* Big Picture injects mixed colors at runtime, outside the CSS build. */
+@supports not (color: color-mix(in oklab, red, blue)) {
+  [data-bp-root] {
+    --bp-void: var(--color-canvas);
+    --bp-panel: var(--color-surface);
+    --bp-panel-2: var(--color-elevated);
+    --bp-glass: rgba(255, 255, 255, 0.07);
+    --bp-edge: rgba(255, 255, 255, 0.11);
+    --bp-edge-2: rgba(255, 255, 255, 0.18);
+    --bp-on: var(--color-raised);
+    --bp-plate-lo: var(--bp-glass);
+    --bp-plate-hi: var(--bp-edge);
+    --bp-focus-stroke: var(--color-ink);
+    --bp-focus-face: var(--color-raised);
+    --bp-scrim-up: linear-gradient(0deg, var(--bp-void), transparent 70%);
+    --bp-scrim-side: linear-gradient(100deg, var(--bp-void), transparent 70%);
+  }
+}
+
 [dir="rtl"] [data-bp-root] {
   --bp-scrim-side: linear-gradient(
     260deg,
@@ -172,6 +191,21 @@ export const BP_TOKENS = `
 [data-bp-root][data-bp-tv] [data-bp-home-hero],
 [data-bp-root][data-bp-tv] [data-bp-page-hero] {
   --bp-hero-give: 56px;
+}
+
+/* At 1080p a full-height poster and its focus ring must clear the hint bar. */
+[data-harbor-webos] [data-bp-root][data-bp-tv] [data-bp-home-hero],
+[data-harbor-webos] [data-bp-root][data-bp-tv] [data-bp-page-hero] {
+  --bp-hero-give: clamp(56px, calc(50vh - 428px), 112px);
+}
+
+/* The line clamp sets display even on the logo's hidden fallback. */
+[data-bp-root] [data-bp-hero-title][hidden] {
+  display: none !important;
+}
+
+[data-harbor-webos] [data-bp-root] [data-bp-anime-hero] {
+  max-height: max(374px, 54vh);
 }
 
 /* ==========================================================================
@@ -468,6 +502,13 @@ export const BP_TOKENS = `
   contain-intrinsic-size: auto 340px;
 }
 
+/* The catalog canvas and the hero actions are initial focus targets.
+   Skipping them before focus forces a second layout on webOS. */
+[data-bp-root] [data-bp-row][data-bp-scene-viewport],
+[data-bp-root] [data-bp-row][data-bp-hero-actions] {
+  content-visibility: visible;
+}
+
 [data-bp-root] [data-bp-row][data-bp-row-focus] {
   z-index: 3;
 }
@@ -677,6 +718,18 @@ export const BP_TOKENS = `
   animation: bp-plate 2000ms var(--bp-ease) var(--bp-plate-delay, 0ms) infinite alternate;
 }
 
+/* Repeated plates use currentColor for the fill and all its copies so
+   they follow the same theme colors and pulse together. */
+[data-bp-root] [data-bp-plate="repeat"] {
+  background-color: currentColor;
+  color: var(--bp-plate-lo);
+  animation-name: bp-plate-repeat;
+}
+
+@keyframes bp-plate-repeat {
+  to { color: var(--bp-plate-hi); }
+}
+
 @keyframes bp-plate {
   to { background-color: var(--bp-plate-hi); }
 }
@@ -831,5 +884,8 @@ export function ensureBigPictureTokens(): void {
   const el = document.createElement("style");
   el.id = BP_STYLE_ID;
   el.textContent = BP_TOKENS;
-  document.head.appendChild(el);
+  // Big Picture can load after custom styles. Its defaults and legacy
+  // colour fallbacks must precede both user and theme overrides.
+  const overrides = document.head.querySelector("#harbor-custom-css, #harbor-theme-css");
+  document.head.insertBefore(el, overrides);
 }

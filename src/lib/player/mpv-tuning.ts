@@ -344,3 +344,19 @@ export function validateInputConf(raw: string): InputConfCheck {
   }
   return { valid, skipped };
 }
+
+const AUDIO_PROFILE_AF: Record<string, string> = {
+  bass: "lavfi=[bass=g=7:f=110:w=0.6]",
+  voice: "lavfi=[equalizer=f=300:t=q:w=1:g=-3,equalizer=f=2800:t=q:w=1:g=5]",
+  "bass-reduce": "lavfi=[bass=g=-8:f=110:w=0.6]",
+  night: "lavfi=[acompressor=ratio=3:threshold=-20dB:attack=20:release=300:makeup=4dB]",
+};
+
+export function audioFilters(profile: string, normalize: boolean): string {
+  const filters = [];
+  if (normalize) filters.push("dynaudnorm=f=500:g=31:p=0.9:m=4:b=1");
+  const preset = AUDIO_PROFILE_AF[profile];
+  if (typeof preset === "string" && preset) filters.push(preset);
+  if (filters.length) filters.push("lavfi=[alimiter=limit=0.97]");
+  return filters.join(",");
+}

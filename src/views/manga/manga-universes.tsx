@@ -67,11 +67,7 @@ function BannerLayer({
   backdrop?: string;
   active: boolean;
 }) {
-  const [seen, setSeen] = useState(active);
-  useEffect(() => {
-    if (active) setSeen(true);
-  }, [active]);
-  const banner = useBackdrop(seen ? name : "", backdrop);
+  const banner = useBackdrop(name, backdrop);
   if (!banner) return null;
   return (
     <img
@@ -86,11 +82,7 @@ function BannerLayer({
 }
 
 function CharLayer({ name, active }: { name: string; active: boolean }) {
-  const [seen, setSeen] = useState(active);
-  useEffect(() => {
-    if (active) setSeen(true);
-  }, [active]);
-  const img = useTopCharacter(seen ? name : "");
+  const img = useTopCharacter(name);
   if (!img) return null;
   return (
     <img
@@ -107,6 +99,12 @@ function CharLayer({ name, active }: { name: string; active: boolean }) {
 export function UniversesCta({ onClick }: { onClick: () => void }) {
   const t = useT();
   const [i, setI] = useState(0);
+  // Keep the outgoing art for its crossfade and preload one slide ahead.
+  // Chromium retains a composited layer for every masked banner, even at zero opacity.
+  const count = MANGA_UNIVERSES.length;
+  const slides = [i];
+  if (count > 1) slides.push((i + 1) % count);
+  if (count > 2) slides.unshift((i + count - 1) % count);
   const pageVisible = usePageVisible();
   useEffect(() => {
     if (!pageVisible) return;
@@ -119,14 +117,16 @@ export function UniversesCta({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="group relative flex min-h-[84px] items-center gap-4 overflow-hidden rounded-2xl border border-edge-soft bg-elevated/40 px-6 py-4 text-start transition-all duration-300 hover:bg-elevated/70 active:scale-[0.99]"
     >
-      {MANGA_UNIVERSES.map((u, idx) => (
-        <BannerLayer key={u.id} name={u.query} backdrop={u.backdrop} active={idx === i} />
-      ))}
+      {slides.map((idx) => {
+        const u = MANGA_UNIVERSES[idx]!;
+        return <BannerLayer key={u.id} name={u.query} backdrop={u.backdrop} active={idx === i} />;
+      })}
       <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-elevated ring-1 ring-edge-soft">
         <Users size={20} className="text-ink-subtle" />
-        {MANGA_UNIVERSES.map((u, idx) => (
-          <CharLayer key={u.id} name={u.query} active={idx === i} />
-        ))}
+        {slides.map((idx) => {
+          const u = MANGA_UNIVERSES[idx]!;
+          return <CharLayer key={u.id} name={u.query} active={idx === i} />;
+        })}
       </span>
       <div className="relative flex min-w-0 flex-1 flex-col">
         <span className="text-[15.5px] font-semibold text-ink">{t("Universes")}</span>

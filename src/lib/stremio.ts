@@ -1,5 +1,5 @@
 import { safeFetch as fetch } from "@/lib/safe-fetch";
-import { readResumeEntry, readResumeSource } from "@/lib/resume";
+import { createResumeReader, readResumeEntry, readResumeSource } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { collectAllNuvioItemIds } from "@/lib/nuvio/nuvio-client";
@@ -179,9 +179,9 @@ export function isCwAdvanceSource(i: LibraryItem, now = Date.now()): boolean {
   return activity > 0 && now - activity <= CW_ADVANCE_RECENT_MS;
 }
 
-function resumeForItem(i: LibraryItem): { ms: number; t: number } | null {
+function resumeForItem(i: LibraryItem, read = readResumeEntry): { ms: number; t: number } | null {
   const coords = resolvedEpisodeCoords(i);
-  return readResumeEntry(i._id, coords?.season, coords?.episode);
+  return read(i._id, coords?.season, coords?.episode);
 }
 
 export function resumeSourceForItem(i: LibraryItem): ExternalCwSource | undefined {
@@ -205,7 +205,15 @@ export function cwMemberViaResume(i: LibraryItem): boolean {
   return true;
 }
 
-export function cwSortKey(i: LibraryItem): number {
+// Use only within one synchronous pass. Reading the scope inside the loop
+// reopens the shared settings and resume stores for every library entry.
+export function createCwScan() {
+  let read: ReturnType<typeof createResumeReader> | undefined;
+  const resume = (item: LibraryItem) => resumeForItem(item, (read ??= createResumeReader()));
+  return { resume, isMember: (item: LibraryItem) => cwMember(item, resume) };
+}
+
+export function cwSortKey(i: LibraryItem, resume = resumeForItem): number {
   const lastWatched = Date.parse(i.state?.lastWatched ?? "");
   const m = i._mtime as unknown;
   const mtime = typeof m === "number" ? m : Date.parse(String(m ?? ""));
@@ -213,10 +221,22 @@ export function cwSortKey(i: LibraryItem): number {
   // playback imports record freshness in `harbor.resume` without touching the cloud
   // _mtime/lastWatched. Otherwise an item un-dismissed by fresh resume keeps sorting
   // by its stale cloud timestamp and sinks to the end of Continue Watching.
-  let best = resumeForItem(i)?.t ?? 0;
+  let best = resume(i)?.t ?? 0;
   if (Number.isFinite(lastWatched)) best = Math.max(best, lastWatched);
   if (Number.isFinite(mtime)) best = Math.max(best, mtime);
   return best;
+}
+
+// The recency key reads profile-scoped resume storage. Resolve it only
+// once per candidate, before deduplication chooses a representative.
+export function sortCwCandidates<T extends LibraryItem>(
+  items: readonly T[],
+  resume = resumeForItem,
+): T[] {
+  return items
+    .map((item) => ({ item, at: cwSortKey(item, resume) }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ item }) => item);
 }
 
 /**
@@ -232,6 +252,10 @@ export function isCwDisplayReady(i: LibraryItem): boolean {
 }
 
 export function isCwMember(i: LibraryItem): boolean {
+  return cwMember(i, resumeForItem);
+}
+
+function cwMember(i: LibraryItem, resume: typeof resumeForItem): boolean {
   if (i.removed && !i.temp) return false;
   if (i.upNext) return true;
   if (i.waitingForAir) return true;
@@ -239,7 +263,7 @@ export function isCwMember(i: LibraryItem): boolean {
   // A removed item survives only as a temp progress record. Without playback
   // progress or a resume entry there is nothing to continue, and the placeholder
   // `season: 0 / episode: 0` state written by watched sync must not become a card.
-  if (i.removed && (i.state?.timeOffset ?? 0) <= 0 && (resumeForItem(i)?.ms ?? 0) <= 0) {
+  if (i.removed && (i.state?.timeOffset ?? 0) <= 0 && (resume(i)?.ms ?? 0) <= 0) {
     return false;
   }
   // External trackers (Simkl, Trakt, PublicMetaDB) without upNext must be active in-progress
@@ -254,7 +278,7 @@ export function isCwMember(i: LibraryItem): boolean {
     return (i.state.flaggedWatched ?? 0) <= 0;
   }
   if (!i.state) {
-    const local = resumeForItem(i)?.ms ?? 0;
+    const local = resume(i)?.ms ?? 0;
     return local > 0;
   }
   const duration = i.state.duration ?? 0;
@@ -301,7 +325,7 @@ export function isCwMember(i: LibraryItem): boolean {
     }
     return false;
   }
-  const local = resumeForItem(i)?.ms ?? 0;
+  const local = resume(i)?.ms ?? 0;
   if (local <= 0) return false;
   if (duration > 0 && local / duration >= CW_FINISHED_RATIO) return false;
   return true;
@@ -358,6 +382,18 @@ export async function library(authKey: string): Promise<LibraryItem[]> {
 const LIBRARY_FORCE_REFETCH_MS = 300_000;
 let libraryCache: { authKey: string; sig: string; at: number; items: LibraryItem[] } | null = null;
 
+// Only seed a render from the same signed-in library. The caller still
+// checks the provider revision when mounting or regaining focus.
+export function cachedLibrary(authKey: string | null | undefined): LibraryItem[] | undefined {
+  if (
+    !authKey ||
+    libraryCache?.authKey !== authKey ||
+    Date.now() - libraryCache.at >= LIBRARY_FORCE_REFETCH_MS
+  )
+    return;
+  return libraryCache.items;
+}
+
 export async function libraryIfChanged(authKey: string): Promise<LibraryItem[]> {
   const ids = await call<Array<[string, string]>>("datastoreMeta", {
     authKey,
@@ -371,12 +407,8 @@ export async function libraryIfChanged(authKey: string): Promise<LibraryItem[]> 
     .map(([id, mtime]) => `${id}:${mtime}`)
     .sort()
     .join("|");
-  const hit =
-    libraryCache &&
-    libraryCache.authKey === authKey &&
-    libraryCache.sig === sig &&
-    Date.now() - libraryCache.at < LIBRARY_FORCE_REFETCH_MS;
-  if (hit) return libraryCache!.items;
+  const hit = cachedLibrary(authKey);
+  if (hit && libraryCache?.sig === sig) return hit;
   const items = await call<LibraryItem[]>("datastoreGet", {
     authKey,
     collection: "libraryItem",

@@ -13,7 +13,9 @@ export type BpCatId =
   | "home"
   | "services"
   | "setup"
-  | "interface";
+  | "interface"
+  | "devices"
+  | "updates";
 
 export type BpPane = "connect" | "live";
 
@@ -147,6 +149,7 @@ export function bpSettingsControls(
   overscan: number,
   sportsShown: boolean,
 ): BpControl[] {
+  if (id === "updates" || id === "devices") return [];
   if (id === "picture") {
     return [
       {
@@ -392,6 +395,7 @@ export function bpSettingsCategories(
   t: BpT,
   overscan: number,
   connected: string[],
+  updateSummary?: string,
 ): BpCategory[] {
   const subLang = s.preferredSubLangs[0];
   const services = bpServiceItems(s).filter((i) => i.on).length;
@@ -405,6 +409,8 @@ export function bpSettingsCategories(
     services: t("Your services"),
     setup: t("Setup"),
     interface: t("Interface"),
+    devices: t("Devices and video processing"),
+    updates: t("Updates"),
   };
   const summary: Record<BpCatId, string> = {
     picture: `${bpOverscanLabel(t, overscan)} / ${t(
@@ -417,6 +423,11 @@ export function bpSettingsCategories(
     services: t("{n} on", { n: services }),
     setup: connected.length > 0 ? connected.join(", ") : t("None"),
     interface: bpSoundLabel(t, s.bigPictureSound),
+    devices: "",
+    updates: updateSummary ?? "",
   };
-  return BP_CAT_IDS.map((id) => ({ id, label: label[id], summary: summary[id] }));
+  const ids: readonly BpCatId[] = updateSummary
+    ? [...BP_CAT_IDS, "devices", "updates"]
+    : BP_CAT_IDS;
+  return ids.map((id) => ({ id, label: label[id], summary: summary[id] }));
 }

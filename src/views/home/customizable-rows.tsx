@@ -1,3 +1,5 @@
+import { CatalogScene } from "@/components/catalog/catalog-rows";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { ChevronRight } from "lucide-react";
 import { HomeGroups } from "@/components/home-groups";
 import { memo, useMemo } from "react";
@@ -6,6 +8,7 @@ import { Profiled } from "@/components/profiled";
 import { releaseYear } from "@/lib/release-info";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
+import { isAndroid, isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
 import { CustomSourcesRow } from "@/components/custom-sources-row";
 import { TopRankCard } from "@/components/top-rank-card";
 import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
@@ -82,6 +85,21 @@ function isUnreleased(m: { releaseDate?: string; releaseInfo?: string }): boolea
   const yr = releaseYear(m.releaseInfo);
   if (!Number.isNaN(yr)) return yr > new Date().getFullYear();
   return false;
+}
+
+export function visibleHomeMetas(
+  row: HomeRow,
+  languages: string[] | undefined,
+  hideUnreleased: boolean,
+  watched?: (meta: HomeRow["metas"][number]) => boolean,
+) {
+  return row.metas.filter(
+    (m) =>
+      typeof m.id === "string" &&
+      (!languages?.length || !m.originalLanguage || languages.includes(m.originalLanguage)) &&
+      !watched?.(m) &&
+      (!hideUnreleased || !isUnreleased(m)),
+  );
 }
 
 /** The faint addon name beside a Home row's title. `spaced` is for a title with no gap of its own. */
@@ -210,6 +228,12 @@ export const CustomizableRows = memo(function CustomizableRows({
   rows,
   ...props
 }: CustomizableRowsProps) {
+  if (!props.editMode && isWebOsTv() && sceneHomeEnabled())
+    return <HomeCatalog rows={rows} {...props} />;
+  return <NativeRows rows={rows} {...props} />;
+});
+
+function NativeRows({ rows, ...props }: CustomizableRowsProps) {
   return (
     <>
       {rows.map((row, rowIndex) => (
@@ -219,31 +243,20 @@ export const CustomizableRows = memo(function CustomizableRows({
       ))}
     </>
   );
-});
+}
 
-const CustomizableRow = memo(function CustomizableRow({
-  row,
-  eager,
+function useRowView({
   editMode,
   customization,
-  orderKeys,
-  onMove,
-  onToggleHidden,
-  onRename,
-  onToggleNumerals,
-  onToggleHero,
-  onLoadMore,
-  onDeleteCustomSource,
-  onEditFolderImages,
   hideWatched,
   watchedSet,
   localWatched,
   stremioWatched,
   homeLanguages,
-}: Omit<CustomizableRowsProps, "rows"> & { row: HomeRow; eager: boolean }) {
+}: Omit<CustomizableRowsProps, "rows">) {
   const { openGrid } = useViewActions();
   const t = useT();
-  const posterRow = usePosterRow();
+  const mobilePreview = isMobilePhoneLayout();
   const { settings } = useSettings();
   const hideUnreleased = settings.hideUnreleased;
   const traktKeys = useMemo(
@@ -252,28 +265,109 @@ const CustomizableRow = memo(function CustomizableRow({
   );
   const isWatched = (m: { id: string; name?: string }) =>
     isTitleWatched(m, { traktKeys, localWatched, stremioWatched });
-  const hidden = customization.hidden.includes(row.key);
-  if (hidden && !editMode) return null;
-  let metas = row.metas.filter((m) => typeof m.id === "string");
-  if (homeLanguages && homeLanguages.length > 0) {
-    metas = metas.filter((m) => !m.originalLanguage || homeLanguages.includes(m.originalLanguage));
+  return (row: HomeRow) => {
+    const hidden = customization.hidden.includes(row.key);
+    if (hidden && !editMode) return null;
+    const metas = visibleHomeMetas(
+      row,
+      homeLanguages,
+      hideUnreleased,
+      hideWatched ? isWatched : undefined,
+    );
+    if (
+      (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
+      metas.length === 0 &&
+      !row.sourceRow &&
+      !row.libraryGroups
+    )
+      return null;
+    const title = displayRowTitle(row, row.key in customization.renamed, t);
+    const addonLabel = homeRowAddonLabel(row, title, editMode || !!customization.addonNames);
+    const viewAll = row.fetcher
+      ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
+      : mobilePreview && metas.length > 0
+        ? () => openGrid({ title, fetcher: async () => [], initial: metas })
+        : undefined;
+    const ranked = (customization.numerals ?? []).includes(row.key) && metas.length >= 10;
+    return { hidden, metas, title, addonLabel, viewAll, ranked };
+  };
+}
+
+// Keep source folders and library groups at their original positions. Only
+// contiguous poster shelves share a virtual range and its artwork budget.
+function HomeCatalog({ rows, ...props }: CustomizableRowsProps) {
+  const viewFor = useRowView(props);
+  const parts: React.ReactNode[] = [];
+  let group: React.ComponentProps<typeof CatalogScene>["rows"] = [];
+  let native: HomeRow[] = [];
+  let after = "";
+  function flush() {
+    if (!group.length) return;
+    const fallbackRows = native;
+    parts.push(
+      <CatalogScene
+        key={"catalog:" + after}
+        catalog="standard-home"
+        rows={group}
+        fallback={() => <NativeRows {...props} rows={fallbackRows} />}
+      />,
+    );
+    native = [];
+    group = [];
   }
-  if (hideWatched) metas = metas.filter((m) => !isWatched(m));
-  if (hideUnreleased) metas = metas.filter((m) => !isUnreleased(m));
-  if (
-    (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
-    metas.length === 0 &&
-    !row.sourceRow &&
-    !row.libraryGroups
-  )
-    return null;
+  for (const row of rows) {
+    const view = viewFor(row);
+    if (!view) continue;
+    const { metas, title, ranked, addonLabel, viewAll } = view;
+    if (row.sourceRow || row.libraryGroups || !metas.length) {
+      flush();
+      parts.push(<CustomizableRow {...props} key={"custom:" + row.key} row={row} eager />);
+      after = row.key;
+      continue;
+    }
+    native.push(row);
+    group.push({
+      row: { key: row.key, title, metas, variant: ranked ? "rank" : undefined },
+      title,
+      header: (
+        <>
+          <RowTitle row={row} title={title} addonLabel={addonLabel} />
+          <RowTitleExtra row={row} />
+        </>
+      ),
+      viewAll,
+      onEndReached: !ranked && row.hasMore ? () => props.onLoadMore(row.key) : undefined,
+    });
+  }
+  flush();
+  return <>{parts}</>;
+}
+
+const CustomizableRow = memo(function CustomizableRow(
+  props: Omit<CustomizableRowsProps, "rows"> & { row: HomeRow; eager: boolean },
+) {
+  const {
+    row,
+    eager,
+    editMode,
+    customization,
+    orderKeys,
+    onMove,
+    onToggleHidden,
+    onRename,
+    onToggleNumerals,
+    onToggleHero,
+    onLoadMore,
+    onDeleteCustomSource,
+    onEditFolderImages,
+  } = props;
+  const mobilePreview = isMobilePhoneLayout();
+  const compactLookahead = mobilePreview && isAndroid() && !editMode;
+  const posterRow = usePosterRow(mobilePreview ? 98 : undefined);
+  const view = useRowView(props)(row);
+  if (!view) return null;
+  const { hidden, metas, title, addonLabel, viewAll, ranked } = view;
   const idx = orderKeys.indexOf(row.key);
-  const title = displayRowTitle(row, row.key in customization.renamed, t);
-  const addonLabel = homeRowAddonLabel(row, title, editMode || !!customization.addonNames);
-  const viewAll = row.fetcher
-    ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
-    : undefined;
-  const ranked = (customization.numerals ?? []).includes(row.key) && metas.length >= 10;
   const renderRow = () => {
     let rowEl;
     if (row.libraryGroups) {
@@ -291,8 +385,9 @@ const CustomizableRow = memo(function CustomizableRow({
         <Row
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
           titleExtra={<RowTitleExtra row={row} />}
-          min={180}
+          min={mobilePreview ? 118 : 180}
           shape="rank"
+          compactLookahead={compactLookahead}
           scrollKey={`home:${row.key}`}
           onViewAll={viewAll}
         >
@@ -307,6 +402,7 @@ const CustomizableRow = memo(function CustomizableRow({
           {...posterRow}
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
           titleExtra={<RowTitleExtra row={row} />}
+          compactLookahead={compactLookahead}
           scrollKey={`home:${row.key}`}
           onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}
           onViewAll={viewAll}
@@ -346,7 +442,10 @@ const CustomizableRow = memo(function CustomizableRow({
         (eager ? (
           renderRow()
         ) : (
-          <LazyMount minHeight={340}>
+          <LazyMount
+            minHeight={340}
+            rootMargin={compactLookahead ? "600px 0px" : isWebOsTv() ? "8000px 0px" : undefined}
+          >
             <HomeRowContent render={renderRow} />
           </LazyMount>
         ))}

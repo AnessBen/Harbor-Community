@@ -1,3 +1,4 @@
+import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { Check, Gauge, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerSrc } from "@/lib/view";
@@ -8,13 +9,11 @@ import { Tooltip } from "@/components/player/transport/tooltip";
 
 export function HomeServerQualityControl({
   src,
-  positionMs,
   playing,
   theme,
   replace,
 }: {
   src: PlayerSrc;
-  positionMs: number;
   playing: boolean;
   theme: "default" | "stremio";
   replace: (next: PlayerSrc) => void;
@@ -39,6 +38,7 @@ export function HomeServerQualityControl({
     setSwitching(true);
     setError("");
     try {
+      const positionMs = Math.max(0, getPlaybackPosition() * 1000);
       replace(await switchMediaServerQuality({ src, quality, positionMs, playing }));
     } catch (cause) {
       setError(

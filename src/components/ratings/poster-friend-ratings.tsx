@@ -28,12 +28,19 @@ export function PosterFriendRatings({ metaId, kind }: { metaId: string; kind: st
       cancel =
         visible && !document.hidden ? queuePosterRatingSummary(contentType, metaId) : undefined;
     };
-    const stop = observeWithin(element, "0px", (entry) => {
-      visible = entry.isIntersecting;
-      window.clearInterval(timer);
-      refresh();
-      if (visible) timer = window.setInterval(refresh, 60_000);
-    });
+    // Zero margin needs only the viewport. Its intersection already includes
+    // clipping by the shelf and page, without a style walk for every badge.
+    const stop = observeWithin(
+      element,
+      "0px",
+      (entry) => {
+        visible = entry.isIntersecting;
+        window.clearInterval(timer);
+        refresh();
+        if (visible) timer = window.setInterval(refresh, 60_000);
+      },
+      null,
+    );
     document.addEventListener("visibilitychange", refresh);
     return () => {
       stop();

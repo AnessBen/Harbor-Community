@@ -4,6 +4,7 @@ import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
+import androidConnect from "./vi/android-connect";
 import hdrAuto from "./vi/hdr-auto";
 import gameRomLibrary from "./vi/game-rom-library";
 import gameNotes from "./vi/game-notes";
@@ -426,6 +427,7 @@ const vi: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,

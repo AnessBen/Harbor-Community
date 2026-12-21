@@ -12,6 +12,7 @@ const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const MIN_PROPOSED_TOKEN = 32;
 
 export type PendingPairing = {
+  streamingOnly?: boolean;
   clientId: number;
   peer: PeerIdentity;
   code: string;
@@ -20,7 +21,7 @@ export type PendingPairing = {
 };
 
 export type PairBeginReply =
-  | { ok: true; expiresAt: number; len: number }
+  | { ok: true; expiresAt: number; len: number; streamingOnly?: boolean }
   | { ok: false; code: string };
 
 export type PairCodeReply =
@@ -115,7 +116,7 @@ export class HostPairing {
     if (this.pending?.clientId === clientId) this.set(null);
   }
 
-  begin(clientId: number, rawPeer: unknown): PairBeginReply {
+  begin(clientId: number, rawPeer: unknown, streamingOnly = false): PairBeginReply {
     const peer = readPeer(rawPeer);
     if (!peer) return { ok: false, code: "refused" };
     const open = this.current();
@@ -124,8 +125,9 @@ export class HostPairing {
     if (this.begins.full(now) || this.failures.full(now)) return { ok: false, code: "busy" };
     this.begins.record(now);
     const expiresAt = now + PAIR_HOST_TTL_MS;
-    this.set({ clientId, peer, code: randomPairCode(), expiresAt, misses: 0 });
-    return { ok: true, expiresAt, len: PAIR_CODE_LEN };
+    const scope = streamingOnly ? { streamingOnly: true } : {};
+    this.set({ ...scope, clientId, peer, code: randomPairCode(), expiresAt, misses: 0 });
+    return { ...scope, ok: true, expiresAt, len: PAIR_CODE_LEN };
   }
 
   async submit(clientId: number, rawCode: unknown, proposed: unknown): Promise<PairCodeReply> {
@@ -149,7 +151,7 @@ export class HostPairing {
     const adopted =
       typeof proposed === "string" && proposed.length >= MIN_PROPOSED_TOKEN && validToken(proposed);
     const token = adopted ? proposed : randomHex(24);
-    await this.deps.store.remember(open.peer, token, this.now());
+    await this.deps.store.remember(open.peer, token, this.now(), open.streamingOnly);
     const self = await this.deps.identity();
     return {
       ok: true,

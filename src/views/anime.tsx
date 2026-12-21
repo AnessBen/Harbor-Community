@@ -1,6 +1,11 @@
+import { catalogRuns } from "@/components/catalog/catalog-runs";
+import { initialAnimeRows, loadAnimeRows } from "@/views/anime/load-anime-rows";
+import { CatalogScene, type CatalogRow } from "@/components/catalog/catalog-rows";
+import { sceneHomeEnabled } from "./home/scene-home";
 import { usePinnedCatalogRows } from "./home/hooks/use-pinned-rows";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import {
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -16,8 +21,9 @@ import { AnimeHero, AnimeHeroSkeleton } from "@/components/anime-hero";
 import { BackToTop } from "@/components/back-to-top";
 import { LazyMount } from "@/components/lazy-mount";
 import { ContinueCard } from "@/components/continue-card";
-import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { dismissCw, withoutDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { PickCard } from "@/components/pick-card";
+import { FeedShelf, FeedSurfaces } from "@/components/feed-shelf";
 import { Row, ScrollRootContext } from "@/components/row";
 import { AnimeRankCard } from "@/components/top-rank-card";
 import { useAuth } from "@/lib/auth";
@@ -30,7 +36,7 @@ import {
   type AddonRow,
 } from "@/lib/addons";
 import type { Meta } from "@/lib/cinemeta";
-import { awardFranchiseKey, uniqueWinnerFranchisesAcrossSources } from "@/lib/anime-awards";
+import { uniqueWinnerFranchisesAcrossSources } from "@/lib/anime-awards";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { PencilOutlineIcon } from "@/components/icons/pencil-outline";
 import { useT } from "@/lib/i18n";
@@ -52,7 +58,7 @@ import {
   animeRenameRow,
   animeToggleHidden,
 } from "@/lib/anime-customization";
-import { AnilistTopRow, AnilistTrendingRow } from "./anime/anilist-top-row";
+import { AnilistTopRow, AnilistTrendingRow, AnilistTitle } from "./anime/anilist-top-row";
 import {
   EMPTY_ROW,
   ROW_MAX_PAGES,
@@ -61,32 +67,16 @@ import {
   SPECS,
   TOP_PICKS_KEY,
   isAnimeRow,
-  type RowPool,
-  type RowState,
 } from "./anime/anime-rows";
-import { animeFranchiseKey, stripFranchiseSuffix } from "@/lib/providers/jikan";
+import { awardKey, cleanMeta, filterSpecRows } from "./anime/catalog-items";
 import { animeCwIdsVersion, subscribeAnimeCwIds } from "@/lib/anime-cw-ids";
 import { dedupeAnimeCw, warmCwAnimeIdentities } from "@/lib/cw-anime-identity";
 import { sortCwFinal } from "@/lib/cw-order";
-import { animeFiltered, enrichAnimeCountry, type AnimeFilterOpts } from "@/lib/anime-filter";
-import {
-  buildHeroSelection,
-  buildHostedHero,
-  cacheHero,
-  heroSourceLabel,
-  isHeroCacheFresh,
-  readCachedHero,
-  resolveHeroSlides,
-  upgradeHeroArtFromStatic,
-  type HeroBuilt,
-} from "./anime/hero-build";
-import { fetchHostedHero, peekHostedHero, type HostedHeroItem } from "@/lib/anime-hosted-hero";
-import { fetchMalHeroList, type MalHeroItem } from "@/lib/mal-hero";
-import {
-  ensureStaticHeroArt,
-  peekStaticHeroArt,
-  staticHeroPool,
-} from "@/lib/providers/anime-hero-art-static";
+import { useVisibleAnimePicks } from "./anime/use-visible-anime-picks";
+import type { AnimeFilterOpts } from "@/lib/anime-filter";
+import { heroSourceLabel, type HeroBuilt } from "./anime/hero-build";
+import { useAnimeHeroSelection } from "./anime/use-anime-hero-selection";
+import { useAnimeHeroSlides } from "./anime/use-anime-hero-slides";
 import { useAnnouncement } from "@/lib/announcements";
 import { AnnouncementHero } from "@/components/announcement-hero";
 import { useAnilistBrowseState } from "@/lib/use-anilist-top";
@@ -97,7 +87,8 @@ import { isAdultAnime } from "@/lib/addons-store/adult-filter";
 import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
 import {
   ANIME_CLOUD_ID,
-  cwSortKey,
+  createCwScan,
+  sortCwCandidates,
   isAnimeCwItem,
   isCwAdvanceSource,
   isCwMember,
@@ -125,16 +116,35 @@ import {
   statusForId,
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
-import { loadAnilistWatchedMap } from "@/lib/anilist/watched-map";
+import { useAnilistWatchedMap } from "@/lib/anilist/use-watched-map";
 import { useSimkl } from "@/lib/simkl/provider";
-import { useScrollMemory, useView } from "@/lib/view";
+import { useScrollMemory, useViewActions } from "@/lib/view";
 
 export { isAnimeRow } from "./anime/anime-rows";
 
-function cleanMeta(m: Meta): Meta {
-  const cleaned = stripFranchiseSuffix(m.name);
-  return cleaned === m.name ? m : { ...m, name: cleaned };
-}
+// Artwork and rotation updates do not change the catalog beneath the hero.
+const AnimeBillboard = memo(function AnimeBillboard({
+  active,
+  hero,
+  filters,
+  topPicks,
+}: {
+  active: boolean;
+  hero: HeroBuilt;
+  filters: AnimeFilterOpts;
+  topPicks: Meta[];
+}) {
+  const heroSlides = useAnimeHeroSlides(hero.metas, filters, active);
+  return (
+    <AnimeHero
+      slides={heroSlides}
+      topPicks={topPicks}
+      trendingSource={(meta) =>
+        hero.trending[meta.id] ?? heroSourceLabel((meta as { source?: string }).source)
+      }
+    />
+  );
+});
 
 export function AnimeView({ active = true }: { active?: boolean }) {
   const t = useT();
@@ -144,11 +154,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     settings.cwPerProfile && anyProfileSharesStremioWith(activeProfile, profiles);
   const [editMode, setEditMode] = useState(false);
   const contentDrag = useContentDrag();
-  const [rowsByKey, setRowsByKey] = useState<Record<string, RowState>>(() => {
-    const init: Record<string, RowState> = {};
-    for (const s of SPECS) init[s.key] = EMPTY_ROW;
-    return init;
-  });
+  const useScene = sceneHomeEnabled();
+  const [rowsByKey, setRowsByKey] = useState(() => initialAnimeRows(SPECS, useScene && active));
   const rowsRef = useRef(rowsByKey);
   const loadingRef = useRef<Set<string>>(new Set());
 
@@ -156,48 +163,15 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     rowsRef.current = rowsByKey;
   }, [rowsByKey]);
 
+  const loadCatalog = !useScene || active;
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const BATCH = 6;
-      const GAP_MS = 350;
-      for (let i = 0; i < SPECS.length; i += BATCH) {
-        if (cancelled) return;
-        const batch = SPECS.slice(i, i + BATCH);
-        await Promise.all(
-          batch.map(async (s) => {
-            try {
-              const metas = await s.fetcher(1);
-              if (cancelled) return;
-              startTransition(() => {
-                setRowsByKey((prev) => ({
-                  ...prev,
-                  [s.key]: {
-                    metas,
-                    page: 1,
-                    hasMore: metas.length >= ROW_MIN_VISIBLE,
-                    ready: true,
-                  },
-                }));
-              });
-            } catch {
-              if (cancelled) return;
-              setRowsByKey((prev) => ({
-                ...prev,
-                [s.key]: { metas: [], page: 1, hasMore: false, ready: true, failed: true },
-              }));
-            }
-          }),
-        );
-        if (i + BATCH < SPECS.length) {
-          await new Promise((r) => setTimeout(r, GAP_MS));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!loadCatalog) return;
+    return loadAnimeRows(
+      SPECS.filter((s) => !rowsRef.current[s.key]?.ready),
+      (incoming) => startTransition(() => setRowsByKey((prev) => ({ ...prev, ...incoming }))),
+      useScene ? "scene" : "stagger",
+    );
+  }, [loadCatalog, useScene]);
 
   const loadMore = useCallback((key: string) => {
     if (loadingRef.current.has(key)) return;
@@ -260,111 +234,29 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     [loadMore],
   );
 
-  const filterSig = `${settings.animeExcludeOrigins.join(",")}|${settings.animeHideWatchedPicks}`;
-  const [heroSeed, setHeroSeed] = useState(() => Math.floor(Math.random() * 0x7fffffff));
-  const [hero, setHero] = useState<HeroBuilt>(
-    () => readCachedHero(filterSig) ?? { metas: [], trending: {} },
-  );
-  const [malExtra, setMalExtra] = useState<MalHeroItem[]>([]);
-  const heroBuildRef = useRef(0);
-  const heroResolvedRef = useRef(false);
-  const heroBuildingRef = useRef(false);
-  const heroActivateRef = useRef(false);
-  const filtersInitRef = useRef(true);
   const trendingBrowse = useAnilistBrowseState("trending", active);
+  const topBrowse = useAnilistBrowseState("top", active && useScene && !editMode);
   const anilistTrending = useMemo(() => trendingBrowse.metas.slice(0, 30), [trendingBrowse.metas]);
-  const [hostedHero, setHostedHero] = useState<HostedHeroItem[] | null>(() => peekHostedHero());
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    fetchHostedHero()
-      .then((h) => {
-        if (!cancelled && h) setHostedHero(h);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
-  useEffect(() => {
-    if (filtersInitRef.current) {
-      filtersInitRef.current = false;
-      return;
-    }
-    heroResolvedRef.current = false;
-    setHeroSeed(Math.floor(Math.random() * 0x7fffffff));
-    setHero({ metas: [], trending: {} });
-  }, [filterSig]);
-  const buildHostedSelection = useCallback(
-    (seed: number): boolean => {
-      if (!hostedHero || hostedHero.length < 3) return false;
-      const filterOpts: AnimeFilterOpts = {
-        excludeOrigins: settings.animeExcludeOrigins,
-        hideWatched: settings.animeHideWatchedPicks,
-      };
-      const hosted = buildHostedHero(hostedHero, seed, filterOpts);
-      if (hosted.metas.length < 3) return false;
-      heroResolvedRef.current = true;
-      const buildId = ++heroBuildRef.current;
-      setHero(hosted);
-      cacheHero(hosted, filterSig);
-      void upgradeHeroArtFromStatic(hosted).then((up) => {
-        if (heroBuildRef.current === buildId) {
-          setHero(up);
-          cacheHero(up, filterSig);
-        }
-      });
-      return true;
-    },
-    [hostedHero, settings.animeExcludeOrigins, settings.animeHideWatchedPicks, filterSig],
-  );
-  useEffect(() => {
-    if (hero.metas.length === 0 && buildHostedSelection(heroSeed)) return;
-    if (heroResolvedRef.current) return;
-    if (hero.metas.length > 0 && isHeroCacheFresh(filterSig)) {
-      heroResolvedRef.current = true;
-      return;
-    }
-    if (buildHostedSelection(heroSeed)) return;
-    const readyCount = SPECS.filter((s) => rowsByKey[s.key]?.ready).length;
-    if (readyCount < 2 && anilistTrending.length === 0) return;
-    if (heroBuildingRef.current) return;
-    const filterOpts: AnimeFilterOpts = {
+  const heroFilters = useMemo(
+    () => ({
       excludeOrigins: settings.animeExcludeOrigins,
       hideWatched: settings.animeHideWatchedPicks,
-    };
-    const built = buildHeroSelection(rowsByKey, heroSeed, filterOpts, anilistTrending);
-    if (built.metas.length < 3) return;
-    heroBuildingRef.current = true;
-    const buildId = ++heroBuildRef.current;
-    void resolveHeroSlides(settings.tmdbKey, built, filterOpts, (resolved) => {
-      if (heroBuildRef.current === buildId && resolved.metas.length >= 1) {
-        heroResolvedRef.current = true;
-        setHero(resolved);
-        cacheHero(resolved, filterSig);
-      }
-    })
-      .catch(() => {})
-      .finally(() => {
-        heroBuildingRef.current = false;
-      });
-  }, [
+    }),
+    [settings.animeExcludeOrigins, settings.animeHideWatchedPicks],
+  );
+  const { hero, hosted: hostedHero } = useAnimeHeroSelection(
     rowsByKey,
-    heroSeed,
-    hero.metas.length,
     anilistTrending,
+    heroFilters,
     settings.tmdbKey,
-    filterSig,
-    hostedHero,
-    buildHostedSelection,
-  ]);
+    active,
+  );
   const heroMetas = hero.metas;
-  const heroTrending = hero.trending;
 
-  const { openGrid } = useView();
+  const { openGrid } = useViewActions();
+
   const favoriteGenres = settings.animeFavoriteGenres;
   const [showPicker, setShowPicker] = useState(false);
-
   const { authKey } = useAuth();
   const cwVersion = useCwDismissVersion();
   const { isConnected: simklConnected } = useSimkl();
@@ -374,14 +266,11 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const [simklStatusMap, setSimklStatusMap] = useState<Map<string, WatchlistStatus>>(
     () => new Map(),
   );
-  const [anilistWatchedMap, setAnilistWatchedMap] = useState<Map<string, Set<string>>>(
-    () => new Map(),
-  );
   const [addonRows, setAddonRows] = useState<AddonRow[]>([]);
   useEffect(() => {
     if (!authKey) {
-      setLibItems([]);
-      setAddonRows([]);
+      setLibItems((prev) => (prev.length ? [] : prev));
+      setAddonRows((prev) => (prev.length ? [] : prev));
       return;
     }
     const load = () => {
@@ -390,12 +279,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
           setLibItems(li);
           if (!hideSharedCw) absorbCloudAnimeCw(li);
         })
-        .catch(() => setLibItems([]));
+        .catch(() => setLibItems((prev) => (prev.length ? [] : prev)));
     };
     load();
     loadAddonRows(authKey)
       .then((rows) => setAddonRows(rows.filter(isAnimeRow)))
-      .catch(() => setAddonRows([]));
+      .catch(() => setAddonRows((prev) => (prev.length ? [] : prev)));
     const refresh = () => {
       if (document.visibilityState === "visible") load();
     };
@@ -405,7 +294,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     if (!simklConnected || !settings.cwSources.simkl || hideSharedCw) {
-      setSimklCw([]);
+      setSimklCw((prev) => (prev.length ? [] : prev));
       return;
     }
     let cancelled = false;
@@ -454,29 +343,30 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       }));
   }, [localCwVer, hideSharedCw, activeProfile?.id, settings.cwSources]);
   const continueWatching = useMemo(() => {
+    const scan = createCwScan();
     return sortCwFinal(
       dedupeAnimeCw(
-        [
-          ...localAnimeCw,
-          ...(hideSharedCw || !settings.cwSources.library
-            ? []
-            : libItems.filter((i) => !ANIME_CLOUD_ID.test(i._id))),
-          ...(hideSharedCw || !settings.cwSources.simkl ? [] : simklCw),
-          ...(hideSharedCw
-            ? []
-            : trackerCw.filter(
-                (i) =>
-                  (i.external === "trakt" && settings.cwSources.trakt) ||
-                  (i.external === "publicmetadb" && settings.cwSources.publicmetadb),
-              )),
-        ]
-          .filter((i) => {
-            if (!isCwMember(i) && !isCwAdvanceSource(i)) return false;
-            if (!i.local && !isAnimeCwItem(i)) return false;
-            if (isCwDismissed(i)) return false;
-            return true;
-          })
-          .sort((a, b) => cwSortKey(b) - cwSortKey(a)),
+        sortCwCandidates(
+          withoutDismissed(
+            [
+              ...localAnimeCw,
+              ...(hideSharedCw || !settings.cwSources.library
+                ? []
+                : libItems.filter((i) => !ANIME_CLOUD_ID.test(i._id))),
+              ...(hideSharedCw || !settings.cwSources.simkl ? [] : simklCw),
+              ...(hideSharedCw
+                ? []
+                : trackerCw.filter(
+                    (i) =>
+                      (i.external === "trakt" && settings.cwSources.trakt) ||
+                      (i.external === "publicmetadb" && settings.cwSources.publicmetadb),
+                  )),
+            ].filter(
+              (i) => (scan.isMember(i) || isCwAdvanceSource(i)) && (i.local || isAnimeCwItem(i)),
+            ),
+          ),
+          scan.resume,
+        ),
       ),
     ).slice(0, 20);
   }, [
@@ -513,8 +403,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [libItems, manualWatchedVer, hideSharedCw, settings.cwSources.library]);
   useEffect(() => {
     if (!simklConnected) {
-      setSimklWatchedMap(new Map());
-      setSimklStatusMap(new Map());
+      setSimklWatchedMap((prev) => (prev.size ? new Map() : prev));
+      setSimklStatusMap((prev) => (prev.size ? new Map() : prev));
       return;
     }
     let cancelled = false;
@@ -532,6 +422,26 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       cancelled = true;
     };
   }, [simklConnected]);
+  const watchHistoryRecs = useWatchHistoryRecommendations(continueWatching);
+
+  const topPicksRaw = useAnimeTopPicks({
+    libItems,
+    continueWatching,
+    heroMetas,
+    watchHistoryRecs,
+    favoriteGenres,
+  });
+  const animeIds = useMemo(() => {
+    const isId = (id: string) => /^(kitsu|mal|anilist):/.test(id);
+    const ids: string[] = [];
+    for (const i of continueWatching) if (isId(i._id)) ids.push(i._id);
+    for (const m of topPicksRaw) if (isId(m.id)) ids.push(m.id);
+    for (const m of heroMetas) if (isId(m.id)) ids.push(m.id);
+    for (const m of anilistTrending) if (isId(m.id)) ids.push(m.id);
+    for (const m of hostedHero ?? []) if (isId(m.id)) ids.push(m.id);
+    return ids;
+  }, [continueWatching, topPicksRaw, heroMetas, anilistTrending, hostedHero]);
+  const anilistWatchedMap = useAnilistWatchedMap(animeIds);
   const isAnimeWatched = useCallback(
     (id: string): boolean =>
       statusForId(simklStatusMap, id) === "completed" ||
@@ -561,6 +471,21 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     cwProgressPool,
   );
 
+  const onDismissCw = useCallback(
+    (it: LibraryItem) => {
+      if (it.cwMembers?.length) return dismissCw(it, authKey, { acknowledged: true });
+      if (it.manualWatched) {
+        dismissManualWatched(it._id, { acknowledged: true });
+        return;
+      }
+      // The cloud feed re-absorbs a local entry unless the local
+      // store is purged too, so both copies drop in one step.
+      if (it.local) clearLocalCw(it._id, { acknowledged: true });
+      return dismissCw(it, authKey, { acknowledged: true });
+    },
+    [authKey],
+  );
+
   const cwSig = cwItems
     .map((i) => `${i._id}:${i.state?.season ?? ""}:${i.state?.episode ?? ""}`)
     .join("|");
@@ -579,162 +504,29 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     void detectAnimeForCw(libItems);
   }, [libItems]);
 
-  const watchHistoryRecs = useWatchHistoryRecommendations(continueWatching);
-
-  const topPicksRaw = useAnimeTopPicks({
-    libItems,
-    continueWatching,
-    heroMetas,
-    watchHistoryRecs,
-    favoriteGenres,
-  });
-  const [picksEnriched, setPicksEnriched] = useState<Meta[]>([]);
   useEffect(() => {
-    let cancelled = false;
-    void enrichAnimeCountry(topPicksRaw).then((e) => {
-      if (!cancelled) setPicksEnriched(e);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [topPicksRaw]);
-  useEffect(() => {
-    const isId = (id: string) => /^(kitsu|mal|anilist):/.test(id);
-    const ids = new Set<string>();
-    for (const i of continueWatching) if (isId(i._id)) ids.add(i._id);
-    for (const m of topPicksRaw) if (isId(m.id)) ids.add(m.id);
-    for (const m of heroMetas) if (isId(m.id)) ids.add(m.id);
-    for (const m of anilistTrending) if (isId(m.id)) ids.add(m.id);
-    for (const m of hostedHero ?? []) if (isId(m.id)) ids.add(m.id);
-    if (ids.size === 0) return;
-    let cancelled = false;
-    loadAnilistWatchedMap([...ids])
-      .then((m) => {
-        if (!cancelled) setAnilistWatchedMap(m);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [continueWatching, topPicksRaw, heroMetas, anilistTrending, hostedHero]);
-  const topPicks = useMemo(() => {
-    const opts: AnimeFilterOpts = {
-      excludeOrigins: settings.animeExcludeOrigins,
-      hideWatched: settings.animeHideWatchedPicks,
-      isWatched: isAnimeWatched,
-    };
-    const base = picksEnriched.length > 0 ? picksEnriched : topPicksRaw;
-    const filtered = base.filter((m) => !animeFiltered(m, opts));
-    if (filtered.length > 0) return filtered;
-    if (hostedHero && hostedHero.length > 0) {
-      const heroIds = new Set(heroMetas.map((m) => m.id));
-      return hostedHero.filter((m) => !heroIds.has(m.id) && !animeFiltered(m, opts)).slice(0, 20);
-    }
-    return filtered;
-  }, [
-    picksEnriched,
-    topPicksRaw,
-    settings.animeExcludeOrigins,
-    settings.animeHideWatchedPicks,
-    hostedHero,
-    heroMetas,
-    isAnimeWatched,
-  ]);
-  useEffect(() => {
-    if (!active) return;
+    // On TV the genre picker has its own set of full-size backgrounds.
+    // Give the visible recommendations priority until Tune is approached.
+    if (!active || useScene) return;
     const timer = window.setTimeout(preloadAnimeGenreArt, 1500);
     return () => window.clearTimeout(timer);
-  }, [active]);
-  const [staticPoolReady, setStaticPoolReady] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    void ensureStaticHeroArt().then(() => setStaticPoolReady((n) => n + 1));
-  }, [active]);
-  useEffect(() => {
-    if (!active || malExtra.length > 0) return;
-    let cancelled = false;
-    void fetchMalHeroList().then((items) => {
-      if (!cancelled && items.length > 0) setMalExtra(items);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [active, malExtra.length]);
-  const heroSlides = useMemo(() => {
-    const front =
-      settings.animeHideWatchedPicks && heroMetas.some((m) => !isAnimeWatched(m.id))
-        ? heroMetas.filter((m) => !isAnimeWatched(m.id))
-        : heroMetas;
-    if (front.length === 0) return front;
-    const opts: AnimeFilterOpts = {
+  }, [active, useScene]);
+  const slideFilters = useMemo(
+    () => ({
       excludeOrigins: settings.animeExcludeOrigins,
       hideWatched: settings.animeHideWatchedPicks,
       isWatched: isAnimeWatched,
-    };
-    const seenBg = new Set(front.map((m) => m.background));
-    const seenFr = new Set(front.filter((m) => m.name).map((m) => animeFranchiseKey(m.name)));
-    const consider = (m: Meta): boolean => {
-      if (seenBg.has(m.background) || animeFiltered(m, opts)) return false;
-      const fr = m.name ? animeFranchiseKey(m.name) : "";
-      if (fr && seenFr.has(fr)) return false;
-      seenBg.add(m.background);
-      if (fr) seenFr.add(fr);
-      return true;
-    };
-    const malPool: Meta[] = [];
-    for (const m of peekHostedHero() ?? [])
-      if ((m as { source?: string }).source === "MyAnimeList" && consider(m)) malPool.push(m);
-    for (const it of malExtra) {
-      const art = peekStaticHeroArt(it.id, it.format === "MOVIE" ? "movie" : "tv");
-      if (!art?.bg) continue;
-      const m: Meta & { source?: string } = {
-        id: it.id,
-        type: it.format === "MOVIE" ? "movie" : "series",
-        name: it.name,
-        description: it.description,
-        background: art.bg,
-        logo: art.logo ?? undefined,
-        poster: it.poster,
-        releaseInfo: it.year,
-        imdbRating: it.rating,
-        animeFormat: it.format,
-        source: "MyAnimeList",
-      };
-      if (consider(m)) malPool.push(m);
-    }
-    const bulk: Meta[] = [];
-    for (const m of staticHeroPool()) if (consider(m)) bulk.push(m);
-    if (malPool.length === 0) return [...front, ...bulk];
-    const step = Math.max(3, Math.floor(bulk.length / malPool.length));
-    const mixed: Meta[] = [];
-    let mi = 0;
-    for (let i = 0; i < bulk.length; i += 1) {
-      mixed.push(bulk[i]);
-      if (mi < malPool.length && (i + 1) % step === 0) mixed.push(malPool[mi++]);
-    }
-    while (mi < malPool.length) mixed.push(malPool[mi++]);
-    return [...front, ...mixed];
-  }, [
-    heroMetas,
-    isAnimeWatched,
-    settings.animeHideWatchedPicks,
-    settings.animeExcludeOrigins,
-    staticPoolReady,
-    malExtra,
-  ]);
-  const heroTrendingAll = useMemo(() => {
-    const m: Record<string, string> = { ...heroTrending };
-    for (const s of heroSlides)
-      if (!(s.id in m)) m[s.id] = heroSourceLabel((s as { source?: string }).source);
-    return m;
-  }, [heroTrending, heroSlides]);
+    }),
+    [settings.animeExcludeOrigins, settings.animeHideWatchedPicks, isAnimeWatched],
+  );
+  const topPicks = useVisibleAnimePicks(topPicksRaw, heroMetas, hostedHero, slideFilters);
   const { announcement, seen: announcementSeen, dismiss: announcementDismiss } = useAnnouncement();
 
   const awardWinnerEntries = useCrunchyrollAwardMetas();
   const awardWinnersRaw = useMemo(() => {
     const winByKey = uniqueWinnerFranchisesAcrossSources();
     const resolvedByFk = new Map<string, Meta>();
-    for (const e of awardWinnerEntries) resolvedByFk.set(awardFranchiseKey(e.meta.name), e.meta);
+    for (const e of awardWinnerEntries) resolvedByFk.set(awardKey(e.meta), e.meta);
     const seen = new Set<string>();
     const out: Array<{ meta: Meta; year: number; lookupName: string }> = [];
 
@@ -742,7 +534,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       const r = rowsByKey[spec.key];
       if (!r?.ready) continue;
       for (const m of r.metas) {
-        const fk = awardFranchiseKey(m.name);
+        const fk = awardKey(m);
         if (seen.has(fk)) continue;
         const win = winByKey.get(fk);
         if (!win) continue;
@@ -753,7 +545,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     }
 
     for (const e of awardWinnerEntries) {
-      const fk = awardFranchiseKey(e.meta.name);
+      const fk = awardKey(e.meta);
       if (seen.has(fk)) continue;
       seen.add(fk);
       out.push({ meta: cleanMeta(e.meta), year: e.win.year, lookupName: e.win.title });
@@ -772,39 +564,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return out;
   }, [awardWinnersRaw]);
 
-  const filteredRowsByKey = useMemo<Record<string, RowState>>(() => {
-    const heroSeen = new Set<string>();
-    for (const m of heroMetas) heroSeen.add(animeFranchiseKey(m.name));
-    for (const m of topPicks) heroSeen.add(animeFranchiseKey(m.name));
-    const pools: Record<RowPool, Set<string>> = {
-      general: new Set(heroSeen),
-      era: new Set(heroSeen),
-      genre: new Set(heroSeen),
-    };
-    const out: Record<string, RowState> = {};
-    for (const spec of SPECS) {
-      const row = rowsByKey[spec.key];
-      if (!row) {
-        out[spec.key] = EMPTY_ROW;
-        continue;
-      }
-      if (spec.key === "upcoming" || !row.ready) {
-        out[spec.key] = row;
-        continue;
-      }
-      const seen = pools[spec.pool ?? "general"];
-      const filtered: Meta[] = [];
-      for (const m of row.metas) {
-        const name = stripFranchiseSuffix(m.name);
-        const fk = name.toLowerCase();
-        if (seen.has(fk)) continue;
-        seen.add(fk);
-        filtered.push(name === m.name ? m : { ...m, name });
-      }
-      out[spec.key] = { ...row, metas: filtered };
-    }
-    return out;
-  }, [rowsByKey, heroMetas, topPicks]);
+  const filteredRowsByKey = useMemo(
+    () => filterSpecRows(rowsByKey, topPicks, heroMetas),
+    [rowsByKey, heroMetas, topPicks],
+  );
 
   useEffect(() => {
     if (!active) return;
@@ -818,6 +581,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [active, rowsByKey, filteredRowsByKey, loadMore]);
 
   const dedupedAddonRows = useMemo(() => {
+    if (!addonRows.length) return addonRows;
     const seen = new Set<string>();
     for (const s of SPECS) seen.add(normalizeName(s.title, "anime"));
     const out: AddonRow[] = [];
@@ -833,11 +597,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [addonRows, settings.hideContent.adult]);
 
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
   useScrollMemory("anime", scrollRef, active);
   const animeCollections = useCollectionRowsForPage("anime");
   const pinnedRows = usePinnedCatalogRows("anime");
@@ -862,18 +621,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [active]);
 
   useEffect(() => {
-    if (!active) {
-      heroActivateRef.current = false;
-      return;
-    }
-    if (heroActivateRef.current) return;
-    heroActivateRef.current = true;
-    const seed = Math.floor(Math.random() * 0x7fffffff);
-    setHeroSeed(seed);
-    buildHostedSelection(seed);
-  }, [active, buildHostedSelection]);
-
-  useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<{ anchor: string }>).detail;
       const anchor = detail?.anchor;
@@ -882,6 +629,20 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       if (!root) return;
       const tryScroll = () => {
         const el = root.querySelector<HTMLElement>(`[data-scroll-anchor="${anchor}"]`);
+        if (!el && anchor.startsWith("row:")) {
+          for (const scene of root.querySelectorAll<HTMLElement>(
+            '[data-scene-catalog="standard-anime"]',
+          )) {
+            if (
+              !scene.dispatchEvent(
+                new CustomEvent("harbor:scene-jump", { cancelable: true, detail: anchor.slice(4) }),
+              )
+            ) {
+              scene.scrollIntoView({ behavior: "smooth", block: "end" });
+              return true;
+            }
+          }
+        }
         if (el) {
           el.scrollIntoView({ behavior: "smooth", block: "start" });
           return true;
@@ -900,346 +661,452 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, []);
 
   return (
-    <main ref={scrollCb} className="flex-1 overflow-y-auto overflow-x-hidden px-12 pt-28 pb-14">
-      <ScrollRootContext.Provider value={scrollEl}>
-        <div {...contentDrag} className="flex flex-col gap-12">
-          {announcement ? (
-            <AnnouncementHero
-              announcement={announcement}
-              onSeen={announcementSeen}
-              onDismiss={announcementDismiss}
-            />
-          ) : heroMetas.length > 0 ? (
-            <div data-scroll-anchor="hero" className="relative harbor-anime-hero hero-reveal">
-              <AnimeHero
-                slides={heroSlides}
-                topPicks={topPicks}
-                trendingByMetaId={heroTrendingAll}
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className={`flex-1 overflow-y-auto overflow-x-hidden px-12 pb-14 ${useScene ? "" : "pt-28"}`}
+    >
+      <ScrollRootContext.Provider value={scrollRef}>
+        <FeedSurfaces enabled={useScene} anime>
+          <div {...contentDrag} className={`flex flex-col gap-12 ${useScene ? "pt-28" : ""}`}>
+            {announcement ? (
+              <AnnouncementHero
+                announcement={announcement}
+                onSeen={announcementSeen}
+                onDismiss={announcementDismiss}
               />
-              <button
-                type="button"
-                onClick={() => setShowPicker(true)}
-                title={t("Tune anime")}
-                aria-label={t("Tune anime")}
-                style={{ top: "min(22%, 200px)" }}
-                className="group absolute end-[-3rem] z-20 flex flex-col items-center gap-2.5 rounded-s-xl border border-e-0 border-edge-soft/40 bg-canvas/55 py-4 pe-2 ps-2 text-ink-subtle opacity-45 backdrop-blur-md transition-all duration-300 hover:bg-canvas/85 hover:text-ink hover:opacity-100 hover:ps-3"
-              >
-                <SlidersHorizontal
-                  size={15}
-                  strokeWidth={2}
-                  className="text-ink-muted transition-colors group-hover:text-accent"
+            ) : heroMetas.length > 0 ? (
+              <div data-scroll-anchor="hero" className="relative harbor-anime-hero hero-reveal">
+                <AnimeBillboard
+                  active={active}
+                  hero={hero}
+                  filters={slideFilters}
+                  topPicks={topPicks}
                 />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] [writing-mode:vertical-rl]">
-                  {t("Tune")}
-                </span>
-                {favoriteGenres.length > 0 && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/20 text-[9px] font-bold leading-none text-accent">
-                    {favoriteGenres.length}
+                <button
+                  type="button"
+                  onPointerEnter={useScene ? preloadAnimeGenreArt : undefined}
+                  onFocus={useScene ? preloadAnimeGenreArt : undefined}
+                  onClick={() => setShowPicker(true)}
+                  title={t("Tune anime")}
+                  aria-label={t("Tune anime")}
+                  style={{ top: "min(22%, 200px)" }}
+                  className="group absolute end-[-3rem] z-20 flex flex-col items-center gap-2.5 rounded-s-xl border border-e-0 border-edge-soft/40 bg-canvas/55 py-4 pe-2 ps-2 text-ink-subtle opacity-45 backdrop-blur-md transition-all duration-300 hover:bg-canvas/85 hover:text-ink hover:opacity-100 hover:ps-3"
+                >
+                  <SlidersHorizontal
+                    size={15}
+                    strokeWidth={2}
+                    className="text-ink-muted transition-colors group-hover:text-accent"
+                  />
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.22em] [writing-mode:vertical-rl]">
+                    {t("Tune")}
                   </span>
-                )}
-              </button>
-            </div>
-          ) : (
-            <div className="harbor-anime-hero">
-              <AnimeHeroSkeleton />
-            </div>
-          )}
-          <div className="-mb-6 -mt-6 flex items-center justify-end gap-2">
-            {editMode && animeHasCustomization(settings.animeRows) && (
-              <button
-                onClick={() => update({ animeRows: { order: [], hidden: [], renamed: {} } })}
-                className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-canvas hover:text-ink"
-              >
-                <RotateCcw size={12} strokeWidth={2.2} />
-                {t("Reset")}
-              </button>
+                  {favoriteGenres.length > 0 && (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/20 text-[9px] font-bold leading-none text-accent">
+                      {favoriteGenres.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="harbor-anime-hero">
+                <AnimeHeroSkeleton />
+              </div>
             )}
-            <button
-              onClick={() => setEditMode((v) => !v)}
-              className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
-                editMode
-                  ? "border-ink bg-ink text-canvas hover:opacity-90"
-                  : "border-edge-soft/40 bg-canvas/80 text-ink-muted hover:bg-canvas hover:text-ink"
-              }`}
-            >
-              <PencilOutlineIcon size={12} />
-              {editMode ? t("Done editing") : t("Customize anime")}
-            </button>
-          </div>
-          {(() => {
-            const rd: {
-              key: string;
-              name: string;
-              node: ReactNode;
-              defer?: boolean;
-            }[] = [];
-            const nameOf = (key: string, fallback: string) =>
-              settings.animeRows.renamed[key] ?? fallback;
-            if (cwItems.length > 0) {
-              const nm = nameOf("continueWatching", t("Continue Watching"));
-              rd.push({
-                key: "continueWatching",
-                name: nm,
-                node: cwReady ? (
-                  <Row
-                    title={nm}
-                    min={260}
-                    shape="landscape"
-                    scrollAnchorKey={cwItems[0]?._id ?? ""}
-                  >
-                    {cwItems.map((item) => (
-                      <ContinueCard
-                        key={item._id}
-                        item={item}
-                        onDismiss={(it) => {
-                          if (it.cwMembers?.length)
-                            return dismissCw(it, authKey, { acknowledged: true });
-                          if (it.manualWatched) {
-                            dismissManualWatched(it._id, { acknowledged: true });
-                            return;
-                          }
-                          // The cloud feed re-absorbs a local entry unless the local
-                          // store is purged too, so both copies drop in one step.
-                          if (it.local) clearLocalCw(it._id, { acknowledged: true });
-                          return dismissCw(it, authKey, { acknowledged: true });
-                        }}
-                      />
-                    ))}
-                  </Row>
-                ) : (
-                  <RowSkeleton title={nm} shape="landscape" />
-                ),
-              });
-            }
-            rd.push({
-              key: "yourMalLists",
-              name: nameOf("yourMalLists", t("Your MAL Lists")),
-              node: <MalRows />,
-            });
-            rd.push({
-              key: "yourAnilistLists",
-              name: nameOf("yourAnilistLists", t("Your Lists")),
-              node: <AnilistRows />,
-            });
-            rd.push({
-              key: "anilistTrending",
-              name: nameOf("anilistTrending", t("Trending")),
-              node: <AnilistTrendingRow browse={trendingBrowse} />,
-            });
-            rd.push({
-              key: "anilistTop100",
-              name: nameOf("anilistTop100", t("Top 100")),
-              node: <AnilistTopRow />,
-            });
-            if (awardWinnerMetas.length > 0) {
-              const nm = nameOf("awards", t("Award Winning Anime"));
-              rd.push({
-                key: "awards",
-                name: nm,
-                node: (
-                  <Row title={nm} scrollKey="anime:awards">
-                    {awardWinnerMetas.map((m) => (
-                      <PickCard key={m.id} meta={m} awardLookupName={awardLookupByMetaId[m.id]} />
-                    ))}
-                  </Row>
-                ),
-              });
-            }
-            for (const spec of SPECS) {
-              if (spec.key === TOP_PICKS_KEY) continue;
-              const r = filteredRowsByKey[spec.key] ?? EMPTY_ROW;
-              const raw = rowsByKey[spec.key];
-              // Franchise dedupe can strip a freshly loaded page down to a couple of cards while
-              // the next page is already on its way. Showing that stub makes the row visibly pop
-              // as it fills, so it stays a skeleton until it has settled.
-              const settling =
-                r.ready &&
-                !r.failed &&
-                r.metas.length < ROW_MIN_VISIBLE &&
-                !!raw?.hasMore &&
-                (raw?.page ?? 1) < ROW_MAX_PAGES;
-              if (r.ready && !r.failed && !settling && r.metas.length === 0) continue;
-              const specName = nameOf(spec.key, t(spec.title));
-              const rankName = t("Top 10 {name}", { name: specName.replace(/^Top\s*/i, "") });
-              const viewAll = () =>
-                openGrid({
-                  title: t(spec.title),
-                  fetcher: (p) => spec.fetcher(p).then((ms) => ms.map(cleanMeta)),
-                  initial: r.metas,
+            <div className="-mb-6 -mt-6 flex items-center justify-end gap-2">
+              {editMode && animeHasCustomization(settings.animeRows) && (
+                <button
+                  onClick={() => update({ animeRows: { order: [], hidden: [], renamed: {} } })}
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-canvas hover:text-ink"
+                >
+                  <RotateCcw size={12} strokeWidth={2.2} />
+                  {t("Reset")}
+                </button>
+              )}
+              <button
+                onClick={() => setEditMode((v) => !v)}
+                className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
+                  editMode
+                    ? "border-ink bg-ink text-canvas hover:opacity-90"
+                    : "border-edge-soft/40 bg-canvas/80 text-ink-muted hover:bg-canvas hover:text-ink"
+                }`}
+              >
+                <PencilOutlineIcon size={12} />
+                {editMode ? t("Done editing") : t("Customize anime")}
+              </button>
+            </div>
+            {(() => {
+              const rd: {
+                key: string;
+                name: string;
+                node: ReactNode | (() => ReactNode);
+                catalog?: {
+                  metas: Meta[];
+                  variant?: CatalogRow["variant"];
+                  header?: ReactNode;
+                  anchor?: string;
+                  lookupNames?: Record<string, string>;
+                  viewAll?: () => void;
+                  onEndReached?: () => void;
+                };
+                defer?: boolean;
+              }[] = [];
+              const nameOf = (key: string, fallback: string) =>
+                settings.animeRows.renamed[key] ?? fallback;
+              if (cwItems.length > 0) {
+                const nm = nameOf("continueWatching", t("Continue Watching"));
+                rd.push({
+                  key: "continueWatching",
+                  name: nm,
+                  node: cwReady ? (
+                    <Row
+                      title={nm}
+                      min={260}
+                      shape="landscape"
+                      retainWindow={useScene && active && !editMode}
+                      scrollAnchorKey={cwItems[0]?._id ?? ""}
+                    >
+                      {cwItems.map((item) => (
+                        <ContinueCard
+                          key={item._id}
+                          item={item}
+                          animeRevision={animeIdsVersion}
+                          onDismiss={onDismissCw}
+                        />
+                      ))}
+                    </Row>
+                  ) : (
+                    <RowSkeleton title={nm} shape="landscape" />
+                  ),
                 });
+              }
               rd.push({
-                key: spec.key,
-                name: spec.rank ? rankName : specName,
-                defer: true,
-                node: r.failed ? (
-                  <>
-                    <AnimeRowStatus title={specName} onRetry={() => retryRow(spec.key)} />
-                    {r.metas.length > 0 && (
-                      <Row title="" scrollKey={`anime:${spec.key}`} onViewAll={viewAll}>
+                key: "yourMalLists",
+                name: nameOf("yourMalLists", t("Your MAL Lists")),
+                node: <MalRows />,
+              });
+              rd.push({
+                key: "yourAnilistLists",
+                name: nameOf("yourAnilistLists", t("Your Lists")),
+                node: <AnilistRows />,
+              });
+              rd.push({
+                key: "anilistTrending",
+                catalog:
+                  useScene && trendingBrowse.metas.length
+                    ? {
+                        metas: trendingBrowse.metas,
+                        anchor: "anilist-trending",
+                        header: <AnilistTitle list="trending" />,
+                      }
+                    : undefined,
+                defer: useScene && !editMode,
+                name: nameOf("anilistTrending", t("Trending")),
+                node: <AnilistTrendingRow browse={trendingBrowse} />,
+              });
+              rd.push({
+                key: "anilistTop100",
+                catalog:
+                  useScene && topBrowse.metas.length
+                    ? {
+                        metas: topBrowse.metas,
+                        anchor: "anilist-top",
+                        header: <AnilistTitle list="top100" />,
+                      }
+                    : undefined,
+                defer: useScene && !editMode,
+                name: nameOf("anilistTop100", t("Top 100")),
+                node: <AnilistTopRow />,
+              });
+              if (awardWinnerMetas.length > 0) {
+                const nm = nameOf("awards", t("Award Winning Anime"));
+                rd.push({
+                  key: "awards",
+                  catalog:
+                    useScene && settings.cardAwardDisplay !== "tabs"
+                      ? { metas: awardWinnerMetas, lookupNames: awardLookupByMetaId }
+                      : undefined,
+                  defer: useScene && !editMode,
+                  name: nm,
+                  node: (
+                    <Row title={nm} scrollKey="anime:awards">
+                      {awardWinnerMetas.map((m) => (
+                        <PickCard key={m.id} meta={m} awardLookupName={awardLookupByMetaId[m.id]} />
+                      ))}
+                    </Row>
+                  ),
+                });
+              }
+              for (const spec of SPECS) {
+                if (spec.key === TOP_PICKS_KEY) continue;
+                const r = filteredRowsByKey[spec.key] ?? EMPTY_ROW;
+                const raw = rowsByKey[spec.key];
+                // Franchise dedupe can strip a freshly loaded page down to a couple of cards while
+                // the next page is already on its way. Showing that stub makes the row visibly pop
+                // as it fills, so it stays a skeleton until it has settled.
+                const settling =
+                  r.ready &&
+                  !r.failed &&
+                  r.metas.length < ROW_MIN_VISIBLE &&
+                  !!raw?.hasMore &&
+                  (raw?.page ?? 1) < ROW_MAX_PAGES;
+                if (r.ready && !r.failed && !settling && r.metas.length === 0) continue;
+                const specName = nameOf(spec.key, t(spec.title));
+                const rankName = t("Top 10 {name}", { name: specName.replace(/^Top\s*/i, "") });
+                const ranked = spec.rank && r.metas.length >= 10;
+                const viewAll = () =>
+                  openGrid({
+                    title: t(spec.title),
+                    fetcher: (p) => spec.fetcher(p).then((ms) => ms.map(cleanMeta)),
+                    initial: r.metas,
+                  });
+                rd.push({
+                  key: spec.key,
+                  name: spec.rank ? rankName : specName,
+                  defer: true,
+                  catalog: r.failed
+                    ? undefined
+                    : {
+                        metas: r.ready && !settling ? r.metas : [],
+                        variant: ranked ? "rank" : undefined,
+                        viewAll,
+                        onEndReached: !ranked && r.hasMore ? () => loadMore(spec.key) : undefined,
+                      },
+                  node: () =>
+                    r.failed ? (
+                      <>
+                        <AnimeRowStatus title={specName} onRetry={() => retryRow(spec.key)} />
+                        {r.metas.length > 0 && (
+                          <Row title="" scrollKey={`anime:${spec.key}`} onViewAll={viewAll}>
+                            {r.metas.map((m, i) => (
+                              <PickCard key={`${m.id}-${i}`} meta={m} />
+                            ))}
+                          </Row>
+                        )}
+                      </>
+                    ) : !r.ready || settling ? (
+                      <RowSkeleton title={spec.rank ? rankName : specName} />
+                    ) : spec.rank && r.metas.length >= 10 ? (
+                      <Row
+                        title={rankName}
+                        min={180}
+                        shape="rank"
+                        scrollKey={`anime:${spec.key}`}
+                        onViewAll={viewAll}
+                      >
+                        {r.metas.slice(0, 10).map((m, i) => (
+                          <AnimeRankCard key={m.id} meta={m} rank={i + 1} />
+                        ))}
+                      </Row>
+                    ) : (
+                      <Row
+                        title={specName}
+                        scrollKey={`anime:${spec.key}`}
+                        onEndReached={r.hasMore ? () => loadMore(spec.key) : undefined}
+                        onViewAll={viewAll}
+                      >
                         {r.metas.map((m, i) => (
                           <PickCard key={`${m.id}-${i}`} meta={m} />
                         ))}
                       </Row>
-                    )}
-                  </>
-                ) : !r.ready || settling ? (
-                  <RowSkeleton title={spec.rank ? rankName : specName} />
-                ) : spec.rank && r.metas.length >= 10 ? (
-                  <Row
-                    title={rankName}
-                    min={180}
-                    shape="rank"
-                    scrollKey={`anime:${spec.key}`}
-                    onViewAll={viewAll}
-                  >
-                    {r.metas.slice(0, 10).map((m, i) => (
-                      <AnimeRankCard key={m.id} meta={m} rank={i + 1} />
-                    ))}
-                  </Row>
+                    ),
+                });
+              }
+              for (const row of dedupedAddonRows) {
+                const addonName = nameOf(`addon:${row.key}`, row.name);
+                const viewAll =
+                  row.more && row.metas.length > 0
+                    ? () => {
+                        const collection = isCollectionCatalog({
+                          type: row.type,
+                          id: row.more?.id,
+                          name: row.name,
+                        });
+                        const origin = row.metas[0]?.addonOrigin;
+                        const map =
+                          collection || origin
+                            ? (m: Meta) => ({
+                                ...cleanMeta(m),
+                                ...(origin ? { addonOrigin: origin } : null),
+                                ...(collection ? { isCollection: true } : null),
+                              })
+                            : cleanMeta;
+                        openGrid({
+                          title: row.name,
+                          fetcher: createAddonCatalogFetcher(row.more!, {
+                            initialPageSize: row.metas.length,
+                            mapMeta: map,
+                          }),
+                          initial: row.metas.map(map),
+                        });
+                      }
+                    : undefined;
+                rd.push({
+                  key: `addon:${row.key}`,
+                  name: addonName,
+                  defer: true,
+                  catalog: useScene ? { metas: row.metas.map(cleanMeta), viewAll } : undefined,
+                  node: () => (
+                    <Row title={addonName} scrollKey={`anime:addon:${row.key}`} onViewAll={viewAll}>
+                      {row.metas.map((m, i) => (
+                        <PickCard key={`${m.id}-${i}`} meta={cleanMeta(m)} />
+                      ))}
+                    </Row>
+                  ),
+                });
+              }
+              for (const row of pinnedRows) {
+                const nm = nameOf(row.key, row.name);
+                const viewAll = row.fetcher
+                  ? () => openGrid({ title: nm, fetcher: row.fetcher!, initial: row.metas })
+                  : undefined;
+                rd.push({
+                  key: row.key,
+                  name: nm,
+                  defer: true,
+                  catalog: { metas: row.metas, viewAll },
+                  node: () => (
+                    <Row title={nm} onViewAll={viewAll}>
+                      {row.metas.map((meta, i) => (
+                        <PickCard key={`${meta.id}-${i}`} meta={meta} />
+                      ))}
+                    </Row>
+                  ),
+                });
+              }
+              for (const c of animeCollections) {
+                if (c.items.length === 0) continue;
+                const key = `collection-${c.id}`;
+                const nm = nameOf(key, c.name);
+                rd.push({
+                  key,
+                  name: nm,
+                  defer: true,
+                  catalog: useScene
+                    ? {
+                        metas: c.items.map((it) => ({
+                          id: it.id,
+                          type: it.type,
+                          name: it.name,
+                          poster: it.poster,
+                        })),
+                      }
+                    : undefined,
+                  node: () => (
+                    <Row title={nm}>
+                      {c.items.map((it, i) => (
+                        <PickCard
+                          key={`${it.id}-${i}`}
+                          meta={{ id: it.id, type: it.type, name: it.name, poster: it.poster }}
+                        />
+                      ))}
+                    </Row>
+                  ),
+                });
+              }
+              const orderKeys = animeEffectiveOrder(rd, settings.animeRows);
+              const shown = applyAnimeRowCustomization(rd, settings.animeRows, editMode);
+              const renderRow = (d: (typeof shown)[number], index: number, split = false) => {
+                const native = () => (typeof d.node === "function" ? d.node() : d.node);
+                const c = d.catalog;
+                // A retry, list control or custom ordering can split the catalog.
+                // Keep ready strips on the page canvas on both sides of that break.
+                const strip = split && c?.metas.length && !c.variant && !c.lookupNames;
+                const track = strip ? (
+                  <FeedShelf
+                    shelf={{ id: d.key, title: d.name }}
+                    items={c.metas}
+                    heading={c.header ?? d.name}
+                    scrollKey={"anime:" + (c.anchor ?? d.key)}
+                    onEndReached={c.onEndReached}
+                    onViewAll={c.viewAll}
+                    fallback={native}
+                  />
                 ) : (
-                  <Row
-                    title={specName}
-                    scrollKey={`anime:${spec.key}`}
-                    onEndReached={r.hasMore ? () => loadMore(spec.key) : undefined}
-                    onViewAll={viewAll}
-                  >
-                    {r.metas.map((m, i) => (
-                      <PickCard key={`${m.id}-${i}`} meta={m} />
-                    ))}
-                  </Row>
-                ),
-              });
-            }
-            for (const row of dedupedAddonRows) {
-              const addonName = nameOf(`addon:${row.key}`, row.name);
-              rd.push({
-                key: `addon:${row.key}`,
-                name: addonName,
-                defer: true,
-                node: (
-                  <Row
-                    title={addonName}
-                    scrollKey={`anime:addon:${row.key}`}
-                    onViewAll={
-                      row.more && row.metas.length > 0
-                        ? () => {
-                            const collection = isCollectionCatalog({
-                              type: row.type,
-                              id: row.more?.id,
-                              name: row.name,
-                            });
-                            const origin = row.metas[0]?.addonOrigin;
-                            const map =
-                              collection || origin
-                                ? (m: Meta) => ({
-                                    ...cleanMeta(m),
-                                    ...(origin ? { addonOrigin: origin } : null),
-                                    ...(collection ? { isCollection: true } : null),
-                                  })
-                                : cleanMeta;
-                            openGrid({
-                              title: row.name,
-                              fetcher: createAddonCatalogFetcher(row.more!, {
-                                initialPageSize: row.metas.length,
-                                mapMeta: map,
-                              }),
-                              initial: row.metas.map(map),
-                            });
-                          }
-                        : undefined
-                    }
-                  >
-                    {row.metas.map((m, i) => (
-                      <PickCard key={`${m.id}-${i}`} meta={cleanMeta(m)} />
-                    ))}
-                  </Row>
-                ),
-              });
-            }
-            for (const row of pinnedRows) {
-              const nm = nameOf(row.key, row.name);
-              rd.push({
-                key: row.key,
-                name: nm,
-                defer: true,
-                node: (
-                  <Row
-                    title={nm}
-                    onViewAll={
-                      row.fetcher
-                        ? () => openGrid({ title: nm, fetcher: row.fetcher!, initial: row.metas })
-                        : undefined
-                    }
-                  >
-                    {row.metas.map((meta, i) => (
-                      <PickCard key={`${meta.id}-${i}`} meta={meta} />
-                    ))}
-                  </Row>
-                ),
-              });
-            }
-            for (const c of animeCollections) {
-              if (c.items.length === 0) continue;
-              const key = `collection-${c.id}`;
-              const nm = nameOf(key, c.name);
-              rd.push({
-                key,
-                name: nm,
-                defer: true,
-                node: (
-                  <Row title={nm}>
-                    {c.items.map((it, i) => (
-                      <PickCard
-                        key={`${it.id}-${i}`}
-                        meta={{ id: it.id, type: it.type, name: it.name, poster: it.poster }}
+                  native()
+                );
+                const node =
+                  strip && c.anchor ? (
+                    <div data-scroll-anchor={"row:" + c.anchor}>{track}</div>
+                  ) : (
+                    track
+                  );
+                const rowHidden = settings.animeRows.hidden.includes(d.key);
+                const idx = orderKeys.indexOf(d.key);
+                return (
+                  <div key={d.key} data-scroll-anchor={`row:${d.key}`} className="empty:hidden">
+                    {editMode && (
+                      <RowControls
+                        name={d.name}
+                        hidden={rowHidden}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+                        onMoveUp={() =>
+                          update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, -1) })
+                        }
+                        onMoveDown={() =>
+                          update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, 1) })
+                        }
+                        onToggleHidden={() =>
+                          update({ animeRows: animeToggleHidden(settings.animeRows, d.key) })
+                        }
+                        onRename={(label) =>
+                          update({ animeRows: animeRenameRow(settings.animeRows, d.key, label) })
+                        }
+                        onResetName={() =>
+                          update({ animeRows: animeRenameRow(settings.animeRows, d.key, "") })
+                        }
+                        isRenamed={d.key in settings.animeRows.renamed}
                       />
-                    ))}
-                  </Row>
-                ),
-              });
-            }
-            const orderKeys = animeEffectiveOrder(rd, settings.animeRows);
-            const shown = applyAnimeRowCustomization(rd, settings.animeRows, editMode);
-            return shown.map((d, index) => {
-              const rowHidden = settings.animeRows.hidden.includes(d.key);
-              const idx = orderKeys.indexOf(d.key);
-              return (
-                <div key={d.key} data-scroll-anchor={`row:${d.key}`} className="empty:hidden">
-                  {editMode && (
-                    <RowControls
-                      name={d.name}
-                      hidden={rowHidden}
-                      canMoveUp={idx > 0}
-                      canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
-                      onMoveUp={() =>
-                        update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, -1) })
-                      }
-                      onMoveDown={() =>
-                        update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, 1) })
-                      }
-                      onToggleHidden={() =>
-                        update({ animeRows: animeToggleHidden(settings.animeRows, d.key) })
-                      }
-                      onRename={(label) =>
-                        update({ animeRows: animeRenameRow(settings.animeRows, d.key, label) })
-                      }
-                      onResetName={() =>
-                        update({ animeRows: animeRenameRow(settings.animeRows, d.key, "") })
-                      }
-                      isRenamed={d.key in settings.animeRows.renamed}
-                    />
-                  )}
-                  {!rowHidden &&
-                    (d.defer && index >= 2 ? (
-                      <LazyMount minHeight={340}>{d.node}</LazyMount>
-                    ) : (
-                      d.node
-                    ))}
-                </div>
-              );
-            });
-          })()}
-        </div>
+                    )}
+                    {!rowHidden &&
+                      (d.defer && index >= 2 ? (
+                        <LazyMount minHeight={340} rootMargin={useScene ? "900px 0px" : undefined}>
+                          {node}
+                        </LazyMount>
+                      ) : (
+                        node
+                      ))}
+                  </div>
+                );
+              };
+              if (!useScene || editMode) return shown.map((d, i) => renderRow(d, i));
+              const content: ReactNode[] = [];
+              let index = 0;
+              for (const { start, end, scope } of catalogRuns(shown)) {
+                for (; index < start; index++) content.push(renderRow(shown[index], index, true));
+                const shelves = shown.slice(start, end);
+                const rows = shelves.flatMap(({ key, name, catalog }) =>
+                  catalog?.metas.length
+                    ? [
+                        {
+                          row: { key, title: name, metas: catalog.metas, variant: catalog.variant },
+                          title: name,
+                          header: catalog.header,
+                          lookupNames: catalog.lookupNames,
+                          viewAll: catalog.viewAll,
+                          onEndReached: catalog.onEndReached,
+                        },
+                      ]
+                    : [],
+                );
+                content.push(
+                  <CatalogScene
+                    key={"catalog:" + (scope ?? "")}
+                    scope={scope && "standard-anime:" + scope}
+                    catalog="standard-anime"
+                    rows={rows}
+                    fallback={() => shelves.map((d, i) => renderRow(d, i + start))}
+                  />,
+                );
+                index = end;
+              }
+              for (; index < shown.length; index++)
+                content.push(renderRow(shown[index], index, true));
+              return content;
+            })()}
+          </div>
+        </FeedSurfaces>
       </ScrollRootContext.Provider>
       <BackToTop scrollRef={scrollRef} />
       {showPicker && (

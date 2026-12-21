@@ -313,7 +313,7 @@ export function Dropdown({
                     if (!selectedValues) close(true);
                   }}
                   style={{ animationDelay: `${Math.min(i, 8) * 22}ms` }}
-                  className={`animate-item-in flex w-full items-center justify-between gap-3 rounded-[4px] px-3 text-start outline-none transition-colors ${
+                  className={`harbor-dropdown-option animate-item-in flex w-full items-center justify-between gap-3 rounded-[4px] px-3 text-start outline-none transition-colors ${
                     size === "xs"
                       ? "h-8 text-[12.5px]"
                       : size === "sm"

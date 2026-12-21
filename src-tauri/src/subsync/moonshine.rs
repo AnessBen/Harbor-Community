@@ -1,5 +1,5 @@
 //! Optional Moonshine speech recognition testing backend.
-//! Native inference runs in a child Python process, never inside Harbor/mpv.
+//! Desktop uses an isolated Python worker. Android runs the native SDK on a worker thread.
 //! The app-private runtime is installed on explicit user request only.
 
 use serde::{Deserialize, Serialize};
@@ -7,9 +7,12 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::Manager;
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 use tokio::process::Command;
 
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 const VERSION: &str = "0.1.6";
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 const RESULT_PREFIX: &str = "HARBOR_MOONSHINE_RESULT=";
 const SUPPORTED_LANGUAGES: &[&str] = &["en", "ar", "de", "es", "ja", "zh", "tl", "vi"];
 
@@ -73,10 +76,12 @@ fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .join("moonshine"))
 }
 
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 struct Python {
     program: String,
     prefix: Vec<String>,
 }
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 async fn find_python() -> Result<Python, String> {
     // Never run via a shell or accept a program path from web/UI input.
     #[cfg(windows)]
@@ -90,7 +95,9 @@ async fn find_python() -> Result<Python, String> {
         cmd.kill_on_drop(true);
         #[cfg(windows)]
         cmd.creation_flags(0x0800_0000);
-        if let Ok(Ok(output)) = tokio::time::timeout(Duration::from_secs(4), crate::child_pipe::output(&mut cmd)).await {
+        if let Ok(Ok(output)) =
+            tokio::time::timeout(Duration::from_secs(4), crate::child_pipe::output(&mut cmd)).await
+        {
             if output.status.success() && output.stdout.starts_with(b"3") {
                 return Ok(Python {
                     program: name.into(),
@@ -104,6 +111,7 @@ async fn find_python() -> Result<Python, String> {
 
 // Packaged installs use this self-contained worker. Development builds may
 // fall back to a separate Python 3 installation for Moonshine testing.
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 fn bundled_worker(app: &tauri::AppHandle) -> Option<PathBuf> {
     #[cfg(windows)]
     {
@@ -120,6 +128,7 @@ fn bundled_worker(app: &tauri::AppHandle) -> Option<PathBuf> {
     None
 }
 
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 fn base_command(python: &Python) -> Command {
     let mut cmd = Command::new(&python.program);
     cmd.args(&python.prefix);
@@ -129,13 +138,18 @@ fn base_command(python: &Python) -> Command {
     cmd
 }
 
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 async fn output(mut cmd: Command, timeout_sec: u64) -> Result<std::process::Output, String> {
-    let result = tokio::time::timeout(Duration::from_secs(timeout_sec), crate::child_pipe::output(&mut cmd))
-        .await
-        .map_err(|_| "moonshine-worker-timeout")?
-        .map_err(|_| "moonshine-worker-unavailable")?;
+    let result = tokio::time::timeout(
+        Duration::from_secs(timeout_sec),
+        crate::child_pipe::output(&mut cmd),
+    )
+    .await
+    .map_err(|_| "moonshine-worker-timeout")?
+    .map_err(|_| "moonshine-worker-unavailable")?;
     Ok(result)
 }
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 async fn worker(
     app: &tauri::AppHandle,
     mode: &str,
@@ -182,6 +196,31 @@ async fn worker(
     Ok(value)
 }
 
+#[cfg(all(target_os = "android", feature = "phone"))]
+async fn worker(
+    app: &tauri::AppHandle,
+    mode: &str,
+    lang: &str,
+    job: Option<&Path>,
+    timeout_sec: u64,
+) -> Result<Value, String> {
+    let player = app.state::<crate::mobile::phone_player::Player>();
+    let task = player
+        .0
+        .run_mobile_plugin_async::<Value>("moonshine", json!({"mode":mode,"lang":lang,"job":job}));
+    let data = tokio::time::timeout(Duration::from_secs(timeout_sec), task)
+        .await
+        .map_err(|_| "moonshine-worker-timeout")?
+        .map_err(|_| "moonshine-worker-unavailable")?;
+    Ok(data["result"].clone())
+}
+
+#[cfg(all(target_os = "android", feature = "phone"))]
+#[tauri::command]
+pub async fn moonshine_runtime_install() -> Result<(), String> {
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn moonshine_model_status(
     app: tauri::AppHandle,
@@ -202,6 +241,7 @@ pub async fn moonshine_model_status(
     }
 }
 
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 #[tauri::command]
 pub async fn moonshine_runtime_install(app: tauri::AppHandle) -> Result<(), String> {
     if bundled_worker(&app).is_some() {

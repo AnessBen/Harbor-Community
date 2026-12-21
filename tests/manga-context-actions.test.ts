@@ -190,7 +190,7 @@ async function fixture() {
       resumeChapters: async (id: string) => [{ id: `${id.split("::")[0]}::first`, chapter: "1" }],
     },
     "./manga/chapter-identity": chapterIdentity,
-    "./view": { useView: () => ({ openManga: (id: string) => opened.push(id) }) },
+    "./view": { useViewActions: () => ({ openManga: (id: string) => opened.push(id) }) },
   });
   const cards = [
     { id: "alpha::one", title: "Shared title" },

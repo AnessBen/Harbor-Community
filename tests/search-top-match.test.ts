@@ -40,6 +40,20 @@ test("an exact or prefix anime title becomes the top match", () => {
   );
 });
 
+test("anime ranking keeps exact matches, stable ties and unique phrases across scripts", () => {
+  const entries = [
+    hit("ＡＲＩＡ The Animation", 1, "2005"),
+    hit("Aria: The Natural", 2, "2005"),
+    hit("Aria 〜未来の私へ〜", 3, ""),
+  ];
+  assert.equal(animeTopMatch(entries, "aria")?.meta.id, "kitsu:1");
+  assert.equal(animeTopMatch(entries, "ＡＲＩＡ THE NATURAL")?.meta.id, "kitsu:2");
+  assert.equal(animeTopMatch(entries, "aria-the animation")?.meta.id, "kitsu:1");
+  assert.equal(animeTopMatch(entries, "the natural")?.meta.id, "kitsu:2");
+  assert.equal(animeTopMatch(entries, "ria the"), null);
+  assert.equal(animeTopMatch(entries, "ARIA 未来の私へ")?.meta.id, "kitsu:3");
+});
+
 test("an exact top match keeps its source", () => {
   assert.equal(sameSearchTitle("Bleach", "bleach"), true);
   assert.equal(sameSearchTitle("Bleach", "bleach thousand"), false);

@@ -378,6 +378,18 @@ function isGroupedCheckpointDismissed(item: LibraryItem): boolean {
 
 export function isCwDismissed(item: LibraryItem): boolean {
   loadDismissed();
+  return dismissed.size > 0 && dismissedInCurrentProfile(item);
+}
+
+// A synchronous pass uses one profile. Re-read the owner on every call,
+// including the first render after changing profile or privacy settings.
+export function withoutDismissed<T extends LibraryItem>(items: T[]): T[] {
+  if (!items.length) return items;
+  loadDismissed();
+  return dismissed.size ? items.filter((item) => !dismissedInCurrentProfile(item)) : items;
+}
+
+function dismissedInCurrentProfile(item: LibraryItem): boolean {
   if (isGroupedCheckpointDismissed(item)) return true;
   let dismissedAt = -1;
   let dismissedId = item._id;

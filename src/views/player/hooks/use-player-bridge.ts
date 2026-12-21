@@ -15,7 +15,7 @@ import { generalShaderKey, shaderCompanionOptions } from "@/lib/player/shader-ch
 import type { PlayerSrc } from "@/lib/view";
 import type { Settings } from "@/lib/settings";
 import { setPlaybackClock, setPlaybackStatus } from "@/lib/player/playback-clock";
-import { isLinuxDesktop, isMacDesktop } from "@/lib/platform";
+import { isLinuxDesktop, isMacDesktop, usesAndroidMpv, isWeb } from "@/lib/platform";
 import { mpvWindowPolicy } from "@/lib/player/mpv-window-policy";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { readEmbedRect } from "@/lib/player/embed-rect";
@@ -92,7 +92,8 @@ export function usePlayerBridge(params: {
     linuxHdrWindow,
     linuxHdrEmbedded,
   } = mpvWindowPolicy(settings, isLinuxDesktop(), linuxHdrAvailable === true);
-  const anime4kWanted = anime4kWantedFor(settings, src);
+  const html5 = isWeb() || settings.playerEngine === "html5";
+  const anime4kWanted = !html5 && anime4kWantedFor(settings, src);
   // mpv only compiles a shader chain whose files it can open, and it drops the
   // rest without a word. Presets that name a kernel the installed pack predates
   // would silently run short, so the gap is filled before the chain is built
@@ -165,8 +166,17 @@ export function usePlayerBridge(params: {
   const isLiveLike = isLivePlaybackSrc(src);
   const externalMpv = externalMpvEnabled(settings);
   const chosenEngine =
-    isLiveLike && !src.notWebReady ? "html5" : autoFallbackTried ? "mpv" : settings.playerEngine;
-  const bridgeKey = `${chosenEngine}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
+    isLiveLike && !src.notWebReady && !usesAndroidMpv()
+      ? "html5"
+      : autoFallbackTried
+        ? "mpv"
+        : settings.playerEngine;
+  // Updates for an HTML5 processor switch its HLS stream in place. Rebuilding
+  // the bridge would discard the active subtitle selection and playback clock.
+  const bridgeKey =
+    html5 && !externalMpv
+      ? "html5"
+      : `${chosenEngine}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
   const [bridgeReady, setBridgeReady] = useState(false);
   useEffect(() => {
     if (svpPending || anime4kPending || linuxHdrPending) return;
@@ -183,6 +193,7 @@ export function usePlayerBridge(params: {
       await ensureNativeMemory();
       let inputConfLine = "";
       if (
+        !usesAndroidMpv() &&
         settings.mpvInputConf?.trim() &&
         typeof window !== "undefined" &&
         "__TAURI_INTERNALS__" in window
@@ -216,6 +227,7 @@ export function usePlayerBridge(params: {
         embed: embedActive,
         d3d11Flip: settings.playerD3d11Flip,
         renderer: settings.mpvRenderer,
+        volumeBoostMax: settings.volumeBoostMax,
         forceYuv420p: settings.mpvForceYuv420p && !linuxHdrWindow && !linuxHdrEmbedded,
         anime4kShaders: fullShaderChain(
           settings,

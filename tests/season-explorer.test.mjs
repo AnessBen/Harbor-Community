@@ -1673,7 +1673,10 @@ test("TMDB English season names survive both default and TVDB-fallback picker pa
       },
       "@/lib/settings/load": { loadStoredSettings: () => ({}) },
       "./tmdb-images": { pickLogo: () => undefined, textlessTmdbBackdrops: () => [] },
-      "./tmdb-image-lang": { imageLangParam: () => "en", imageLangRank: () => 0 },
+      "./tmdb-image-lang": {
+        imageLangParam: () => "en",
+        preferredImagePath: (items) => items[0]?.file_path,
+      },
       "./tmdb-trailers": {
         pickTrailers: () => [],
         pickTrailerVideos: () => [],

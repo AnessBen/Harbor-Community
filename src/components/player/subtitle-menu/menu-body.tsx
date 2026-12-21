@@ -1,3 +1,4 @@
+import { CaptionProcessing } from "@/components/device-center";
 import {
   Check,
   FolderOpen,
@@ -39,7 +40,9 @@ import { groupByLang, isVeryNewRelease, variantTitle } from "./utils";
 type SourceFilter = "all" | "embedded" | "external";
 const ALL_LANGS = "__all__";
 
-export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
+export function MenuBody(
+  props: SubtitleMenuProps & { onClose: () => void; resumeId?: string | null },
+) {
   const tr = useT();
   const { tracks, selectedId, onSelect, onClose, delaySec, metaReleaseDate, onOpenStyleBar } =
     props;
@@ -67,11 +70,19 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
         return (
           isImportedTrack(t) ||
           t.id === props.selectedId ||
+          t.id === props.resumeId ||
           t.secondary === true ||
           isGeneratedLangLabel(t.lang)
         );
       }),
-    [tracks, preferredLanguages, showOtherLanguages, props.selectedId, isImportedTrack],
+    [
+      tracks,
+      preferredLanguages,
+      showOtherLanguages,
+      props.selectedId,
+      props.resumeId,
+      isImportedTrack,
+    ],
   );
   const sortedLanguageTracks = useMemo(() => {
     const grouped = groupByLang(languageTracks);
@@ -140,6 +151,11 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   const totalEmbedded = languageTracks.filter((t) => !t.external).length;
   const totalExternal = languageTracks.filter((t) => t.external).length;
   const offSelected = selectedId == null;
+  const resumeTrack =
+    props.resumeId === undefined
+      ? undefined
+      : (languageTracks.find((track) => track.id === props.resumeId && !track.secondary) ??
+        sortedLanguageTracks.find((track) => !track.secondary));
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   const [localError, setLocalError] = useState<string | null>(null);
   const delayNonZero = delaySec !== 0;
@@ -226,13 +242,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
         <aside className="flex w-[128px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-2">
           <button
             onClick={() => {
-              if (offSelected) return;
-              onSelect(null);
+              if (offSelected && !resumeTrack) return;
+              onSelect(offSelected ? resumeTrack!.id : null);
               onClose();
             }}
-            disabled={offSelected}
+            disabled={offSelected && !resumeTrack}
             className={`flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-[12.5px] font-semibold transition-colors ${
-              offSelected
+              offSelected && !resumeTrack
                 ? "text-ink-subtle"
                 : "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
             }`}
@@ -348,6 +364,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
 
         {/* Track list section */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {props.engine === "html5" && <CaptionProcessing />}
           {!searchOpen && languageTracks.length > 0 && (activeGroup || allLangs) && (
             <div className="flex flex-wrap items-center gap-1.5 border-b border-edge-soft bg-canvas/15 px-3 py-2">
               <Tab active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
@@ -427,9 +444,9 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           {(externalMpv || (searchIdle && totalExternal === 0)) && (
             <div
               role="status"
-              className="flex shrink-0 items-center gap-3 border-b border-edge-soft px-3 py-2 text-[11.5px] text-ink-muted"
+              className="flex shrink-0 flex-wrap items-center gap-3 border-b border-edge-soft px-3 py-2 text-[11.5px] text-ink-muted"
             >
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-32">
                 {externalMpv
                   ? tr(
                       "Harbor sends its subtitles to your mpv. Pick one in mpv's own subtitle menu.",

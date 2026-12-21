@@ -42,7 +42,7 @@ function Key({
       type="button"
       data-bp-focusable
       data-bp-disabled={disabled ? "true" : undefined}
-      tabIndex={disabled ? -1 : undefined}
+      disabled={disabled}
       data-bp-key
       aria-label={aria ?? label}
       onClick={() => {
@@ -61,11 +61,13 @@ export function BpKeyboard({
   onChar,
   onBackspace,
   onClear,
+  children,
   disabled,
 }: {
   onChar: (c: string) => void;
   onBackspace: () => void;
   onClear: () => void;
+  children?: React.ReactNode;
   disabled?: boolean;
 }) {
   const [symbols, setSymbols] = useState(false);
@@ -73,8 +75,7 @@ export function BpKeyboard({
   const rows = symbols ? SYMBOLS : LETTERS;
 
   if (isAndroid()) return null;
-
-  return (
+  const keys = (
     <div dir="ltr" className="flex flex-col gap-[clamp(5px,0.7vh,9px)]">
       {rows.map((row, i) => (
         <div key={i} data-bp-row style={FLUSH}>
@@ -123,6 +124,8 @@ export function BpKeyboard({
           </Key>
         </div>
       </div>
+      {children}
     </div>
   );
+  return keys;
 }

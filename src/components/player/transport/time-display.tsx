@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import {
   usePlaybackDownloadedFromP2pGated,
   usePlaybackDownloadedGated,
-  usePlaybackPositionGated,
+  usePlaybackSample,
 } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -74,6 +74,10 @@ function cycleTitle(fmt: TimeFormat): string {
   return fmt === "remaining" ? "Show total length" : "Show time left";
 }
 
+function useRemainingSeconds(active: boolean, durationSec: number) {
+  return usePlaybackSample(active, (pos) => Math.floor(Math.max(0, (durationSec ?? 0) - pos)));
+}
+
 export function TimeStart({
   durationSec,
   timeFormat,
@@ -92,7 +96,12 @@ export function TimeStart({
   onCycle?: () => void;
 }): ReactNode {
   const t = useT();
-  const positionSec = usePlaybackPositionGated(active);
+  const ticking = active && !isLiveChannel && (!!stremio || !tight);
+  const positionSec = usePlaybackSample(ticking, Math.floor);
+  const remainingSec = useRemainingSeconds(
+    ticking && !!stremio && timeFormat === "remaining",
+    durationSec,
+  );
   if (isLiveChannel) return null;
   if (stremio) {
     const fmt: TimeFormat = timeFormat ?? "start-end";
@@ -109,9 +118,7 @@ export function TimeStart({
         <>
           {positionText}
           <span className="mx-1 text-white/55">/</span>
-          {fmt === "remaining"
-            ? `-${fmtTime(Math.max(0, (durationSec ?? 0) - positionSec))}`
-            : fmtTime(durationSec ?? 0)}
+          {fmt === "remaining" ? `-${fmtTime(remainingSec)}` : fmtTime(durationSec ?? 0)}
           <CachedDot active={active} />
         </>
       );
@@ -156,13 +163,15 @@ export function TimeEnd({
   onCycle?: () => void;
 }): ReactNode {
   const t = useT();
-  const positionSec = usePlaybackPositionGated(active);
+  const remainingSec = useRemainingSeconds(
+    active && !isLiveChannel && !tight && timeFormat === "remaining",
+    durationSec,
+  );
   if (isLiveChannel || tight) return null;
   const fmt: TimeFormat = timeFormat ?? "start-end";
   if (fmt === "elapsed-only") return null;
   const duration = durationSec ?? 0;
-  const text =
-    fmt === "remaining" ? `-${fmtTime(Math.max(0, duration - positionSec))}` : fmtTime(duration);
+  const text = fmt === "remaining" ? `-${fmtTime(remainingSec)}` : fmtTime(duration);
   const cls =
     "inline-flex shrink-0 items-center text-[15px] font-semibold tabular-nums text-white/55 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]";
   if (onCycle) {

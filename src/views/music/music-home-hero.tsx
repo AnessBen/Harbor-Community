@@ -154,6 +154,7 @@ export function MusicHomeHero({
       }}
     >
       <section
+        data-music-has-feature={feature ? "" : undefined}
         className="music-home-feature"
         onPointerEnter={() => setHeroHover(true)}
         onPointerLeave={() => setHeroHover(false)}

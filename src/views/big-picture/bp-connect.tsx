@@ -183,7 +183,7 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
               label={t("Turn on phone setup")}
               primary
               autofocus
-              onPress={() => update({ serveWebUi: true, remoteControlEnabled: true })}
+              onPress={handoff.enable}
             />
           )}
           <BpConnectAction

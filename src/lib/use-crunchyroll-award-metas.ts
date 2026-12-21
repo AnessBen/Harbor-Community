@@ -76,10 +76,16 @@ function awardQuery(title: string): string {
 // produce, so the bundled id is the answer and the network is the exception.
 // Art is deliberately absent: a card with an anime id and no poster hydrates
 // through useBpArt when it scrolls into view, off the jikan queue entirely.
+const bundledWinners = new WeakMap<AwardWin, Meta | null>();
 function bundledMeta(win: AwardWin): Meta | null {
+  // The built-in index reuses these immutable winners across tab visits.
+  // A result with fetched artwork still takes priority in loadCache().
+  const existing = bundledWinners.get(win);
+  if (existing !== undefined) return existing;
   const id = animeAwardId(win.title);
-  if (!id) return null;
-  return { id, type: "series", name: awardQuery(win.title) };
+  const meta: Meta | null = id ? { id, type: "series", name: awardQuery(win.title) } : null;
+  bundledWinners.set(win, meta);
+  return meta;
 }
 
 let crawlPromise: Promise<void> | null = null;
@@ -151,14 +157,14 @@ export function useCrunchyrollAwardMetas(bundledIds = false): AwardWinnerEntry[]
 
   useEffect(() => {
     let cancelled = false;
-    const cache = loadCache();
-    const misses: Array<[string, AwardWin]> = [];
-    for (const [fk, win] of winnerMap.entries()) {
-      if (fk in cache || animeAwardId(win.title)) continue;
-      misses.push([fk, win]);
-    }
-    if (misses.length === 0) return;
     const stop = whenIdle(() => {
+      const cache = loadCache();
+      const misses: Array<[string, AwardWin]> = [];
+      for (const [fk, win] of winnerMap.entries()) {
+        if (fk in cache || (bundledIds ? bundledMeta(win) : animeAwardId(win.title))) continue;
+        misses.push([fk, win]);
+      }
+      if (misses.length === 0) return;
       void crawlMisses(misses, () => {
         if (cancelled) return;
         setTick((t) => t + 1);
@@ -168,7 +174,7 @@ export function useCrunchyrollAwardMetas(bundledIds = false): AwardWinnerEntry[]
       cancelled = true;
       stop();
     };
-  }, [winnerMap]);
+  }, [winnerMap, bundledIds]);
 
   return useMemo(() => {
     const cache = loadCache();

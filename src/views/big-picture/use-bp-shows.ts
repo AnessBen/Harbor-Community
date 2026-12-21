@@ -1,3 +1,5 @@
+import { bpTmdbScope, recentBpHomeRows } from "./use-bp-catalog";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { usePinnedCatalogRows } from "@/views/home/hooks/use-pinned-rows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
@@ -6,24 +8,16 @@ import type { BpTileShape } from "./bp-tile";
 import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
 import { listPager } from "@/lib/list-pager";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
-import { applyPageRows, loadPageRows } from "@/lib/page-rows";
+import { applyPageRows, loadPageRows, orderedRowKeys } from "@/lib/page-rows";
 import { CATALOG_REQUEST_TIMEOUT_MS, upsertOrdered, withTimeout } from "@/lib/progressive-rows";
-import { recentlyPlayed } from "@/lib/playback-history";
 import { useSettings } from "@/lib/settings";
 import { useBpTop10Feed } from "./bp-top10-feed";
-import { buildShowHero } from "@/views/shows/hero-curation";
 import { showSpecs } from "@/views/shows/show-specs";
-import {
-  buildMovieHero,
-  HERO_POOL_TARGET,
-  movieSpecs,
-  rotateDaily,
-} from "@/views/movies/movie-specs";
+import { movieSpecs } from "@/views/movies/movie-specs";
 
 export type BpCatalogKind = "shows" | "movies";
 export type BpCatalogPage = {
   rows: HomeRow[];
-  hero: Meta[];
   loading: boolean;
   failed: boolean;
   retry: () => void;
@@ -36,7 +30,6 @@ export type BpShowsPage = BpCatalogPage & {
 export const BP_TOP10_ROW_KEY = "bp-top10";
 
 const FALLBACK_ROW_CAP = 30;
-const HERO_SLOTS = 6;
 const MIN_ROW_METAS = 4;
 const PAGINATE_THRESHOLD = 14;
 
@@ -47,11 +40,9 @@ type PageSpec = {
   noPaginate?: boolean;
 };
 
-type Built = { rows: HomeRow[]; hero: Meta[] };
-
-const EMPTY: Built = { rows: [], hero: [] };
+const EMPTY: HomeRow[] = [];
 const NO_METAS: Meta[] = [];
-const cache = new Map<string, Built>();
+const cache = new Map<string, HomeRow[]>();
 
 const FALLBACK_GENRES: Record<BpCatalogKind, string[]> = {
   shows: [
@@ -94,10 +85,6 @@ function specsFor(kind: BpCatalogKind, key: string, region: string): PageSpec[] 
   return kind === "shows" ? showSpecs(key) : movieSpecs(key, region);
 }
 
-function heroFor(kind: BpCatalogKind, key: string): Promise<Meta[]> {
-  return kind === "shows" ? buildShowHero(key) : buildMovieHero(key, recentlyPlayed());
-}
-
 function specRow(kind: BpCatalogKind, spec: PageSpec, metas: Meta[]): HomeRow {
   return {
     key: spec.key,
@@ -110,7 +97,7 @@ function specRow(kind: BpCatalogKind, spec: PageSpec, metas: Meta[]): HomeRow {
   };
 }
 
-async function buildFallback(kind: BpCatalogKind): Promise<Built> {
+async function buildFallback(kind: BpCatalogKind): Promise<HomeRow[]> {
   const fetchTop = kind === "shows" ? topSeries : topMovies;
   const genres = FALLBACK_GENRES[kind];
   const [top, ...byGenre] = await Promise.all([
@@ -146,16 +133,11 @@ async function buildFallback(kind: BpCatalogKind): Promise<Built> {
       fetcher: paged(list),
     });
   }
-  const withArt = top.filter((m) => m.background);
-  const hero =
-    kind === "movies"
-      ? rotateDaily(withArt, HERO_POOL_TARGET, recentlyPlayed())
-      : withArt.slice(0, HERO_SLOTS);
-  return { rows, hero };
+  return rows;
 }
 
 function useBuiltCatalog(kind: BpCatalogKind): {
-  built: Built;
+  built: HomeRow[];
   loading: boolean;
   failed: boolean;
   retry: () => void;
@@ -163,9 +145,31 @@ function useBuiltCatalog(kind: BpCatalogKind): {
   const { settings } = useSettings();
   const tmdbKey = settings.tmdbKey;
   const region = settings.region;
-  const cacheKey = `${kind}:${tmdbKey}:${kind === "movies" ? region : ""}`;
+  const batch = sceneHomeEnabled();
+  const scope = batch && tmdbKey ? bpTmdbScope(settings) : "";
+  const cacheKey = scope ? kind + scope : `${kind}:${tmdbKey}:${kind === "movies" ? region : ""}`;
   const primed = cache.get(cacheKey) ?? null;
-  const [built, setBuilt] = useState<Built>(primed ?? EMPTY);
+  // Only these two live, unfiltered Home feeds match the tab requests.
+  // Keep tab titles, pagination, deduplication and viewer filters downstream.
+  const start = useMemo<HomeRow[]>(() => {
+    if (!scope || cache.has(cacheKey)) return EMPTY;
+    const home = recentBpHomeRows(scope);
+    const ids =
+      kind === "movies"
+        ? ["tmdb-trending-movies", "tmdb-now-playing"]
+        : ["tmdb-trending-tv", "tmdb-on-the-air"];
+    const first = home.find((r) => r.key === ids[0]);
+    const second = home.find((r) => r.key === ids[1]);
+    if (!first?.metas.length || !second?.metas.length) return EMPTY;
+    const specs = specsFor(kind, tmdbKey, region);
+    if (
+      specs[0]?.key !== "trending" ||
+      specs[1]?.key !== (kind === "movies" ? "in-theaters" : "on-the-air")
+    )
+      return EMPTY;
+    return [first, second].map((r, i) => specRow(kind, specs[i], structuredClone(r.metas)));
+  }, [cacheKey, scope, kind, tmdbKey, region]);
+  const [built, setBuilt] = useState<HomeRow[]>(primed ?? start);
   const [loading, setLoading] = useState(!primed);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -179,38 +183,80 @@ function useBuiltCatalog(kind: BpCatalogKind): {
       return;
     }
     let cancelled = false;
-    let acc: Built = EMPTY;
-    let settled = false;
-    setBuilt(EMPTY);
+    let acc: HomeRow[] = start;
+    setBuilt(start);
     setLoading(true);
     setFailed(false);
 
-    const commit = (next: Built) => {
+    let deferred = 0;
+    let publishTimer = 0;
+    let published = start.length;
+    function publish() {
+      window.clearTimeout(publishTimer);
+      publishTimer = 0;
+      published = acc.length;
+      setBuilt(acc);
+    }
+    const commit = (next: HomeRow[], leadingPair = false) => {
       acc = next;
-      setBuilt(next);
-      if (settled) cache.set(cacheKey, next);
+      // The first two specs fill the viewport. A later genre can arrive
+      // first, so allow a short grace period before painting it in their
+      // place. A slow or unavailable provider must not delay the page.
+      if (!batch || (!published && leadingPair)) publish();
+      else if (!publishTimer && next.length) {
+        // A cached opening pair can be navigable before a slower source
+        // returns. Give the next two shelves time to fetch their posters.
+        const delay = !published ? 180 : published < 4 ? 80 : 450;
+        publishTimer = window.setTimeout(publish, delay);
+      }
     };
 
-    (async () => {
+    async function load() {
       if (tmdbKey) {
         const specs = specsFor(kind, tmdbKey, region);
         const order = specs.map((spec) => spec.key);
-        void withTimeout(heroFor(kind, tmdbKey), CATALOG_REQUEST_TIMEOUT_MS)
-          .then((hero) => {
-            if (!cancelled) commit({ ...acc, hero });
-          })
-          .catch(() => {});
-        const results = await Promise.allSettled(
-          specs.map(async (spec) => {
-            const metas = await withTimeout(spec.fetcher(1), CATALOG_REQUEST_TIMEOUT_MS);
-            if (cancelled || metas.length === 0) return false;
-            commit({ ...acc, rows: upsertOrdered(acc.rows, specRow(kind, spec, metas), order) });
-            return true;
+        // Give the first few Down presses the network slots, even when
+        // Home supplied the first two rows. Keep the provider order for
+        // deduplication and apply the viewer's ordering only for priority.
+        const custom = batch ? loadPageRows(kind) : null;
+        const opening = custom
+          ? new Set([
+              ...order.slice(0, 2),
+              ...orderedRowKeys(order, custom)
+                .filter((key) => !custom.hidden.includes(key))
+                .slice(0, 6),
+            ])
+          : null;
+        const later =
+          opening && specs.length > opening.size
+            ? new Promise<void>((resolve) => {
+                deferred = window.setTimeout(resolve, 650);
+              })
+            : null;
+        let remaining = opening?.size ?? 0;
+        const pending = Promise.allSettled(
+          specs.map(async (spec, i) => {
+            const near = opening?.has(spec.key);
+            if (later && !near) {
+              await later;
+              if (cancelled) return false;
+            }
+            try {
+              if (start[i]?.key === spec.key) return true;
+              const metas = await withTimeout(spec.fetcher(1), CATALOG_REQUEST_TIMEOUT_MS);
+              if (cancelled || metas.length === 0) return false;
+              const rows = upsertOrdered(acc, specRow(kind, spec, metas), order);
+              commit(rows, rows[0]?.key === order[0] && rows[1]?.key === order[1]);
+              return true;
+            } finally {
+              if (near && --remaining === 0 && !cancelled && publishTimer) publish();
+            }
           }),
         );
+        const results = await pending;
         if (cancelled) return;
         if (results.some((r) => r.status === "fulfilled" && r.value)) {
-          settled = true;
+          if (publishTimer) publish();
           cache.set(cacheKey, acc);
           setLoading(false);
           return;
@@ -218,23 +264,24 @@ function useBuiltCatalog(kind: BpCatalogKind): {
       }
       const fallback = await buildFallback(kind);
       if (cancelled) return;
-      settled = true;
       // A build with nothing in it is not an answer. Caching it would pin the
       // failure screen for the rest of the session.
-      if (fallback.rows.length > 0) cache.set(cacheKey, fallback);
-      commit(fallback);
-      setFailed(fallback.rows.length === 0);
+      if (fallback.length > 0) cache.set(cacheKey, fallback);
+      setBuilt(fallback);
+      setFailed(fallback.length === 0);
       setLoading(false);
-    })().catch(() => {
+    }
+    void load().catch(() => {
       if (cancelled) return;
       setFailed(true);
       setLoading(false);
     });
-
     return () => {
       cancelled = true;
+      window.clearTimeout(deferred);
+      window.clearTimeout(publishTimer);
     };
-  }, [cacheKey, kind, tmdbKey, region, attempt]);
+  }, [cacheKey, kind, tmdbKey, region, attempt, start, batch]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -246,11 +293,7 @@ export function useBpCatalogPage(kind: BpCatalogKind): BpCatalogPage {
   const collections = useCollectionRowsForPage(kind);
   const pinnedRows = usePinnedCatalogRows(kind);
   const custom = useMemo(() => loadPageRows(kind), [kind]);
-  const hero = useHideAnimeMetas(built.hero);
-  const trending = useMemo(
-    () => built.rows.find((r) => r.key === "trending")?.metas ?? [],
-    [built.rows],
-  );
+  const trending = useMemo(() => built.find((r) => r.key === "trending")?.metas ?? [], [built]);
   const trendingShown = useHideAnimeMetas(trending);
   const ranked = useMemo(() => {
     const top = trendingShown.slice(0, 10);
@@ -278,14 +321,13 @@ export function useBpCatalogPage(kind: BpCatalogKind): BpCatalogPage {
     [collections, kind],
   );
 
-  // The hero pool is deliberately not seeded into the dedupe. Big Picture never
-  // renders a hero carousel, so dropping those titles would take them off the
-  // page entirely.
+  // The spotlight follows the first visible item until focus moves. A
+  // separate carousel would fetch and publish titles outside these rows.
   const rows = useMemo(() => {
     const seen = new Set<string>();
     for (const m of ranked) seen.add(m.id);
     const specRows: HomeRow[] = [];
-    for (const row of built.rows) {
+    for (const row of built) {
       if (row.key === "trending" && ranked.length > 0) continue;
       const metas = row.metas.filter((m) => !seen.has(m.id));
       if (metas.length < MIN_ROW_METAS) continue;
@@ -310,9 +352,9 @@ export function useBpCatalogPage(kind: BpCatalogKind): BpCatalogPage {
       hasMore: false,
     };
     return [top, ...ordered];
-  }, [built.rows, ranked, pinnedRows, collectionRows, custom, kind]);
+  }, [built, ranked, pinnedRows, collectionRows, custom, kind]);
 
-  return { rows: useHideAnimeRows(rows), hero, loading, failed, retry };
+  return { rows: useHideAnimeRows(rows), loading, failed, retry };
 }
 
 export function useBpShows(): BpShowsPage {

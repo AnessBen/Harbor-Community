@@ -68,7 +68,10 @@ async function movieMetas(
   const data = await get<Page<RawMovie>>(key, path, params);
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
-  return results.map((movie) => movieMeta(movie, english?.get(movie.id), params.language));
+  const translate = loadStoredSettings().translateTitles;
+  return results.map((movie) =>
+    movieMeta(movie, english?.get(movie.id), params.language, translate),
+  );
 }
 
 async function seriesMetas(
@@ -79,7 +82,10 @@ async function seriesMetas(
   const data = await get<Page<RawSeries>>(key, path, params);
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
-  return results.map((series) => seriesMeta(series, english?.get(series.id), params.language));
+  const translate = loadStoredSettings().translateTitles;
+  return results.map((series) =>
+    seriesMeta(series, english?.get(series.id), params.language, translate),
+  );
 }
 
 export async function tmdbMovieRow(
@@ -138,16 +144,7 @@ export async function tmdbTrending(
     page: String(page),
     ...(lang ? { language: lang } : {}),
   };
-  const data = await get<Page<RawMovie | RawSeries>>(key, path, params);
-  const results = data?.results ?? [];
-  const english = await englishNameMap(key, path, params, results);
-  return type === "movie"
-    ? (results as RawMovie[]).map((movie) =>
-        movieMeta(movie, english?.get(movie.id), params.language),
-      )
-    : (results as RawSeries[]).map((series) =>
-        seriesMeta(series, english?.get(series.id), params.language),
-      );
+  return type === "movie" ? movieMetas(key, path, params) : seriesMetas(key, path, params);
 }
 
 export async function tmdbDiscover(
@@ -162,16 +159,9 @@ export async function tmdbDiscover(
     ...params,
     ...(lang ? { language: lang } : {}),
   };
-  const data = await get<Page<RawMovie | RawSeries>>(key, path, requestParams);
-  const results = data?.results ?? [];
-  const english = await englishNameMap(key, path, requestParams, results);
   return type === "movie"
-    ? (results as RawMovie[]).map((movie) =>
-        movieMeta(movie, english?.get(movie.id), requestParams.language),
-      )
-    : (results as RawSeries[]).map((series) =>
-        seriesMeta(series, english?.get(series.id), requestParams.language),
-      );
+    ? movieMetas(key, path, requestParams)
+    : seriesMetas(key, path, requestParams);
 }
 
 export async function tmdbSearchMovie(

@@ -19,7 +19,7 @@ import type { MonitorInfo } from "@/lib/monitors";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { autoBufferProfile, formatMpvBytes, isBlockedDiskCacheOptionLine } from "./buffer-profile";
-import { mpvExtraOptionKeys } from "./mpv-tuning";
+import { audioFilters, mpvExtraOptionKeys } from "./mpv-tuning";
 import type { MpvDiskCache } from "./disk-cache";
 import { getTotalPhysBytes } from "@/lib/native-memory";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
@@ -186,13 +186,6 @@ function mpvReuseConfigKey(options: MpvOptions | undefined, hdrToSdr: boolean): 
   });
 }
 
-const AUDIO_PROFILE_AF: Record<string, string> = {
-  bass: "lavfi=[bass=g=7:f=110:w=0.6]",
-  voice: "lavfi=[equalizer=f=300:t=q:w=1:g=-3,equalizer=f=2800:t=q:w=1:g=5]",
-  "bass-reduce": "lavfi=[bass=g=-8:f=110:w=0.6]",
-  night: "lavfi=[acompressor=ratio=3:threshold=-20dB:attack=20:release=300:makeup=4dB]",
-};
-
 const DEFAULT_UA = "VLC/3.0.20 LibVLC/3.0.20";
 
 type BufferPhase = "startup" | "steady";
@@ -304,15 +297,13 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let snap: PlayerSnapshot = initialPlayerSnapshot();
   // Watch-party drift correction on top of the user's speed; never shown in snap.rate.
   let syncRateFactor = 1;
-  let profileAf = "";
+  let audioProfile = "";
   let hdrToSdr = mpvOptions?.hdrToSdr ?? true;
   let appliedHdrToSdr: { on: boolean; oled: boolean } | null = null;
   const applyAudioFilters = () => {
-    const parts: string[] = [];
-    if (snap.audioNormalize) parts.push("dynaudnorm=f=500:g=31:p=0.9:m=4:b=1");
-    if (profileAf) parts.push(profileAf);
-    if (parts.length > 0) parts.push("lavfi=[alimiter=limit=0.97]");
-    invoke("mpv_command", { cmd: ["af", "set", parts.join(",")] }).catch(() => {});
+    invoke("mpv_command", {
+      cmd: ["af", "set", audioFilters(audioProfile, snap.audioNormalize)],
+    }).catch(() => {});
   };
   const listeners = new Set<(s: PlayerSnapshot) => void>();
   let unlistenEvent: UnlistenFn | null = null;
@@ -1677,7 +1668,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       emit();
     },
     setAudioProfile(profile) {
-      profileAf = AUDIO_PROFILE_AF[profile] ?? "";
+      audioProfile = profile;
       applyAudioFilters();
     },
     setHdrToSdr(on, oled) {

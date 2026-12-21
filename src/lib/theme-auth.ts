@@ -9,6 +9,9 @@ const SESSION_PREFIX = "harbor.theme-session.";
 const PROFILES_KEY = "harbor.profiles.v1";
 const REPAIR_FLAG = "harbor.theme-session.repaired.v2";
 
+// Session reads run during render. Check the storage value each time so
+// switching profiles or providers takes effect in the same event turn.
+const providerSettings = new Map<string, { raw: string; provider: unknown }>();
 function isNuvioMode(): boolean {
   try {
     const explicit = localStorage.getItem("harbor.account-provider");
@@ -17,9 +20,13 @@ function isNuvioMode(): boolean {
     for (const key of ["harbor.settings.shared", "harbor.settings", "harbor.settings.v1"]) {
       const raw = localStorage.getItem(key);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.accountProvider === "nuvio") return true;
-        if (parsed.accountProvider === "stremio") return false;
+        let entry = providerSettings.get(key);
+        if (entry?.raw !== raw) {
+          entry = { raw, provider: JSON.parse(raw).accountProvider };
+          providerSettings.set(key, entry);
+        }
+        if (entry.provider === "nuvio") return true;
+        if (entry.provider === "stremio") return false;
       }
     }
   } catch {}
@@ -195,7 +202,9 @@ function persistSession(key: string, next: Session): void {
   } catch {
     /* A blocked or unavailable store is also a failed sign-in. */
   }
-  throw new Error("Could not save your Harbor sign-in on this device. Free some storage and try again.");
+  throw new Error(
+    "Could not save your Harbor sign-in on this device. Free some storage and try again.",
+  );
 }
 
 function setSession(next: Session | null): void {

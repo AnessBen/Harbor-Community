@@ -142,6 +142,7 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
+              data-social-panel="notifications"
               className="harbor-together-surface animate-panel-in absolute end-4 top-[88px] flex max-h-[74vh] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-md shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
             >
               <div className="flex items-center justify-between px-4 py-3">
@@ -208,7 +209,7 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
               ) : (
                 <>
                   {nc.items.length > 0 && (
-                    <div className="flex items-center gap-2 px-4 py-2">
+                    <div className="flex flex-wrap items-center gap-2 px-4 py-2">
                       <button
                         type="button"
                         onClick={() => void nc.markRead()}

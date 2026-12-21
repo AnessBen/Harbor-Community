@@ -989,16 +989,56 @@ export function watchTitleKey(name: string | null | undefined): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+// Only the derived membership index is reusable. Playback entries are
+// mutable and must still go through the usual validation on every edit.
+let watchedIndex:
+  | { key: string; raw: string; watched: WatchedSet; from: number; until: number }
+  | undefined;
 export function recentlyPlayed(): WatchedSet {
+  const now = Date.now();
+  const key = storeKey();
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(key);
+    if (
+      watchedIndex &&
+      watchedIndex.key === key &&
+      raw === watchedIndex.raw &&
+      now >= watchedIndex.from &&
+      now <= watchedIndex.until
+    ) {
+      const { ids, titles } = watchedIndex.watched;
+      return { ids: new Set(ids), titles: new Set(titles) };
+    }
+  } catch {
+    // The regular history reader handles unavailable storage.
+  }
+  watchedIndex = undefined;
+  let until = Infinity;
   const ids = new Set<string>();
   const titles = new Set<string>();
   for (const [key, entry] of Object.entries(readAll())) {
+    until = Math.min(until, Number(entry.savedAt) + TTL_MS);
     const base = key.split("|")[0];
     if (base) ids.add(base);
     const parsed = watchTitleKey(entry.parsedTitle);
     if (parsed) titles.add(parsed);
     const raw = watchTitleKey(entry.title);
     if (raw) titles.add(raw);
+  }
+  try {
+    // A migration or credential scrub may have rewritten the input.
+    if (raw && ids.size && raw === localStorage.getItem(key)) {
+      watchedIndex = {
+        key,
+        raw,
+        from: now,
+        until,
+        watched: { ids: new Set(ids), titles: new Set(titles) },
+      };
+    }
+  } catch {
+    // Skip reuse if we could not verify the snapshot.
   }
   return { ids, titles };
 }

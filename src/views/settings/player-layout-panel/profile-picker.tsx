@@ -80,7 +80,7 @@ export function ProfilePicker({
       const flip = h > below && above > below;
       const maxH = Math.max(180, flip ? above : below);
       const top = flip ? Math.max(pad, r.top - gap - Math.min(h || maxH, maxH)) : r.bottom + gap;
-      setPos({ top, end, maxH });
+      setPos({ top, end: Math.max(pad, Math.min(end, window.innerWidth - 320 - pad)), maxH });
     };
     place();
     const raf = requestAnimationFrame(place);
@@ -256,12 +256,12 @@ export function ProfilePicker({
               maxBlockSize: pos?.maxH,
               visibility: pos ? "visible" : "hidden",
             }}
-            className="z-[350] flex w-[320px] flex-col overflow-hidden rounded-md border border-white/12 bg-black/95 harbor-float backdrop-blur-2xl"
+            className="z-[350] flex w-[320px] max-w-[calc(100vw-24px)] flex-col overflow-y-auto rounded-md border border-white/12 bg-black/95 harbor-float backdrop-blur-2xl"
           >
             <div className={`px-4 pt-3.5 pb-1.5 ${OVERLAY_LABEL} text-white/60`}>
               {t("Profiles")}
             </div>
-            <ul className="min-h-0 flex-1 overflow-y-auto px-1.5">
+            <ul className="min-h-11 flex-1 overflow-y-auto px-1.5">
               {profiles.length === 0 ? (
                 <li className="px-3 py-2 text-[15.5px] leading-[22px] text-white/60">
                   {t("No saved profiles yet.")}

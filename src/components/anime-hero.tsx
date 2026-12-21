@@ -1,10 +1,11 @@
 import { Check, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useArtFallback } from "./anime-hero-art-fallback";
 import { NavArrow } from "@/components/nav-arrow";
 import { PopIcon } from "@/components/pop-icon";
 import { HeroBackdrop } from "./hero-backdrop";
+import { heroSlideIndices } from "./anime-hero/slide-window";
 import { HeroPips } from "./anime-hero/hero-pips";
 import { HeroSlideBadges } from "./anime-hero/hero-slide-badges";
 import { HeroMangaAdaptation } from "./anime-hero/hero-manga-adaptation";
@@ -15,15 +16,16 @@ import type { Meta } from "@/lib/cinemeta";
 import { isSaved, toggleSaved } from "@/lib/feed";
 import { useT } from "@/lib/i18n";
 import { useMalRating } from "@/lib/mal-rating";
+import { isWebOsTv } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useTitleLogo } from "@/lib/title-logo";
-import { useView } from "@/lib/view";
+import { useViewActions } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useHeroLogos } from "./anime-hero/use-hero-logos";
 import { MalLogo } from "./icons/mal-logo";
-import { PickCard } from "./pick-card";
-import { Row } from "./row";
+import { FeedFaces } from "./catalog/catalog-faces";
+import { FeedShelf } from "./feed-shelf";
 
 const ROTATE_MS = 14000;
 const FADE_MS = 700;
@@ -31,15 +33,15 @@ const FADE_MS = 700;
 export function AnimeHero({
   slides,
   topPicks,
-  trendingByMetaId,
+  trendingSource,
   topBleed = true,
 }: {
   slides: Meta[];
   topPicks: Meta[];
-  trendingByMetaId?: Record<string, string>;
+  trendingSource: (meta: Meta) => string;
   topBleed?: boolean;
 }) {
-  const { openMeta } = useView();
+  const { openMeta } = useViewActions();
   const { settings } = useSettings();
   const t = useT();
   useAwardMasterVersion();
@@ -49,18 +51,36 @@ export function AnimeHero({
   const visible = usePageVisible();
   const [savedTick, setSavedTick] = useState(0);
   const n = slides.length;
-  const windowIdx = useMemo(() => {
-    const AHEAD = 3;
-    const BEHIND = 1;
-    const set = new Set<number>();
-    if (n > 0) for (let d = -BEHIND; d <= AHEAD; d += 1) set.add((((active + d) % n) + n) % n);
-    return set;
-  }, [active, n]);
-  const windowSlides = useMemo(
-    () => slides.filter((_, i) => windowIdx.has(i)),
-    [slides, windowIdx],
-  );
+  const windowIdx = useMemo(() => heroSlideIndices(n, active, isWebOsTv() ? 1 : 3), [active, n]);
+  const windowSlides = useMemo(() => windowIdx.map((i) => slides[i]), [slides, windowIdx]);
   const logos = useHeroLogos(windowSlides, settings);
+  const scene = !!useContext(FeedFaces);
+  const backdrops = useMemo(
+    () =>
+      windowSlides.map((m, slot) => {
+        const i = windowIdx[slot];
+        if (!m.background && !m.poster) return null;
+        return (
+          <div
+            key={m.id}
+            aria-hidden={i !== active}
+            className="absolute inset-0"
+            style={{
+              opacity: i === active ? 1 : 0,
+              transition: `opacity ${FADE_MS}ms cubic-bezier(0.32, 0.72, 0.24, 1)`,
+            }}
+          >
+            <HeroBackdrop
+              url={m.background ?? m.poster ?? ""}
+              fallbacks={m.poster ? [m.poster] : []}
+              objectPosition="75% center"
+              openingScene={scene && i === active}
+            />
+          </div>
+        );
+      }),
+    [windowSlides, windowIdx, active, scene],
+  );
 
   useEffect(() => {
     if (slides.length === 0) return;
@@ -89,6 +109,7 @@ export function AnimeHero({
   if (!current) return null;
   const logo = pinnedLogo ?? logos[current.id] ?? current.logo;
   const saved = isSaved(current.id);
+  const trending = trendingSource(current);
 
   const next = () => setActive((i) => (i + 1) % slides.length);
   const prev = () => setActive((i) => (i - 1 + slides.length) % slides.length);
@@ -102,27 +123,7 @@ export function AnimeHero({
       onMouseLeave={() => setPaused(false)}
     >
       <div className="absolute inset-0 z-0 overflow-hidden">
-        {slides.map((m, i) => {
-          if (!windowIdx.has(i)) return null;
-          if (!m.background && !m.poster) return null;
-          return (
-            <div
-              key={m.id}
-              aria-hidden={i !== active}
-              className="absolute inset-0"
-              style={{
-                opacity: i === active ? 1 : 0,
-                transition: `opacity ${FADE_MS}ms cubic-bezier(0.32, 0.72, 0.24, 1)`,
-              }}
-            >
-              <HeroBackdrop
-                url={m.background ?? m.poster ?? ""}
-                fallbacks={m.poster ? [m.poster] : []}
-                objectPosition="75% center"
-              />
-            </div>
-          );
-        })}
+        {backdrops}
         <div
           aria-hidden
           className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[var(--color-canvas)] from-0% via-[color-mix(in_oklch,var(--color-canvas),transparent_50%)] via-55% to-[color-mix(in_oklch,var(--color-canvas),transparent_92%)] to-100%"
@@ -137,7 +138,10 @@ export function AnimeHero({
         />
       </div>
 
-      <div className="relative z-10 flex min-h-[520px] items-end px-20 pt-24 pb-10">
+      <div
+        data-anime-hero-copy
+        className="relative z-10 flex min-h-[520px] items-end px-20 pt-24 pb-10"
+      >
         <div
           className="flex max-w-[520px] flex-col gap-5"
           style={{ transition: `opacity ${FADE_MS}ms ease-out` }}
@@ -148,9 +152,7 @@ export function AnimeHero({
             id={current.id}
           />
           {!findTopAward(current.name, parseAwardYear(current.releaseInfo), current.id) &&
-            trendingByMetaId?.[current.id] && (
-              <TrendingBadge source={trendingByMetaId[current.id]} />
-            )}
+            trending && <TrendingBadge source={trending} />}
           <HeroLogo title={current.name} logo={logo} />
           <HeroTags meta={current} />
           {current.description && (
@@ -158,7 +160,7 @@ export function AnimeHero({
               {current.description}
             </p>
           )}
-          <div className="mt-1 flex items-center gap-3">
+          <div data-harbor-hero-actions className="mt-1 flex items-center gap-3">
             <button
               type="button"
               onClick={() => openMeta(current)}
@@ -218,7 +220,11 @@ export function AnimeHero({
         </>
       )}
 
-      <div className="relative z-10 flex flex-col gap-5 px-12 pb-12" data-saved={savedTick}>
+      <div
+        data-anime-hero-picks
+        className="relative z-10 flex flex-col gap-5 px-12 pb-12"
+        data-saved={savedTick}
+      >
         <div className="flex items-end justify-between gap-4">
           <h2 className="text-[20px] font-medium tracking-tight text-ink">
             {t("Top Picks for You")}
@@ -234,11 +240,12 @@ export function AnimeHero({
           </div>
         </div>
         {topPicks.length > 0 ? (
-          <Row scrollKey="anime:topPicks">
-            {topPicks.map((m) => (
-              <PickCard key={m.id} meta={m} />
-            ))}
-          </Row>
+          <FeedShelf
+            hero
+            shelf={{ id: "topPicks", title: t("Top Picks for You") }}
+            items={topPicks}
+            scrollKey="anime:topPicks"
+          />
         ) : (
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 7 }).map((_, i) => (

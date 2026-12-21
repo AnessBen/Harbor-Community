@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
-import { isAdultText } from "../src/lib/addons-store/adult-filter.ts";
+import { debugMatchAdult, isAdultText } from "../src/lib/addons-store/adult-filter.ts";
 import type { Addon } from "../src/lib/addons.ts";
 
 function addon(transportUrl: string, id = "test.streams", adult = false): Addon {
@@ -122,4 +122,20 @@ test("installed rows retain hidden-provider and adult filtering", async () => {
   ];
   assert.equal((await catalog(items, [])).installedAddons.length, 1);
   assert.equal((await catalog(items, [], true)).installedAddons.length, 2);
+});
+
+test("catalog filtering preserves distinct fields, whole words, accents and substitutions", () => {
+  for (const [fields, expected] of [
+    [["p.ø.r.n"], false],
+    [["p.ó.r.n"], true],
+    [["p0rn"], true],
+    [["po", "rn"], false],
+    [[undefined, null, "a JAV film"], true],
+    [["javascript"], false],
+    [["J@V"], true],
+    [[""], false],
+  ] as const) {
+    assert.equal(isAdultText(...fields), expected);
+    assert.equal(debugMatchAdult(...fields) !== null, expected);
+  }
 });

@@ -422,7 +422,12 @@ export function DragProvider({
     drag,
     justDropped: () => performance.now() - droppedAt.current < 250,
     begin: (id, e) => {
-      if (e.button !== 0) return;
+      // Touch users scroll between slots and use the inspector to move controls.
+      if (
+        e.button !== 0 ||
+        (e.pointerType === "touch" && e.currentTarget.closest("[data-phone-editor]"))
+      )
+        return;
       pending.current = { id, x: e.clientX, y: e.clientY };
     },
   };
@@ -441,7 +446,7 @@ export function DragProvider({
   );
 }
 
-function SlotZone({
+export function SlotZone({
   slot,
   config,
   selectedId,

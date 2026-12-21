@@ -348,3 +348,33 @@ test("queueMeta is gated by the same check", async () => {
 test("remoteFrameAllowed no longer lets an unauthed Play-on envelope through", () => {
   assert.equal(remoteFrameAllowed(playMeta() as never, false), false);
 });
+
+test("streaming-only pairing persists and cannot issue legacy commands", async () => {
+  const storage = memoryStorage();
+  const store = new HostTrustStore(storage);
+  const pairing = new HostPairing({ store, identity: async () => SELF });
+  const router = createPlayOnRouter({ store, pairing, reply: () => {} });
+  const granted = await router.handle({ ...begin(), streamingOnly: true }, 7, false);
+  assert.equal(granted.ack?.streamingOnly, true);
+  assert.equal(pairing.current()?.streamingOnly, true);
+  const token = "a".repeat(48);
+  await router.handle(
+    { ...code(pairing.current()!.code, "c1", token), streamingOnly: false },
+    7,
+    false,
+  );
+  const reloaded = new HostTrustStore(storage);
+  assert.equal(reloaded.peer(PEER.id)?.streamingOnly, true);
+  for (const action of ["playMeta", "queueMeta", "setTheme", "setConfig"]) {
+    assert.equal(
+      (
+        await verifyPlayOnFrame(
+          { t: "cmd", token, command: { action, fromInstance: PEER.id } },
+          false,
+          reloaded,
+        )
+      ).ok,
+      false,
+    );
+  }
+});

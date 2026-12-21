@@ -1,7 +1,12 @@
-import type { ImgHTMLAttributes } from "react";
+import type { ComponentType, ImgHTMLAttributes } from "react";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 
-export function CoverImg({ src, ...rest }: ImgHTMLAttributes<HTMLImageElement>) {
+type ImageProps = ImgHTMLAttributes<HTMLImageElement>;
+export function CoverImg({
+  src,
+  as: Image = "img",
+  ...rest
+}: ImageProps & { as?: "img" | ComponentType<ImageProps> }) {
   const resolved = useProxiedImageSrc(src);
-  return <img {...rest} src={resolved} />;
+  return <Image {...rest} src={resolved} />;
 }

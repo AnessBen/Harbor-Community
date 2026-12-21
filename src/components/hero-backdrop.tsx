@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { activeProfileId } from "@/lib/active-profile-id";
+import { mountHeroBitmap } from "@/lib/scene/hero-bitmap";
+import { fanartBackdrop } from "@/lib/scene/poster-bitmap";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tmdbBackdropAtSize } from "@/lib/tmdb-backdrop-size";
 import {
   firstUsableHeroBackdrop,
@@ -13,6 +16,7 @@ const MAX_CANDIDATES = 8;
 function Layer({
   url,
   first,
+  openingScene,
   fullQuality,
   onReady,
   onMeasured,
@@ -21,6 +25,7 @@ function Layer({
 }: {
   url: string;
   first: boolean;
+  openingScene: boolean;
   fullQuality: boolean;
   onReady: () => void;
   onMeasured: (suitable: boolean) => void;
@@ -32,10 +37,9 @@ function Layer({
   const canBlurUp = first && lowUrl !== highUrl;
   const [ready, setReady] = useState(false);
   const measured = useRef(false);
-  const done = (image?: HTMLImageElement) => {
-    if (image && !measured.current) {
+  const done = (width: number, height: number) => {
+    if (!measured.current) {
       measured.current = true;
-      const { naturalWidth: width, naturalHeight: height } = image;
       const suitable =
         isHighQualityHeroArt(width, height) ||
         // A TMDB w1280 response is intentionally capped by the user's quality setting.
@@ -56,6 +60,15 @@ function Layer({
     setReady(true);
     onReady();
   };
+  // Only intercept the first visible backdrop. Neighboring slides keep
+  // their native preload and the same layer through the crossfade.
+  const [bitmap, setBitmap] = useState(() => openingScene && fanartBackdrop.test(highUrl));
+  const host = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!bitmap || !host.current) return;
+    return mountHeroBitmap(host.current, highUrl, activeProfileId(), done, () => setBitmap(false));
+  }, [bitmap, highUrl]);
+  const face = `absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`;
   return (
     <>
       {canBlurUp && (
@@ -67,22 +80,28 @@ function Layer({
           className="absolute inset-0 h-full w-full scale-105 object-cover blur-2xl"
         />
       )}
-      <img
-        src={highUrl}
-        alt=""
-        decoding="async"
-        fetchPriority="high"
-        ref={(el) => {
-          if (el?.complete && el.naturalWidth > 0) done(el);
-        }}
-        onLoad={(event) => done(event.currentTarget)}
-        onError={() => {
-          rememberHeroArtQuality(url, 0, 0);
-          onUnavailable();
-        }}
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}
-        style={{ objectPosition }}
-      />
+      {bitmap ? (
+        <span ref={host} className={face} style={{ objectPosition }} aria-hidden="true" />
+      ) : (
+        <img
+          src={highUrl}
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          ref={(el) => {
+            if (el?.complete && el.naturalWidth > 0) done(el.naturalWidth, el.naturalHeight);
+          }}
+          onLoad={(event) =>
+            done(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)
+          }
+          onError={() => {
+            rememberHeroArtQuality(url, 0, 0);
+            onUnavailable();
+          }}
+          className={face}
+          style={{ objectPosition }}
+        />
+      )}
     </>
   );
 }
@@ -91,11 +110,13 @@ export function HeroBackdrop({
   url,
   fallbacks = [],
   fullQuality = false,
+  openingScene = false,
   objectPosition,
 }: {
   url: string;
   fallbacks?: string[];
   fullQuality?: boolean;
+  openingScene?: boolean;
   objectPosition?: string;
 }) {
   const candidates = useMemo(() => {
@@ -150,6 +171,7 @@ export function HeroBackdrop({
           key={`${layer.id}:${fullQuality}`}
           url={layer.url}
           first={layer.id === 0}
+          openingScene={openingScene}
           fullQuality={fullQuality}
           onReady={() => settle(layer.id)}
           onMeasured={(suitable) => {

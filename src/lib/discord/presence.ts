@@ -12,6 +12,7 @@ const STATIC_BUTTONS = [{ label: "Harbor Website", url: "https://harborcommunity
 const MUSIC_PAUSED_HIDE_MS = 3500;
 
 type DiscordConfig = {
+  android?: boolean;
   enabled: boolean;
   hideTitle: boolean;
   showWhenPaused: boolean;
@@ -98,7 +99,8 @@ async function call(cmd: string, args?: Record<string, unknown>): Promise<void> 
   if (!IS_TAURI) return;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    await invoke(cmd, args);
+    if (config.android) await invoke("android_discord", { request: { cmd, ...args } });
+    else await invoke(cmd, args);
   } catch {
     /* discord not running or disabled; harmless */
   }

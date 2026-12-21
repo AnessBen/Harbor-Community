@@ -140,7 +140,10 @@ export function CinemaHero({
 
   if (slides.length === 0) {
     return (
-      <section className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] animate-pulse bg-elevated/30" />
+      <section
+        data-cinema-hero
+        className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] animate-pulse bg-elevated/30"
+      />
     );
   }
 
@@ -149,6 +152,7 @@ export function CinemaHero({
   return (
     <section
       ref={ref}
+      data-cinema-hero
       className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden bg-canvas"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -329,7 +333,7 @@ function CinemaSlide({
       <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
       <div className="absolute inset-y-0 start-0 w-3/5 bg-gradient-to-r from-canvas/95 via-canvas/55 to-transparent rtl:bg-gradient-to-l" />
 
-      <div className="relative flex h-full items-end pb-28 ps-20 pe-20">
+      <div data-cinema-copy className="relative flex h-full items-end pb-28 ps-20 pe-20">
         <div className="flex max-w-[640px] flex-col gap-5">
           <span className="text-[11px] font-bold uppercase tracking-[0.42em] text-ink-subtle">
             {t(eyebrow)}
@@ -366,7 +370,7 @@ function CinemaSlide({
               {description}
             </p>
           )}
-          <div className="mt-2 flex items-center gap-3">
+          <div data-harbor-hero-actions className="mt-2 flex items-center gap-3">
             <button
               onClick={() =>
                 openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay })
@@ -407,7 +411,7 @@ function CinemaTitlePlate({
   onError: () => void;
 }) {
   return (
-    <div className="relative flex min-h-[120px] items-end">
+    <div data-harbor-hero-title className="relative flex min-h-[120px] items-end">
       {logo ? (
         <img
           src={logo}

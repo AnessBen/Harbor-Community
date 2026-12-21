@@ -1,3 +1,4 @@
+import { PictureButton } from "@/components/device-center";
 import { togglePictureBar } from "@/lib/player/picture-bar";
 import { t as translate } from "@/lib/i18n";
 import { StremioVolume } from "./stremio-volume";
@@ -364,6 +365,8 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
       if ((ctx.volumeStyle ?? "slider") === "vertical") {
         return (
           <StremioVolume
+            onOpenChange={ctx.setExtraMenuOpen}
+            active={ctx.active}
             snap={ctx.snap}
             onMute={ctx.onMute}
             onVolume={ctx.onVolume}
@@ -531,7 +534,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
         ) : null)
       );
     case "audio-menu": {
-      if (ctx.tight || ctx.engine === "html5") return null;
+      if (ctx.tight) return null;
       return (
         <AudioMenu
           tracks={ctx.snap.audioTracks}
@@ -594,7 +597,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
       );
     }
     case "aspect-menu": {
-      if (ctx.tight || ctx.engine === "html5" || !ctx.onCropMode) return null;
+      if (ctx.tight || !ctx.onCropMode) return null;
       return (
         <AspectMenu
           mode={ctx.cropMode ?? "fit"}
@@ -617,7 +620,10 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
       );
     }
     case "shader-menu": {
-      if (ctx.tight || ctx.engine === "html5" || !ctx.onAnime4kMode) return null;
+      if (ctx.engine === "html5" && ctx.isLiveChannel) return null;
+      if (ctx.engine === "html5")
+        return <PictureButton onOpenChange={ctx.setAnime4kMenuOpen} iconUrl={iconUrl} />;
+      if (ctx.tight || !ctx.onAnime4kMode) return null;
       return (
         <ShaderMenu
           mode={(ctx.anime4kMode as Anime4kChoice) ?? "auto"}

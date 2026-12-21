@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import { useSettings } from "@/lib/settings";
@@ -117,6 +118,12 @@ export function usePipMode(params: {
 
   const togglePipMode = useCallback(async () => {
     const isTauri = "__TAURI__" in window || "__TAURI_INTERNALS__" in window;
+    if (isAndroid() && bridgeRef.current?.capabilities().pictureInPicture) {
+      await bridgeRef.current
+        .requestPiP()
+        .catch((error) => console.warn("[player] PiP unavailable", error));
+      return;
+    }
     if (!isTauri) {
       bridgeRef.current?.requestPiP();
       return;

@@ -3,7 +3,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { BigCardStack } from "./featured-banner/big-card-stack";
-import { Lightbox } from "./featured-banner/lightbox";
+import { Lightbox } from "./image-lightbox";
 import { SidePanel } from "./featured-banner/side-panel";
 import { Dots } from "./featured-banner/stepper";
 import type { LightboxState } from "./featured-banner/types";
@@ -19,13 +19,14 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const hasLoadedRef = useRef(false);
-  if (items.length > 0) hasLoadedRef.current = true;
+  const populated = items.length > 0;
+  if (populated) hasLoadedRef.current = true;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     return observe(el, setInView);
-  }, []);
+  }, [populated]);
 
   useEffect(() => {
     if (paused || lightbox || !inView || !visible || items.length < 2) return;
@@ -66,7 +67,10 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
         {t("Recommended")}
       </h2>
 
-      <div className="harbor-step grid grid-cols-[minmax(0,1fr)_320px] gap-4 motion-reduce:animate-none">
+      <div
+        data-featured-layout
+        className="harbor-step grid grid-cols-[minmax(0,1fr)_320px] gap-4 motion-reduce:animate-none"
+      >
         <BigCardStack items={items} active={safeActive} onPrev={goPrev} onNext={goNext} />
         <SidePanel
           meta={current}
@@ -94,8 +98,11 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
 
 function BannerSkeleton() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
-      <div className="aspect-[16/9] animate-pulse rounded-2xl bg-elevated/30" />
+    <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div
+        data-featured-art-placeholder
+        className="aspect-[16/9] animate-pulse rounded-2xl bg-elevated/30"
+      />
       <div className="animate-pulse rounded-2xl bg-elevated/25" />
     </div>
   );

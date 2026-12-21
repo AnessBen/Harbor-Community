@@ -1,3 +1,4 @@
+import { legacyServerEnabled, pairedEngineUrl, pinnedEngine } from "./devices/paired-engine";
 import { invoke } from "@tauri-apps/api/core";
 
 export const DEFAULT_BUNDLED_PORT = 11470;
@@ -17,28 +18,38 @@ export function bundledServerUrl(): string {
   return `http://127.0.0.1:${bundledPort}`;
 }
 
-export function remoteStreamServerUrl(): string {
+let legacySettings: { raw: string | null; url: string; strict: boolean } = {
+  raw: null,
+  url: "",
+  strict: false,
+};
+function readLegacyServer() {
   try {
     const raw = localStorage.getItem("harbor.settings");
-    if (!raw) return "";
-    const url = (JSON.parse(raw) as { remoteStreamServerUrl?: string }).remoteStreamServerUrl;
-    return typeof url === "string" ? url.trim().replace(/\/+$/, "") : "";
+    if (raw !== legacySettings.raw) {
+      const settings = raw && JSON.parse(raw);
+      const url = settings?.remoteStreamServerUrl;
+      legacySettings = {
+        raw,
+        url: typeof url === "string" ? url.trim().replace(/\/+$/, "") : "",
+        strict: settings?.remoteStreamServerStrict === true,
+      };
+    }
+    return legacySettings;
   } catch {
-    return "";
+    return null;
   }
 }
 
+export function remoteStreamServerUrl(): string {
+  const paired = pairedEngineUrl();
+  if (paired || pinnedEngine() || !legacyServerEnabled()) return paired;
+  return readLegacyServer()?.url ?? "";
+}
+
 export function remoteStreamServerStrict(): boolean {
-  if (!remoteStreamServerUrl()) return false;
-  try {
-    const raw = localStorage.getItem("harbor.settings");
-    if (!raw) return false;
-    return (
-      (JSON.parse(raw) as { remoteStreamServerStrict?: boolean }).remoteStreamServerStrict === true
-    );
-  } catch {
-    return false;
-  }
+  if (pinnedEngine()) return true;
+  return !!remoteStreamServerUrl() && readLegacyServer()?.strict === true;
 }
 
 export function isBundledEngineUrl(url: string | undefined | null): boolean {
@@ -96,6 +107,7 @@ export async function restartCastServer(): Promise<string | null> {
 
 export async function awaitCastServerReady(timeoutMs = 5000): Promise<boolean> {
   const remote = remoteStreamServerUrl();
+  if (!remote && pinnedEngine()) return false;
   if (remote) {
     if (await probeStremioServer(true)) return true;
     if (remoteStreamServerStrict()) return false;
@@ -182,7 +194,7 @@ export function engineBaseFor(url: string): string {
 
 export function getStremioServerUrl(): string {
   const remote = remoteStreamServerUrl();
-  if (remote) return remote;
+  if (remote || pinnedEngine()) return remote;
   if (!isTauri && typeof window !== "undefined" && window.location.port === "11471") {
     return `http://${window.location.hostname}:${DEFAULT_BUNDLED_PORT}`;
   }

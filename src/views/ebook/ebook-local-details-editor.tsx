@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ImagePlus, Pencil, RotateCcw, X } from "lucide-react";
 import type { EBook } from "@/lib/ebook/api";
 import {
@@ -105,7 +106,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
   const inputClass =
     "w-full rounded-xl border border-edge-soft bg-canvas/70 px-3 py-2.5 text-[14px] text-ink outline-none focus:border-accent";
   const labelClass = "block space-y-1.5 text-[13px] font-medium text-ink-muted";
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[220] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm"
       role="presentation"
@@ -260,6 +261,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
           </div>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

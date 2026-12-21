@@ -132,7 +132,7 @@ test("the actual screensaver publishes its visible lifetime and clears it after 
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: { screensaver: true, screensaverStyle: "catBoat", screensaverDelayMin: 1 },

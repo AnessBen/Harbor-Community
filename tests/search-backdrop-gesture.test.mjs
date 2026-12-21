@@ -78,6 +78,7 @@ function harness(t, options = {}) {
     });
   }
   const react = {
+    useCallback: (fn) => fn,
     useRef(initial) {
       const index = cursor++;
       return (hooks[index] ??= { current: initial });

@@ -8,13 +8,13 @@ import { ROW_ACTION, SettingGroup, SettingRow } from "../kit";
 import { ChoiceBlock, Tag } from "../player-panel/choice";
 import { ExtLink, ROW_DESC, Section, ToggleRow } from "../shared";
 
-export function SmartPictureSection() {
+export function SmartPictureSection({ paired = false }: { paired?: boolean } = {}) {
   const { settings, update } = useSettings();
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = settings.playerSmartPicture;
-  const resting = on ? smartRestReason(settings, isWindowsDesktop()) : null;
+  const resting = on && !paired ? smartRestReason(settings, isWindowsDesktop()) : null;
   const rests: Record<SmartRest, string> = {
     profile: t("Resting: the mpv profile is set to Smooth on weak PCs."),
     "external-player": t("Resting: videos open in an external player."),
@@ -61,6 +61,10 @@ export function SmartPictureSection() {
   ];
 
   const toggle = async (next: boolean) => {
+    if (paired) {
+      update({ playerSmartPicture: next });
+      return;
+    }
     if (busy) return;
     setError(null);
     if (!next) {

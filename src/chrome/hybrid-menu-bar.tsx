@@ -78,6 +78,7 @@ export function HybridMenuBar() {
         { kind: "action", label: t("Discover"), onClick: () => setView("discover") },
         { kind: "action", label: t("Movies"), onClick: () => setView("movies") },
         { kind: "action", label: t("Shows"), onClick: () => setView("shows") },
+        { kind: "action", label: t("nav.devices"), onClick: () => setView("devices") },
         { kind: "action", label: t("Anime"), onClick: () => setView("anime") },
         { kind: "action", label: t("Live TV"), onClick: () => setView("live") },
         { kind: "action", label: t("Manga"), onClick: () => setView("manga") },

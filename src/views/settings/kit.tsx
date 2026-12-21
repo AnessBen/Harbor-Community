@@ -1,3 +1,4 @@
+import { DesktopBadge, isAndroidSettings } from "./desktop-only";
 import { Lock, X } from "./icons";
 import { UiIcon } from "@/components/ui-icon";
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
@@ -64,6 +65,7 @@ export function InfoTip({ text, sub }: { text: string; sub?: string }) {
 }
 
 export function SettingRow({
+  desktopOnly,
   label,
   desc,
   icon,
@@ -73,6 +75,7 @@ export function SettingRow({
   wide,
   children,
 }: {
+  desktopOnly?: boolean;
   label: ReactNode;
   desc?: ReactNode;
   icon?: ReactNode;
@@ -82,16 +85,25 @@ export function SettingRow({
   wide?: boolean;
   children?: ReactNode;
 }) {
-  const locked = !!lockReason;
+  const desktop = !!desktopOnly && isAndroidSettings();
+  const locked = desktop || !!lockReason;
   const prose = desc ?? lockReason;
   useRegisterRowTitle(label);
 
   return (
-    <div className={`hset-row ${locked ? "opacity-60" : ""}`} data-span={wide ? "" : undefined}>
+    <div
+      aria-disabled={desktop || undefined}
+      data-tv-skip={desktop || undefined}
+      className={`hset-row ${locked ? "opacity-60" : ""}`}
+      data-span={wide ? "" : undefined}
+    >
       <RowText lead={icon}>
         <RowTitle>
           <span className="min-w-0">{label}</span>
-          {locked && <Lock size={14} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />}
+          {desktop && <DesktopBadge />}
+          {locked && !desktop && (
+            <Lock size={14} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
+          )}
           {tip && <InfoTip text={tip} />}
         </RowTitle>
         {prose && <RowDesc accent={!desc && locked}>{prose}</RowDesc>}
@@ -99,7 +111,15 @@ export function SettingRow({
       </RowText>
       {children && (
         <RowControl span={wide}>
-          {wide ? <div className="w-full min-w-0">{children}</div> : children}
+          {desktop ? (
+            <div inert className="contents">
+              {children}
+            </div>
+          ) : wide ? (
+            <div className="w-full min-w-0">{children}</div>
+          ) : (
+            children
+          )}
         </RowControl>
       )}
     </div>

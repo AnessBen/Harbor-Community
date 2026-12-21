@@ -102,7 +102,10 @@ export function reconcileNuvioWatchedFlags(
 }
 
 export function isWatchedFlagged(metaId: string): boolean {
-  const set = load();
+  return hasWatchedFlag(load(), metaId);
+}
+
+export function hasWatchedFlag(set: ReadonlySet<string>, metaId: string): boolean {
   if (set.has(metaId)) return true;
   const clean = metaId.replace(/^(series|movie|tmdb):/, "").trim();
   if (set.has(clean) || set.has(`series:${clean}`) || set.has(`movie:${clean}`)) return true;

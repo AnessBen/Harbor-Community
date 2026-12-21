@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { resolveLogo } from "@/lib/logo";
 import { animeArtworkKind } from "@/lib/providers/anime-format";
@@ -49,40 +49,53 @@ type LogoSettings = { tmdbKey: string; fanartKey: string };
 export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<string, string> {
   const [cache, setCache] = useState<Record<string, Entry>>(load);
   const cacheRef = useRef(cache);
-  cacheRef.current = cache;
-  const triedRef = useRef<Set<string>>(new Set());
   const { tmdbKey } = settings;
   const languageKey = imageLangParam();
+  // A larger pool can arrive while the opening slide is still resolving.
+  // Hand the request to the next effect without marking it as completed.
+  const requests = useMemo(
+    () => new Map<string, Promise<string | undefined>>(),
+    [tmdbKey, languageKey],
+  );
 
   useEffect(() => {
     const pending = slides.filter((m) => {
       const key = `${m.id}::${languageKey}`;
-      return !(key in cacheRef.current) && !triedRef.current.has(key);
+      return !(key in cacheRef.current);
     });
     if (pending.length === 0) return;
-    for (const m of pending) triedRef.current.add(`${m.id}::${languageKey}`);
     let cancelled = false;
     const queue = [...pending];
     const runNext = async (): Promise<void> => {
       while (!cancelled) {
         const m = queue.shift();
         if (!m) return;
-        const resolved = await resolveLogo(tmdbKey, m, { preferOwn: true }).catch(() => undefined);
-        const url =
-          resolved ?? (await staticHeroArt(m.id, animeArtworkKind(m)).catch(() => undefined))?.logo;
-        if (cancelled) return;
-        setCache((prev) => {
-          const next = { ...prev, [`${m.id}::${languageKey}`]: { u: url ?? null, t: Date.now() } };
-          persist(next);
-          return next;
-        });
+        const key = `${m.id}::${languageKey}`;
+        let request = requests.get(key);
+        if (!request) {
+          request = resolveLogo(tmdbKey, m, { preferOwn: true })
+            .catch(() => undefined)
+            .then(
+              async (logo) =>
+                logo ??
+                (await staticHeroArt(m.id, animeArtworkKind(m)).catch(() => undefined))?.logo,
+            )
+            .finally(() => requests.delete(key));
+          requests.set(key, request);
+        }
+        const url = await request;
+        if (cancelled || key in cacheRef.current) continue;
+        const next = { ...cacheRef.current, [key]: { u: url ?? null, t: Date.now() } };
+        cacheRef.current = next;
+        persist(next);
+        setCache(next);
       }
     };
     void Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, runNext));
     return () => {
       cancelled = true;
     };
-  }, [slides, tmdbKey, languageKey]);
+  }, [slides, tmdbKey, languageKey, requests]);
 
   const out: Record<string, string> = {};
   for (const m of slides) {

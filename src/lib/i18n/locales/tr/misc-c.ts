@@ -1594,6 +1594,7 @@ const miscC: Record<string, string> = {
   "{n} min left": "{n} dk kaldı",
   "{n} month ago": "{n} ay önce",
   "{n} months ago": "{n} ay önce",
+  "1 more detail": "1 ayrıntı daha",
   "{n} more details": "{n} ayrıntı daha",
   "{n} ms round trip": "{n} ms gidiş dönüş",
   "{n} new episodes since you last watched": "Son izlediğinizden beri {n} yeni bölüm",

@@ -248,7 +248,10 @@ test("the configured languages reach the separate subtitle popup", () => {
 test("subtitle popup fills compact players while staying above the controls", () => {
   assert.match(subtitleMenu, /fixed end-14 bottom-\[150px\]/);
   assert.match(subtitleModal, /mb-\[84px\] me-\[56px\]/);
-  assert.match(subtitleMenu, /<ResizableSubtitlePanel className="fixed end-14/);
+  assert.match(
+    subtitleMenu,
+    /<ResizableSubtitlePanel className="player-subtitle-panel fixed end-14/,
+  );
   assert.match(
     subtitlePanelSize,
     /DEFAULT_SUBTITLE_PANEL_SIZE[^=]*= \{ width: 560, height: 460 \}/,

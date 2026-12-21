@@ -24,6 +24,10 @@ export function CatalogShelf({ catalog }: { catalog: BrowseCatalog }) {
     setItems(null);
     const el = ref.current;
     if (!el) return;
+    // A viewport observer is clipped by the inner overflow container
+    // before its margin is applied. Give each shelf a real fetch runway.
+    const root = el.closest("[data-catalog-page]");
+    const tv = !!root?.closest("[data-harbor-webos]");
     let observing = true;
     const io = new IntersectionObserver(
       (entries) => {
@@ -51,7 +55,7 @@ export function CatalogShelf({ catalog }: { catalog: BrowseCatalog }) {
           },
         );
       },
-      { rootMargin: "700px 0px" },
+      { root, rootMargin: tv ? "4400px 0px" : "700px 0px" },
     );
     io.observe(el);
     return () => {

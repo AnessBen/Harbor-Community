@@ -47,6 +47,7 @@ export type PlayerOverlayLayersProps = {
   // is suppressed and BpTenFootLayer renders the replacement. Never both. Two
   // transports on two independent timers shipped that way once.
   tenFoot: boolean;
+  bpOwnsVisibility: boolean;
   playerExtras: PlayerExtras;
   snap: PlayerSnapshot;
   engine: "html5" | "mpv";
@@ -78,6 +79,7 @@ export type PlayerOverlayLayersProps = {
   pickAnother: () => void;
   pickAnotherOrGuide: () => void;
   playPauseToggle: () => void;
+  onStageClick: () => void;
   toggleFullscreen: () => void;
   onVolumeWheel: (deltaY: number) => void;
   onVolumeFeedback: (volume: number, muted: boolean) => void;
@@ -293,7 +295,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
       <DragClickStage
         drawMode={p.drawMode}
         pipMode={p.pipMode}
-        onClick={p.playPauseToggle}
+        onClick={p.onStageClick}
         onDoubleClick={p.toggleFullscreen}
         onWheelVolume={p.onVolumeWheel}
         holdSpeed={p.holdSpeed}

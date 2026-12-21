@@ -67,6 +67,8 @@ function loadCinemeta(captured) {
     return null;
   };
   return load("src/views/detail/cinemeta-episodes.tsx", {
+    "@/lib/view": { useView: () => ({}) },
+    "./episode-details-button": { EpisodeDetailsButton: stub },
     ...base,
     "@/lib/season-view-pref": { getViewedSeason: () => 1, setViewedSeason: stub },
     "@/components/episode-watched-menu": { EpisodeWatchedMenu: stub },

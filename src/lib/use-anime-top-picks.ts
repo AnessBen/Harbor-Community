@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isWebOsTv } from "@/lib/platform";
 import type { Meta } from "@/lib/cinemeta";
 import { subscribe as subscribeTaste } from "@/lib/discover/store";
 import { getDownvotedIds, getUpvotedIds, subscribePrefs } from "@/lib/feed/preferences";
@@ -24,6 +25,7 @@ import {
   rankPicks,
   recordShownPicks,
   scorePick,
+  visitPickLists,
   type PickEntry,
   type PickSource,
 } from "@/lib/anime-top-picks-utils";
@@ -101,7 +103,7 @@ export function useAnimeTopPicks(input: {
   const { libItems, continueWatching, heroMetas, watchHistoryRecs, favoriteGenres } = input;
   const [picks, setPicks] = useState<Meta[]>(() => readCachedPicks());
   const [version, setVersion] = useState(0);
-  const seedRef = useRef<number>(dayIndex() * 1000 + nextVisit());
+  const [seed] = useState(() => dayIndex() * 1000 + nextVisit());
   const picksRef = useRef(picks);
   picksRef.current = picks;
 
@@ -139,19 +141,16 @@ export function useAnimeTopPicks(input: {
     };
   }, []);
 
-  const finishedKey = finishedFranchises(libItems)
-    .seeds.map((s) => s._id)
-    .join(",");
+  const { seeds, franchises } = useMemo(() => finishedFranchises(libItems), [libItems]);
+  const finishedKey = seeds.map((s) => s._id).join(",");
   const cwKey = continueWatching.map((i) => i._id).join(",");
   const recsKey = watchHistoryRecs.map((m) => m.id).join(",");
   const genreKey = favoriteGenres.join(",");
 
   useEffect(() => {
     let cancelled = false;
-    const seed = seedRef.current;
-    (async () => {
+    const refresh = async () => {
       const genres = animeSeedGenres(favoriteGenres);
-      const { seeds } = finishedFranchises(libItems);
       const pageSeed = dayIndex();
       const [airing, fresh, ...genreLists] = await Promise.all([
         jikanTopAiring(pageFor("airing", pageSeed)).catch(() => [] as Meta[]),
@@ -163,24 +162,26 @@ export function useAnimeTopPicks(input: {
       if (cancelled) return;
       const recs = watchHistoryRecs;
 
-      const { skip } = buildExclusion({ heroMetas, continueWatching, libItems });
+      const { skip } = buildExclusion({ heroMetas, continueWatching, finished: franchises });
       const byFranchise = new Map<string, PickEntry>();
       const add = (m: Meta, source: PickSource, idx = 0, len = 0) => {
-        if (skip(m)) return;
         const fk = animeFranchiseKey(m.name);
+        if (skip(m, fk)) return;
         const s = scorePick(m, source, idx, len);
         const existing = byFranchise.get(fk);
         if (existing) existing.score += s;
         else byFranchise.set(fk, { meta: cleanName(m), score: s });
       };
 
-      for (let i = 0; i < recs.length; i++) add(recs[i], "rec", i, recs.length);
-      const maxGenre = Math.max(0, ...genreLists.map((l) => l.length));
-      for (let i = 0; i < maxGenre; i++) {
-        for (const list of genreLists) if (list[i]) add(list[i], "genre");
-      }
-      for (const m of fresh) add(m, "new");
-      for (const m of airing) add(m, "airing");
+      const visit = (groups: [PickSource, Meta[][]][]) =>
+        visitPickLists(groups, add, () => cancelled, isWebOsTv() ? 4 : Infinity);
+      await visit([
+        ["rec", [recs]],
+        ["genre", genreLists],
+        ["new", [fresh]],
+        ["airing", [airing]],
+      ]);
+      if (cancelled) return;
 
       if (picksRef.current.length === 0 && byFranchise.size > 0) {
         setPicks(rankPicks(byFranchise, seed, CAP));
@@ -203,7 +204,8 @@ export function useAnimeTopPicks(input: {
           page === 3 ? jikanTopPopular(1).catch(() => [] as Meta[]) : Promise.resolve([]),
         ]);
         if (cancelled) return;
-        for (const list of more) for (const m of list) add(m, "top");
+        await visit(more.map((list) => ["top", [list]]));
+        if (cancelled) return;
         page++;
       }
 
@@ -226,9 +228,22 @@ export function useAnimeTopPicks(input: {
         setPicks(ranked);
         writeCachedPicks(ranked);
       }
-    })();
+    };
+    // A cache hit already populated the first shelf. Cached providers
+    // can also resolve in microtasks, spending the entire first frame on
+    // ranking a replacement before the cached picks have even painted.
+    let idle: number | undefined;
+    if (isWebOsTv() && picksRef.current.length && typeof requestIdleCallback === "function") {
+      idle = requestIdleCallback(
+        () => {
+          if (!cancelled) void refresh();
+        },
+        { timeout: 700 },
+      );
+    } else void refresh();
     return () => {
       cancelled = true;
+      if (idle !== undefined) cancelIdleCallback(idle);
     };
   }, [version, finishedKey, cwKey, recsKey, genreKey]);
 

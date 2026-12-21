@@ -50,7 +50,7 @@ export function createPlayOnRouter(deps: {
   async function pair(m: Record<string, unknown>, clientId: number): Promise<TrustRoute> {
     const id = frameId(m);
     if (m.step === "begin") {
-      const reply = deps.pairing.begin(clientId, m.peer);
+      const reply = deps.pairing.begin(clientId, m.peer, m.streamingOnly === true);
       return { ack: id ? { t: "ack", id, ...reply } : null, dispatch: null };
     }
     if (m.step === "code") {

@@ -644,7 +644,9 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
         .route("/manga-img", get(manga_img_proxy))
         .route("/manga-upscaled/{token}", get(remote_manga_page))
         .fallback(serve_http)
-        .with_state(state);
+        .with_state(state)
+        .merge(crate::torrent_engine::paired::router(app.clone()))
+        .merge(crate::cast_hls::router(crate::processor::sessions()));
 
     tauri::async_runtime::spawn(async move {
         let _ = axum::serve(listener, router)

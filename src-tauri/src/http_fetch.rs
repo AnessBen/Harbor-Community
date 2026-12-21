@@ -220,7 +220,7 @@ fn is_public_network_ip(ip: IpAddr) -> bool {
     }
 }
 
-async fn resolve_public_target(url: &reqwest::Url) -> Result<Vec<SocketAddr>, String> {
+pub(crate) async fn resolve_public_target(url: &reqwest::Url) -> Result<Vec<SocketAddr>, String> {
     if url.scheme() != "http" && url.scheme() != "https" {
         return Err(format!("public target bad scheme: {}", url.scheme()));
     }

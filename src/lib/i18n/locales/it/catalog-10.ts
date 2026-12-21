@@ -762,6 +762,7 @@ const catalog10: Record<string, string> = {
   "{n} month ago#few": "{n} mesi fa#few",
   "{n} month ago#one": "{n} mese fa#one",
   "{n} months ago": "{n} mesi fa",
+  "1 more detail": "1 dettaglio in più",
   "{n} more details": "{n} dettagli in più",
   "{n} ms": "{n} ms",
   "{n} ms round trip": "{n} ms andata e ritorno",

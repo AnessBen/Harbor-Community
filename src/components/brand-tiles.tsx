@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { artAtWidth } from "@/lib/image-rung";
 import { useT } from "@/lib/i18n";
 import {
   tmdbBrandRanking,
@@ -79,7 +80,7 @@ export function BrandTile({ brand, facts }: { brand: BrandSummary; facts?: strin
         {brand.art.map((src) => (
           <span key={src} className="relative min-w-0 flex-1">
             <img
-              src={src}
+              src={artAtWidth(src, 360)}
               alt=""
               draggable={false}
               loading="lazy"

@@ -2,7 +2,7 @@ import { MediaStartPage } from "@/components/media-start-page";
 import { isPortableMangaId } from "@/lib/manga/portable-title";
 import { ChevronLeft, ChevronRight, Layers } from "lucide-react";
 import { CoverImg } from "@/components/cover-img";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { LazyMount } from "@/components/lazy-mount";
 import { useT } from "@/lib/i18n";
@@ -82,8 +82,11 @@ export function MangaView() {
   const [mode, setMode] = useState<Mode>(
     mangaId ? { screen: "detail", mangaId } : { screen: "browse" },
   );
-  const [featured, setFeatured] = useState<MangaSummary[]>([]);
   const [sourceTick, setSourceTick] = useState(0);
+  const sourceId = activeMangaSourceId();
+  const [feed, setFeed] = useState<{ sourceId: string; items: MangaSummary[] }>();
+  const popular = feed?.sourceId === sourceId ? feed.items : null;
+  const featured = useMemo(() => popular?.filter((m) => m.cover).slice(0, 6) ?? [], [popular]);
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -93,19 +96,32 @@ export function MangaView() {
   const browseScrollRef = useRef<HTMLElement>(null);
   const browseExtensionScrollRef = useRef<HTMLElement>(null);
   const libraryScrollRef = useRef<HTMLElement>(null);
-  const resumeRef = useRef<(entry: MangaProgressEntry) => void>(() => {});
+  const resumeRef = useRef<(entry: MangaProgressEntry) => void | Promise<void>>(() => {});
   const resumeRequest = useRef(0);
   const profileRef = useRef(activeId);
   profileRef.current = activeId;
   const downloadRequest = useRef(0);
   const isBrowse = mode.screen === "browse";
   const isDetail = mode.screen === "detail";
-  useScrollMemory("manga", browseScrollRef, isBrowse);
-  useScrollMemory("manga-detail", detailScrollRef, isDetail);
+  useScrollMemory("manga", browseScrollRef, isBrowse, false, {
+    sceneActive: isBrowse && topKind === "manga",
+  });
+  useScrollMemory("manga-detail", detailScrollRef, isDetail, false, {
+    sceneActive: isDetail && topKind === "manga",
+  });
 
-  const openMangaItem = (item: MangaSummary) => {
-    setMode({ screen: "detail", mangaId: item.id });
-  };
+  // The source feed can settle after the grid. Keep its context and
+  // open action stable so that update doesn't revisit every mounted card.
+  const navigation = useMemo(
+    () => ({
+      resume: (entry: MangaProgressEntry) => resumeRef.current(entry),
+      download: (id: string) =>
+        setMode({ screen: "detail", mangaId: id, downloadRequest: ++downloadRequest.current }),
+    }),
+    [],
+  );
+  const openTitle = useCallback((id: string) => setMode({ screen: "detail", mangaId: id }), []);
+  const openMangaItem = useCallback((item: MangaSummary) => openTitle(item.id), [openTitle]);
 
   const openMangaByTitle = (item: MangaSummary) => {
     const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -164,18 +180,23 @@ export function MangaView() {
   useEffect(() => {
     if (!settings.mangaEnabled || !isBrowse || topKind !== "manga") return;
     let cancelled = false;
-    // Never leave the previous source's hero on screen when the new source is
-    // still loading (or its request fails).
-    setFeatured([]);
+    // The hero and first shelf use the same page. Keep it on back navigation,
+    // but never show a previous source while its replacement loads.
     popularManga(0)
-      .then((list) => {
-        if (!cancelled) setFeatured(list.filter((m) => m.cover).slice(0, 6));
+      .then((items) => {
+        if (!cancelled)
+          setFeed((prev) =>
+            prev?.sourceId === sourceId && prev.items === items ? prev : { sourceId, items },
+          );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled)
+          setFeed((prev) => (prev?.sourceId === sourceId ? prev : { sourceId, items: [] }));
+      });
     return () => {
       cancelled = true;
     };
-  }, [settings.mangaEnabled, sourceTick, isBrowse, topKind]);
+  }, [settings.mangaEnabled, sourceId, sourceTick, isBrowse, topKind]);
 
   useEffect(() => {
     if (mode.screen !== "reader" || topKind !== "manga") return;
@@ -282,25 +303,17 @@ export function MangaView() {
   resumeRef.current = resume;
 
   return (
-    <MangaContextNavigation.Provider
-      value={{
-        resume,
-        download: (id) =>
-          setMode({ screen: "detail", mangaId: id, downloadRequest: ++downloadRequest.current }),
-      }}
-    >
+    <MangaContextNavigation.Provider value={navigation}>
       {/* Browse home main — kept mounted (hidden when a sub-page is active) so its
           scroll position and loaded posters survive back-navigation. */}
       <main
+        data-catalog-page
         ref={browseScrollRef}
         className={
           "flex-1 overflow-y-auto overflow-x-hidden px-12 pb-16 pt-28" + (isBrowse ? "" : " hidden")
         }
       >
-        <MangaHero
-          featured={featured}
-          onOpen={(id) => setMode({ screen: "detail", mangaId: id })}
-        />
+        <MangaHero featured={featured} onOpen={openTitle} />
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <button
             type="button"
@@ -346,24 +359,25 @@ export function MangaView() {
           <AnilistMangaRows onOpen={openMangaByTitle} />
         </LazyMount>
         <div className="mt-8">
-          <LazyMount minHeight={300}>
-            <MangaRail
-              key={activeMangaSourceId()}
-              title={t("Popular Manga")}
-              subtitle={t("Most read right now")}
-              collapsibleKey="harbor.manga.popularRowOpen"
-              hideKey="popular"
-              scrollKey="manga:Popular Manga"
-              load={() => popularManga(0)}
-              onOpen={openMangaItem}
-            />
-          </LazyMount>
+          <MangaRail
+            key={sourceId}
+            title={t("Popular Manga")}
+            subtitle={t("Most read right now")}
+            collapsibleKey="harbor.manga.popularRowOpen"
+            hideKey="popular"
+            scrollKey="manga:Popular Manga"
+            items={popular}
+            webOsEagerColumns={9}
+            onOpen={openMangaItem}
+          />
         </div>
         <div className="mb-6 mt-3 flex items-center justify-between gap-4">
           <h2 className="text-[22px] font-medium tracking-tight text-ink">{t("Browse manga")}</h2>
         </div>
         <MangaBrowse
-          onOpen={(id) => setMode({ screen: "detail", mangaId: id })}
+          scrollRef={browseScrollRef}
+          active={isBrowse && topKind === "manga"}
+          onOpen={openTitle}
           onManageSources={() => setMode({ screen: "sources" })}
           onOpenDownloads={() => setMode({ screen: "downloads" })}
           onBrowseExtension={(source) => setMode({ screen: "browse-extension", source })}
@@ -444,7 +458,7 @@ export function MangaView() {
             {t("Collections")}
           </h1>
           <PrivateReadingIndicator />
-          <MangaCollections onOpen={(id) => setMode({ screen: "detail", mangaId: id })} />
+          <MangaCollections onOpen={openTitle} />
         </main>
       )}
 
@@ -472,10 +486,7 @@ export function MangaView() {
       {mode.screen === "universes" && (
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-16 pt-24">
           <PrivateReadingIndicator />
-          <MangaUniverses
-            onOpen={(id) => setMode({ screen: "detail", mangaId: id })}
-            onBack={() => setMode({ screen: "browse" })}
-          />
+          <MangaUniverses onOpen={openTitle} onBack={() => setMode({ screen: "browse" })} />
         </main>
       )}
 

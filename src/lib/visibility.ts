@@ -186,19 +186,20 @@ type ResizeCallback = (rect: DOMRectReadOnly) => void;
 const resizeSubs = new WeakMap<Element, Set<ResizeCallback>>();
 let resizeObserver: ResizeObserver | null = null;
 
-export function observeResize(el: Element, cb: ResizeCallback): () => void {
-  if (!resizeObserver) {
-    resizeObserver = new ResizeObserver((entries) => {
-      for (const e of entries) {
-        const set = resizeSubs.get(e.target);
-        if (!set) continue;
-        // Snapshot: callbacks can subscribe or unsubscribe during delivery.
-        // oxlint-disable-next-line unicorn/no-useless-spread
-        for (const fn of [...set]) fn(e.contentRect);
-      }
-    });
+// A singleton callback created alongside the unsubscribe closure can keep
+// the first subscriber's entire DOM tree alive after unobserve().
+function deliverResizes(entries: ResizeObserverEntry[]) {
+  for (const e of entries) {
+    const set = resizeSubs.get(e.target);
+    if (!set) continue;
+    // Snapshot: callbacks can subscribe or unsubscribe during delivery.
+    // oxlint-disable-next-line unicorn/no-useless-spread
+    for (const fn of [...set]) fn(e.contentRect);
   }
-  const ro = resizeObserver;
+}
+
+export function observeResize(el: Element, cb: ResizeCallback): () => void {
+  const ro = (resizeObserver ??= new ResizeObserver(deliverResizes));
   let set = resizeSubs.get(el);
   if (!set) {
     set = new Set();

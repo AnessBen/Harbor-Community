@@ -130,6 +130,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onClickCapture={onClickCapture}
+        data-peek-track
         className={`relative h-[440px] overflow-hidden ${
           dragging ? "cursor-grabbing" : slides.length > 1 ? "cursor-grab" : ""
         } select-none`}
@@ -236,6 +237,7 @@ function PeekSlide({
     <div
       onClick={() => (active ? openMeta(meta) : onSelect())}
       onContextMenu={onContextMenu}
+      data-peek-slide
       className="absolute left-1/2 top-1/2 h-[420px] w-[920px] overflow-hidden rounded-xl shadow-[0_28px_60px_-26px_rgba(0,0,0,0.7)]"
       style={{
         transform: `translate(-50%, -50%) translateX(${translatePct}%) scale(${scale})`,
@@ -256,8 +258,8 @@ function PeekSlide({
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
-        <div className="flex min-h-[68px] items-end">
+      <div data-peek-copy className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
+        <div data-harbor-hero-title className="flex min-h-[68px] items-end">
           {logo ? (
             <img
               src={logo}
@@ -290,7 +292,7 @@ function PeekSlide({
                 <span>{meta.genres.slice(0, 2).join(" · ")}</span>
               )}
             </div>
-            <div className="flex items-center gap-2.5 pt-1">
+            <div data-harbor-hero-actions className="flex items-center gap-2.5 pt-1">
               <button
                 onClick={(e) => {
                   e.stopPropagation();

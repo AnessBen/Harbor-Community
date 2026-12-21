@@ -1,8 +1,12 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
+import { isWebOsTv } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
+import { modalSelector, navigationSurfaces } from "./keyboard-navigation/surfaces";
+import { adjacentPoster } from "./keyboard-navigation/poster-grid";
+import { centerWebOsShelf, revealWebOsCard } from "./keyboard-navigation/webos-scroll";
 import { navOwnsFocus } from "./keyboard-navigation/geometry";
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -67,8 +71,6 @@ const CENTER_KEYCODES = new Set([13, 23, 32]);
 const BACK_KEYCODES = new Set([27, 4, 461, 10009, 166]);
 const BACK_KEYS = new Set(["Escape", "Esc", "BrowserBack", "GoBack", "Back"]);
 
-const MODAL_SELECTOR = '[role="dialog"], [aria-modal="true"]';
-const CONTEXT_INPUT_SELECTOR = "[data-harbor-context-layer],[data-harbor-image-viewer]";
 const LOCAL_KEYBOARD_SELECTOR = [
   // Embedded surfaces handle their own keys; shadow DOM retargets events to their host.
   "[data-local-keyboard]",
@@ -263,6 +265,24 @@ export function isSearchLikeField(el: HTMLElement | null) {
   );
 }
 
+// One navigation decision may compare the same control in multiple
+// zones. Measurements expire before focus events can change the layout.
+type Zone = "chrome" | "nav" | "hero" | "content";
+let measurements:
+  | {
+      rects: Map<HTMLElement, DOMRect>;
+      zones: Map<HTMLElement, Zone>;
+      navRects: Map<HTMLElement, ReturnType<typeof stableCardNavigationRect>>;
+    }
+  | undefined;
+function measure(el: HTMLElement) {
+  const cached = measurements?.rects.get(el);
+  if (cached) return cached;
+  const rect = el.getBoundingClientRect();
+  measurements?.rects.set(el, rect);
+  return rect;
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
@@ -295,7 +315,7 @@ export function isVisible(el: HTMLElement) {
     return false;
   }
 
-  const rect = el.getBoundingClientRect();
+  const rect = measure(el);
   if (rect.width <= 0 || rect.height <= 0) return false;
   if (el.getClientRects().length === 0) return false;
 
@@ -321,11 +341,18 @@ function isInHero(el: HTMLElement): boolean {
   return !!el.closest("[data-tv-hero-zone]");
 }
 
-function zoneOf(el: HTMLElement): "nav" | "chrome" | "hero" | "content" {
-  if (isInTopChrome(el)) return "chrome";
-  if (isInNav(el)) return "nav";
-  if (isInHero(el)) return "hero";
-  return "content";
+function zoneOf(el: HTMLElement): Zone {
+  const cached = measurements?.zones.get(el);
+  if (cached) return cached;
+  const zone = isInTopChrome(el)
+    ? "chrome"
+    : el.closest("[data-tv-nav-zone], [data-harbor-sidebar], [data-harbor-nav], aside")
+      ? "nav"
+      : isInHero(el)
+        ? "hero"
+        : "content";
+  measurements?.zones.set(el, zone);
+  return zone;
 }
 
 function getSoundType(el: HTMLElement): "light" | "movie" {
@@ -352,9 +379,7 @@ function getSoundType(el: HTMLElement): "light" | "movie" {
 }
 
 function getTopFocusScope(): HTMLElement | null {
-  const scopes = Array.from(document.querySelectorAll<HTMLElement>("[data-tv-focus-scope]")).filter(
-    isVisible,
-  );
+  const scopes = Array.from(navigationSurfaces("scope")).filter(isVisible);
   return scopes.length ? scopes[scopes.length - 1]! : null;
 }
 
@@ -369,21 +394,38 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
   });
 }
 
-function getFocusableInZone(
-  zone: "nav" | "chrome" | "hero" | "content",
-  root: ParentNode = getTopFocusScope() ?? document,
-): HTMLElement[] {
-  return getFocusable(root).filter((el) => zoneOf(el) === zone);
+// A page needs just one control on entry. Check explicit defaults first
+// and keep the same outermost-control rule as getFocusable without asking
+// Blink to lay out every offscreen shelf.
+function initialPageTarget(root: ParentNode, contentOnly = false) {
+  const eligible = (el: HTMLElement) => {
+    if ((contentOnly && zoneOf(el) !== "content") || !isVisible(el)) return false;
+    for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+      if (p.matches(SELECTOR) && isVisible(p)) return false;
+    }
+    return true;
+  };
+  for (const el of root.querySelectorAll<HTMLElement>("[data-tv-initial-focus]")) {
+    if (el.matches(SELECTOR) && eligible(el)) return el;
+  }
+  for (const el of root.querySelectorAll<HTMLElement>(SELECTOR)) {
+    if (eligible(el)) return el;
+  }
+  return null;
 }
 
 function getRect(el: HTMLElement) {
+  const cached = measurements?.navRects.get(el);
+  if (cached) return cached;
   const cell = el.closest<HTMLElement>(
     "[data-tv-nav-cell], [data-tv-nav-base-width], [data-tv-text-field]",
   );
-  const r = cell?.getBoundingClientRect() ?? el.getBoundingClientRect();
+  const r = measure(cell ?? el);
   const baseWidth = cell?.dataset.tvNavBaseWidth ? Number(cell.dataset.tvNavBaseWidth) : undefined;
-  const rtl = cell ? window.getComputedStyle(cell).direction === "rtl" : false;
-  return stableCardNavigationRect(r, baseWidth, rtl);
+  const rtl = cell && baseWidth ? window.getComputedStyle(cell).direction === "rtl" : false;
+  const result = stableCardNavigationRect(r, baseWidth, rtl);
+  measurements?.navRects.set(el, result);
+  return result;
 }
 
 function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number) {
@@ -430,13 +472,78 @@ function findClosestByX(from: HTMLElement, candidates: HTMLElement[]): HTMLEleme
   return best;
 }
 
+// Row wraps each card in a cell. Keep ordinary arrow presses independent of
+// the number of shelves, but use spatial navigation for ambiguous cells.
+function adjacentRowCard(active: HTMLElement, dir: "left" | "right", root: ParentNode) {
+  const cell = active.closest<HTMLElement>(".harbor-row-track > *");
+  const track = cell?.parentElement;
+  if (!cell || !track || !root.contains(track) || zoneOf(active) !== "content") return null;
+  const rtl = window.getComputedStyle(track).direction === "rtl";
+  const next = (dir === "right") !== rtl ? cell.nextElementSibling : cell.previousElementSibling;
+  if (!(next instanceof HTMLElement)) return null;
+  const current = getFocusable(cell);
+  if (current.length !== 1 || current[0] !== active) return null;
+  const targets = getFocusable(next);
+  if (targets.length !== 1 || zoneOf(targets[0]!) !== "content") return null;
+  return findBest(active, targets, dir);
+}
+
+// Home wraps each shelf in a scroll anchor. Include both headers so their
+// actions remain reachable. At gaps or section boundaries use the full search.
+// The Games page mixes shelves, multi-line sections and single actions.
+// Only compare the current section and its nearest populated sibling.
+function adjacentPageSection(active: HTMLElement, dir: "up" | "down", root: ParentNode) {
+  const section = active.closest<HTMLElement>("[data-page-row]");
+  if (!section || !root.contains(section) || zoneOf(active) !== "content") return null;
+  const current = getFocusable(section);
+  if (!current.includes(active)) return null;
+  let sibling: Element | null = section;
+  while (sibling) {
+    sibling = dir === "up" ? sibling.previousElementSibling : sibling.nextElementSibling;
+    if (!sibling?.hasAttribute("data-page-row")) break;
+    const cells = getFocusable(sibling);
+    if (cells.length)
+      return findBest(
+        active,
+        [...current, ...cells].filter((c) => zoneOf(c) === "content"),
+        dir,
+      );
+  }
+  return findBest(active, current, dir);
+}
+
+function adjacentShelf(active: HTMLElement, dir: "up" | "down", root: ParentNode) {
+  const shell = active.closest<HTMLElement>(".harbor-row-shell");
+  if (!shell || zoneOf(active) !== "content") return null;
+  const anchors =
+    '[data-scroll-anchor^="row:"], [data-scroll-anchor^="detail-rail:"], [data-scroll-anchor^="discover:"]';
+  const anchor = shell.closest<HTMLElement>(anchors);
+  const row = anchor ?? shell;
+  const next = dir === "down" ? row.nextElementSibling : row.previousElementSibling;
+  if (
+    !root.contains(row) ||
+    !(next instanceof HTMLElement) ||
+    !next.matches(anchor ? anchors : ".harbor-row-shell")
+  )
+    return null;
+  const current = getFocusable(row);
+  if (!current.includes(active)) return null;
+  const candidates = getFocusable(next);
+  if (!candidates.length) return null;
+  return findBest(
+    active,
+    [...current, ...candidates].filter((el) => zoneOf(el) === "content"),
+    dir,
+  );
+}
+
 function hasHorizontalNeighborInRow(
   active: HTMLElement,
   dir: "left" | "right",
-  root: ParentNode = getTopFocusScope() ?? document,
+  candidates: HTMLElement[],
 ): boolean {
   const src = getRect(active);
-  const all = getFocusable(root).filter((el) => el !== active && !isInNav(el));
+  const all = candidates.filter((el) => el !== active && !isInNav(el));
   const rowSlop = Math.max(24, src.height * 0.6);
 
   return all.some((el) => {
@@ -457,11 +564,9 @@ function isTargetInHorizontalDirection(
 }
 
 function getActiveModal(target: HTMLElement | null): HTMLElement | null {
-  const owned = target?.closest<HTMLElement>(MODAL_SELECTOR);
+  const owned = target?.closest<HTMLElement>(modalSelector);
   if (owned && isVisible(owned)) return owned;
-  const visible = Array.from(document.querySelectorAll<HTMLElement>(MODAL_SELECTOR)).filter(
-    isVisible,
-  );
+  const visible = Array.from(navigationSurfaces("modal")).filter(isVisible);
   return visible[visible.length - 1] ?? null;
 }
 
@@ -530,8 +635,7 @@ export function focusTvPageDefault(): void {
   ensureFocusStyles();
   const scope = getTopFocusScope();
   if (scope) {
-    const scoped = getFocusable(scope);
-    const first = getInitialFocus(scoped);
+    const first = initialPageTarget(scope);
     if (first) focusElement(first);
     return;
   }
@@ -540,10 +644,11 @@ export function focusTvPageDefault(): void {
     focusElement(marked);
     return;
   }
-  const content = getFocusableInZone("content");
-  const first = getInitialFocus(content);
+  const first = initialPageTarget(document, true);
   if (first) {
-    focusElement(first);
+    // An asynchronous hero can leave the first action near the bottom.
+    // Centering it on entry races scroll restoration and moves a visible page.
+    focusElement(first, isWebOsTv() ? "nearest" : "center");
     return;
   }
   const nav = getNavFocusTarget();
@@ -561,7 +666,7 @@ function closeTopFocusScope(): boolean {
     return true;
   }
   // Player root traps focus but is not dismissible — skip it.
-  const scopes = Array.from(document.querySelectorAll<HTMLElement>("[data-tv-focus-scope]")).filter(
+  const scopes = Array.from(navigationSurfaces("scope")).filter(
     (el) => isVisible(el) && !el.hasAttribute("data-harbor-player"),
   );
   const scope = scopes[scopes.length - 1] ?? null;
@@ -717,26 +822,26 @@ function getSearchFocusVisual(el: HTMLElement): HTMLElement | null {
   return el.closest<HTMLElement>("label, [data-tv-text-field], [data-tv-focus-container]") ?? el;
 }
 
+let searchVisual: HTMLElement | null = null;
+
 function clearSearchVisualFocus() {
-  document
-    .querySelectorAll<HTMLElement>(
-      '[data-tv-search-nav-focused="true"], [data-tv-search-editing-focused="true"]',
-    )
-    .forEach((el) => {
-      el.removeAttribute("data-tv-search-nav-focused");
-      el.removeAttribute("data-tv-search-editing-focused");
-    });
+  searchVisual?.removeAttribute("data-tv-search-nav-focused");
+  searchVisual?.removeAttribute("data-tv-search-editing-focused");
+  searchVisual = null;
 }
 
 /** Ring explicit field wrappers only; a bare input may live in a whole section. */
 function markSearchEditingVisual(el: HTMLElement) {
   const visual = getSearchFocusVisual(el);
   if (visual && visual !== el) {
+    clearSearchVisualFocus();
+    searchVisual = visual;
     visual.setAttribute("data-tv-search-editing-focused", "true");
   }
 }
 
 function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "center") {
+  measurements = undefined;
   ensureFocusStyles();
 
   // Remove stale TV focus markers while keeping the marker on the new item.
@@ -745,8 +850,9 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
   // With navigation off there is no remote to show a ring for, and no modality is
   // ever recorded, so the ring rules would match on every pointer focus.
   if (navEnabled) {
+    // Read the unfocused radius before invalidating styles with the marker.
+    if (!el.hasAttribute("data-media-card")) borrowRadius(el);
     el.setAttribute("data-tv-focused", "true");
-    borrowRadius(el);
   }
   lastFocusedEl = el;
 
@@ -766,8 +872,8 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
 
     // Settings text fields are commonly inside a label/card. Mark that visible
     // wrapper so it receives the same orange + white focus as other nav items.
-    const visual = getSearchFocusVisual(el);
-    visual?.setAttribute("data-tv-search-nav-focused", "true");
+    searchVisual = getSearchFocusVisual(el);
+    searchVisual?.setAttribute("data-tv-search-nav-focused", "true");
   }
 
   el.focus({ preventScroll: true });
@@ -790,6 +896,8 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
 
   if (scroll === "none") return;
 
+  if (isWebOsTv() && (scroll === "center" ? centerWebOsShelf(el) : revealWebOsCard(el))) return;
+
   // Vertical moves center the focused row/card; horizontal stays nearest so
   // Left/Right in a shelf doesn't yank the page up/down.
   el.scrollIntoView({
@@ -800,14 +908,20 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
 }
 
 function clearTvFocusRing(except?: HTMLElement) {
-  document.querySelectorAll<HTMLElement>('[data-tv-focused="true"]').forEach((focused) => {
-    if (focused !== except) {
-      focused.removeAttribute("data-tv-focused");
-      focused.style.removeProperty("border-radius");
-    }
-  });
-
+  // A picker may transfer the ring from a newly disabled control before
+  // the browser blurs it. Its marker can outlive our focus reference.
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    active !== except &&
+    active !== lastFocusedEl &&
+    navOwnsFocus(active)
+  ) {
+    active.removeAttribute("data-tv-focused");
+    active.style.removeProperty("border-radius");
+  }
   if (lastFocusedEl && lastFocusedEl !== except) {
+    lastFocusedEl.removeAttribute("data-tv-focused");
     lastFocusedEl.style.removeProperty("border-radius");
     lastFocusedEl = null;
   }
@@ -925,7 +1039,68 @@ function getSpatialOrder(list: HTMLElement[]) {
   });
 }
 
+// Keep routine moves local to a known layout. At section boundaries, or
+// when a theme rearranges the items, fall back to full spatial navigation.
+function adjacentControl(active: HTMLElement, dir: Dir, root: ParentNode) {
+  if (
+    (active.parentElement?.hasAttribute("data-mobile-grid-posters") ||
+      active.parentElement?.hasAttribute("data-manga-browse-grid") ||
+      active.parentElement?.parentElement?.hasAttribute("data-virtual-grid-row")) &&
+    root.contains(active)
+  ) {
+    const next = adjacentPoster(active, dir, false);
+    if (next && next.matches(SELECTOR) && isVisible(next)) return next;
+  }
+  if (!root.contains(active)) return null;
+  if (dir === "left" || dir === "right") {
+    const bar = active.closest<HTMLElement>("[data-tv-control-bar]");
+    if (!bar || !root.contains(bar)) return null;
+    const controls = bar.querySelectorAll<HTMLElement>(SELECTOR);
+    const index = Array.prototype.indexOf.call(controls, active);
+    if (index < 0) return null;
+    const step = (dir === "right") !== (window.getComputedStyle(bar).direction === "rtl") ? 1 : -1;
+    for (let i = index + step; i >= 0 && i < controls.length; i += step) {
+      const next = controls[i]!;
+      if (!isVisible(next)) continue;
+      const outer = next.parentElement?.closest(SELECTOR);
+      if (outer && bar.contains(outer)) break;
+      return findBest(active, [next], dir);
+    }
+    return null;
+  }
+  const sidebar = active.closest<HTMLElement>("[data-harbor-sidebar], [data-tv-nav-zone]");
+  if (sidebar && root.contains(sidebar) && isInSidebar(active)) {
+    return findBest(active, getFocusable(sidebar).filter(isInSidebar), dir);
+  }
+  if (active.parentElement?.hasAttribute("data-tv-list")) {
+    const next = dir === "up" ? active.previousElementSibling : active.nextElementSibling;
+    return next instanceof HTMLElement && next.matches(SELECTOR) && isVisible(next)
+      ? findBest(active, [next], dir)
+      : null;
+  }
+  const row =
+    active.closest<HTMLElement>("[data-episode-slot]") ??
+    active.closest<HTMLElement>("[data-episode-list-row]");
+  const next = dir === "up" ? row?.previousElementSibling : row?.nextElementSibling;
+  if (
+    !row ||
+    !(next instanceof HTMLElement) ||
+    !next.matches("[data-episode-slot],[data-episode-list-row]") ||
+    !root.contains(next)
+  )
+    return null;
+  return findBest(active, [...getFocusable(row), ...getFocusable(next)], dir);
+}
+
 export function moveFocus(dir: Dir, wrap: boolean = true): void {
+  if (!isWebOsTv()) return moveFocusInPage(dir, wrap);
+  try {
+    moveFocusInPage(dir, wrap, true);
+  } finally {
+    measurements = undefined;
+  }
+}
+function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
   hasTvNavigationIntent = true;
   setKeysModality();
   const rawActive = document.activeElement;
@@ -937,12 +1112,64 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       ? rawActive
       : null;
   const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  if (
+    active?.dataset?.sceneHome &&
+    root.contains(active) &&
+    !active.dispatchEvent(new CustomEvent("harbor:scene-move", { detail: dir, cancelable: true }))
+  )
+    return;
+  if (cacheGeometry) measurements = { rects: new Map(), zones: new Map(), navRects: new Map() };
+  if (active?.dataset?.sceneCatalog && dir === "up" && root.contains(active)) {
+    // The full-height surface shares its center with the search pill.
+    // Prefer the preceding row or hero, even when it has scrolled offscreen.
+    const page = active.closest<HTMLElement>("[data-catalog-page]");
+    if (page && root.contains(page)) {
+      const top = active.getBoundingClientRect().top;
+      const previous = getFocusable(page).filter(
+        (el) => el !== active && el.getBoundingClientRect().bottom <= top + 1,
+      );
+      const target = findBest(active, previous, dir) ?? previous[previous.length - 1];
+      if (target) {
+        SFX.navigate(dir, getSoundType(target));
+        focusElement(target, "center");
+        return;
+      }
+    }
+  }
+  if (active && isWebOsTv()) {
+    const target = adjacentControl(active, dir, root);
+    if (target) {
+      SFX.navigate(dir, getSoundType(target));
+      focusElement(target, dir === "up" || dir === "down" ? "center" : "none");
+      return;
+    }
+  }
+  let pool: HTMLElement[] | undefined;
+  const visible = () => (pool ??= getFocusable(root));
+  const inZone = (zone: ReturnType<typeof zoneOf>) => visible().filter((el) => zoneOf(el) === zone);
   const scroll = dir === "left" || dir === "right" ? "nearest" : "center";
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 
+  if (active && (dir === "up" || dir === "down")) {
+    const adjacent =
+      adjacentShelf(active, dir, root) ??
+      (isWebOsTv() ? adjacentPageSection(active, dir, root) : null);
+    if (adjacent) {
+      SFX.navigate(dir, getSoundType(adjacent));
+      focusElement(adjacent, scroll);
+      return;
+    }
+  }
+
   if (active && horizontalDir && !isInSidebar(active) && !isInTopChrome(active)) {
-    if (!hasHorizontalNeighborInRow(active, horizontalDir, root)) {
-      const sidebarItems = getFocusable(root).filter(
+    const adjacent = adjacentRowCard(active, horizontalDir, root);
+    if (adjacent) {
+      SFX.navigate(horizontalDir, getSoundType(adjacent));
+      focusElement(adjacent, scroll);
+      return;
+    }
+    if (!hasHorizontalNeighborInRow(active, horizontalDir, visible())) {
+      const sidebarItems = visible().filter(
         (el) => isInSidebar(el) && isTargetInHorizontalDirection(active, el, horizontalDir),
       );
       const targetNav = findClosestByY(active, sidebarItems);
@@ -957,7 +1184,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (active && horizontalDir && isInSidebar(active)) {
-    const contentItems = getFocusable(root).filter(
+    const contentItems = visible().filter(
       (el) =>
         !isInSidebar(el) &&
         !isInTopChrome(el) &&
@@ -970,14 +1197,14 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       return;
     }
     // Spatial match failed — force exit to first content, hero, or chrome item.
-    const heroItems = getFocusableInZone("hero", root);
+    const heroItems = inZone("hero");
     const firstHero = getInitialFocus(heroItems);
     if (firstHero) {
       SFX.navigate(horizontalDir, getSoundType(firstHero));
       focusElement(firstHero, "center");
       return;
     }
-    const allContent = getFocusableInZone("content", root);
+    const allContent = inZone("content");
     const firstContent = getInitialFocus(allContent);
     if (firstContent) {
       SFX.navigate(horizontalDir, getSoundType(firstContent));
@@ -989,10 +1216,10 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   // Sidebar Up → jump to top chrome if present.
   if (active && dir === "up" && isInSidebar(active)) {
-    const navAll = getFocusableInZone("nav", root);
+    const navAll = inZone("nav");
     const above = findBest(active, navAll, "up");
     if (!above) {
-      const topItems = getFocusable(root).filter(isInTopChrome);
+      const topItems = visible().filter(isInTopChrome);
       const target = findClosestByX(active, topItems) ?? topItems[0];
       if (target) {
         SFX.navigate(dir, getSoundType(target));
@@ -1004,7 +1231,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   // Top chrome is its own nav strip — Down leaves to hero (if present) or page content.
   if (active && dir === "down" && isInTopChrome(active)) {
-    const heroItems = getFocusableInZone("hero", root);
+    const heroItems = inZone("hero");
     if (heroItems.length > 0) {
       const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
       if (target) {
@@ -1013,7 +1240,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         return;
       }
     }
-    const contentItems = getFocusableInZone("content", root);
+    const contentItems = inZone("content");
     const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
     if (target) {
       SFX.navigate(dir, getSoundType(target));
@@ -1023,7 +1250,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   const zone = active ? zoneOf(active) : "content";
-  const all = getFocusableInZone(zone, root);
+  const all = inZone(zone);
   if (!all.length) {
     const nav = getNavFocusTarget();
     if (nav && isVisible(nav)) {
@@ -1059,7 +1286,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   if (zone === "hero" && (dir === "up" || dir === "down")) {
     if (dir === "down") {
-      const contentItems = getFocusableInZone("content", root);
+      const contentItems = inZone("content");
       const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
@@ -1068,7 +1295,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       }
     }
     if (dir === "up") {
-      const topItems = getFocusable(root).filter(isInTopChrome);
+      const topItems = visible().filter(isInTopChrome);
       if (topItems.length > 0) {
         const target = findClosestByX(active, topItems) ?? topItems[0];
         if (target) {
@@ -1112,7 +1339,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   // Content with nowhere above → enter hero (if present) or the top chrome strip.
   if (dir === "up" && zone === "content") {
-    const heroItems = getFocusableInZone("hero", root);
+    const heroItems = inZone("hero");
     if (heroItems.length > 0) {
       const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
       if (target) {
@@ -1121,7 +1348,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         return;
       }
     }
-    const topItems = getFocusable(root).filter(isInTopChrome);
+    const topItems = visible().filter(isInTopChrome);
     const target =
       findBest(active, topItems, "up") ?? findClosestByX(active, topItems) ?? topItems[0];
     if (target) {
@@ -1173,6 +1400,8 @@ type TVNavigationOptions = {
   enabled?: boolean;
   wrap?: boolean;
   arrows?: boolean;
+  /** Return an initial focus target to spend this press revealing the controls. */
+  revealControls?: (input: "direction" | "select") => HTMLElement | null;
   onBack?: () => boolean;
   onBackToNav?: () => void;
 };
@@ -1216,6 +1445,8 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
   const onBackToNavRef = useRef(onBackToNav);
   const wrapRef = useRef(wrap);
   const arrowsRef = useRef(arrows);
+  const revealRef = useRef(options.revealControls);
+  revealRef.current = options.revealControls;
   onBackRef.current = onBack;
   onBackToNavRef.current = onBackToNav;
   wrapRef.current = wrap;
@@ -1313,7 +1544,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       // These portals own their nearest-layer Back behavior. App's capture
       // listener mounts first, so even Escape must reach the owning surface.
-      if (document.querySelector(CONTEXT_INPUT_SELECTOR)) {
+      if (navigationSurfaces("context")[0]) {
         if (isBackKey(e) && e.key !== "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -1401,12 +1632,34 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
       const dir = getDirection(e);
 
+      const select =
+        e.key === "Enter" || e.code === "Enter" || e.keyCode === 13 || e.keyCode === 23;
+      if (
+        revealRef.current &&
+        (dir || select) &&
+        !e.shiftKey &&
+        !isEditable(target) &&
+        !isLocallyManaged(target) &&
+        !getActiveModal(active) &&
+        !getTopFocusScope()?.matches(":not([data-harbor-player])")
+      ) {
+        const control = revealRef.current(dir ? "direction" : "select");
+        if (control) {
+          e.preventDefault();
+          e.stopPropagation();
+          hasTvNavigationIntent = true;
+          setKeysModality();
+          focusElement(control, "none");
+          return;
+        }
+      }
+
       // The open manga reader owns its directional shortcuts. Do not steal
       // them for global spatial focus navigation, even if focus is on body.
       if (
         dir &&
         !e.shiftKey &&
-        document.querySelector('[data-reader-keyboard-active="true"]') &&
+        navigationSurfaces("reader")[0] &&
         !document.querySelector(
           '[data-reader-panel],[data-reader-keyboard-overlay],[data-dropdown-menu],dialog[open],[aria-modal="true"]',
         ) &&
@@ -1474,7 +1727,18 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
       const currentActive =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!currentActive) return;
+      // There is no control to activate when focus is on the document.
+      // A synthetic body click would swallow the player's Space shortcut.
+      if (
+        !currentActive ||
+        currentActive === document.body ||
+        currentActive === document.documentElement
+      )
+        return;
+
+      // OK can open a new page before the first directional press on a TV.
+      // Native buttons handle Enter themselves, so record navigation intent here.
+      hasTvNavigationIntent = true;
 
       if (isSearchLikeField(currentActive)) {
         e.preventDefault();
@@ -1616,7 +1880,7 @@ export function dispatchTvNav(
   repeat = false,
 ): void {
   hasTvNavigationIntent = true;
-  const contextLayer = document.querySelector(CONTEXT_INPUT_SELECTOR);
+  const contextLayer = navigationSurfaces("context")[0];
   if (contextLayer) {
     hoveredEl = null;
     const active = document.activeElement;

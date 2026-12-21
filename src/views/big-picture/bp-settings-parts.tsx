@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import { ChevronRight, LogOut } from "lucide-react";
 import { ServiceLogo } from "@/components/service-logo";
 import type { StreamingService } from "@/lib/settings";
@@ -20,13 +20,13 @@ const CELL_BASE =
   "flex shrink-0 items-center justify-center rounded-[var(--bp-r-sm)] border text-center transition-colors duration-[var(--bp-dur-fast)]";
 
 const CELL_ON = "border-transparent bg-[var(--bp-glass)] font-bold text-ink";
-const CELL_OFF = "border-[var(--bp-edge)] bg-[var(--bp-panel)] font-semibold text-ink-subtle";
+const CELL_OFF = "border-[var(--bp-edge)] bg-[var(--bp-panel)] font-semibold text-ink-muted";
 
 const TRACK =
   "flex gap-[clamp(5px,0.5vw,10px)] overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 const LABEL =
-  "block truncate text-[clamp(11px,1.45vh,15px)] font-bold uppercase tracking-[0.14em] text-ink-subtle";
+  "block truncate text-[clamp(11px,1.45vh,15px)] font-bold uppercase tracking-[0.14em] text-ink-muted";
 
 const CELL_H = "h-[clamp(44px,5.6vh,58px)]";
 
@@ -48,15 +48,18 @@ export function BpSettingsColumnBox({
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   scrollable?: boolean;
 }) {
+  const local = useRef<HTMLDivElement>(null);
+  const ref = scrollRef ?? local;
+  const column = "w-[clamp(330px,38%,470px)]";
   return (
     // Categories fit the fixed box and stay still. Control rows may grow when a
     // choice group becomes a grid, so that depth opts into the focus engine's
     // centred vertical scrolling instead of letting lower settings clip.
     <div
-      ref={scrollRef}
+      ref={ref}
       data-bp-scroll-y
       data-bp-center={scrollable ? "" : undefined}
-      className={`flex min-h-0 w-[clamp(330px,38%,470px)] shrink-0 flex-col gap-[clamp(5px,0.8vh,10px)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+      className={`flex min-h-0 ${column} shrink-0 flex-col gap-[clamp(5px,0.8vh,10px)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
         scrollable ? "overflow-y-auto" : "overflow-hidden"
       }`}
     >
@@ -133,6 +136,10 @@ export function BpOptionRow({
   onPick: (value: string) => void;
   onCellFocus?: (value: string) => void;
 }) {
+  const initialIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value),
+  );
   const rows =
     columns === 2
       ? Array.from({ length: Math.ceil(options.length / 2) }, (_, row) =>
@@ -164,7 +171,7 @@ export function BpOptionRow({
                   type="button"
                   data-bp-focusable
                   data-bp-chip
-                  data-bp-autofocus={autofocus && optionIndex === 0 ? "true" : undefined}
+                  data-bp-autofocus={autofocus && optionIndex === initialIndex ? "true" : undefined}
                   aria-pressed={on}
                   aria-label={o.label}
                   onFocus={onCellFocus ? () => onCellFocus(o.value) : undefined}
@@ -173,7 +180,7 @@ export function BpOptionRow({
                     onPick(o.value);
                   }}
                   className={`${CELL_BASE} ${CELL_H} ${on ? CELL_ON : CELL_OFF} min-w-[clamp(56px,6vw,96px)] px-[clamp(6px,0.7vw,14px)] ${
-                    columns === 2 ? "w-[calc((100%-clamp(5px,0.5vw,10px))/2)] flex-none" : "flex-1"
+                    columns === 2 ? "w-[calc((100%-clamp(5px,0.5vw,10px))/2)] flex-none" : "grow"
                   }`}
                   style={letter ? { fontSize: LETTER_PX[o.value] ?? "17px" } : undefined}
                 >
@@ -229,7 +236,7 @@ export function BpMultiRow({
               onToggle(item.value);
             }}
             className={`${CELL_BASE} ${CELL_H} ${item.on ? CELL_ON : CELL_OFF} gap-[clamp(4px,0.4vw,8px)] px-[clamp(9px,0.9vw,16px)] ${
-              item.on ? "" : "opacity-60"
+              !item.on && render === "logo" ? "opacity-60" : ""
             }`}
           >
             {render === "logo" ? (
@@ -315,7 +322,7 @@ export function BpActionRow({
         className="flex h-[clamp(46px,6.2vh,60px)] w-full items-center justify-center gap-[clamp(7px,0.7vw,12px)] rounded-[var(--bp-r-sm)] border border-[var(--bp-edge-2)] text-[clamp(14px,2vh,20px)] font-bold text-ink transition-colors duration-[var(--bp-dur-fast)]"
       >
         {!flush && <LogOut size={17} strokeWidth={2.3} />}
-        {label}
+        <span>{label}</span>
       </button>
     </div>
   );

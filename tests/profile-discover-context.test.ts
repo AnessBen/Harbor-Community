@@ -46,6 +46,7 @@ function componentLoader(extra: Record<string, unknown> = {}) {
         return () => {};
       },
     },
+    "@/lib/platform": { isWebOsTv: () => false },
     "@/lib/cache": {
       lruSet: (map: Map<string, unknown>, key: string, value: unknown) => map.set(key, value),
     },
@@ -381,6 +382,38 @@ test("profile My Lists posters use shared title semantics, preserve manga, and d
   }
 });
 
+test("Discover observes the live banner after loading and releases it when the feed clears", async () => {
+  const h = await fixture();
+  try {
+    const observed = new Set<Element>();
+    const load = componentLoader({
+      "@/lib/visibility": {
+        usePageVisible: () => true,
+        observe: (el: Element) => {
+          observed.add(el);
+          return () => observed.delete(el);
+        },
+      },
+      "./featured-banner/big-card-stack": { BigCardStack: () => null },
+      "./featured-banner/side-panel": { SidePanel: () => null },
+      "./featured-banner/stepper": { Dots: () => null },
+      "./image-lightbox": { Lightbox: () => null },
+    });
+    const { FeaturedBanner } = load("src/components/featured-banner.tsx");
+    const render = (items: { id: string }[]) =>
+      h.render(React.createElement(FeaturedBanner, { items }));
+    await render([]);
+    await render([{ id: "first" }]);
+    assert.ok(observed.has(document.querySelector("[data-featured-layout]")!.parentElement!));
+    await render([]);
+    assert.equal(observed.size, 0);
+    await render([{ id: "second" }]);
+    assert.ok(observed.has(document.querySelector("[data-featured-layout]")!.parentElement!));
+  } finally {
+    await h.close();
+  }
+});
+
 test("Discover large card captures its title and backdrop while nested arrows stay independent", async () => {
   const h = await fixture();
   try {
@@ -575,7 +608,7 @@ function criticsLoader(
     },
     "./critics-pick/linked-review": { LinkedReview: ({ text }: { text: string }) => text },
     "./critics-pick/overview-modal": { OverviewModal: () => null },
-    "./critics-pick/lightbox": {
+    "./image-lightbox": {
       Lightbox: (props: { images: string[]; startIndex: number; onClose: () => void }) =>
         React.createElement(
           "button",

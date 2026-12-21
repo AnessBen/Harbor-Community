@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AccountMenuFloating } from "@/chrome/account-menu/account-menu-floating";
 import { StatusPicker } from "@/chrome/sidebar/status-control";
@@ -20,7 +20,9 @@ import {
   type PresenceStatus,
 } from "@/lib/social/presence";
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
-import { activeLayout } from "@/lib/theme";
+import { isWebOsTv } from "@/lib/platform";
+import { activeLayout, getThemeById } from "@/lib/theme";
+import { subscribeCustomThemes, type CustomTheme } from "@/lib/custom-themes";
 import { runBlockedHarborCall } from "@/lib/theme-markup-calls";
 import { useBigPictureEntry } from "@/chrome/use-big-picture-entry";
 import { useThemePreview } from "@/lib/theme-preview";
@@ -291,7 +293,19 @@ export function ThemeChromeBridge() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
+  // CSS alone cannot add slots. A store edit can add markup or a script
+  // without changing the preset ID, so follow that change as well.
+  const scanSlots = useSyncExternalStore(
+    subscribeCustomThemes,
+    () => {
+      if (!isWebOsTv() || previewing || settings.customHtml || settings.customJs) return true;
+      const theme = getThemeById(settings.theme.preset) as CustomTheme | null;
+      return !!(theme?.html || theme?.js);
+    },
+    () => false,
+  );
   useEffect(() => {
+    if (!scanSlots) return;
     const stop = subscribeUnread(syncUnreadSlots);
     const stopStatus = subscribeStatus(syncStatusSlots);
     syncStatusSlots();
@@ -306,7 +320,7 @@ export function ThemeChromeBridge() {
       stopStatus();
       window.clearInterval(iv);
     };
-  }, []);
+  }, [scanSlots]);
 
   const layout = kid ? "sidebar" : preview ? preview.layout : activeLayout(settings.theme);
   const custom = layout === "custom";

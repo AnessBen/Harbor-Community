@@ -246,7 +246,7 @@ export function CalendarView({
       data-tv-chrome-offset
       className={`flex h-full flex-col overflow-hidden${source === "games" ? " calendar-games-view" : ""}`}
     >
-      <header className="shrink-0 border-b border-edge-soft px-12 pb-5 pt-24">
+      <header data-calendar-header className="shrink-0 border-b border-edge-soft px-12 pb-5 pt-24">
         <div className="flex items-end justify-between gap-6">
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.32em] text-ink-subtle">
@@ -256,7 +256,7 @@ export function CalendarView({
               {t("Calendar")}
             </h1>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div data-calendar-date-controls className="flex shrink-0 items-center gap-2">
             {loading && source !== "games" && !error && (
               <div
                 role="status"
@@ -293,7 +293,10 @@ export function CalendarView({
             >
               {t("Today")}
             </button>
-            <div className="flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full border border-edge-soft px-5 text-[14px] font-semibold text-ink">
+            <div
+              data-calendar-month
+              className="flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full border border-edge-soft px-5 text-[14px] font-semibold text-ink"
+            >
               <CalendarIcon size={14} strokeWidth={2} className="text-ink-subtle" />
               {t(MONTH_NAMES[month])} {year}
             </div>

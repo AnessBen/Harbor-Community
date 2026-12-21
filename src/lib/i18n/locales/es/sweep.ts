@@ -14,6 +14,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} canales",
   "{n} characters": "{n} personajes",
   "{n} min left": "Quedan {n} min",
+  "1 more detail": "1 detalle más",
   "{n} more details": "{n} detalles más",
   "{n} ms round trip": "{n} ms de ida y vuelta",
   "{n} nominations": "{n} nominaciones",

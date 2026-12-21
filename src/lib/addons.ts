@@ -276,14 +276,14 @@ export async function setUserAddonsRaw(authKey: string, addons: Addon[]): Promis
   return result != null;
 }
 
-const STRIP_WORDS = ["movies", "movie", "series", "shows", "show", "tv shows", "tv"];
+const STRIP_WORDS = /\b(?:movies?|series|shows?|tv)\b/g;
 
 export function normalizeName(name: string, type: string): string {
-  let n = (name ?? "").toLowerCase();
-  for (const w of STRIP_WORDS) {
-    n = n.replace(new RegExp(`\\b${w}\\b`, "g"), "");
-  }
-  n = n.replace(/[^a-z0-9]+/g, " ").trim();
+  const n = (name ?? "")
+    .toLowerCase()
+    .replace(STRIP_WORDS, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
   return `${n}::${type ?? ""}`;
 }
 

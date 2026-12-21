@@ -122,7 +122,9 @@ function loadPlayer() {
       };
     if (name === "./recent-destinations") return { hydrateMusicDestinations: async () => {} };
     if (name === "./pinned-playlists") return { hydratePinnedMusicPlaylists: async () => {} };
-    if (name === "@/lib/platform") return { isWindowsDesktop: () => false };
+    if (name === "./android-engine") return {};
+    if (name === "@/lib/platform")
+      return { isWindowsDesktop: () => false, usesAndroidMpv: () => false };
     if (name === "./queue-order")
       return { queueTrackKey: (track: any) => `${track.connectorId}:${track.id}` };
     if (name === "./liked")

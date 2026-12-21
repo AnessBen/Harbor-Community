@@ -27,6 +27,7 @@ mod http_redirect;
 mod ipc_bindings;
 mod local_lib;
 mod log_privacy;
+mod mpv_console;
 mod media_server;
 #[cfg(desktop)]
 mod identity;
@@ -42,6 +43,7 @@ mod proc_guard;
 mod proc_mem;
 mod settings_store;
 mod stream_proxy;
+mod stream_headers;
 mod streams;
 mod stremio_auth;
 mod subtitle_credentials;
@@ -49,19 +51,20 @@ mod temp_prune;
 mod thumb_cache;
 mod torrent_engine;
 mod transcode;
+mod processor;
 mod web_server;
 
 // Desktop-only. Each of these either drives a window, drives a tray or menu,
 // links libmpv, or exists purely to serve one of those. `desktop` is a cfg
 // alias emitted by tauri-build, so on Windows, macOS and Linux the predicate
 // is a compile-time true and the compiler sees exactly the tree it saw before.
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod airplay;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod anime4k;
 #[cfg(desktop)]
 mod app_icon;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod asr_model;
 #[cfg(desktop)]
 mod browser;
@@ -72,11 +75,11 @@ mod native_module;
 mod startup_trace;
 #[cfg(desktop)]
 mod captions;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod cast;
-#[cfg(desktop)]
+#[cfg(any(desktop,target_os="android"))]
 mod cast_server;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod cf_relay;
 #[cfg(desktop)]
 mod cf_solver;
@@ -93,9 +96,9 @@ mod window_placement;
 mod ytdlp_update;
 #[cfg(all(desktop, feature = "music"))]
 mod dj_deck;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dlna;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dvr;
 #[cfg(desktop)]
 mod audio_align;
@@ -109,13 +112,14 @@ mod fs_scope;
 mod fullscreen;
 #[cfg(all(desktop, feature = "games"))]
 mod games;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod harbor_lan;
 mod install_features;
 #[cfg(desktop)]
 mod installer_handoff;
 #[cfg(desktop)]
 mod media_controls;
+#[cfg(desktop)]
 mod modal_overlay;
 #[cfg(desktop)]
 mod monitors;
@@ -142,26 +146,30 @@ mod mpv_render_mac;
 mod multiview;
 #[cfg(all(desktop, feature = "music"))]
 mod music;
+#[cfg(all(target_os = "android", feature = "phone"))]
+#[path = "music/phone.rs"]
+mod music;
 #[cfg(desktop)]
 mod pip;
 #[cfg(target_os = "macos")]
 mod pip_mac;
+#[cfg(desktop)]
 mod pip_window;
 #[cfg(desktop)]
 mod profile_audio;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod roku;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod shaders;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod song_id;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod song_id_gemini;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod indexed_mkv_subtitles;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod sub_extract;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod subsync;
 #[cfg(desktop)]
 mod svp;
@@ -1929,6 +1937,15 @@ pub fn run() {
             web_server::web_serve_stop,
             web_server::web_serve_status,
             web_server::remote_ws_broadcast,
+            processor::processor_start,
+            #[cfg(windows)]
+            processor::processor_update,
+            #[cfg(windows)]
+            processor::processor_progress,
+            processor::processor_stop,
+            processor::processor_touch,
+            processor::processor_sync,
+            processor::processor_caption,
             web_server::remote_ws_send,
             web_server::remote_manga_publish_page,
             web_server::remote_manga_release_pages,
@@ -2356,6 +2373,7 @@ pub fn run() {
             cast::cast_capabilities,
             cast_server::cast_server_status,
             cast_server::cast_server_restart,
+            torrent_engine::paired::paired_engine_ticket,
             torrent_engine::torrent_engine_status,
             torrent_engine::torrent_engine_set_enabled,
             torrent_engine::torrent_engine_add,

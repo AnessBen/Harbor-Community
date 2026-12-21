@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
-import { useAuth } from "@/lib/auth";
+import { useStremioItems } from "./use-bp-library-items";
 import { useSettings } from "@/lib/settings";
 import { useHideAnime } from "@/lib/anime-hide";
-import { isAnimeCwItem, library, type LibraryItem } from "@/lib/stremio";
+import { isAnimeCwItem, type LibraryItem } from "@/lib/stremio";
 import { isNuvioProviderActive, resolveNuvioProfileIndex } from "@/lib/nuvio/nuvio-sync";
 import {
   readCachedNuvioLibrary,
@@ -100,37 +100,6 @@ function worst(a: BpLibStatus, b: BpLibStatus): BpLibStatus {
   return a === "error" || b === "error" ? "error" : "ready";
 }
 
-function useStremioItems(enabled: boolean, reload: number) {
-  const { authKey } = useAuth();
-  const [items, setItems] = useState<LibraryItem[]>([]);
-  const [status, setStatus] = useState<BpLibStatus>("loading");
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (!authKey) {
-      setItems([]);
-      setStatus("ready");
-      return;
-    }
-    let alive = true;
-    setStatus("loading");
-    library(authKey)
-      .then((li) => {
-        if (!alive) return;
-        setItems(li);
-        setStatus("ready");
-      })
-      .catch(() => {
-        if (alive) setStatus("error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [enabled, authKey, reload]);
-
-  return { items, status, signedIn: Boolean(authKey) };
-}
-
 function useNuvioItems(enabled: boolean, reload: number) {
   const isNuvio = isNuvioProviderActive();
   const [items, setItems] = useState<NuvioLibraryItem[]>(() => {
@@ -146,7 +115,7 @@ function useNuvioItems(enabled: boolean, reload: number) {
 
   useEffect(() => {
     if (!enabled || !isNuvio) {
-      setItems([]);
+      setItems((old) => (old.length ? [] : old));
       setStatus("ready");
       return;
     }
@@ -178,8 +147,8 @@ function useTraktItems(enabled: boolean, reload: number) {
 
   useEffect(() => {
     if (!enabled || !isConnected) {
-      setWatchlist([]);
-      setHistory([]);
+      setWatchlist((old) => (old.length ? [] : old));
+      setHistory((old) => (old.length ? [] : old));
       setStatus("ready");
       return;
     }
@@ -244,17 +213,25 @@ function localFileEntries(files: LocalEntry[]): BpLibEntry[] {
   return [...by.values()];
 }
 
-function useMediaServerEntries(reload: number): BpLibFeed {
+const PENDING_SERVERS: BpLibFeed = { entries: [], status: "loading", groups: [] };
+
+function useMediaServerEntries(active: boolean, reload: number): BpLibFeed {
   const { settings } = useSettings();
-  const [feed, setFeed] = useState<BpLibFeed>({ entries: [], status: "loading", groups: [] });
+  const [feed, setFeed] = useState<BpLibFeed>(PENDING_SERVERS);
   useEffect(() => {
+    if (!active) {
+      setFeed(PENDING_SERVERS);
+      return;
+    }
     let alive = true;
-    const load = async () => {
+    let revision = 0;
+    const load = async (request: number) => {
       const connections = mediaServerConnections();
       const enabled = new Set(
         connections.filter((connection) => connection.enabled).map((connection) => connection.id),
       );
-      const allItems = await mediaServerItems();
+      const allItems = enabled.size ? await mediaServerItems() : [];
+      if (!alive || request !== revision) return;
       const titles = groupMediaServerTitles(
         allItems.filter((item) => enabled.has(item.connectionId)),
       );
@@ -286,7 +263,7 @@ function useMediaServerEntries(reload: number): BpLibFeed {
         if (enabled.has(item.connectionId))
           libraryNames.set(item.libraryId, item.libraryName || item.libraryId);
       }
-      if (alive)
+      if (alive && request === revision)
         setFeed({
           entries,
           status: "ready",
@@ -296,15 +273,19 @@ function useMediaServerEntries(reload: number): BpLibFeed {
           libraries: [...libraryNames].map(([id, label]) => ({ id, label })),
         });
     };
-    void load().catch(() => {
-      if (alive) setFeed((current) => ({ ...current, status: "error" }));
-    });
-    const unsubscribe = subscribeMediaServerConnections(() => void load());
+    function refresh() {
+      const request = ++revision;
+      void load(request).catch(() => {
+        if (alive && request === revision) setFeed((current) => ({ ...current, status: "error" }));
+      });
+    }
+    refresh();
+    const unsubscribe = subscribeMediaServerConnections(refresh);
     return () => {
       alive = false;
       unsubscribe();
     };
-  }, [reload, settings.tmdbKey, settings.tmdbLanguage, settings.tmdbImageLangs]);
+  }, [active, reload, settings.tmdbKey, settings.tmdbLanguage, settings.tmdbImageLangs]);
   return feed;
 }
 
@@ -329,7 +310,7 @@ export function useBpLibraryFeed(
   const characters = useCharacterFavorites();
   const manga = useMangaFavorites();
   const service = useBpServiceFeed(tab, reload);
-  const mediaServers = useMediaServerEntries(reload);
+  const mediaServers = useMediaServerEntries(tab === "media-servers", reload);
 
   const keep = useMemo(
     () => stremio.items.filter((i) => usable(i) && !(hideAnime && isAnimeCwItem(i))),

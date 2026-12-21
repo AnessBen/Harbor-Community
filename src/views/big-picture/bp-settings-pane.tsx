@@ -1,4 +1,7 @@
+import { useDevices } from "@/lib/devices/network";
 import { useEffect, useState } from "react";
+import { DeviceReleaseQr } from "@/components/update/device-release-qr";
+import type { useDeviceUpdate } from "@/lib/updater/device-updates";
 import { flagSrc } from "@/components/flag";
 import { ServiceLogo } from "@/components/service-logo";
 import { LANGUAGES } from "@/lib/i18n";
@@ -210,7 +213,33 @@ function ServicesPreview({ s, t }: { s: Settings; t: BpT }) {
   );
 }
 
+function DevicesPreview({ t }: { t: BpT }) {
+  const { options, links } = useDevices();
+  const processing = options.process && options.processingPeers.length > 0;
+  const online =
+    processing &&
+    links.some(
+      ([link, cap]) => link.host && cap.processor && options.processingPeers.includes(link.id),
+    );
+  return (
+    <Lines
+      rows={[
+        [t("devices.allowRemote"), t(options.remote ? "On" : "Off")],
+        [t("Let paired devices edit settings"), t(options.manage ? "On" : "Off")],
+        [t("Video processing"), t(!processing ? "Off" : online ? "On" : "Processor offline")],
+        [
+          t("devices.engine"),
+          t(
+            !options.process && options.engine === "auto" ? "devices.autoEngine" : "devices.prefer",
+          ),
+        ],
+      ]}
+    />
+  );
+}
+
 export function BpSettingsPane({
+  updates,
   cat,
   title,
   s,
@@ -219,6 +248,7 @@ export function BpSettingsPane({
   connected,
 }: {
   cat: BpCatId;
+  updates: ReturnType<typeof useDeviceUpdate>;
   title: string;
   s: Settings;
   t: BpT;
@@ -230,7 +260,7 @@ export function BpSettingsPane({
 
   return (
     <section
-      aria-hidden
+      aria-hidden={cat !== "updates"}
       className="pointer-events-none flex min-w-0 flex-1 flex-col justify-center gap-[clamp(10px,1.6vh,24px)]"
     >
       <h2 className="font-display text-[clamp(20px,3.2vh,42px)] font-semibold leading-tight text-ink">
@@ -238,6 +268,14 @@ export function BpSettingsPane({
       </h2>
 
       {cat === "picture" && <PicturePreview overscan={overscan} t={t} />}
+      {cat === "devices" && <DevicesPreview t={t} />}
+      {cat === "updates" && (
+        <div role="status" className="flex flex-col gap-4 text-[clamp(16px,2vh,24px)]">
+          <span className="font-bold text-ink">{updates.label}</span>
+          <span className="text-ink-muted">{updates.description}</span>
+          {updates.update && <DeviceReleaseQr update={updates.update} />}
+        </div>
+      )}
       {cat === "subtitles" && <SubtitlePreview s={s} t={t} />}
       {cat === "home" && <HomePreview mode={s.homeMode} />}
       {cat === "services" && <ServicesPreview s={s} t={t} />}

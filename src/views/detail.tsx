@@ -509,6 +509,7 @@ function DetailContent({
     true,
     {
       followLayout: true,
+      sceneActive: active,
     },
   );
 
@@ -2980,6 +2981,7 @@ function DetailContent({
         <div
           data-tauri-drag-region
           data-tv-hero-zone
+          data-detail-hero
           className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden"
         >
           {carouselOn ? (
@@ -3009,7 +3011,7 @@ function DetailContent({
           <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 via-45% to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-canvas/85 via-canvas/35 to-transparent" />
 
-          <div className="absolute inset-x-0 bottom-0 px-12 pb-14">
+          <div data-detail-copy className="absolute inset-x-0 bottom-0 px-12 pb-14">
             <div
               ref={meta.type === "movie" && !liveContext ? movieContextRef : undefined}
               className={awardsInDescription ? "max-w-3xl" : undefined}
@@ -3062,6 +3064,7 @@ function DetailContent({
               ) : (
                 <div className="relative mt-6">
                   <div
+                    data-detail-pills
                     className={`flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted ${
                       heroAwardsCorner || mangaAwardCorner ? "pe-[240px]" : "max-w-3xl"
                     }`}
@@ -3069,7 +3072,10 @@ function DetailContent({
                     {heroPills}
                   </div>
                   {(heroAwardsCorner || mangaAwardCorner) && (
-                    <div className="absolute end-0 bottom-0 flex translate-y-4 flex-col items-end gap-1.5">
+                    <div
+                      data-detail-awards
+                      className="absolute end-0 bottom-0 flex translate-y-4 flex-col items-end gap-1.5"
+                    >
                       {mangaAwardCorner}
                       {heroAwardsCorner}
                     </div>
@@ -3078,6 +3084,7 @@ function DetailContent({
               )}
               <MovieReleaseCountdowns detail={detail} />
               <div
+                data-harbor-hero-actions
                 ref={actionRowRef}
                 className={`mt-9 flex ${awardsInDescription ? "" : "w-full max-w-full "}items-center gap-3 [&>*]:shrink-0`}
               >
@@ -3371,7 +3378,7 @@ function DetailContent({
         </div>
       </section>
 
-      <div {...contentDrag} className="flex flex-col gap-16 px-12 pb-24 pt-14">
+      <div {...contentDrag} data-detail-content className="flex flex-col gap-16 px-12 pb-24 pt-14">
         {(hasSynopsis || hasHeroAside) && (
           <div
             data-scroll-anchor="detail-overview"

@@ -155,6 +155,10 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
       readResumeSource: () => undefined,
     },
     "@/lib/manual-watched": {
+      createManualWatchedReader: () => {
+        const snapshot = new Map(manual);
+        return (id: string, s: number, e: number) => snapshot.get(episodeKey(id, s, e));
+      },
       manualWatchedState: (id: string, s: number, e: number) => manual.get(episodeKey(id, s, e)),
       manualWatchedStateForIndependentHistory: (id: string, s: number, e: number) =>
         manual.get(episodeKey(id, s, e)),
@@ -184,6 +188,8 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
       useCwDismissVersion: () => 0,
       isCwDismissed: (i: any) =>
         dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode)),
+      withoutDismissed: (items: any[]) =>
+        items.filter((i) => !dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode))),
     },
     "@/lib/cw-profile": { privateCwProfileId: () => (settings.cwPerProfile ? profile.id : null) },
     "@/lib/providers/anime-mapping": { relatedLibraryIds: async () => [] },

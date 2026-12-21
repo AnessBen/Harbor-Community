@@ -168,7 +168,7 @@ export function ProfileHero({
         )}
       </div>
 
-      <div className="relative mx-auto -mt-20 w-full max-w-6xl px-6 pb-6 lg:px-10">
+      <div className="relative mx-auto -mt-20 w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6">
           <div
             onContextMenu={openUserContext}
@@ -196,7 +196,7 @@ export function ProfileHero({
               <h1
                 onContextMenu={openUserContext}
                 tabIndex={0}
-                className="font-display text-[30px] leading-tight text-ink"
+                className="min-w-0 font-display text-[26px] leading-tight text-ink [overflow-wrap:anywhere] sm:text-[30px]"
                 style={nameFont}
               >
                 {p.alias}
@@ -288,7 +288,7 @@ export function ProfileHero({
           />
         )}
 
-        <div className={`mt-5 grid gap-2 sm:gap-3 ${statCols}`}>
+        <div className={`mt-5 grid gap-2 max-[400px]:grid-cols-2 sm:gap-3 ${statCols}`}>
           {showStat("watchTime") && <WatchTimePill totalMinutes={watchMinutes(p.counts)} />}
           {showStat("episodes") && (
             <StatPill value={compactNumber(p.counts.episodesWatched ?? 0)} label={t("Episodes")} />

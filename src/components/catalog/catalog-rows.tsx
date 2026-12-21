@@ -1,5 +1,6 @@
+import { FeedFaces, useCatalogFaces, type ShelfBadge } from "./catalog-faces";
 import { ChevronRight } from "lucide-react";
-import { memo, useMemo } from "react";
+import { memo, useContext, useMemo } from "react";
 import { LazyMount } from "@/components/lazy-mount";
 import { PickCard } from "@/components/pick-card";
 import { TopRankCard } from "@/components/top-rank-card";
@@ -16,7 +17,13 @@ import {
   togglePageRowHidden,
   type PageRowCustomization,
 } from "@/lib/page-rows";
+import { SceneHome, sceneHomeEnabled } from "@/views/home/scene-home";
+import { catalogItems, catalogShelf, type SceneItem } from "@/views/home/scene-model";
+import { useContextMenuActions } from "@/lib/context-menu";
+import { isCardAnimeId } from "@/lib/card-anime";
 import { useViewActions } from "@/lib/view";
+
+export const MAX_PER_ROW = 30;
 
 export type CatalogRow = {
   key: string;
@@ -149,18 +156,21 @@ export const CatalogRows = memo(function CatalogRows({
   const allKeys = useMemo(() => shown.map((r) => r.key), [shown]);
   const display = useMemo(() => applyPageRows(shown, custom, editMode), [shown, custom, editMode]);
   const orderKeys = useMemo(() => orderedRowKeys(allKeys, custom), [allKeys, custom]);
-  return (
+  const titleFor = (row: CatalogRow) =>
+    row.key in custom.renamed || !isBuiltInCatalogRow(row.key) ? row.title : t(row.title);
+  const viewAllFor = (row: CatalogRow, title: string) =>
+    row.fetcher
+      ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
+      : undefined;
+  const fallback = () => (
     <>
       {display.map((row, i) => {
         const hidden = custom.hidden.includes(row.key);
         if (hidden && !editMode) return null;
         const idx = orderKeys.indexOf(row.key);
-        const title =
-          row.key in custom.renamed || !isBuiltInCatalogRow(row.key) ? row.title : t(row.title);
+        const title = titleFor(row);
         const eager = i < 2;
-        const viewAll = row.fetcher
-          ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
-          : undefined;
+        const viewAll = viewAllFor(row, title);
         const rowEl =
           row.variant === "rank" ? (
             <Row
@@ -228,4 +238,128 @@ export const CatalogRows = memo(function CatalogRows({
       })}
     </>
   );
+  if (
+    !sceneHomeEnabled() ||
+    kids ||
+    editMode ||
+    injectNode ||
+    injectNode2 ||
+    (scrollPrefix !== "movies" && scrollPrefix !== "shows")
+  )
+    return fallback();
+  return (
+    <CatalogScene
+      catalog={`standard-${scrollPrefix}`}
+      rows={display
+        .filter((row) => row.metas.length && !custom.hidden.includes(row.key))
+        .map((row) => {
+          const title = titleFor(row);
+          return {
+            row,
+            title,
+            viewAll: viewAllFor(row, title),
+            onEndReached:
+              row.hasMore && row.variant !== "rank" ? () => onLoadMore(row.key) : undefined,
+          };
+        })}
+      fallback={fallback}
+    />
+  );
 });
+
+type CatalogProps = {
+  scope?: string;
+  catalog: "standard-home" | "standard-movies" | "standard-shows" | "standard-anime";
+  rows: {
+    row: CatalogRow;
+    stageRefresh?: boolean;
+    title: string;
+    header?: React.ReactNode;
+    lookupNames?: Record<string, string>;
+    viewAll?: () => void;
+    onEndReached?: () => void;
+  }[];
+  fallback: () => React.ReactNode;
+};
+export function CatalogScene(props: CatalogProps) {
+  const faces = useContext(FeedFaces);
+  return faces ? <CatalogSurface {...props} faces={faces} /> : <StandaloneCatalog {...props} />;
+}
+
+function StandaloneCatalog(props: CatalogProps) {
+  const faces = useCatalogFaces(props.catalog === "standard-anime");
+  return <CatalogSurface {...props} faces={faces} />;
+}
+export function CatalogSurface({
+  catalog,
+  scope,
+  badge,
+  rows,
+  fallback,
+  faces,
+  feed,
+}: Omit<CatalogProps, "catalog"> & {
+  catalog: CatalogProps["catalog"] | "standard-feed";
+  faces: ReturnType<typeof useCatalogFaces>;
+  badge?: ShelfBadge;
+  feed?: { width: number; caption: number; scope: string };
+}) {
+  const { openMeta, openManga } = useViewActions();
+  const { open } = useContextMenuActions();
+  const t = useT();
+  const getItem = useMemo(
+    () =>
+      catalogItems((meta, lookup) => ({
+        meta,
+        ...faces(lookup, badge?.(meta)),
+        activate: () =>
+          meta.type === "manga"
+            ? openManga(meta.id)
+            : openMeta(meta, isCardAnimeId(meta.id) ? { exact: true } : undefined),
+        contextMenu: (event) => open(event, { kind: "meta", meta }),
+      })),
+    [faces, badge, openManga, openMeta, open],
+  );
+  const cards = useMemo(
+    () => (metas: Meta[], count: number, lookupNames?: Record<string, string>) => {
+      const items: SceneItem[] = [];
+      for (let i = 0; i < count; i++) {
+        const meta = metas[i];
+        items.push(getItem(meta, lookupNames?.[meta.id]));
+      }
+      return items;
+    },
+    [getItem],
+  );
+  const scene = rows.map(
+    ({ row, title, header, lookupNames, viewAll, onEndReached, stageRefresh }) => {
+      const ranked = row.variant === "rank";
+      return catalogShelf(
+        {
+          key: row.key,
+          title,
+          header,
+          wide: false,
+          ranked,
+          stageRefresh,
+          onEndReached,
+          viewAll,
+          // Reserve track width only. Feed pagination can extend the same
+          // fixed sprite strip without rebuilding visible artwork.
+          capacity: ranked
+            ? undefined
+            : Math.max(feed ? 128 : MAX_PER_ROW + 1, row.metas.length + (viewAll ? 1 : 0)),
+        },
+        { metas: row.metas, cards, lookupNames, moreLabel: viewAll ? t("See all") : undefined },
+      );
+    },
+  );
+  return (
+    <SceneHome catalog={catalog} scope={scope} feed={feed} picture={false} rows={scene}>
+      <CatalogFallback render={fallback} />
+    </SceneHome>
+  );
+}
+function CatalogFallback({ render }: { render: () => React.ReactNode }) {
+  return render();
+}

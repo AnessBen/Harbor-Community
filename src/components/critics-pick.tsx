@@ -20,7 +20,7 @@ import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { openUrl } from "@/lib/window";
 import { CastChip } from "./critics-pick/cast-chip";
-import { Lightbox } from "./critics-pick/lightbox";
+import { Lightbox } from "./image-lightbox";
 import { LinkedReview } from "./critics-pick/linked-review";
 import { OverviewModal } from "./critics-pick/overview-modal";
 import { Still } from "./critics-pick/still";
@@ -447,7 +447,7 @@ export function CriticsPick({ meta, title }: { meta: Meta; title?: string }) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div data-css-artwork="stills" className="grid grid-cols-2 gap-1.5">
             {stillTiles.map((src, i) => (
               <Still
                 key={`${meta.id}-${i}`}

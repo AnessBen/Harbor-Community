@@ -3188,7 +3188,7 @@ html[data-theme-card="stremio"] button.group:not([data-no-card-ring]):hover > .r
 
 html:not([data-input-modality="pointer"])
   [data-focused-card]:is(:focus-visible, [data-tv-focused="true"])
-  .harbor-poster {
+  .harbor-focus-poster {
   box-shadow:
     0 24px 48px -14px rgb(0 0 0 / 0.65),
     inset 0 0 0 2px var(--color-accent),
@@ -3834,7 +3834,7 @@ html[data-theme-card="crunch"] header.fixed.top-0.z-\[60\].h-20 > div {
   gap: 0.25rem;
 }
 
-html[data-theme-card="crunch"] header.fixed.top-0.z-\[60\].h-20 button[aria-label="Harbor home"] {
+html[data-theme-card="crunch"] header.fixed.top-0.z-\[60\].h-20 button[data-harbor-home] {
   color: var(--color-accent);
   padding-right: 0.75rem;
 }
@@ -4370,6 +4370,17 @@ html[data-theme-layout="minui"] .anime-award-banner-logo {
   outline: none !important;
 }
 
+/* The scene paints its ring around the active card. Keep native focus
+   during startup and when the system supplies high-contrast colors. */
+html button[data-scene-home][data-scene-ready]:focus {
+  outline: none !important;
+}
+@media (forced-colors: active) {
+  html button[data-scene-home][data-scene-ready]:focus {
+    outline: 2px solid Highlight !important;
+  }
+}
+
 html:not([data-input-modality="pointer"])
   :is(button, a, select, summary, input, textarea, [tabindex]):focus-visible:not(
     :where(
@@ -4378,6 +4389,8 @@ html:not([data-input-modality="pointer"])
       .hset-title[tabindex="-1"],
       [data-harbor-modal] h2[tabindex="-1"],
       .music-library-playlist-hero[tabindex="-1"],
+      [data-bp-root] [data-bp-focus="true"],
+      [data-bp-root] input[data-bp-restore-key="bp-search-field"],
       [data-search-overlay] input,
       [data-settings-search-field] input,
       .music-genre-search input,
@@ -5902,7 +5915,7 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
 
 .hset-brandgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(410px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
   gap: 12px;
 }
 

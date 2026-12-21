@@ -57,7 +57,35 @@ const TV_UA = /\b(tv|leanback|androidtv|aft[a-z]*|bravia|firetv|googletv|shield)
 
 let cachedTv: boolean | null = null;
 
+export function isWebOsTv(): boolean {
+  return (
+    typeof document !== "undefined" && document.documentElement?.dataset?.harborWebos !== undefined
+  );
+}
+
+export function isTvDevice(): boolean {
+  return isWebOsTv() || isAndroidTv();
+}
+
+export function isTvBuild(): boolean {
+  return isWebOsTv() || isAndroidTvBuild();
+}
+
+export function isAndroidTvBuild(): boolean {
+  return (
+    isAndroid() &&
+    typeof document !== "undefined" &&
+    document.documentElement.hasAttribute("data-harbor-tv-build")
+  );
+}
+
+// The standalone Big Picture APK does not include the native player plugin.
+export function usesAndroidMpv(): boolean {
+  return isAndroid() && (!isAndroidTv() || isAndroidTvBuild());
+}
+
 export function isAndroidTv(): boolean {
+  if (isAndroidTvBuild()) return true;
   if (cachedTv !== null) return cachedTv;
   if (!isAndroid() || typeof navigator === "undefined") {
     cachedTv = false;
@@ -73,7 +101,7 @@ export function isMobileDevice(): boolean {
   // A television reports Android and answers the touch heuristics below with a
   // 1080p viewport, so without this it is classed as a phone and served the
   // mobile remote instead of Big Picture.
-  if (isAndroidTv()) return false;
+  if (isTvDevice()) return false;
   const ua = navigator.userAgent || "";
   if (/Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|iPad/i.test(ua)) return true;
   if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1) return true;
@@ -109,9 +137,29 @@ export function isRemoteRoute(): boolean {
   }
 }
 
+// Keep the launch choice when internal navigation updates the URL.
+const mobileDesktopPreview =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location?.search ?? "").get("mobile-preview") === "1";
+
+export function isMobileDesktopPreview(): boolean {
+  return mobileDesktopPreview;
+}
+
+// The installed phone app uses the same responsive shell, but must not enable
+// browser-only preview providers or fixtures.
+export function isMobilePhoneLayout(): boolean {
+  return (
+    mobileDesktopPreview ||
+    (isAndroid() && !isAndroidTv()) ||
+    (typeof window !== "undefined" && !isRemoteRoute() && isMobileWeb())
+  );
+}
+
 let mobileWebCache: boolean | null = null;
 
 export function isMobileWeb(): boolean {
+  if (mobileDesktopPreview) return false;
   if (mobileWebCache !== null) return mobileWebCache;
   let forcedOn = false;
   try {

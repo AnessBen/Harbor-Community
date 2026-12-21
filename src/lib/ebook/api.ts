@@ -797,7 +797,8 @@ function openLibraryKey(scope: string, url: string): string {
 function openLibraryKeys(prefix: string): string[] {
   const keys: string[] = [];
   try {
-    for (let index = 0; index < localStorage.length; index += 1) {
+    const length = localStorage.length;
+    for (let index = 0; index < length; index += 1) {
       const key = localStorage.key(index);
       if (key?.startsWith(prefix)) keys.push(key);
     }
@@ -805,9 +806,21 @@ function openLibraryKeys(prefix: string): string[] {
   return keys;
 }
 
+function cacheTimestamp(raw: string) {
+  // cachedJson writes the timestamp first. Avoid decoding every book in
+  // every result set just to evict one old query on a TV.
+  const header = /^\{"at":(\d+),/.exec(raw);
+  if (header) return Number(header[1]);
+  try {
+    return Number((JSON.parse(raw) as CachedJsonValue<unknown> | null)?.at) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** A cache may not crowd out the settings beside it, so the oldest answers go first. */
 function pruneOpenLibraryCache(): void {
-  const held: { key: string; at: number; bytes: number }[] = [];
+  const held: { key: string; raw: string; at: number; bytes: number }[] = [];
   let total = 0;
   for (const key of openLibraryKeys(OPEN_LIBRARY_PREFIX)) {
     let raw: string | null = null;
@@ -816,15 +829,13 @@ function pruneOpenLibraryCache(): void {
     } catch {
       continue;
     }
-    const bytes = (raw?.length ?? 0) + key.length;
+    if (raw === null) continue;
+    const bytes = raw.length + key.length;
     total += bytes;
-    let at = 0;
-    try {
-      at = Number((JSON.parse(raw ?? "null") as CachedJsonValue<unknown> | null)?.at) || 0;
-    } catch {}
-    held.push({ key, at, bytes });
+    held.push({ key, raw, at: 0, bytes });
   }
   if (total <= OPEN_LIBRARY_BUDGET) return;
+  for (const entry of held) entry.at = cacheTimestamp(entry.raw);
   held.sort((left, right) => left.at - right.at);
   for (const entry of held) {
     if (total <= OPEN_LIBRARY_BUDGET) return;
@@ -1834,7 +1845,7 @@ SELECT DISTINCT ?item ?series ?seriesLabel ?ordinal WHERE {
 
   if (!series) return null;
   const url = new URL("https://openlibrary.org/search.json");
-  url.searchParams.set("q", `series:\"${series.replaceAll('"', "")}\"`);
+  url.searchParams.set("q", `series:"${series.replaceAll('"', "")}"`);
   url.searchParams.set("fields", OPEN_LIBRARY_FIELDS);
   url.searchParams.set("limit", "50");
   const data = await cachedJson<{ docs?: OpenLibraryDoc[] }>(url.toString()).catch(() => null);
@@ -2026,7 +2037,7 @@ export async function fetchEBookMetadata(
     for (const ebook of owned) metadataInflight.set(metadataRequestKey(ebook), ownedRequest);
     joined.add(ownedRequest);
   }
-  await Promise.allSettled([...joined]);
+  await Promise.allSettled(joined);
   if (ownedRequest) {
     for (const ebook of owned) {
       const key = metadataRequestKey(ebook);

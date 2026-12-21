@@ -96,6 +96,7 @@ function sanitizeConfig(input: unknown, theme: ThemeId): PlayerChromeConfig {
     panels[pid] = { corner, hidden: !!stored?.hidden };
   }
   return {
+    ...(partial.phoneLayout === true ? { phoneLayout: true } : {}),
     controls: merged,
     customIcons,
     panels,
@@ -147,7 +148,7 @@ function writeDb(db: ProfileDb): SaveResult {
   let json: string;
   try {
     json = JSON.stringify(db);
-  } catch (err) {
+  } catch {
     return { ok: false, error: t("Could not serialize profile (a value may be circular).") };
   }
   const bytes = json.length * 2;

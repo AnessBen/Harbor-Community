@@ -90,7 +90,7 @@ pub fn user_data_write(app: tauri::AppHandle, content: String) -> Result<(), Str
     write_atomic(&user_data_path(&app)?, &content)
 }
 
-#[cfg(all(desktop, feature = "music"))]
+#[cfg(any(all(desktop, feature = "music"), all(target_os="android", feature="phone")))]
 pub(crate) fn secret_value(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> {
     let Some(content) = secrets_read(app.clone())? else {
         return Ok(None);

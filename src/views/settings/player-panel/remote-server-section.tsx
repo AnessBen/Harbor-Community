@@ -1,3 +1,7 @@
+import { Server } from "lucide-react";
+import { legacyServerPinned, normalizeServerUrl, serverHost } from "@/lib/devices/device-cards";
+import { configureDevices, useDevices } from "@/lib/devices/network";
+import { useView } from "@/lib/view";
 import { Check, Loader2, Wifi, X } from "../icons";
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
@@ -18,12 +22,6 @@ const PILL = {
   connected: { label: "Connected", dot: "bg-success", chip: "bg-elevated text-success" },
   unreachable: { label: "Unreachable", dot: "bg-danger", chip: "bg-elevated text-danger" },
 };
-
-function normalizeServerUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-}
 
 async function probeServer(url: string): Promise<TestResult> {
   const started = performance.now();
@@ -53,6 +51,62 @@ async function probeServer(url: string): Promise<TestResult> {
 }
 
 export function RemoteServerSection() {
+  const { setView } = useView();
+  const t = useT();
+  return (
+    <Section title={t("Remote streaming server")}>
+      <button className={ROW_ACTION} onClick={() => setView("devices")}>
+        {t("nav.devices")}
+      </button>
+    </Section>
+  );
+}
+
+export function ExternalServerCard() {
+  const { settings } = useSettings();
+  const { options } = useDevices();
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const saved = settings.remoteStreamServerUrl;
+  if (!saved) return null;
+  const pinned = legacyServerPinned(options);
+  const name = serverHost(saved);
+  return (
+    <article
+      className={`flex min-w-0 flex-col overflow-hidden rounded-3xl border border-edge-soft bg-surface ${editing ? "col-span-full" : ""}`}
+    >
+      <div className="grid h-40 place-items-center bg-gradient-to-b from-raised/70 to-transparent">
+        <Server aria-hidden size={84} strokeWidth={1.25} className="text-accent" />
+      </div>
+      <div className="flex flex-1 flex-col px-5 pb-5">
+        <h2 className="truncate text-lg font-semibold">{name}</h2>
+        <p className="mb-3 mt-1 text-sm text-ink-muted">Stremio</p>
+        <ToggleRow
+          label={t("devices.useP2p")}
+          value={options.useLegacyServer && !pinned}
+          lockReason={pinned ? t("devices.prefer") : undefined}
+          onChange={(useLegacyServer) => configureDevices({ useLegacyServer })}
+        />
+        <div className="mt-auto pt-5">
+          <button
+            type="button"
+            className={ROW_ACTION}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? t("Close") : t("Settings")}
+          </button>
+        </div>
+        {editing && (
+          <div className="mt-5">
+            <ServerConnection />
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+export function ServerConnection({ onAdded }: { onAdded?: () => void } = {}) {
   const { settings, update } = useSettings();
   const t = useT();
   const saved = settings.remoteStreamServerUrl;
@@ -83,6 +137,10 @@ export function RemoteServerSection() {
     const normalized = normalizeServerUrl(draft);
     setDraft(normalized);
     if (normalized !== saved) update({ remoteStreamServerUrl: normalized });
+    if (onAdded && normalized) {
+      configureDevices({ useLegacyServer: true });
+      onAdded();
+    }
   };
 
   const test = async () => {
@@ -110,7 +168,7 @@ export function RemoteServerSection() {
 
   return (
     <Section
-      title={t("Remote streaming server")}
+      title="Stremio"
       subtitle={t(
         "Point Harbor at a streaming server on another machine, like the Stremio service on a home server. P2P streams download and play from that machine instead of this one.",
       )}
@@ -137,13 +195,23 @@ export function RemoteServerSection() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") commit();
               }}
-              onBlur={commit}
+              onBlur={onAdded ? undefined : commit}
               placeholder="http://192.168.1.50:11470"
               spellCheck={false}
               autoComplete="off"
               aria-label={t("Server address")}
               className={FIELD}
             />
+            {onAdded && (
+              <button
+                className={ROW_ACTION}
+                type="button"
+                disabled={!draft.trim()}
+                onClick={commit}
+              >
+                {t("Add")}
+              </button>
+            )}
             {saved && (
               <button
                 type="button"

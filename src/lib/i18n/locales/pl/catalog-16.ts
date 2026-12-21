@@ -393,6 +393,7 @@ const catalog16: Record<string, string> = {
   "{n} min left": "Pozostało {n} min",
   "{n} minutes before": "{n} min przed",
   "{n} months ago": "{n} miesięcy temu",
+  "1 more detail": "1 dodatkowa informacja",
   "{n} more details": "{n} dodatkowych informacji",
   "{n} ms": "{n} ms",
   "{n} ms round trip": "Czas transmisji w obie strony: {n} ms",

@@ -65,7 +65,7 @@ export function DiscoveryQueueCta({ items, title }: { items: FeedItem[]; title?:
               key={item.meta.id}
               className="relative h-full min-w-0 flex-1 overflow-hidden [transition:transform_450ms_cubic-bezier(0.22,0.61,0.36,1)] group-hover:will-change-transform motion-reduce:transition-none motion-reduce:!transform-none"
               style={{
-                transform: `translate3d(calc(var(--px,0) * ${DEPTH[i]}px), calc(var(--py,0) * ${DEPTH[i] * 0.5}px), 0)`,
+                transform: `translate(calc(var(--px,0) * ${DEPTH[i]}px), calc(var(--py,0) * ${DEPTH[i] * 0.5}px))`,
               }}
             >
               <img

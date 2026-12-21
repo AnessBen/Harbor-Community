@@ -1,4 +1,4 @@
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_THEME,
   FONT_PAIRS,
@@ -355,6 +355,11 @@ export function parseStoredSettings(raw: string | null): {
         parsed.playerHdrToSdr = false;
       }
       if (parsed.playerHdrOpaqueWindow === true) parsed.playerMpvEmbed = false;
+    }
+    // Phone builds used to inherit a fixed SDR value with no user control.
+    if (usesAndroidMpv() && !parsed._phoneHdrV1) {
+      parsed.playerHdrToSdr = false;
+      parsed._phoneHdrV1 = true;
     }
     delete parsed.playerHdrStage;
     delete parsed.playerHdrAuto;

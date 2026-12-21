@@ -76,7 +76,8 @@ import {
   resetMusicOrder,
   setMusicPriorityNext,
 } from "./transport";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as nativeInvoke } from "@tauri-apps/api/core";
+import { androidMusicCommand, listenAndroidMusic } from "./android-engine";
 import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
 import {
@@ -119,7 +120,7 @@ import type {
 } from "./types";
 import type { CastDeviceInfo } from "@/lib/cast";
 import { stopCastOwner } from "@/lib/cast-ownership";
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import {
   getMusicSpeakerState,
   loadMusicOnSpeaker,
@@ -333,6 +334,8 @@ type LegacyMusicMigration = {
   queue: MusicTrack[] | null;
 };
 
+const androidMpv = usesAndroidMpv();
+const invoke: typeof nativeInvoke = androidMpv ? androidMusicCommand : nativeInvoke;
 type NativeMusicBootstrap = {
   likedIds: string[];
   likedTracks: MusicTrack[];
@@ -560,7 +563,7 @@ export function initializeMusic(): Promise<void> {
     readCheckpointFromDb().catch(() => null),
   ])
     .then(([bootstrap, stored]) => {
-      clearLegacyMigration(migration);
+      if (!androidMpv) clearLegacyMigration(migration);
       const closedByUser = musicPlayerWasClosed();
       let mirrored: MusicCheckpoint | null = null;
       try {
@@ -870,6 +873,10 @@ function handlePlaybackEvent(payload: MpvEvent): void {
 function ensureNativeEvents(): Promise<void> {
   if (nativeEventsReady) return nativeEventsReady;
   nativeEventsReady = (async () => {
+    if (androidMpv) {
+      listenAndroidMusic(handlePlaybackEvent);
+      return;
+    }
     const unlistenMusic = await listen<MpvEvent>("music://event", ({ payload }) => {
       if (!ownsMusicVideo() && !speakerTransfer && !getMusicSpeakerState().active)
         handlePlaybackEvent(payload);

@@ -1,3 +1,5 @@
+import { EpisodeWindow } from "./episode-window";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import {
   HEATMAP_JUMP_EXPIRY_MS,
   scrollToHeatmapEpisode,
@@ -105,6 +107,7 @@ export function SeriesEpisodes({
 }) {
   const t = useT();
   const { settings, update } = useSettings();
+  const reserveList = settings.episodeLayout === "list" && sceneHomeEnabled();
   const metadataLanguage = tmdbLanguageIso();
   const seasonCacheKey = (season: number) => `${tvId}:${metadataLanguage}:${season}`;
   const { isConnected: traktConnected } = useTrakt();
@@ -1028,23 +1031,38 @@ export function SeriesEpisodes({
                 />
               ) : (
                 <div className="flex flex-col gap-1">
-                  {visibleEpisodes.map((ep) => (
-                    <EpisodeRow
-                      key={ep.id}
-                      meta={meta}
-                      ep={ep}
-                      cinemetaThumbnail={
-                        cinemetaVideos?.find(
-                          (v) => v.season === ep.seasonNumber && v.episode === ep.episodeNumber,
-                        )?.thumbnail
-                      }
-                      cinemetaVideos={cinemetaVideos}
-                      seriesImdbId={imdbId}
-                      progress={progressByEp.get(ep.episodeNumber)!}
-                      spoiler={spoilerFor(ep.episodeNumber)}
-                      onContextMenu={openWatchedMenu}
-                    />
-                  ))}
+                  {visibleEpisodes.map((ep, index) => {
+                    const renderRow = () => (
+                      <EpisodeRow
+                        eagerStill={reserveList && visibleEpisodes.length > 24}
+                        key={ep.id}
+                        meta={meta}
+                        ep={ep}
+                        cinemetaThumbnail={
+                          cinemetaVideos?.find(
+                            (v) => v.season === ep.seasonNumber && v.episode === ep.episodeNumber,
+                          )?.thumbnail
+                        }
+                        cinemetaVideos={cinemetaVideos}
+                        seriesImdbId={imdbId}
+                        progress={progressByEp.get(ep.episodeNumber)!}
+                        spoiler={spoilerFor(ep.episodeNumber)}
+                        onContextMenu={openWatchedMenu}
+                      />
+                    );
+                    if (visibleEpisodes.length <= 24 || !reserveList) return renderRow();
+                    return (
+                      <EpisodeWindow
+                        key={ep.id}
+                        episode={ep.episodeNumber}
+                        heatmapSeason={ep.seasonNumber}
+                        label={t("Episode {n}", { n: ep.episodeNumber })}
+                        initial={index < 10}
+                      >
+                        {renderRow}
+                      </EpisodeWindow>
+                    );
+                  })}
                 </div>
               )}
             </div>

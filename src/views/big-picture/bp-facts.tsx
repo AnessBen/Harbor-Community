@@ -132,7 +132,11 @@ export function BpFacts({ detail, onOpen }: { detail: TmdbDetail; onOpen: () => 
           ))}
           <span className="flex items-center gap-[clamp(9px,0.8vw,15px)] pt-[clamp(4px,0.6vh,10px)] text-[clamp(12.5px,1.78vh,20px)] font-semibold text-ink-muted">
             <Info size={20} strokeWidth={2.1} className="shrink-0" />
-            {rest > 0 ? t("{n} more details", { n: rest }) : t("All details")}
+            {rest === 0
+              ? t("All details")
+              : rest === 1
+                ? t("1 more detail")
+                : t("{n} more details", { n: rest })}
           </span>
         </button>
       </div>

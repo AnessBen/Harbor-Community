@@ -7,7 +7,7 @@ import { loadAnimeAddonRows } from "@/lib/addons-anime-filter";
 import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
 import { detectAnimeForCw, useDetectedAnimeVersion } from "@/lib/anime-detect";
 import { setExternalCwSources, useExternalCw } from "@/lib/feed/external-cw";
-import { isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { withoutDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { animeCwIdsVersion, subscribeAnimeCwIds } from "@/lib/anime-cw-ids";
 import { dedupeAnimeCw, warmCwAnimeIdentities } from "@/lib/cw-anime-identity";
 import { sortCwFinal } from "@/lib/cw-order";
@@ -27,17 +27,23 @@ import {
 import { useSettings } from "@/lib/settings";
 import {
   ANIME_CLOUD_ID,
-  cwSortKey,
+  createCwScan,
+  sortCwCandidates,
   isAnimeCwItem,
   isCwAdvanceSource,
   isCwMember,
-  library,
+  cachedLibrary,
+  libraryIfChanged,
   type LibraryItem,
 } from "@/lib/stremio";
 
+const EMPTY_LIBRARY: LibraryItem[] = [];
 const CW_CAP = 20;
 const SETTLE_MS = 150;
 const SETTLE_CAP_MS = 650;
+// Keep just the last settled identity. A tab return can display the same
+// ordered episodes immediately, using the live progress from this render.
+let settledEpisodes: string | undefined;
 
 export type BpAnimeCwBase = {
   raw: LibraryItem[];
@@ -104,28 +110,37 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
   );
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
-  const [libItems, setLibItems] = useState<LibraryItem[]>([]);
+  const [cloud, setCloud] = useState(() => ({ authKey, items: cachedLibrary(authKey) }));
+  const libItems =
+    (cloud.authKey === authKey ? cloud.items : cachedLibrary(authKey)) ?? EMPTY_LIBRARY;
   const [addonRows, setAddonRows] = useState<AddonRow[]>([]);
 
   useEffect(() => {
     if (!authKey) {
-      setLibItems([]);
+      setCloud({ authKey, items: undefined });
       return;
     }
+    let live = true;
     const load = () => {
-      library(authKey)
-        .then((li) => {
-          setLibItems(li);
-          if (!hideSharedCw) absorbCloudAnimeCw(li);
+      libraryIfChanged(authKey)
+        .then((items) => {
+          if (!live) return;
+          setCloud((old) =>
+            old.authKey === authKey && old.items === items ? old : { authKey, items },
+          );
+          if (!hideSharedCw) absorbCloudAnimeCw(items);
         })
-        .catch(() => setLibItems([]));
+        .catch(() => {});
     };
     load();
     const refresh = () => {
       if (document.visibilityState === "visible") load();
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refresh);
+    };
   }, [authKey, hideSharedCw]);
 
   // Catalogs do not depend on cwPerProfile, so this used to re-sweep every installed
@@ -171,14 +186,15 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
     void cwVersion;
     void animeDetectVer;
     void animeIdsVersion;
-    const sorted = reconcileCompletedMovies(pool)
-      .rows.filter((i) => {
-        if (!isCwMember(i) && !isCwAdvanceSource(i)) return false;
-        if (!i.local && !isAnimeCwItem(i)) return false;
-        if (isCwDismissed(i)) return false;
-        return true;
-      })
-      .sort((a, b) => cwSortKey(b) - cwSortKey(a));
+    const scan = createCwScan();
+    const sorted = sortCwCandidates(
+      withoutDismissed(
+        reconcileCompletedMovies(pool).rows.filter(
+          (i) => (scan.isMember(i) || isCwAdvanceSource(i)) && (i.local || isAnimeCwItem(i)),
+        ),
+      ),
+      scan.resume,
+    );
     return sortCwFinal(dedupeAnimeCw(sorted)).slice(0, CW_CAP);
   }, [pool, cwVersion, animeDetectVer, animeIdsVersion, hideSharedCw]);
 
@@ -209,16 +225,21 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
   const sig = raw
     .map((i) => `${i._id}:${i.state?.season ?? ""}:${i.state?.episode ?? ""}`)
     .join("|");
-  const [ready, setReady] = useState(false);
+  const identity = activeProfile?.id ? JSON.stringify([activeProfile.id, sig]) : undefined;
+  const [ready, setReady] = useState(() => !!identity && identity === settledEpisodes);
+  useEffect(() => {
+    if (ready) settledEpisodes = identity;
+  }, [identity, ready]);
   useEffect(() => {
     if (ready) return;
     const settle = window.setTimeout(() => setReady(true), SETTLE_MS);
     return () => window.clearTimeout(settle);
   }, [sig, ready]);
   useEffect(() => {
+    if (ready) return;
     const cap = window.setTimeout(() => setReady(true), SETTLE_CAP_MS);
     return () => window.clearTimeout(cap);
-  }, []);
+  }, [ready]);
 
   return {
     raw,

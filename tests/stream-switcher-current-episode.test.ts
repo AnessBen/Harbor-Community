@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
+import { isLocalUrl } from "../src/lib/player/local-url.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
 
-function switcherHarness() {
+function switcherHarness(started = false) {
   const resolved: any[] = [];
   const saved: any[][] = [];
   const resumeReads: any[][] = [];
@@ -21,9 +22,10 @@ function switcherHarness() {
     {
       "@/lib/player/playback-clock": {
         getPlaybackPosition: () => 0,
-        usePlaybackFlag: () => false,
+        usePlaybackFlag: () => started,
       },
       "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
+      "@/lib/player/local-url": { isLocalUrl },
       "@/lib/picker-cache": { pinPickerCache() {}, unpinPickerCache() {} },
       "@/lib/resume": {
         readResumeMs: (...args: any[]) => {
@@ -65,6 +67,17 @@ function switcherHarness() {
   });
   return { harness, params, resolved, saved, resumeReads, loads };
 }
+
+test("direct playback preserves the session's first stream check for a catalog title", () => {
+  const { harness, params } = switcherHarness(true);
+  for (const id of ["local:clip", "url:clip", "iptv:channel", "tt100", "tt101", "tt102"]) {
+    const input = params(1, 1);
+    input.src.meta.id = id;
+    input.src.url = id === "tt100" ? "file:///clip.mkv" : `https://media.test/${id}.mp4`;
+    harness.render(input);
+    assert.equal(harness.render(input).streamCheckOpen, id === "tt101", id);
+  }
+});
 
 test("a stream switch after an in-place episode change resolves and saves the current episode", async () => {
   const h = switcherHarness();

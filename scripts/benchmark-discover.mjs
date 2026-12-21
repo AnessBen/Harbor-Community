@@ -59,7 +59,7 @@ export function clientFixture({ baseline = false, latency = 0, fetch } = {}) {
   return { client, requests: () => requests };
 }
 
-export function railFixture(source, active = true) {
+export function railFixture(source, active = true, tv = false) {
   const requests = [];
   const states = [];
   const effects = [];
@@ -112,6 +112,7 @@ export function railFixture(source, active = true) {
         useView: () => ({ openGrid: () => {} }),
         useViewActions: () => ({ openGrid: () => {} }),
       },
+      "@/lib/platform": { isWebOsTv: () => tv },
       "@/lib/visibility": {
         observeWithin: (_element, rootMargin, callback, scrollRoot) => {
           observer = {

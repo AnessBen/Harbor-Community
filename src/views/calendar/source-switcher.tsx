@@ -98,7 +98,10 @@ export function SourceSwitcher({
       (o.id !== "simkl-anticipated" || simklConnected),
   );
   return (
-    <div className="flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/30 p-1">
+    <div
+      data-calendar-source-switcher
+      className="flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/30 p-1"
+    >
       {visible.map((opt) => {
         const active = value === opt.id;
         return (

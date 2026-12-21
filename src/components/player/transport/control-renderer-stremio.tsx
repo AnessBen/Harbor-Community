@@ -1,3 +1,4 @@
+import { PictureButton } from "@/components/device-center";
 import {
   Camera,
   ChevronLeft,
@@ -367,6 +368,8 @@ export function RenderedStremioControl({
     case "volume":
       return (
         <StremioVolume
+          onOpenChange={ctx.setExtraMenuOpen}
+          active={ctx.active}
           snap={ctx.snap}
           onMute={ctx.onMute}
           onVolume={ctx.onVolume}
@@ -471,7 +474,9 @@ export function RenderedStremioControl({
         />
       );
     case "shader-menu":
-      if (ctx.engine === "html5" || !ctx.onAnime4kMode) return null;
+      if (ctx.engine === "html5" && ctx.isLiveChannel) return null;
+      if (ctx.engine === "html5") return <PictureButton onOpenChange={ctx.setAnime4kMenuOpen} />;
+      if (!ctx.onAnime4kMode) return null;
       return (
         <ShaderMenu
           mode={(ctx.anime4kMode as Anime4kChoice) ?? "auto"}

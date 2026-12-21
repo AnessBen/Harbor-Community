@@ -519,6 +519,7 @@ const catalogSymbols: Record<string, string> = {
   "{n} month ago#few": "{n} महीने पहले#few",
   "{n} month ago#one": "{n} महीने पहले#one",
   "{n} months ago": "{n} महीने पहले",
+  "1 more detail": "1 और विवरण",
   "{n} more details": "{n} और विवरण",
   "{n} ms": "{n} मिलीसेकंड",
   "{n} ms round trip": "{n} मिलीसेकंड राउंड ट्रिप",

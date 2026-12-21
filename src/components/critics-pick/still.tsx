@@ -14,11 +14,12 @@ export function Still({
   onClick?: () => void;
 }) {
   const onContextMenu = useTitleContext(meta, src);
-  if (!src) return <div className="aspect-[16/9] rounded-md bg-elevated/45" />;
+  if (!src) return <div data-preview-still className="aspect-[16/9] rounded-md bg-elevated/45" />;
   if (!onClick) {
     return (
       <div
         onContextMenu={onContextMenu}
+        data-preview-still
         className="relative aspect-[16/9] overflow-hidden rounded-md border border-edge-soft"
       >
         <img
@@ -36,6 +37,7 @@ export function Still({
       onClick={onClick}
       onContextMenu={onContextMenu}
       aria-label={`Expand ${alt} image`}
+      data-preview-still
       className="group/still relative aspect-[16/9] overflow-hidden rounded-md border border-edge-soft transition-colors duration-200 hover:border-ink"
     >
       <img

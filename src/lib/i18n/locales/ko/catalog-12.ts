@@ -823,6 +823,7 @@ const catalog12: Record<string, string> = {
   "{n} month ago#few": "{n}개월 전#few",
   "{n} month ago#one": "{n}개월 전#one",
   "{n} months ago": "{n}개월 전",
+  "1 more detail": "세부 정보 1개 더 보기",
   "{n} more details": "세부 정보 {n}개 더 보기",
   "{n} ms": "{n}ms",
   "{n} ms round trip": "왕복 {n}ms",

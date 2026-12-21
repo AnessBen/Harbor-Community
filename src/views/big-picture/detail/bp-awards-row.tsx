@@ -46,9 +46,7 @@ export function useBpTitleAwards(meta: Meta, imdbId: string | null): BpAwardGrou
   }, [awardsV, isAnime, live, meta.name, meta.releaseInfo]);
 }
 
-// Real award photography at real size, never a trophy glyph beside a number.
-// BpAwardMark carries all eighteen bodies and the laurel is the only place a
-// tint is allowed, because it is the body's own colour and not UI accent.
+// Only the laurel takes the award body's tint. Keep the original art inside.
 export function BpAwardsRow({
   groups,
   onOpen,
@@ -68,6 +66,7 @@ export function BpAwardsRow({
     >
       <h2 className={BP_DETAIL_HEADING}>{t("Awards & Recognition")}</h2>
       <div
+        data-bp-linear
         data-bp-scroll-x
         className="flex items-stretch gap-[clamp(12px,1vw,22px)] overflow-x-auto px-[var(--bp-gutter)] pt-[clamp(18px,2.2vh,34px)] pb-[54px] -mb-[34px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >

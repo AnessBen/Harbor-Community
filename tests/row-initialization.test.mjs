@@ -47,6 +47,8 @@ test("row initialization consumes observer width and passes the known page scrol
     posterDockMagnification: false,
   };
   const mocks = {
+    "@/lib/platform": { isWebOsTv: () => false },
+    "react-dom": { flushSync: (task) => task() },
     react: React,
     "@/lib/poster-dock": { resetPosterDock: () => {}, updatePosterDock: () => {} },
     "react/jsx-runtime": jsx,
@@ -181,8 +183,73 @@ test("row initialization consumes observer width and passes the known page scrol
     });
     await React.act(() => root.render(null));
     assert.ok(remembered.includes(345));
+    const writes = [];
+    const offsets = new WeakMap();
+    Object.defineProperty(dom.window.HTMLElement.prototype, "scrollLeft", {
+      configurable: true,
+      get() {
+        return offsets.get(this) ?? 0;
+      },
+      set(value) {
+        writes.push(value);
+        offsets.set(this, value);
+      },
+    });
+    const loading = React.createElement(exports.Row, { placeholder: "loading" });
+    const populated = React.createElement(
+      exports.Row,
+      { scrollKey: "cw", scrollAnchorKey: "a" },
+      React.createElement("span", null, "item"),
+    );
+    subscriptions.length = 0;
+    saved = null;
+    await React.act(() => root.render(loading));
+    await React.act(async () => {
+      subscriptions
+        .find(({ el }) => el.classList.contains("group/row"))
+        .cb({ width: 1000, height: 240 });
+      await Promise.resolve();
+    });
+    await React.act(() => root.render(populated));
+    assert.deepEqual(writes, [], "a newly populated track starts at zero without forcing layout");
+    await React.act(() => root.render(loading));
+    saved = 210;
+    await React.act(() => root.render(populated));
+    assert.deepEqual(writes, [210], "a replacement track restores the saved offset exactly once");
     if (originalWidth)
       Object.defineProperty(dom.window.HTMLElement.prototype, "clientWidth", originalWidth);
+
+    // Mount a real catalog with the provider still waiting. The first
+    // subscription should already use the page, without a second commit.
+    const kids = {};
+    const skip = () => null;
+    const catalog = {
+      ...mocks,
+      "@/components/row": exports,
+      "@/components/back-to-top": { BackToTop: skip },
+      "@/components/catalog/catalog-rows": { CatalogRows: exports.Row },
+      "@/components/catalog/customize-bar": { CatalogCustomizeBar: skip },
+      "@/lib/page-rows": { usePageRows: () => ({}), hasPageRowChanges: () => false },
+      "@/lib/view": { ...mocks["@/lib/view"], useScrollMemory: skip },
+      "@/lib/settings": { useSettings: () => ({ settings: { ...settings, tmdbKey: "fixture" } }) },
+      "@/lib/playback-history": { recentlyPlayed: () => [] },
+      "./kids/kids-hero": { KidsHero: skip },
+      "./kids/kids-doodles": { KidsDoodles: skip },
+      "./kids/kids-specs": { buildKidsHero: () => new Promise(() => {}) },
+    };
+    const page = ts.transpileModule(
+      readFileSync(new URL("../src/views/kids.tsx", import.meta.url), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } },
+    ).outputText;
+    new Function("require", "exports", page)((name) => catalog[name] ?? {}, kids);
+    roots.length = 0;
+    await React.act(() => root.render(React.createElement(kids.Kids)));
+    const main = document.querySelector("main");
+    assert.ok(main && roots.length > 0);
+    assert.ok(
+      roots.every((el) => el === main),
+      "the first observer must use the real scroller",
+    );
   } finally {
     await React.act(() => root.unmount());
     dom.window.close();

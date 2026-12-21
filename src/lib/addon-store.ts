@@ -83,23 +83,23 @@ function primaryProfileId(): string {
   }
 }
 
-function storeKey(kind: "installed" | "disabled"): string {
-  const id = activeProfileId();
+function storeKey(kind: "installed" | "disabled", id = activeProfileId()): string {
   if (kind === "installed") return id ? STORAGE_KEY_PREFIX + id : LEGACY_STORAGE_KEY;
   return id ? DISABLED_KEY_PREFIX + id : LEGACY_DISABLED_KEY;
 }
 
 function migrateLegacy(): void {
   try {
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    const legacyDisabled = localStorage.getItem(LEGACY_DISABLED_KEY);
+    if (!legacy && !legacyDisabled) return;
     const pid = primaryProfileId();
     if (!pid) return;
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) {
       const perKey = STORAGE_KEY_PREFIX + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
-    const legacyDisabled = localStorage.getItem(LEGACY_DISABLED_KEY);
     if (legacyDisabled) {
       const perKey = DISABLED_KEY_PREFIX + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacyDisabled);
@@ -238,6 +238,17 @@ function slimManifest(manifest: Addon["manifest"] | undefined): Addon["manifest"
     out[k] = v;
   }
   return out as Addon["manifest"];
+}
+
+// Observe both stores for one profile without parsing its manifests. Raw
+// snapshots stay local to the cache and never become persisted media keys.
+export function addonStoreSnapshot() {
+  migrateLegacy();
+  const id = activeProfileId();
+  return {
+    installed: localStorage.getItem(storeKey("installed", id)),
+    disabled: localStorage.getItem(storeKey("disabled", id)),
+  };
 }
 
 export function loadInstalled(): InstalledAddon[] {

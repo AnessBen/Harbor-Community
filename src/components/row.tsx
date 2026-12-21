@@ -1,3 +1,4 @@
+import { ShelfHeading } from "./shelf-heading";
 import {
   Children,
   createContext,
@@ -14,7 +15,9 @@ import {
   type RefObject,
 } from "react";
 import { observeResize, observeWithin } from "@/lib/visibility";
-import { isScrollActive } from "@/lib/scroll-activity";
+import { isWebOsTv } from "@/lib/platform";
+import { usesBuiltInStyles } from "@/lib/theme";
+import { isScrollActive, runAfterScroll } from "@/lib/scroll-activity";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ThreeLiquidGlassSurface } from "@/components/ThreeLiquidGlassSurface";
 import { NavChevron } from "./nav-arrow";
@@ -41,6 +44,9 @@ const CARD_UPDATES_DURING_SCROLL = 1;
 const CARD_UPDATES_AT_REST = 6;
 const pendingCardUpdates = new Map<() => void, RefObject<boolean> | undefined>();
 let cardUpdateFrame: number | undefined;
+// React can merge several animation callbacks into one expensive commit.
+// Limit speculative work until the previous cells mount or leave the tree.
+const pendingCardMounts = new Set<HTMLElement>();
 
 // Cards of rows on screen go first, then updates that name no row, then cards that are only prepared.
 function nextCardUpdate(prepare: boolean): (() => void) | undefined {
@@ -54,16 +60,42 @@ function nextCardUpdate(prepare: boolean): (() => void) | undefined {
 
 function updateQueuedCards() {
   cardUpdateFrame = undefined;
-  const perFrame = isScrollActive() ? CARD_UPDATES_DURING_SCROLL : CARD_UPDATES_AT_REST;
-  startTransition(() => {
-    for (let i = 0; i < perFrame; i++) {
-      // A prepared card gets a frame of its own, so that it holds up nothing the user looks at.
-      const update = nextCardUpdate(i === 0);
-      if (!update) break;
-      pendingCardUpdates.delete(update);
-      update();
+  const webOS = isWebOsTv();
+  const scrolling = isScrollActive();
+  const perFrame = scrolling ? CARD_UPDATES_DURING_SCROLL : CARD_UPDATES_AT_REST;
+  // A full LazyMount or an offscreen row can take several frames on LG.
+  // Keep lookahead at React's normal priority so it can yield to input.
+  // Transition work can starve for the entire gesture on Chromium 87.
+  if (webOS && scrolling) {
+    const next = nextCardUpdate(true);
+    if (next) {
+      const row = pendingCardUpdates.get(next);
+      pendingCardUpdates.delete(next);
+      // flushSync also drains unrelated catalog and image work. Let
+      // React batch a few siblings at normal priority and yield to input.
+      next();
+      if (row) {
+        let remaining = 2;
+        for (const [update, owner] of pendingCardUpdates) {
+          if (owner !== row) break;
+          pendingCardUpdates.delete(update);
+          update();
+          if (!--remaining) break;
+        }
+      }
     }
-  });
+  } else {
+    const prepare = !webOS || !pendingCardMounts.size;
+    startTransition(() => {
+      for (let i = 0; i < perFrame; i++) {
+        // Use idle frames to get further ahead of a long LG wheel turn.
+        const update = nextCardUpdate(prepare && (i === 0 || (webOS && i < 4)));
+        if (!update) break;
+        pendingCardUpdates.delete(update);
+        update();
+      }
+    });
+  }
   if (pendingCardUpdates.size) cardUpdateFrame ??= requestAnimationFrame(updateQueuedCards);
 }
 
@@ -120,32 +152,48 @@ export function resolveRowScrollRoot(
 ): HTMLElement | undefined {
   const scrollRoot = root && "current" in root ? root.current : root;
   // A portal can inherit the page context while living outside its scroller.
-  return scrollRoot?.contains(element) ? scrollRoot : undefined;
+  if (scrollRoot?.contains(element)) return scrollRoot;
+  return isWebOsTv()
+    ? (element.closest<HTMLElement>("[data-catalog-page]") ?? undefined)
+    : undefined;
 }
 
-function LazyChild({
+function isRowCovered(el: HTMLElement): boolean {
+  return (
+    !!el.closest("[data-standard-covered]") ||
+    (isWebOsTv() && !!el.closest("[data-layer-inactive]"))
+  );
+}
+
+const LazyChild = memo(function LazyChild({
   children,
   eager,
   active,
   measured,
+  trackUpdates,
+  reserveSlot,
   column,
   columns,
   shownWidth,
   isSkipped,
   rowOnScreen,
+  compactLookahead,
   shape,
   span,
   expansion,
 }: {
   children: ReactNode;
   eager: boolean;
-  active: boolean;
+  active: boolean | RefObject<boolean>;
   measured: boolean;
+  trackUpdates?: Set<() => void>;
+  reserveSlot?: boolean;
   column: number;
   columns: number;
-  shownWidth: (column: number, columns: number, rendered?: boolean) => number | null;
-  isSkipped: (now?: boolean) => boolean;
+  shownWidth: (column: number, columns: number, rendered?: boolean) => number | null | undefined;
+  isSkipped: (observationTime?: number) => boolean;
   rowOnScreen: RefObject<boolean>;
+  compactLookahead: boolean;
   shape: RowShape;
   span?: string;
   expansion?: {
@@ -163,9 +211,19 @@ function LazyChild({
   const mounted = useRef(eager);
   const ref = useRef<HTMLDivElement>(null);
 
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || visible || eager || !reserveSlot) return;
+    // Cleanup runs both on reveal and when a queued cell is unmounted.
+    return () => {
+      pendingCardMounts.delete(el);
+    };
+  }, [visible, eager, reserveSlot]);
+
   useEffect(() => {
     const el = ref.current;
     if (!root || !el || eager) return;
+    const enabled = () => (typeof active === "boolean" ? active : active.current);
     let releaseTimer: number | undefined;
     const cancelRelease = () => {
       if (releaseTimer !== undefined) window.clearTimeout(releaseTimer);
@@ -173,16 +231,21 @@ function LazyChild({
     };
     const release = () => {
       if (!mounted.current || releaseTimer !== undefined) return;
-      releaseTimer = window.setTimeout(() => {
-        releaseTimer = undefined;
-        if (el.contains(document.activeElement)) return;
-        mounted.current = false;
-        setVisible(false);
-      }, FAR_RELEASE_MS);
+      releaseTimer = window.setTimeout(
+        () => {
+          releaseTimer = undefined;
+          if (el.contains(document.activeElement)) return;
+          if (rowOnScreen.current && isRowCovered(el)) return;
+          pendingCardMounts.delete(el);
+          mounted.current = false;
+          setVisible(false);
+        },
+        isWebOsTv() && !enabled() ? 250 : FAR_RELEASE_MS,
+      );
     };
     // The row's observer controls the vertical range. The track's observer then only
     // mounts cells around the current horizontal offset, including restored offsets.
-    if (!active) {
+    if (active === false) {
       release();
       return cancelRelease;
     }
@@ -191,39 +254,62 @@ function LazyChild({
     const mount = () => {
       cancelMount = undefined;
       mounted.current = true;
+      if (!rowOnScreen.current && el.hasAttribute("data-row-placeholder"))
+        pendingCardMounts.add(el);
       // Arrow keys find the cards a row shows, not the ones it prepares.
       el.toggleAttribute("data-tv-skip", !rendered);
-      setCardWidth(shownWidth(column, columns, rendered));
+      setCardWidth(shownWidth(column, columns, rendered) ?? null);
       setVisible(true);
     };
     const queueMount = () => {
       cancelMount?.();
       cancelMount = queueRowCardUpdate(mount, rowOnScreen);
     };
+    const syncCell = (visible: boolean, observationTime?: number) => {
+      rendered = visible;
+      if (!visible) {
+        if (
+          observationTime !== undefined &&
+          isSkipped(observationTime) &&
+          shownWidth(column, columns) != null
+        ) {
+          // A skipped row still needs its queued cards prepared.
+          if (cancelMount) queueMount();
+          return;
+        }
+        cancelMount?.();
+        cancelMount = undefined;
+        release();
+        return;
+      }
+      cancelRelease();
+      el.removeAttribute("data-tv-skip");
+      if (!mounted.current && !cancelMount) queueMount();
+    };
+    // On LG, checking hundreds of cell intersections on every vertical
+    // scroll costs several ms per frame. A measured Home grid only changes
+    // its visible columns on resize or horizontal scroll.
+    if (trackUpdates && measured && shownWidth(column, columns, true) !== undefined) {
+      const refresh = () => {
+        const visible = enabled() && shownWidth(column, columns, true) != null;
+        if (visible !== rendered || (!visible && mounted.current)) syncCell(visible);
+      };
+      refresh();
+      trackUpdates.add(refresh);
+      return () => {
+        trackUpdates.delete(refresh);
+        cancelMount?.();
+        cancelRelease();
+      };
+    }
     // content-visibility skips a near row until it is on screen, and an observer in a skipped row
     // sees nothing. Waiting for it would build the cards the row shows in front of the user.
-    if (measured && !mounted.current && isSkipped() && shownWidth(column, columns) !== null)
+    if (measured && !mounted.current && isSkipped() && shownWidth(column, columns) != null)
       queueMount();
     const stop = observeWithin(
       el,
-      NEAR_MARGIN,
-      (entry) => {
-        rendered = entry.isIntersecting;
-        if (!rendered) {
-          if (isSkipped(true) && shownWidth(column, columns) !== null) {
-            // The row is skipped. Its cards get prepared all the same, after what is queued by now.
-            if (cancelMount) queueMount();
-            return;
-          }
-          cancelMount?.();
-          cancelMount = undefined;
-          release();
-          return;
-        }
-        cancelRelease();
-        el.removeAttribute("data-tv-skip");
-        if (!mounted.current && !cancelMount) queueMount();
-      },
+      compactLookahead ? "150px" : NEAR_MARGIN,
+      (entry) => syncCell(entry.isIntersecting, entry.time),
       root,
     );
     return () => {
@@ -231,11 +317,27 @@ function LazyChild({
       cancelMount?.();
       cancelRelease();
     };
-  }, [root, eager, active, measured, column, columns, shownWidth, isSkipped, rowOnScreen]);
+  }, [
+    root,
+    eager,
+    active,
+    measured,
+    trackUpdates,
+    column,
+    columns,
+    shownWidth,
+    isSkipped,
+    rowOnScreen,
+    compactLookahead,
+  ]);
 
+  // A long TV row may have hundreds of offscreen cards. Its grid already
+  // knows their exact dimensions, so reserve the slot on the cell itself.
+  const emptySlot = reserveSlot && !visible && !eager;
   return (
     <div
       ref={ref}
+      data-row-placeholder={emptySlot ? "" : undefined}
       data-row-card-index={expansion?.index}
       data-poster-card-cell={expansion ? "" : undefined}
       data-tv-nav-base-width={expansion?.baseWidth}
@@ -271,14 +373,27 @@ function LazyChild({
             children
           )}
         </RowCardWidthContext.Provider>
-      ) : (
+      ) : emptySlot ? null : (
         <RowSkeletonCard shape={shape} />
       )}
     </div>
   );
-}
+});
 
 let pendingWrites: Array<() => void> = [];
+let pendingMeasurements = new Set<() => void>();
+let measurementFrame: number | undefined;
+
+function scheduleRowMeasurement(measure: () => void): void {
+  pendingMeasurements.add(measure);
+  measurementFrame ??= requestAnimationFrame(() => {
+    measurementFrame = undefined;
+    const measurements = pendingMeasurements;
+    pendingMeasurements = new Set();
+    // Read all rows before the microtask applies any of their state updates.
+    measurements.forEach((read) => read());
+  });
+}
 
 function batchWrite(fn: () => void): void {
   pendingWrites.push(fn);
@@ -287,11 +402,16 @@ function batchWrite(fn: () => void): void {
     const fns = pendingWrites;
     pendingWrites = [];
     // No flushSync here. This runs from every row's ResizeObserver rAF, and forcing a synchronous
-    // commit there turned a no-op measurement into a full render pass per row — the layout storm
+    // commit there turned a no-op measurement into a full render pass per row â€” the layout storm
     // the long-frame profiler kept attributing to this file. React batches these on its own.
     for (const f of fns) f();
   });
 }
+
+// Eager cards render before the first ResizeObserver delivery. On a return
+// visit, keep the inherited CSS dimensions stable through that first layout.
+// Scroll restoration and visibility still wait for the real measurement.
+const openingWidths = new Map<string, number>();
 
 export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape: RowShape }) {
   const { settings } = useSettings();
@@ -337,6 +457,11 @@ export function Row({
   scrollAnchorKey,
   arrowsAlways = false,
   alwaysActive = false,
+  webOsEagerColumns = 0,
+  retainWindow = false,
+  compactLookahead = false,
+  renderTrack,
+  placeholder,
   children,
   onEndReached,
   onViewAll,
@@ -353,6 +478,15 @@ export function Row({
   min?: number;
   shape?: RowShape;
   alwaysActive?: boolean;
+  /** Mount only the opening columns of an above-the-fold TV shelf before measurement. */
+  webOsEagerColumns?: number;
+  /** Retain only the prepared columns of a frequently revisited rail. */
+  retainWindow?: boolean;
+  /** Use a smaller offscreen preparation range for phone catalog rails. */
+  compactLookahead?: boolean;
+  renderTrack?: (width: number, near: boolean) => ReactNode;
+  /** Keep the interactive header mounted while the track loads or is empty. */
+  placeholder?: ReactNode;
   arrowsAlways?: boolean;
   scrollKey?: string;
   /** Resets the row to its start when the head item changes. */
@@ -372,12 +506,29 @@ export function Row({
   const pageScrollRoot = useContext(ScrollRootContext);
   const lang = useUiLanguage();
   const rtl = checkRtl(lang);
-  const tvCards =
-    shape === "portrait" && settings.rowCardStyle === "tv" && holdsPosterCards(children);
+  const reserveRatings = isWebOsTv() && settings.showPosterFriendRatings;
+  const posterCards =
+    shape === "portrait" &&
+    (settings.rowCardStyle === "tv" || reserveRatings) &&
+    holdsPosterCards(children);
+  const tvCards = posterCards && settings.rowCardStyle === "tv";
+  // Match PickCard's caption, including the rating strip. Mounting or
+  // releasing the last real poster above the viewport must not move it.
+  const captionHeight =
+    posterCards && !tvCards && reserveRatings
+      ? 10 +
+        (settings.hidePosterTitles ? 0 : Math.max(36, 26 * settings.cardTitleScale * 1.375) + 4) +
+        20
+      : undefined;
   const effShape: RowShape = tvCards ? "landscape" : shape;
   const effMin = Math.max(72, Math.round((tvCards ? TV_CARD_MIN : min) * settings.posterScale));
   const expandingCards = effShape === "portrait" && settings.posterBackdropExpansion;
   const dockEnabled = effShape === "portrait" && settings.posterDockMagnification;
+  // In the built-in grid Harbor sets the column width inline. Reading it
+  // back via getComputedStyle during a page change flushes the entire page.
+  const knownGridWidth =
+    isWebOsTv() && !expandingCards && !dockEnabled && usesBuiltInStyles(settings);
+  const fixedPosters = knownGridWidth && (effShape === "portrait" || effShape === "landscape");
   const posterHeightRatio = effShape === "landscape" ? 9 / 16 : effShape === "square" ? 1 : 1.5;
   const containerRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -388,6 +539,11 @@ export function Row({
     setTrackEl(el);
   }, []);
   const [cellWidth, setCellWidth] = useState<number | null>(null);
+  const widthKey =
+    fixedPosters && webOsEagerColumns && scrollKey
+      ? JSON.stringify([scrollKey, effMin, window.innerWidth])
+      : undefined;
+  const cssWidth = cellWidth ?? (widthKey ? openingWidths.get(widthKey) : undefined) ?? effMin;
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{
@@ -400,39 +556,97 @@ export function Row({
     onEndRef.current = onEndReached;
   });
 
+  const [trackUpdates] = useState(() => (isWebOsTv() ? new Set<() => void>() : undefined));
   const [near, setNear] = useState(false);
+  // Measured webOS grids already update their own visible columns on scroll.
+  // Use that same notification when a row enters or leaves vertical range.
+  const gridActive = useRef(false);
+  useEffect(() => {
+    gridActive.current = alwaysActive || near;
+    if (cellWidth != null) trackUpdates?.forEach((refresh) => refresh());
+  }, [cellWidth, trackUpdates, alwaysActive, near]);
   const nearRef = useRef(false);
   const onScreenRef = useRef(false);
-  const skippedRef = useRef<boolean | null>(null);
+  const skippedRef = useRef<{ time: number | undefined; value: boolean } | null>(null);
   const columnRef = useRef<{ cellWidth: number; px: number | null } | null>(null);
   useEffect(() => {
     const el = shellRef.current;
     if (!el) return;
     const root = resolveRowScrollRoot(pageScrollRoot, el);
+    // A TV page can cross several shelves before the next batch of
+    // artwork has decoded. Prepare only the columns around the track.
+    const tvHome = isWebOsTv() && root?.hasAttribute("data-home-page");
+    const tvCatalog = isWebOsTv() && root?.matches(".harbor-detail-enter, [data-catalog-page]");
+    let disposed = false;
+    let cancelPrepare: (() => void) | undefined;
+    let retireTimer: number | undefined;
+    const retire = () => {
+      if (!disposed && !nearRef.current) startTransition(() => setNear(false));
+    };
     const stopNear = observeWithin(
       el,
-      PAGE_MARGIN,
+      compactLookahead
+        ? "450px 0px"
+        : tvHome
+          ? "7200px 0px"
+          : tvCatalog
+            ? "1800px 0px"
+            : PAGE_MARGIN,
       (entry) => {
+        // A parked Home loses all intersections at once. Retire lookahead rows
+        // normally, but keep the visible window until Home is shown again.
+        if (
+          tvHome &&
+          !entry.isIntersecting &&
+          onScreenRef.current &&
+          el.closest("[data-layer-inactive]")
+        )
+          return;
+        // A long lookahead can start many invisible shimmer animations.
+        // Keep fetching artwork and reveal any remaining loaders on entry.
+        if ((tvHome || tvCatalog) && entry.isIntersecting && !onScreenRef.current)
+          el.setAttribute("data-row-preparing", "");
         nearRef.current = entry.isIntersecting;
         columnRef.current = null;
         skippedRef.current = null;
-        startTransition(() => setNear(entry.isIntersecting));
+        cancelPrepare?.();
+        window.clearTimeout(retireTimer);
+        // The 1800px lookahead already protects a quick reversal. Waiting
+        // for a continuous scroll to end retains every card along the way.
+        if (tvCatalog && !entry.isIntersecting) {
+          if (retainWindow) return;
+          if (isScrollActive()) retireTimer = window.setTimeout(retire, 900);
+          else retire();
+        } else if (tvHome && !entry.isIntersecting) runAfterScroll(retire);
+        else if ((tvHome || tvCatalog) && isScrollActive()) {
+          cancelPrepare = queueRowCardUpdate(() => setNear(true), onScreenRef);
+        } else startTransition(() => setNear(entry.isIntersecting));
       },
       root,
     );
+    // Blink 87 excludes scrollport padding from the intersection root.
+    // Include the visible 56 px Home footer and a small overscan for motion.
     const stopOnScreen = observeWithin(
       el,
-      "0px",
+      tvHome || tvCatalog ? "64px 0px" : "0px",
       (entry) => {
+        // Hiding Standard reports every row as outside the viewport. Keep
+        // only the last visible rows ready for the return to this page.
+        if (!entry.isIntersecting && onScreenRef.current && isRowCovered(el)) return;
         onScreenRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && (tvHome || tvCatalog)) el.removeAttribute("data-row-preparing");
       },
       root,
     );
     return () => {
+      disposed = true;
+      cancelPrepare?.();
+      window.clearTimeout(retireTimer);
       stopNear();
       stopOnScreen();
+      if (tvHome || tvCatalog) el.removeAttribute("data-row-preparing");
     };
-  }, [pageScrollRoot]);
+  }, [pageScrollRoot, compactLookahead, retainWindow]);
   const measuredRef = useRef({ width: 0, effMin: 0 });
   // Width reported by the ResizeObserver for this row's container, so the measurement below does
   // not need a forced layout read.
@@ -457,31 +671,47 @@ export function Row({
     const fits = Math.max(1, Math.floor((available + GAP) / (effMin + GAP)));
     const raw = (available - (fits - 1) * GAP) / fits;
     const next = (Math.ceil(raw * 64) + 1) / 64;
+    if (widthKey) {
+      openingWidths.set(widthKey, next);
+      if (openingWidths.size > 8) openingWidths.delete(openingWidths.keys().next().value!);
+    }
     batchWrite(() => {
       cellWidthRef.current = next;
       setCellWidth(next);
     });
   };
   const lastScrollPosRef = useRef(0);
-  // The width of a cell the row shows at its current offset, null for the others. Needs no layout.
-  const shownWidth = useCallback((column: number, columns: number, rendered = false) => {
-    const cellWidth = cellWidthRef.current;
-    if (cellWidth === null) return null;
-    if (rendered || columnRef.current?.cellWidth !== cellWidth)
-      columnRef.current = { cellWidth, px: trackColumn(trackRef.current, cellWidth) };
-    const px = columnRef.current.px;
-    if (px === null) return null;
-    const stride = px + GAP;
-    const left = column * stride - lastScrollPosRef.current;
-    const width = columns * stride - GAP;
-    return left < measuredRef.current.width && left + width > 0 ? width : null;
-  }, []);
+  // Width for a visible cell, null for an offscreen cell, undefined for a variable-width grid.
+  const shownWidth = useCallback(
+    (column: number, columns: number, rendered = false) => {
+      const cellWidth = cellWidthRef.current;
+      if (cellWidth === null) return null;
+      if (
+        !knownGridWidth &&
+        ((rendered && !isWebOsTv()) || columnRef.current?.cellWidth !== cellWidth)
+      )
+        columnRef.current = { cellWidth, px: trackColumn(trackRef.current, cellWidth) };
+      const px = knownGridWidth ? cellWidth : columnRef.current!.px;
+      if (px === null) return undefined;
+      const stride = px + GAP;
+      const left = column * stride - lastScrollPosRef.current;
+      const width = columns * stride - GAP;
+      // The page observer clips against the track. Start the two adjacent
+      // posters now so a horizontal move cannot reveal a deferred image.
+      const margin = rendered && isWebOsTv() ? 300 : 0;
+      return left < measuredRef.current.width + margin && left + width > -margin ? width : null;
+    },
+    [knownGridWidth],
+  );
   // A row the browser renders needs no preparing, and its observers can be believed.
-  const isSkipped = useCallback((now = false) => {
-    if (now || skippedRef.current === null)
-      skippedRef.current =
-        trackRef.current?.checkVisibility?.({ contentVisibilityAuto: true }) === false;
-    return skippedRef.current;
+  const isSkipped = useCallback((observationTime?: number) => {
+    const previous = skippedRef.current;
+    if (previous && (observationTime === undefined || previous.time === observationTime))
+      return previous.value;
+    // Every cell in a row receives the same timestamp for this observer pass.
+    const value = trackRef.current?.checkVisibility?.({ contentVisibilityAuto: true }) === false;
+    skippedRef.current = { time: observationTime, value };
+    return value;
   }, []);
   const readPos = (el: HTMLDivElement) => {
     const pos = rtl ? -el.scrollLeft : el.scrollLeft;
@@ -496,9 +726,15 @@ export function Row({
   const measureScroll = () => {
     const el = trackRef.current;
     if (!el) return;
-    const pos = readPos(el);
-    const width = el.clientWidth;
-    const remaining = el.scrollWidth - width - pos;
+    // Before the first interaction the fixed grid starts at zero. The
+    // observer width excludes the track's symmetric padding on both sides.
+    const initial = knownGridWidth && !userInteractedRef.current && !lastScrollPosRef.current;
+    const width = initial ? measuredRef.current.width : el.clientWidth;
+    if (initial && (!width || cellWidthRef.current === null)) return;
+    const pos = initial ? 0 : readPos(el);
+    const remaining = initial
+      ? nextColumn * (cellWidthRef.current! + GAP) - GAP - width
+      : el.scrollWidth - width - pos;
     batchWrite(() => {
       setCanPrev(pos > 1);
       setCanNext(remaining > 1);
@@ -515,17 +751,15 @@ export function Row({
   useLayoutEffect(() => {
     measureRef.current = () => {
       measure();
-      measureScroll();
+      // Reading scrollWidth can force layout of a track the browser is skipping.
+      // When the row approaches the viewport, the near state schedules a new read.
+      if (alwaysActive || nearRef.current) measureScroll();
     };
   });
-  const measureFrame = useRef<number | null>(null);
+  const measureRow = useCallback(() => measureRef.current(), []);
   const scheduleMeasure = useCallback(() => {
-    if (measureFrame.current != null) return;
-    measureFrame.current = requestAnimationFrame(() => {
-      measureFrame.current = null;
-      measureRef.current();
-    });
-  }, []);
+    scheduleRowMeasurement(measureRow);
+  }, [measureRow]);
 
   const drag = useRef({
     active: false,
@@ -607,6 +841,7 @@ export function Row({
     [],
   );
 
+  const retained = !!renderTrack || placeholder != null;
   const childCount = Children.count(children);
   const memoryKey =
     scrollKey == null
@@ -633,13 +868,16 @@ export function Row({
   ]);
   useEffect(
     () => () => {
-      if (measureFrame.current != null) cancelAnimationFrame(measureFrame.current);
-      measureFrame.current = null;
+      pendingMeasurements.delete(measureRow);
+      if (pendingMeasurements.size === 0 && measurementFrame !== undefined) {
+        cancelAnimationFrame(measurementFrame);
+        measurementFrame = undefined;
+      }
     },
-    [],
+    [measureRow],
   );
   useLayoutEffect(() => {
-    if (!trackEl || cellWidth == null) return;
+    if (!trackEl || trackEl !== trackRef.current || cellWidth == null) return;
     if (memoryKey && !restoredRef.current && childCount > 0) {
       const n = recallRowScroll(memoryKey);
       // A fresh track is already at zero. Only a saved nonzero position needs
@@ -659,12 +897,36 @@ export function Row({
     }
   }, [childCount, cellWidth, trackEl, memoryKey, recallRowScroll]);
 
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || !retained) return;
+    const stop = observeResize(container, ({ width }) => {
+      if (width <= 0) return;
+      if (Math.abs(width - observedWidthRef.current) < 0.5) return;
+      observedWidthRef.current = width;
+      // A retained strip has no DOM track to measure. Its first cell
+      // width can be derived directly from this observer delivery.
+      if (cellWidthRef.current === null) measureRow();
+      else scheduleMeasure();
+    });
+    const edges = (event: Event) => {
+      const detail = (event as CustomEvent<{ prev: boolean; next: boolean }>).detail;
+      setCanPrev(detail.prev);
+      setCanNext(detail.next);
+    };
+    container.addEventListener("harbor:scene-edges", edges);
+    return () => {
+      stop();
+      container.removeEventListener("harbor:scene-edges", edges);
+    };
+  }, [retained, measureRow, scheduleMeasure]);
+
   useEffect(() => {
     const container = containerRef.current;
     const track = trackRef.current;
     if (!container || !track) return;
     // One shared ResizeObserver rather than one per row. A view mounts dozens of rows at once, so
-    // each private observer was another object created during the click that switched to it — and
+    // each private observer was another object created during the click that switched to it â€” and
     // the entry already carries the width, so the measurement needs no layout read either.
     const stopContainerResize = observeResize(container, (rect) => {
       if (rect.width <= 0) return;
@@ -695,6 +957,7 @@ export function Row({
     let saveTimer: number | null = null;
     const onScroll = () => {
       readPos(track);
+      trackUpdates?.forEach((refresh) => refresh());
       scheduleMeasure();
       if (!memoryKey) return;
       if (saveTimer != null) window.clearTimeout(saveTimer);
@@ -709,8 +972,10 @@ export function Row({
     };
     let wheelSettle: number | null = null;
     const onWheel = (e: WheelEvent) => {
-      userInteractedRef.current = true;
+      // A vertical page scroll must leave a fixed row on its cached
+      // geometry path until the viewer actually moves it sideways.
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      userInteractedRef.current = true;
       if (rafId.current != null && Math.abs(e.deltaX) < 4) return;
       cancelGlide();
       track.style.scrollSnapType = "none";
@@ -740,7 +1005,7 @@ export function Row({
       if (!scrollKey) return;
       if (!detail?.prefix || !scrollKey.startsWith(detail.prefix)) return;
       // Deferred by one frame. This fires from the click handler that switches views, and every
-      // matching row used to write scrollLeft and then read scrollWidth right there — a forced
+      // matching row used to write scrollLeft and then read scrollWidth right there â€” a forced
       // layout per row, synchronously inside the click. Coalescing the writes into a single frame
       // lets the browser lay out once, after the click has already been handled. The write below
       // still fires the track's own scroll handler, which is what updates the arrows.
@@ -751,7 +1016,10 @@ export function Row({
           window.clearTimeout(saveTimer);
           saveTimer = null;
         }
-        writePos(track, 0);
+        // Writing even zero can force Blink to lay out an entire hidden
+        // TV tab. The scroll handler records movement in either direction.
+        if (!isWebOsTv() || userInteractedRef.current || lastScrollPosRef.current !== 0)
+          writePos(track, 0);
         if (memoryKey) rememberRowScroll(memoryKey, 0);
         userInteractedRef.current = false;
       });
@@ -775,9 +1043,15 @@ export function Row({
         rememberRowScroll(memoryKey, lastScrollPosRef.current);
       }
     };
-  }, [scrollKey, memoryKey, rememberRowScroll, scheduleMeasure]);
+  }, [scrollKey, memoryKey, rememberRowScroll, scheduleMeasure, trackUpdates, retained]);
 
   const scroll = (dir: -1 | 1) => {
+    if (retained) {
+      containerRef.current
+        ?.querySelector("[data-scene-home]")
+        ?.dispatchEvent(new CustomEvent("harbor:scene-page", { detail: dir }));
+      return;
+    }
     const el = trackRef.current;
     if (!el) return;
     userInteractedRef.current = true;
@@ -883,18 +1157,25 @@ export function Row({
     const previousMemory = prevMemoryRef.current;
     prevAnchorRef.current = scrollAnchorKey;
     prevMemoryRef.current = memoryKey;
+    const track = trackRef.current;
+    // The ref is updated during commit, before trackEl catches up. A track
+    // replacing a placeholder starts at zero and has its own saved offset.
+    if (!track) return;
+    if (track !== trackEl) {
+      restoredRef.current = false;
+      userInteractedRef.current = false;
+      lastScrollPosRef.current = 0;
+      return;
+    }
     if (previousAnchor === scrollAnchorKey) return;
     // The head changing means the previous snapshot is no longer relevant.
     // Clear it so switching back to an old head cannot restore a hidden start.
     if (previousMemory) rememberRowScroll(previousMemory, 0);
-    const track = trackRef.current;
-    if (track) {
-      cancelGlide();
-      writePos(track, 0);
-    }
+    cancelGlide();
+    writePos(track, 0);
     if (memoryKey) rememberRowScroll(memoryKey, 0);
     userInteractedRef.current = false;
-  }, [scrollAnchorKey, memoryKey, rememberRowScroll]);
+  }, [scrollAnchorKey, memoryKey, rememberRowScroll, trackEl]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     dockPointerXRef.current = null;
@@ -985,6 +1266,10 @@ export function Row({
     }
   };
 
+  const fixedGrid =
+    trackUpdates && trackEl?.closest("[data-home-page], .harbor-detail-enter, [data-catalog-page]")
+      ? trackUpdates
+      : undefined;
   let nextColumn = 0;
   const trackPad = dockEnabled ? "pb-8 pt-14 -mb-8 -mt-14" : "py-5 -my-5 px-2 -mx-2 scroll-px-2";
   const hasHeader = !!(title || onViewAll || headerRight);
@@ -994,6 +1279,7 @@ export function Row({
     <div
       ref={shellRef}
       data-row-near={near ? "" : undefined}
+      data-row-retained={retainWindow ? "" : undefined}
       className={`harbor-row-shell flex min-w-0 flex-col gap-5 ps-[9px] ${shellRoom} ${className}`}
     >
       {hasHeader && (
@@ -1015,12 +1301,11 @@ export function Row({
           {title && (
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex min-w-0 items-center gap-2">
-                <h3
-                  className={`truncate font-medium tracking-tight ${titleClassName}`}
-                  style={{ fontSize: `${Math.round(17 * settings.rowTitleScale * titleScale)}px` }}
-                >
-                  {title}
-                </h3>
+                <ShelfHeading
+                  title={title}
+                  className={titleClassName}
+                  size={Math.round(17 * settings.rowTitleScale * titleScale)}
+                />
                 {titleExtra}
               </div>
               {headerDescription}
@@ -1048,96 +1333,141 @@ export function Row({
         </div>
       )}
       <div ref={containerRef} className="group/row relative min-w-0">
-        <RowTrackContext.Provider value={trackEl}>
-          <div
-            ref={trackCb}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={(event) => {
-              endDrag(event);
-              if (dockEnabled && event.pointerType !== "touch") schedulePosterDock(event.clientX);
-            }}
-            onPointerCancel={(event) => {
-              endDrag(event);
-              dockPointerXRef.current = null;
-              resetPosterDock();
-            }}
-            onPointerLeave={() => {
-              dockPointerXRef.current = null;
-              resetPosterDock();
-            }}
-            onClickCapture={onClickCapture}
-            onDragStart={(e) => e.preventDefault()}
-            className={`harbor-row-track items-start gap-5 overflow-x-auto overflow-y-hidden ${trackPad} [scroll-snap-type:x_mandatory] [&>*]:[scroll-snap-align:start] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] [overflow-anchor:none] [overscroll-behavior-x:contain] [&_img]:select-none [&_img]:[-webkit-user-drag:none] ${
-              expandingCards
-                ? "harbor-expanding-card-scope harbor-expanding-row flex flex-nowrap"
-                : "grid grid-flow-col"
-            }`}
-            style={
-              {
-                "--row-poster-height": `${(cellWidth ?? effMin) * posterHeightRatio}px`,
-                ...(expandingCards
-                  ? {}
-                  : { gridAutoColumns: cellWidth != null ? `${cellWidth}px` : `${effMin}px` }),
-                transform: near ? "translateZ(0)" : undefined,
-                contain: expandingCards ? "style" : "layout style",
-              } as React.CSSProperties
-            }
-          >
-            {Children.map(children, (child, i) => {
-              const span = isValidElement(child)
-                ? (child.props as { style?: { gridColumn?: string } }).style?.gridColumn
-                : undefined;
-              const spanCount = columnSpan(span);
-              const column = nextColumn;
-              nextColumn += spanCount;
-              const baseWidth = (cellWidth ?? effMin) * spanCount + GAP * (spanCount - 1);
-              const expanded = expandedCard?.index === i;
-              const desiredExpandedWidth =
-                expanded && expandedCard
-                  ? (cellWidth ?? effMin) * expandedCard.widthScale
+        {placeholder != null ? (
+          placeholder
+        ) : renderTrack ? (
+          cellWidth ? (
+            renderTrack(cellWidth, near)
+          ) : (
+            <div style={{ height: 340 }} />
+          )
+        ) : (
+          <RowTrackContext.Provider value={trackEl}>
+            <div
+              ref={trackCb}
+              data-row-shape={effShape}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={(event) => {
+                endDrag(event);
+                if (dockEnabled && event.pointerType !== "touch") schedulePosterDock(event.clientX);
+              }}
+              onPointerCancel={(event) => {
+                endDrag(event);
+                dockPointerXRef.current = null;
+                resetPosterDock();
+              }}
+              onPointerLeave={() => {
+                dockPointerXRef.current = null;
+                resetPosterDock();
+              }}
+              onClickCapture={onClickCapture}
+              onDragStart={(e) => e.preventDefault()}
+              className={`harbor-row-track items-start gap-5 overflow-x-auto overflow-y-hidden ${trackPad} [scroll-snap-type:x_mandatory] [&>*]:[scroll-snap-align:start] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] [overflow-anchor:none] [overscroll-behavior-x:contain] [&_img]:select-none [&_img]:[-webkit-user-drag:none] ${
+                expandingCards
+                  ? "harbor-expanding-card-scope harbor-expanding-row flex flex-nowrap"
+                  : "grid grid-flow-col"
+              }`}
+              style={
+                {
+                  "--row-cell-width": `${cssWidth}px`,
+                  "--row-caption-height": captionHeight == null ? undefined : `${captionHeight}px`,
+                  "--row-placeholder-space": knownGridWidth
+                    ? (effShape === "portrait" && !settings.hidePosterTitles) ||
+                      effShape === "square"
+                      ? "46px"
+                      : "0px"
+                    : undefined,
+                  "--row-placeholder-radius": knownGridWidth
+                    ? `${settings.posterRadius}px`
+                    : undefined,
+                  "--row-poster-height": `${cssWidth * posterHeightRatio}px`,
+                  ...(expandingCards ? {} : { gridAutoColumns: `${cssWidth}px` }),
+                  transform: near ? "var(--harbor-row-track-transform, translateZ(0))" : undefined,
+                  contain: expandingCards ? "style" : "layout style",
+                } as React.CSSProperties
+              }
+            >
+              {Children.map(children, (child, i) => {
+                const span = isValidElement(child)
+                  ? (child.props as { style?: { gridColumn?: string } }).style?.gridColumn
                   : undefined;
-              const viewportLimit = Math.max(
-                baseWidth,
-                (observedWidthRef.current || measuredRef.current.width || baseWidth) - GAP * 2,
-              );
-              const expandedWidth =
-                desiredExpandedWidth === undefined
-                  ? undefined
-                  : Math.max(baseWidth, Math.min(desiredExpandedWidth, viewportLimit));
-              return (
-                <LazyChild
-                  eager={alwaysActive}
-                  active={alwaysActive || near}
-                  measured={cellWidth !== null}
-                  column={column}
-                  columns={spanCount}
-                  shownWidth={shownWidth}
-                  isSkipped={isSkipped}
-                  rowOnScreen={onScreenRef}
-                  shape={effShape}
-                  span={span}
-                  expansion={
-                    expandingCards
-                      ? {
-                          index: i,
-                          baseWidth,
-                          expandedWidth,
-                          expanded,
-                          onExpand: expandRowCard,
-                          onCollapse: collapseRowCard,
-                        }
-                      : undefined
-                  }
-                >
-                  {child}
-                </LazyChild>
-              );
-            })}
-          </div>
-        </RowTrackContext.Provider>
-        <EdgeArrow side="left" visible={canPrev} always={arrowsAlways} onClick={() => scroll(-1)} />
-        <EdgeArrow side="right" visible={canNext} always={arrowsAlways} onClick={() => scroll(1)} />
+                const spanCount = columnSpan(span);
+                const column = nextColumn;
+                nextColumn += spanCount;
+                const baseWidth = (cellWidth ?? effMin) * spanCount + GAP * (spanCount - 1);
+                const expanded = expandedCard?.index === i;
+                const desiredExpandedWidth =
+                  expanded && expandedCard
+                    ? (cellWidth ?? effMin) * expandedCard.widthScale
+                    : undefined;
+                const viewportLimit = Math.max(
+                  baseWidth,
+                  (observedWidthRef.current || measuredRef.current.width || baseWidth) - GAP * 2,
+                );
+                const expandedWidth =
+                  desiredExpandedWidth === undefined
+                    ? undefined
+                    : Math.max(baseWidth, Math.min(desiredExpandedWidth, viewportLimit));
+                return (
+                  <LazyChild
+                    eager={alwaysActive || (column < webOsEagerColumns && isWebOsTv())}
+                    active={
+                      fixedGrid && knownGridWidth && cellWidth !== null
+                        ? gridActive
+                        : alwaysActive || near
+                    }
+                    measured={cellWidth !== null}
+                    reserveSlot={knownGridWidth && !span}
+                    trackUpdates={
+                      knownGridWidth || (effShape === "portrait" && !expandingCards && !dockEnabled)
+                        ? fixedGrid
+                        : undefined
+                    }
+                    column={column}
+                    columns={spanCount}
+                    shownWidth={shownWidth}
+                    isSkipped={isSkipped}
+                    rowOnScreen={onScreenRef}
+                    compactLookahead={compactLookahead}
+                    shape={effShape}
+                    span={span}
+                    expansion={
+                      expandingCards
+                        ? {
+                            index: i,
+                            baseWidth,
+                            expandedWidth,
+                            expanded,
+                            onExpand: expandRowCard,
+                            onCollapse: collapseRowCard,
+                          }
+                        : undefined
+                    }
+                  >
+                    {child}
+                  </LazyChild>
+                );
+              })}
+            </div>
+          </RowTrackContext.Provider>
+        )}
+        {placeholder == null && (
+          <>
+            <EdgeArrow
+              side="left"
+              visible={canPrev}
+              always={arrowsAlways}
+              onClick={() => scroll(-1)}
+            />
+            <EdgeArrow
+              side="right"
+              visible={canNext}
+              always={arrowsAlways}
+              onClick={() => scroll(1)}
+            />
+          </>
+        )}
       </div>
     </div>
   );
@@ -1161,6 +1491,7 @@ function EdgeArrow({
     const sideClass = side === "left" ? "start-0 justify-start" : "end-0 justify-end";
     return (
       <div
+        data-row-edge={side}
         className={`pointer-events-none absolute inset-y-0 z-30 flex w-14 items-center ${sideClass} ${
           always ? `transition-opacity duration-200 ${visible ? "opacity-100" : "opacity-0"}` : ""
         }`}
@@ -1206,6 +1537,7 @@ function EdgeArrow({
       : `opacity-0 ${enter} scale-[0.6] group-hover/edge:opacity-100 group-hover/edge:translate-x-0 group-hover/edge:scale-100 group-focus-visible/edge:opacity-100 group-focus-visible/edge:translate-x-0 group-focus-visible/edge:scale-100`;
   return (
     <div
+      data-row-edge={side}
       className={`pointer-events-none absolute inset-y-0 z-30 flex w-16 -translate-y-[7%] items-center ${
         side === "left" ? "start-[-40px] justify-start" : "end-[-40px] justify-end"
       }`}

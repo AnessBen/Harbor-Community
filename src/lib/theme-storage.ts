@@ -2,6 +2,7 @@ const DB_NAME = "harbor-theme";
 const DB_VERSION = 1;
 const STORE = "kv";
 const BG_KEY = "bg";
+export const CUSTOM_THEMES_KEY = "custom-themes";
 const LEGACY_LOCALSTORAGE_KEY = "harbor.theme.bg";
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
@@ -75,7 +76,22 @@ export async function deleteProfileBgImage(profileId: string): Promise<boolean> 
   return themeKvDelete(bgKey(profileId));
 }
 
+// Start only the storage read while webOS loads the main bundle. The
+// normal hydration path still owns validation, merging and migration.
+let startupThemes: Promise<string | null> | undefined;
+
+export function prefetchCustomThemes(): Promise<string | null> {
+  startupThemes ??= themeKvGet(CUSTOM_THEMES_KEY).catch(() => null);
+  return startupThemes;
+}
+
 export async function themeKvGet(key: string): Promise<string | null> {
+  if (key === CUSTOM_THEMES_KEY && startupThemes) {
+    const pending = startupThemes;
+    startupThemes = undefined;
+    const stored = await pending;
+    if (stored !== null) return stored;
+  }
   const db = await openDB();
   if (!db) return null;
   return new Promise((resolve) => {
@@ -91,6 +107,7 @@ export async function themeKvGet(key: string): Promise<string | null> {
 }
 
 export async function themeKvPut(key: string, value: string): Promise<boolean> {
+  if (key === CUSTOM_THEMES_KEY) startupThemes = undefined;
   const db = await openDB();
   if (!db) return false;
   return new Promise((resolve) => {
@@ -108,6 +125,7 @@ export async function themeKvPut(key: string, value: string): Promise<boolean> {
 }
 
 export async function themeKvDelete(key: string): Promise<boolean> {
+  if (key === CUSTOM_THEMES_KEY) startupThemes = undefined;
   const db = await openDB();
   if (!db) return false;
   return new Promise((resolve) => {

@@ -10,10 +10,12 @@ import * as homeCustomization from "../src/lib/home-customization.ts";
 
 const empty = () => null;
 
-function loadRows() {
+function loadRows(scene) {
   const mocks = {
     react: React,
     "react/jsx-runtime": jsx,
+    "@/lib/scene/scene-page": { sceneHomeEnabled: () => !!scene },
+    "@/components/catalog/catalog-rows": { CatalogScene: scene },
     "@/components/profiled": { Profiled: ({ children }) => children },
     "lucide-react": { ChevronRight: empty },
     "@/components/home-groups": { HomeGroups: empty },
@@ -31,6 +33,11 @@ function loadRows() {
     "@/lib/stremboxd/provider": { useLetterboxd: () => ({}) },
     "@/lib/i18n": { useT: () => (key) => key },
     "@/lib/home-customization": homeCustomization,
+    "@/lib/platform": {
+      isMobilePhoneLayout: () => false,
+      isAndroid: () => false,
+      isWebOsTv: () => !!scene,
+    },
     "@/lib/view": { useViewActions: () => ({ openGrid: empty }) },
     "./row-controls": { RowControls: empty },
     "@/lib/watched-title": { collapseWatchedKeys: (keys) => keys },
@@ -62,7 +69,7 @@ const rows = [
   { key: "tmdb-popular-movies", name: "Popular Movies", metas: [{ id: "tt9", name: "Nine" }] },
 ];
 
-async function titles(customization, editMode = false) {
+async function titles(customization, editMode = false, scene, input = rows) {
   const dom = new JSDOM("<div id='app'></div>", { url: "http://localhost/" });
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, {
@@ -74,11 +81,11 @@ async function titles(customization, editMode = false) {
   try {
     await React.act(() =>
       root.render(
-        React.createElement(loadRows(), {
-          rows,
+        React.createElement(loadRows(scene), {
+          rows: input,
           editMode,
           customization: { hidden: [], renamed: {}, ...customization },
-          orderKeys: rows.map((row) => row.key),
+          orderKeys: input.map((row) => row.key),
           onMove: empty,
           onToggleHidden: empty,
           onRename: empty,
@@ -178,4 +185,32 @@ test("the Options menu of Home's customize bar holds the switch and flips it", a
     dom.window.close();
     Object.assign(globalThis, previous);
   }
+});
+
+test("Standard Home keeps shared titles, actions, group boundaries and native fallback in the TV scene", async () => {
+  const customization = { addonNames: true };
+  const input = [
+    rows[0],
+    { key: "groups", name: "Groups", metas: [], libraryGroups: [] },
+    ...rows.slice(1),
+  ];
+  const original = await titles(customization);
+  const batches = [];
+  function Scene({ catalog, rows: group }) {
+    assert.equal(catalog, "standard-home");
+    batches.push(group.map(({ row }) => row.key));
+    for (const shelf of group)
+      assert.equal(typeof shelf.viewAll === "function", shelf.row.key === rows[0].key);
+    return group.map(({ row, header }) =>
+      React.createElement("h3", { key: row.key, "data-row-title": "" }, header),
+    );
+  }
+  assert.deepEqual(await titles(customization, false, Scene, input), original);
+  assert.deepEqual(batches, [[rows[0].key], [rows[1].key, rows[2].key]]);
+  assert.deepEqual(
+    await titles(customization, false, ({ fallback }) => fallback(), input),
+    original,
+  );
+  assert.deepEqual(await titles(customization, true, Scene), original);
+  assert.equal(batches.length, 2);
 });

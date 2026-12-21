@@ -1,3 +1,4 @@
+import { pinnedEngine } from "@/lib/devices/paired-engine";
 import { readActiveSettingsRaw } from "@/lib/settings/profile-store";
 import {
   DEFAULT_BUNDLED_PORT,
@@ -165,14 +166,19 @@ export function torrentsDisabled(): boolean {
 export function directTorrentEnabled(): boolean {
   if (torrentsDisabled()) return false;
   if (remoteStreamServerUrl()) return true;
-  return localTorrentAllowed();
+  return !pinnedEngine() && localTorrentAllowed();
 }
 
 export function directStreamAvailable(stream: { infoHash?: string | null }): boolean {
   if (torrentsDisabled()) return false;
   if (!stream.infoHash) return false;
-  if (!("__TAURI_INTERNALS__" in window)) return false;
-  return directTorrentEnabled();
+  if (remoteStreamServerUrl()) return true;
+  return (
+    !pinnedEngine() &&
+    typeof window !== "undefined" &&
+    "__TAURI_INTERNALS__" in window &&
+    localTorrentAllowed()
+  );
 }
 
 const P2P_MIN_SEEDERS = 2;

@@ -28,15 +28,35 @@ type MobileRemoteValue = {
 
 const Ctx = createContext<MobileRemoteValue | null>(null);
 
-export function MobileRemoteProvider({ children }: { children: ReactNode }) {
+export function MobileRemoteProvider({
+  children,
+  target,
+}: {
+  children: ReactNode;
+  target?: { host: string; key: string };
+}) {
+  const client = useRemoteClient(target?.host, target?.key);
+  return (
+    <RemoteControlsProvider client={client} target={!!target}>
+      {children}
+    </RemoteControlsProvider>
+  );
+}
+
+export function RemoteControlsProvider({
+  children,
+  target,
+  client,
+}: {
+  children: ReactNode;
+  target: boolean;
+  client: Pick<
+    ReturnType<typeof useRemoteClient>,
+    "status" | "snapshot" | "sendCommand" | "unauthorized" | "updateRequired"
+  >;
+}) {
   const t = useT();
-  const {
-    status,
-    snapshot,
-    sendCommand: sendRawCommand,
-    unauthorized,
-    updateRequired,
-  } = useRemoteClient();
+  const { status, snapshot, sendCommand: sendRawCommand, unauthorized, updateRequired } = client;
   const scope = snapshot.manga
     ? (snapshot.manga.scope ?? readingScope(snapshot.manga.mangaId, snapshot.manga.chapterId))
     : undefined;
@@ -55,6 +75,8 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   const timer = useRef<number>(0);
 
   useEffect(() => {
+    // A native remote has its own independent library and credentials.
+    if (target) return;
     const nextTmdb = snapshot.tmdbKey ?? "";
     const nextRpdb = snapshot.rpdbKey ?? "";
     const nextTvdb = snapshot.tvdbKey ?? "";
@@ -81,6 +103,7 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
       patch.translateDescriptions = snapshot.translateDescriptions;
     if (Object.keys(patch).length > 0) update(patch);
   }, [
+    target,
     snapshot.tmdbKey,
     snapshot.rpdbKey,
     snapshot.tvdbKey,
@@ -118,9 +141,18 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
         episode: opts?.episode,
         resume: opts?.resume ?? true,
       });
-      showFlash(sent, sent ? `Playing on your computer` : "Not connected to a computer");
+      showFlash(
+        sent,
+        target
+          ? sent
+            ? t("Sent to remote device")
+            : t("Connection failed")
+          : sent
+            ? `Playing on your computer`
+            : "Not connected to a computer",
+      );
     },
-    [sendCommand, showFlash],
+    [sendCommand, showFlash, target, t],
   );
 
   const openOnHost = useCallback(
@@ -145,6 +177,14 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
+      {target && status === "error" && !unauthorized && (
+        <p
+          role="status"
+          className="fixed inset-x-5 bottom-6 rounded-xl bg-elevated p-4 text-center text-sm text-ink"
+        >
+          {t("Check Wi-Fi. Retrying…")}
+        </p>
+      )}
       {updateRequired && (
         <div
           role="alert"

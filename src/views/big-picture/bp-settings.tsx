@@ -1,3 +1,4 @@
+import { DevicePanel } from "@/components/device-center";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { exitBigPicture, goBigPictureTab } from "@/lib/big-picture";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
@@ -8,9 +9,12 @@ import {
   subscribeSportsConsent,
 } from "@/lib/sports/consent";
 import { SFX } from "@/lib/sfx";
+import { isTvDevice } from "@/lib/platform";
+import { useDeviceUpdate } from "@/lib/updater/device-updates";
 import { useBpT } from "./bp-i18n";
 import { pushBpBack } from "./bp-back";
 import { setBpFocus } from "./use-bp-focus";
+import { useBpEntryState } from "./bp-view-state";
 import { BpConnect } from "./bp-connect";
 import { BpLiveSetup } from "./bp-live-setup";
 import { useBpOnboardFacts } from "./onboarding/use-bp-onboard-facts";
@@ -50,11 +54,10 @@ export function BpSettings() {
   const playlists = usePlaylists();
   const { settings, overscan, commit, auditionSound } = useBpSettingsWriter();
   const [pane, setPane] = useState<Pane>("root");
-  const [depth, setDepth] = useState(1);
-  const [active, setActive] = useState(0);
+  // Coming back from My Devices returns to the category that opened it.
+  const [depth, setDepth] = useBpEntryState("depth", 1);
+  const [active, setActive] = useBpEntryState("category", 0);
   const colRef = useRef<HTMLDivElement | null>(null);
-  const activeRef = useRef(0);
-  activeRef.current = active;
 
   const consent = useSyncExternalStore(
     subscribeSportsConsent,
@@ -62,9 +65,19 @@ export function BpSettings() {
     getSportsConsentServerSnapshot,
   );
   const connected = bpConnectedNames(facts);
-  const categories = bpSettingsCategories(settings, t, overscan, connected);
+  const updates = useDeviceUpdate();
+  const categories = bpSettingsCategories(
+    settings,
+    t,
+    overscan,
+    connected,
+    isTvDevice() ? updates.label : undefined,
+  );
   const cat: BpCatId = categories[active]?.id ?? "picture";
-  const controls = bpSettingsControls(cat, settings, t, overscan, consent.status !== "declined");
+  const controls =
+    depth === 2
+      ? bpSettingsControls(cat, settings, t, overscan, consent.status !== "declined")
+      : [];
 
   useEffect(
     () =>
@@ -89,11 +102,9 @@ export function BpSettings() {
     if (pane !== "root") return;
     const col = colRef.current;
     if (!col) return;
-    const el = col.querySelector<HTMLElement>(
-      depth === 2
-        ? "[data-bp-focusable]"
-        : `[data-bp-rail-row="${activeRef.current}"] [data-bp-focusable]`,
-    );
+    const el =
+      col.querySelector<HTMLElement>('[data-bp-autofocus="true"]') ??
+      col.querySelector<HTMLElement>("[data-bp-focusable]");
     if (el) setBpFocus(el, { silent: true });
   }, [depth, pane]);
 
@@ -132,91 +143,106 @@ export function BpSettings() {
 
   return (
     <div className={PAGE}>
-      <BpSettingsColumnBox scrollRef={colRef} scrollable={depth === 2}>
-        {depth === 1
-          ? categories.map((c, i) => (
-              <BpCategoryRow
-                key={c.id}
-                index={i}
-                label={c.label}
-                summary={c.summary}
-                active={i === active}
-                autofocus={i === active}
-                onFocus={() => setActive(i)}
-                onPress={() => setDepth(2)}
-              />
-            ))
-          : controls.map((control, i) => {
-              const index = controls
-                .slice(0, i)
-                .reduce(
-                  (rows, entry) =>
-                    rows +
-                    (entry.kind === "options" && entry.columns === 2
-                      ? Math.max(1, Math.ceil(entry.options.length / 2))
-                      : 1),
-                  0,
-                );
-              if (control.kind === "options") {
-                return (
-                  <BpOptionRow
-                    key={control.id}
-                    index={index}
-                    label={control.label}
-                    value={control.value}
-                    options={control.options}
-                    letter={control.letter}
-                    columns={control.columns}
-                    autofocus={i === 0}
-                    onPick={(v) => commit(control.id, v)}
-                    onCellFocus={control.id === "sound" ? auditionSound : undefined}
-                  />
-                );
-              }
-              if (control.kind === "multi") {
-                return (
-                  <BpMultiRow
-                    key={control.id}
-                    index={index}
-                    label={control.label}
-                    items={control.items}
-                    render={control.render}
-                    autofocus={i === 0}
-                    onToggle={(v) => commit(control.id, v)}
-                  />
-                );
-              }
-              if (control.kind === "push") {
-                return (
-                  <BpPushRow
-                    key={control.id}
-                    index={index}
-                    label={control.label}
-                    detail={
-                      control.pane === "connect"
-                        ? connected.length > 0
-                          ? t("Connected: {list}", { list: connected.join(", ") })
-                          : control.detail
-                        : playlists.length > 0
-                          ? t("{count} added", { count: playlists.length })
-                          : control.detail
-                    }
-                    autofocus={i === 0}
-                    onPress={() => setPane(control.pane)}
-                  />
-                );
-              }
+      <BpSettingsColumnBox scrollRef={colRef} scrollable={depth === 2 || isTvDevice()}>
+        {depth === 1 ? (
+          categories.map((c, i) => (
+            <BpCategoryRow
+              key={c.id}
+              index={i}
+              label={c.label}
+              summary={c.summary}
+              active={i === active}
+              autofocus={i === active}
+              onFocus={() => setActive(i)}
+              onPress={() => {
+                setActive(i);
+                setDepth(2);
+              }}
+            />
+          ))
+        ) : cat === "devices" ? (
+          <DevicePanel bigPicture />
+        ) : cat === "updates" ? (
+          <BpActionRow
+            index={0}
+            autofocus
+            flush
+            label={updates.action}
+            onPress={() => void updates.activate()}
+          />
+        ) : (
+          controls.map((control, i) => {
+            const index = controls
+              .slice(0, i)
+              .reduce(
+                (rows, entry) =>
+                  rows +
+                  (entry.kind === "options" && entry.columns === 2
+                    ? Math.max(1, Math.ceil(entry.options.length / 2))
+                    : 1),
+                0,
+              );
+            if (control.kind === "options") {
               return (
-                <BpActionRow
+                <BpOptionRow
                   key={control.id}
                   index={index}
                   label={control.label}
+                  value={control.value}
+                  options={control.options}
+                  letter={control.letter}
+                  columns={control.columns}
                   autofocus={i === 0}
-                  flush={control.id === "sportsNotice"}
-                  onPress={control.id === "sportsNotice" ? reviewSportsNotice : leave}
+                  onPick={(v) => commit(control.id, v)}
+                  onCellFocus={control.id === "sound" ? auditionSound : undefined}
                 />
               );
-            })}
+            }
+            if (control.kind === "multi") {
+              return (
+                <BpMultiRow
+                  key={control.id}
+                  index={index}
+                  label={control.label}
+                  items={control.items}
+                  render={control.render}
+                  autofocus={i === 0}
+                  onToggle={(v) => commit(control.id, v)}
+                />
+              );
+            }
+            if (control.kind === "push") {
+              return (
+                <BpPushRow
+                  key={control.id}
+                  index={index}
+                  label={control.label}
+                  detail={
+                    control.pane === "connect"
+                      ? connected.length > 0
+                        ? t("Connected: {list}", { list: connected.join(", ") })
+                        : control.detail
+                      : playlists.length > 0
+                        ? t("{count} added", { count: playlists.length })
+                        : control.detail
+                  }
+                  autofocus={i === 0}
+                  onPress={() => setPane(control.pane)}
+                />
+              );
+            }
+            return (
+              <BpActionRow
+                key={control.id}
+                index={index}
+                label={control.label}
+                autofocus={i === 0}
+                flush={control.id === "sportsNotice"}
+                onPress={control.id === "sportsNotice" ? reviewSportsNotice : leave}
+              />
+            );
+          })
+        )}
       </BpSettingsColumnBox>
 
       <BpSettingsPane
@@ -226,6 +252,7 @@ export function BpSettings() {
         t={t}
         overscan={overscan}
         connected={connected}
+        updates={updates}
       />
     </div>
   );

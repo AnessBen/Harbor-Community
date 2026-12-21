@@ -68,7 +68,6 @@ function useHostTier() {
     };
     const ro = new ResizeObserver(check);
     ro.observe(node);
-    check();
     return () => ro.disconnect();
   }, [node]);
   return { ref: setNode, tier };

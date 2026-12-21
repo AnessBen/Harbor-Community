@@ -10,6 +10,7 @@ import {
 import { openStyleBar } from "@/lib/player/sub-presets";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
 import { useT } from "@/lib/i18n";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { wasLimitReached } from "@/lib/subtitles/limit-signal";
 import { wasPendingSub } from "@/lib/subtitles/pending-subs";
@@ -35,6 +36,12 @@ export function SubtitleMenu(props: Props) {
   const [forceInline, setForceInline] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const useOverlay = props.useOverlayPopup === true;
+  const lastSubtitle = useRef<string | null>(null);
+  useEffect(() => {
+    if (props.selectedId) lastSubtitle.current = props.selectedId;
+    else if (!props.tracks.some((track) => track.id === lastSubtitle.current))
+      lastSubtitle.current = null;
+  }, [props.selectedId, props.tracks]);
   const propsRef = useRef(props);
   propsRef.current = props;
   const subtitleContext = useSubtitleContext();
@@ -217,9 +224,10 @@ export function SubtitleMenu(props: Props) {
         </button>
       </Tooltip>
       {open && (forceInline || !useOverlay) && (
-        <ResizableSubtitlePanel className="fixed end-14 bottom-[150px] animate-menu-pop">
+        <ResizableSubtitlePanel className="player-subtitle-panel fixed end-14 bottom-[150px] animate-menu-pop">
           <MenuBody
             {...props}
+            resumeId={isMobilePhoneLayout() ? lastSubtitle.current : undefined}
             preferredLanguages={preferredLanguages}
             onClose={() => setOpen(false)}
             onOpenStyleBar={openStyleBar}

@@ -3,7 +3,7 @@ import { registerCache } from "@/lib/memory-profiler";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { get } from "./tmdb-client";
 import { tmdbBackdropUrl, tmdbLogoUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
-import { imageLangParam, imageLangPriority, imageLangRank } from "./tmdb-image-lang";
+import { imageLangParam, imageLangPriority, imageLangRanker } from "./tmdb-image-lang";
 
 export type LogoEntry = { file_path: string; iso_639_1: string | null; vote_average?: number };
 
@@ -58,14 +58,19 @@ export async function fetchMovieAssets(
 
 export const pickLogo = (logos: LogoEntry[], originalLang?: string | null): string | undefined => {
   if (!logos?.length) return undefined;
-  const score = (l: LogoEntry) => {
-    const r = imageLangRank(l.iso_639_1, originalLang);
-    const base = r >= 0 ? r * 100 : 0;
-    const isPng = l.file_path?.toLowerCase().endsWith(".png") ? 5 : 0;
-    return base + isPng + (l.vote_average ?? 0);
-  };
-  const best = [...logos].sort((a, b) => score(b) - score(a))[0];
-  return tmdbLogoUrl(best?.file_path);
+  const rank = imageLangRanker(originalLang);
+  let best = logos[0];
+  let highest = -Infinity;
+  for (const logo of logos) {
+    const base = Math.max(0, rank(logo.iso_639_1)) * 100;
+    const isPng = logo.file_path?.toLowerCase().endsWith(".png") ? 5 : 0;
+    const score = base + isPng + (logo.vote_average ?? 0);
+    if (score > highest) {
+      best = logo;
+      highest = score;
+    }
+  }
+  return tmdbLogoUrl(best.file_path);
 };
 
 export async function tmdbLocalizedPoster(

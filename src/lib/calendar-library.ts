@@ -94,10 +94,13 @@ async function mapLimit<T, R>(
   limit: number,
   fn: (item: T) => Promise<R>,
   onProgress?: (results: R[]) => void,
+  signal?: AbortSignal,
 ): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += limit) {
+    if (signal?.aborted) throw new DOMException("Calendar closed", "AbortError");
     out.push(...(await Promise.all(items.slice(i, i + limit).map(fn))));
+    if (signal?.aborted) throw new DOMException("Calendar closed", "AbortError");
     onProgress?.([...out]);
   }
   return out;
@@ -468,7 +471,10 @@ async function candidateRoot(id: string): Promise<string> {
   return franchiseRoot(`kitsu:${kitsu}`).catch(() => `kitsu:${kitsu}`);
 }
 
-async function dropCatalogDuplicates(candidates: Candidate[]): Promise<Candidate[]> {
+async function dropCatalogDuplicates(
+  candidates: Candidate[],
+  signal?: AbortSignal,
+): Promise<Candidate[]> {
   const animeSeries = candidates.filter((c) => c.type === "series" && isAnimeId(c.id));
   if (animeSeries.length === 0) return candidates;
 
@@ -477,14 +483,26 @@ async function dropCatalogDuplicates(candidates: Candidate[]): Promise<Candidate
   // serially walking the whole library.
   const catalogSeries = candidates.filter((c) => c.type === "series" && !isAnimeId(c.id));
   const [animeRootRows, catalogRootRows] = await Promise.all([
-    mapLimit(animeSeries, ROOT_CONCURRENCY, async (c) => ({
-      id: c.id,
-      root: await candidateRoot(c.id),
-    })),
-    mapLimit(catalogSeries, ROOT_CONCURRENCY, async (c) => ({
-      id: c.id,
-      root: await candidateRoot(c.id),
-    })),
+    mapLimit(
+      animeSeries,
+      ROOT_CONCURRENCY,
+      async (c) => ({
+        id: c.id,
+        root: await candidateRoot(c.id),
+      }),
+      undefined,
+      signal,
+    ),
+    mapLimit(
+      catalogSeries,
+      ROOT_CONCURRENCY,
+      async (c) => ({
+        id: c.id,
+        root: await candidateRoot(c.id),
+      }),
+      undefined,
+      signal,
+    ),
   ]);
   const animeRoots = new Set(animeRootRows.map((row) => row.root));
   const duplicateIds = new Set(
@@ -501,6 +519,7 @@ export async function fetchLibraryCalendar(
   opts: {
     tmdbKey: string;
     includeTrakt: boolean;
+    signal?: AbortSignal;
     onProgress?: (items: CalendarItem[]) => void;
     onCount?: CountReporter;
   },
@@ -520,7 +539,7 @@ export async function fetchLibraryCalendar(
   ]);
 
   const gathered = gatherCandidates(stremio, local, trakt, locallyWatchedCandidates());
-  const candidates = await dropCatalogDuplicates(gathered);
+  const candidates = await dropCatalogDuplicates(gathered, opts.signal);
   if (candidates.length === 0) {
     if (stremioFailed) throw new Error("Couldn't load your library");
     return [];
@@ -529,6 +548,7 @@ export async function fetchLibraryCalendar(
     tmdbKey: opts.tmdbKey,
     onProgress: opts.onProgress,
     onCount: opts.onCount,
+    signal: opts.signal,
   });
 }
 
@@ -656,6 +676,7 @@ export async function resolveSavedCalendar(
   month: number,
   opts: {
     tmdbKey: string;
+    signal?: AbortSignal;
     onProgress?: (items: CalendarItem[]) => void;
     onCount?: CountReporter;
   },
@@ -695,6 +716,7 @@ export async function resolveSavedCalendar(
         seriesResults = rows;
         emitProgress();
       },
+      opts.signal,
     ),
     mapLimit(
       movies,
@@ -708,6 +730,7 @@ export async function resolveSavedCalendar(
         movieResults = rows;
         emitProgress();
       },
+      opts.signal,
     ),
   ]);
 

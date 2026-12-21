@@ -1,3 +1,4 @@
+import { FeedSurfaces } from "@/components/feed-shelf";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { LazyMount } from "@/components/lazy-mount";
@@ -90,11 +91,6 @@ const isSpecialRow = (key: string) => key.startsWith("special:");
 
 export function Discover({ active = true }: { active?: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
   useScrollMemory("discover", scrollRef, active);
 
   const { settings } = useSettings();
@@ -526,139 +522,145 @@ export function Discover({ active = true }: { active?: boolean }) {
   };
 
   return (
-    <main ref={scrollCb} className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-20 pt-28">
-      <ScrollRootContext.Provider value={scrollEl}>
-        <div {...contentDrag} data-context-page-background className="flex flex-col gap-14">
-          {pageRows.editMode || !hiddenFeatured ? (
-            <div className="relative">
-              {pageRows.editMode && (
-                <SectionEditBar
-                  name={t("Featured & Recommended")}
-                  hidden={hiddenFeatured}
-                  onToggle={() =>
-                    pageRows.persist(togglePageRowHidden(pageRows.custom, "section-featured"))
-                  }
-                />
-              )}
-              <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
-                <FeaturedBanner items={featReady ? shownFeatured : []} />
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-20 pt-28"
+    >
+      <FeedSurfaces enabled={!pageRows.editMode}>
+        <ScrollRootContext.Provider value={scrollRef}>
+          <div {...contentDrag} data-context-page-background className="flex flex-col gap-14">
+            {pageRows.editMode || !hiddenFeatured ? (
+              <div className="relative">
+                {pageRows.editMode && (
+                  <SectionEditBar
+                    name={t("Featured & Recommended")}
+                    hidden={hiddenFeatured}
+                    onToggle={() =>
+                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-featured"))
+                    }
+                  />
+                )}
+                <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
+                  <FeaturedBanner items={featReady ? shownFeatured : []} />
+                </div>
+                <div className="absolute end-0 bottom-4 z-10">{customizeBar}</div>
               </div>
-              <div className="absolute end-0 bottom-4 z-10">{customizeBar}</div>
-            </div>
-          ) : (
-            <div className="flex justify-end">{customizeBar}</div>
-          )}
+            ) : (
+              <div className="flex justify-end">{customizeBar}</div>
+            )}
 
-          {pageRows.editMode ? (
-            <div className="flex flex-col gap-4">
-              <div>
-                <SectionEditBar
-                  name={t("Can't decide?")}
-                  hidden={hiddenSurprise}
-                  onToggle={() =>
-                    pageRows.persist(togglePageRowHidden(pageRows.custom, "section-surprise"))
-                  }
-                />
-                <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
-                  <SurpriseMe pool={shownSurprisePool} />
+            {pageRows.editMode ? (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <SectionEditBar
+                    name={t("Can't decide?")}
+                    hidden={hiddenSurprise}
+                    onToggle={() =>
+                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-surprise"))
+                    }
+                  />
+                  <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
+                    <SurpriseMe pool={shownSurprisePool} />
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            !hiddenSurprise && (
-              <div
-                className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
-              >
-                {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
-              </div>
-            )
-          )}
+            ) : (
+              !hiddenSurprise && (
+                <div
+                  className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
+                >
+                  {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
+                </div>
+              )
+            )}
 
-          {!pageRows.editMode && voyageBannerPool.length >= 3 && (
-            <VoyageBanner pool={voyageBannerPool} />
-          )}
+            {!pageRows.editMode && voyageBannerPool.length >= 3 && (
+              <VoyageBanner pool={voyageBannerPool} />
+            )}
 
-          {shownLetterboxdRows.map((row, i) => {
-            const catalogId = row.key.replace("letterboxd-", "");
-            return (
-              <Row
-                key={row.key}
-                title={
-                  <>
-                    {row.name}
-                    <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
-                      Letterboxd
-                    </span>
-                  </>
-                }
-                titleExtra={
-                  <LetterboxdRowMenu
-                    canMoveUp={i > 0}
-                    canMoveDown={i < shownLetterboxdRows.length - 1}
-                    hidden={letterboxd.hiddenCatalogs.includes(catalogId)}
-                    onMoveUp={() => letterboxd.moveCatalog(catalogId, -1)}
-                    onMoveDown={() => letterboxd.moveCatalog(catalogId, 1)}
-                    onToggleHidden={() => letterboxd.toggleHidden(catalogId)}
-                  />
-                }
-                min={148}
-                shape="portrait"
-                scrollKey={`discover:${row.key}`}
-              >
-                {row.metas.map((m) => (
-                  <PickCard key={m.id} meta={m} />
-                ))}
-              </Row>
-            );
-          })}
-
-          {pageRows.editMode
-            ? editRails.map((item) => {
-                const hidden = pageRows.custom.hidden.includes(item.key);
-                const idx = orderKeys.indexOf(item.key);
-                return (
-                  <div key={item.key} data-scroll-anchor={`discover:${item.key}`}>
-                    <RowControls
-                      name={item.key in pageRows.custom.renamed ? item.title : t(item.title)}
-                      hidden={hidden}
-                      canMoveUp={idx > 0}
-                      canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
-                      onMoveUp={() =>
-                        pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, -1))
-                      }
-                      onMoveDown={() =>
-                        pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, 1))
-                      }
-                      onToggleHidden={() =>
-                        pageRows.persist(togglePageRowHidden(pageRows.custom, item.key))
-                      }
-                      onRename={(label) =>
-                        pageRows.persist(renamePageRow(pageRows.custom, item.key, label))
-                      }
-                      onResetName={() =>
-                        pageRows.persist(renamePageRow(pageRows.custom, item.key, ""))
-                      }
-                      isRenamed={item.key in pageRows.custom.renamed}
+            {shownLetterboxdRows.map((row, i) => {
+              const catalogId = row.key.replace("letterboxd-", "");
+              return (
+                <Row
+                  key={row.key}
+                  title={
+                    <>
+                      {row.name}
+                      <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
+                        Letterboxd
+                      </span>
+                    </>
+                  }
+                  titleExtra={
+                    <LetterboxdRowMenu
+                      canMoveUp={i > 0}
+                      canMoveDown={i < shownLetterboxdRows.length - 1}
+                      hidden={letterboxd.hiddenCatalogs.includes(catalogId)}
+                      onMoveUp={() => letterboxd.moveCatalog(catalogId, -1)}
+                      onMoveDown={() => letterboxd.moveCatalog(catalogId, 1)}
+                      onToggleHidden={() => letterboxd.toggleHidden(catalogId)}
                     />
-                    {!hidden && renderRow(item)}
-                  </div>
-                );
-              })
-            : visibleRails.map((item) => {
-                const row = renderRow(item);
-                if (!isSpecialRow(item.key)) return row;
-                return row ? (
-                  <div
-                    key={item.key}
-                    data-scroll-anchor={`discover:${item.key}`}
-                    className="empty:hidden"
-                  >
-                    <LazyMount minHeight={340}>{row}</LazyMount>
-                  </div>
-                ) : null;
-              })}
-        </div>
-      </ScrollRootContext.Provider>
+                  }
+                  min={148}
+                  shape="portrait"
+                  scrollKey={`discover:${row.key}`}
+                >
+                  {row.metas.map((m) => (
+                    <PickCard key={m.id} meta={m} />
+                  ))}
+                </Row>
+              );
+            })}
+
+            {pageRows.editMode
+              ? editRails.map((item) => {
+                  const hidden = pageRows.custom.hidden.includes(item.key);
+                  const idx = orderKeys.indexOf(item.key);
+                  return (
+                    <div key={item.key} data-scroll-anchor={`discover:${item.key}`}>
+                      <RowControls
+                        name={item.key in pageRows.custom.renamed ? item.title : t(item.title)}
+                        hidden={hidden}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+                        onMoveUp={() =>
+                          pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, -1))
+                        }
+                        onMoveDown={() =>
+                          pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, 1))
+                        }
+                        onToggleHidden={() =>
+                          pageRows.persist(togglePageRowHidden(pageRows.custom, item.key))
+                        }
+                        onRename={(label) =>
+                          pageRows.persist(renamePageRow(pageRows.custom, item.key, label))
+                        }
+                        onResetName={() =>
+                          pageRows.persist(renamePageRow(pageRows.custom, item.key, ""))
+                        }
+                        isRenamed={item.key in pageRows.custom.renamed}
+                      />
+                      {!hidden && renderRow(item)}
+                    </div>
+                  );
+                })
+              : visibleRails.map((item) => {
+                  const row = renderRow(item);
+                  if (!isSpecialRow(item.key)) return row;
+                  return row ? (
+                    <div
+                      key={item.key}
+                      data-scroll-anchor={`discover:${item.key}`}
+                      className="empty:hidden"
+                    >
+                      <LazyMount minHeight={340}>{row}</LazyMount>
+                    </div>
+                  ) : null;
+                })}
+          </div>
+        </ScrollRootContext.Provider>
+      </FeedSurfaces>
       <BackToTop scrollRef={scrollRef} />
     </main>
   );

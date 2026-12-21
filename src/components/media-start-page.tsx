@@ -8,7 +8,7 @@ import {
   Server,
   Tv,
 } from "lucide-react";
-import type { Ref } from "react";
+import { useRef, type Ref } from "react";
 import { NavGlyph } from "@/components/icons/nav-glyph";
 import { useT } from "@/lib/i18n";
 import "./media-start-page.css";
@@ -27,6 +27,7 @@ export function MediaStartPage({
   actionLabel?: string;
   actionRef?: Ref<HTMLButtonElement>;
 }) {
+  const root = useRef<HTMLElement>(null);
   const t = useT();
   const routes =
     kind === "live"
@@ -73,6 +74,7 @@ export function MediaStartPage({
 
   return (
     <section
+      ref={root}
       className="media-start-page"
       data-media-start={kind}
       aria-labelledby={`media-start-${kind}-title`}

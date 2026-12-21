@@ -567,31 +567,9 @@ fn fallback_missing_audio_device(mpv: &Mpv) {
     }
 }
 
-fn mpv_header_field(name: &str, value: &str) -> String {
-    // mpv parses this option as a comma-separated string list. An unescaped
-    // Accept-Language comma creates an invalid second HTTP header (HTTP 400).
-    format!("{name}: {value}")
-        .replace('\\', "\\\\")
-        .replace(',', "\\,")
-}
-
-/// The player's HTTP identity for a stream, shared with the thumbnail pipeline.
-pub(crate) fn stream_http_options(
-    headers: &Option<std::collections::HashMap<String, String>>,
-) -> (String, Vec<String>) {
-    let mut user_agent = "VLC/3.0.20 LibVLC/3.0.20".to_string();
-    let mut header_fields: Vec<String> = Vec::new();
-    if let Some(headers) = headers {
-        for (k, v) in headers {
-            if k.eq_ignore_ascii_case("user-agent") {
-                user_agent = v.clone();
-            } else {
-                header_fields.push(mpv_header_field(k, v));
-            }
-        }
-    }
-    (user_agent, header_fields)
-}
+use crate::stream_headers::stream_http_options;
+#[cfg(test)]
+use crate::stream_headers::mpv_header_field;
 
 // The PulseAudio client name is also how song_id identifies our playback on
 // Linux. Flatpak instances can share a sandbox PID, so PID alone cannot
@@ -3197,20 +3175,7 @@ pub async fn mpv_select_preloaded_tracks(
     .map_err(|e| e.to_string())
 }
 
-const MPV_COMMAND_PREFIXES: &[&str] = &[
-    "no-osd",
-    "osd-bar",
-    "osd-msg",
-    "osd-msg-bar",
-    "osd-auto",
-    "expand-properties",
-    "raw",
-    "repeatable",
-    "nonrepeatable",
-    "nonscalable",
-    "async",
-    "sync",
-];
+use crate::mpv_console::{MPV_COMMAND_PREFIXES, MPV_CONSOLE_PROPERTY_COMMANDS, validate_console_command_argv, value_to_arg, mpv_property_blocked};
 
 fn validate_mpv_command_argv(cmd: &[Value]) -> Result<(String, Vec<String>), String> {
     if cmd.is_empty() {
@@ -3305,77 +3270,6 @@ const MPV_ALLOWED_COMMANDS: &[&str] = &[
     "script-message",
     "script-message-to",
 ];
-
-const MPV_CONSOLE_ALLOWED_COMMANDS: &[&str] = &[
-    "af",
-    "vf",
-    "seek",
-    "stop",
-    "frame-step",
-    "frame-back-step",
-    "ao-reload",
-    "script-reload",
-    "change-list",
-    "show-text",
-    "show-progress",
-    "print-text",
-    "script-binding",
-    "script-message",
-    "script-message-to",
-    "add",
-    "cycle",
-    "cycle-values",
-    "multiply",
-    "set",
-];
-
-const MPV_CONSOLE_PROPERTY_COMMANDS: &[&str] = &[
-    "set",
-    "add",
-    "cycle",
-    "cycle-values",
-    "multiply",
-    "change-list",
-];
-
-fn validate_console_command_argv(cmd: &[Value]) -> Result<Vec<String>, String> {
-    let args: Vec<String> = cmd.iter().map(value_to_arg).collect();
-    if args.is_empty() {
-        return Err("empty command".into());
-    }
-    let mut idx = 0;
-    while idx < args.len() && MPV_COMMAND_PREFIXES.contains(&args[idx].as_str()) {
-        if args[idx] == "async" {
-            return Err("async prefix is not supported in console".into());
-        }
-        idx += 1;
-    }
-    let real_cmd = args
-        .get(idx)
-        .ok_or_else(|| "missing command after prefixes".to_string())?
-        .as_str();
-    if !MPV_CONSOLE_ALLOWED_COMMANDS.contains(&real_cmd) {
-        return Err(format!("console command not allowed: {}", real_cmd));
-    }
-    if MPV_CONSOLE_PROPERTY_COMMANDS.contains(&real_cmd) {
-        let mut prop_idx = idx + 1;
-        if real_cmd == "cycle-values"
-            && args
-                .get(prop_idx)
-                .map(|s| s.trim_matches(|c| c == '"' || c == '\''))
-                == Some("!reverse")
-        {
-            prop_idx += 1;
-        }
-        let prop = args
-            .get(prop_idx)
-            .ok_or_else(|| format!("{} requires a property name", real_cmd))?;
-        if mpv_property_blocked(prop) {
-            return Err(format!("property blocked: {}", prop));
-        }
-    }
-    Ok(args)
-}
 
 #[tauri::command]
 pub async fn mpv_console_command(
@@ -3800,51 +3694,7 @@ pub async fn mpv_write_custom_file(
     Ok(())
 }
 
-fn mpv_property_blocked(name: &str) -> bool {
-    // Fail closed on property expansion expressions (${missing:log-file}) or backslash escapes ("lo\u0067-file")
-    if name.contains('$') || name.contains('\\') {
-        return true;
-    }
-    let n = name.to_ascii_lowercase();
-    let n = n
-        .strip_prefix("options/")
-        .or_else(|| n.strip_prefix("file-local-options/"))
-        .unwrap_or(&n);
-    const BLOCKED: &[&str] = &[
-        "script",
-        "input-",
-        "load-scripts",
-        "ytdl-raw",
-        "screenshot-dir",
-        "screenshot-directory",
-        "screenshot-template",
-        "sub-add",
-        "log-file",
-        "terminal",
-        "vo-image-",
-        "record-file",
-        "dump-cache-file",
-        "ao-pcm-file",
-        "watch-later-directory",
-    ];
-    BLOCKED.iter().any(|b| n.starts_with(b))
-}
 
-fn value_to_arg(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Bool(b) => {
-            if *b {
-                "yes".into()
-            } else {
-                "no".into()
-            }
-        }
-        Value::Number(n) => n.to_string(),
-        Value::Null => String::new(),
-        _ => v.to_string(),
-    }
-}
 
 #[tauri::command]
 pub async fn mpv_set_property(

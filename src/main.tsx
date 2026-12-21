@@ -1,13 +1,21 @@
+import "./lib/random-uuid";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "@/App";
+import { App, preloadWebOsHome } from "@/App";
+import { readActiveSettingsRaw } from "@/lib/settings/profile-store";
 import { BootRecovery } from "@/components/boot-recovery";
 import { markBootFallback, withBootWatchdog } from "@/lib/boot-dependencies";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
-import { applyOsDataset } from "@/lib/platform";
+import { applyOsDataset, isWebOsTv } from "@/lib/platform";
+import {
+  keepWebOsScriptActive,
+  needsWebOsScriptKeepAlive,
+  waitForWebOsHome,
+} from "@/lib/webos-startup";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { loadSecrets } from "@/lib/secret-store";
 import { loadDurableStore } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
@@ -34,6 +42,11 @@ import {
   startupMark,
   startupMarkOnce,
 } from "@/lib/startup-trace";
+
+if (import.meta.env.MODE === "webos" && needsWebOsScriptKeepAlive(navigator.userAgent)) {
+  const stop = keepWebOsScriptActive();
+  if (import.meta.hot) import.meta.hot.dispose(stop);
+}
 
 // Loaded only when a DJ window is actually opened; not part of the core entry graph.
 const DjDeckApp = lazy(() =>
@@ -239,11 +252,16 @@ function MainRoot() {
   useEffect(() => {
     if (!appReady) return;
     const wait = Math.max(0, MIN_BOOT_MS - (performance.now() - mountedAt.current));
+    let stopWaiting: (() => void) | undefined;
     const timer = window.setTimeout(() => {
       revealRoot();
-      dismissBootSplash();
+      if (isWebOsTv()) stopWaiting = waitForWebOsHome(dismissBootSplash);
+      else dismissBootSplash();
     }, wait);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      stopWaiting?.();
+    };
   }, [appReady]);
 
   return <App onReady={markAppReady} />;
@@ -317,6 +335,18 @@ async function mount() {
     bundledAwardsReady.then(() => startupMarkOnce("boot.awards-done")),
     8_000,
   );
+  // SystemJS otherwise discovers the renderer only after the first
+  // catalog layout. Let it load alongside storage and award metadata.
+  if (import.meta.env.MODE === "webos" && sceneHomeEnabled()) {
+    void import("./views/home/scene-renderer").catch(() => {});
+    // A hint only. The restored profile still decides which view mounts.
+    try {
+      const preferences = JSON.parse(readActiveSettingsRaw() ?? "null");
+      void preloadWebOsHome(preferences?.bigPictureAutoStart !== false).catch(() => {});
+    } catch {
+      // A malformed setting must not block normal startup and recovery.
+    }
+  }
   const features = await featuresPromise;
   if (features.timedOut || features.failed) markBootFallback("features");
   const musicEnabled = getInstallFeatures().music;

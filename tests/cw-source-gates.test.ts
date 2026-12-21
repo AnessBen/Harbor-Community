@@ -37,6 +37,9 @@ function harness(bigPicture: boolean, sources: any, privateProfile = false) {
     t: Date.now(),
   }));
   const noop = () => {};
+  const isCwMember = (row: any) =>
+    (row.state?.flaggedWatched ?? 0) === 0 &&
+    (!(row.state?.duration > 0) || (row.state.timeOffset ?? 0) / row.state.duration < 0.9);
   const mocks = {
     "@/lib/watched-threshold": { watchedThreshold: () => 85, watchedThresholdForId: () => 85 },
     "@/lib/auth": { useAuth: () => ({ authKey: null }) },
@@ -61,10 +64,10 @@ function harness(bigPicture: boolean, sources: any, privateProfile = false) {
       },
     },
     "@/lib/stremio": {
+      cachedLibrary: () => undefined,
       ANIME_CLOUD_ID: /^(kitsu|mal):/,
-      isCwMember: (row: any) =>
-        (row.state?.flaggedWatched ?? 0) === 0 &&
-        (!(row.state?.duration > 0) || (row.state.timeOffset ?? 0) / row.state.duration < 0.9),
+      createCwScan: () => ({ isMember: isCwMember }),
+      isCwMember,
       isCwAdvanceSource: (row: any) =>
         row.type === "series" &&
         (row.state?.season ?? 0) >= 1 &&
@@ -81,6 +84,7 @@ function harness(bigPicture: boolean, sources: any, privateProfile = false) {
           : (row.state?.flaggedWatched ?? 0) > 0),
       cwMemberViaResume: () => false,
       cwSortKey: () => 1,
+      sortCwCandidates: (items: any[]) => items,
       episodeFromVideoId: () => null,
       library: async () => [],
       isAnimeCwItem: () => true,
@@ -90,6 +94,7 @@ function harness(bigPicture: boolean, sources: any, privateProfile = false) {
     "@/lib/anime-detect": { detectAnimeForCw: noop, useDetectedAnimeVersion: () => 0 },
     "@/lib/cw-dismiss": {
       isCwDismissed: (i: any) => dismissed.has(i._id),
+      withoutDismissed: (items: any[]) => items.filter((i) => !dismissed.has(i._id)),
       useCwDismissVersion: () => 0,
     },
     "@/lib/anime-cw-ids": { animeCwIdsVersion: () => 0, subscribeAnimeCwIds: () => noop },

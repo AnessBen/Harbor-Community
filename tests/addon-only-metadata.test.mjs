@@ -332,6 +332,37 @@ const metaAddon = (id, resources = ["meta"]) => ({
   transportUrl: `https://${id}.test/manifest.json`,
 });
 
+test("metadata ranking derives keys once per installed configuration and follows edits", () => {
+  let calls = 0;
+  const { orderedMetadataAddons, metadataAddonKey } = load("metadata-addons.ts", {
+    "./addon-configuration-key": {
+      addonConfigurationKey: (url) => {
+        calls++;
+        return url.startsWith("https://") ? url : undefined;
+      },
+    },
+    "./addons-store/reorder": {
+      applyOrderToItems: (items) => [...items],
+      loadDisplayOrder: () => [],
+    },
+  });
+  const first = metaAddon("one");
+  const second = metaAddon("two");
+  second.manifest.id = first.manifest.id;
+  const sort = () => orderedMetadataAddons([first, second], [second.transportUrl]);
+  assert.equal(sort()[0], second);
+  assert.equal(sort()[0], second);
+  assert.equal(calls, 2);
+  first.transportUrl = second.transportUrl;
+  assert.equal(sort().length, 1);
+  assert.equal(calls, 3);
+  first.transportUrl = "harbor-plugin://local";
+  assert.equal(metadataAddonKey(first), "one");
+  first.manifest.id = "updated";
+  assert.equal(metadataAddonKey(first), "updated");
+  assert.equal(calls, 4);
+});
+
 test("metadata order ignores non-meta addons and recognizes custom ID namespaces", () => {
   const f = fixture();
   const items = [

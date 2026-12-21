@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createAddonCatalogFetcher, type AddonCatalogCursor, type CatalogDef } from "@/lib/addons";
 import { fetchManifestAt, loadInstalled } from "@/lib/addon-store";
 import type { Meta } from "@/lib/cinemeta";
+import { useBpEntryState } from "../bp-view-state";
 import { bpAddonBase, bpCursorFor, bpUsableCatalogs } from "./bp-addon-entries";
 
 export type BpAddonCatalog = {
@@ -68,6 +69,14 @@ export function useBpAddonCatalogs(base: string): {
   return { catalogs: seed.length > 0 ? seed : (fetched ?? []), loading };
 }
 
+type CatalogPage = {
+  key: string;
+  metas: Meta[];
+  next: ReturnType<typeof createAddonCatalogFetcher>;
+  offset: number;
+  done: boolean;
+};
+
 export function useBpAddonFeed(cursor: AddonCatalogCursor | undefined): {
   metas: Meta[];
   loading: boolean;
@@ -75,66 +84,54 @@ export function useBpAddonFeed(cursor: AddonCatalogCursor | undefined): {
   loadMore: () => void;
 } {
   const key = cursor ? `${cursor.base}|${cursor.type}|${cursor.id}` : "";
-  const [metas, setMetas] = useState<Meta[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
-  // The fetcher learns the addon's page size from its first answer, so it has to
-  // survive across loadMore calls or every page re-requests skip=0.
-  const fetcher = useRef<((page: number, loaded?: number) => Promise<Meta[]>) | null>(null);
-  const busy = useRef(false);
-  const loaded = useRef(0);
-
+  // Keep the current feed and its learned page size together when a title
+  // is opened. A new catalog replaces this snapshot, including its cursor.
+  const [saved, setSaved] = useBpEntryState<CatalogPage | null>("addonFeed", null);
+  const page = saved?.key === key ? saved : null;
+  const busy = useRef<CatalogPage | null>(null);
   useEffect(() => {
-    setMetas([]);
-    setDone(false);
-    loaded.current = 0;
-    busy.current = false;
-    fetcher.current = cursor ? createAddonCatalogFetcher(cursor) : null;
-    if (!cursor) return;
+    if (!cursor || page) return;
     let alive = true;
-    setLoading(true);
-    void fetcher.current!(1, 0)
-      .then((page) => {
-        if (!alive) return;
-        loaded.current = page.length;
-        setMetas(page);
-        setDone(page.length === 0);
-      })
-      .catch(() => {
-        if (alive) setDone(true);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+    const next = createAddonCatalogFetcher(cursor);
+    void next(1, 0)
+      .catch(() => [])
+      .then((metas) => {
+        if (alive) setSaved({ key, next, metas, offset: metas.length, done: metas.length === 0 });
       });
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [key, !!page, setSaved]);
 
-  const loadMore = (): void => {
-    const next = fetcher.current;
-    if (!next || busy.current || done || loading) return;
-    busy.current = true;
-    void next(2, loaded.current)
-      .then((page) => {
-        if (page.length === 0) {
-          setDone(true);
-          return;
-        }
-        loaded.current += page.length;
-        // Addons repeat entries across pages far more often than TMDB does, and
-        // a duplicated id inside a keyed grid is a React warning plus a tile
-        // that shares focus state with its twin.
-        setMetas((prev) => {
-          const seen = new Set(prev.map((m) => m.id));
-          return [...prev, ...page.filter((m) => m.id && !seen.has(m.id))];
+  const loadMore = () => {
+    if (!page || busy.current === page || page.done) return;
+    busy.current = page;
+    void page
+      .next(2, page.offset)
+      .then((items) => {
+        setSaved((current) => {
+          if (current !== page) return current;
+          const seen = new Set(page.metas.map((m) => m.id));
+          const added = items.filter((m) => {
+            if (!m.id || seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
+          return {
+            ...page,
+            metas: page.metas.concat(added),
+            offset: page.offset + items.length,
+            done: !added.length,
+          };
         });
       })
-      .catch(() => setDone(true))
+      .catch(() => {
+        setSaved((current) => (current === page ? { ...page, done: true } : current));
+      })
       .finally(() => {
-        busy.current = false;
+        if (busy.current === page) busy.current = null;
       });
   };
 
-  return { metas, loading, done, loadMore };
+  return { metas: page?.metas ?? [], loading: !!cursor && !page, done: !!page?.done, loadMore };
 }

@@ -30,7 +30,9 @@ import {
 } from "@/lib/spoilers";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useT } from "@/lib/i18n";
+import { useView } from "@/lib/view";
 import { EpisodeDownloadButton } from "./episode-download-button";
+import { EpisodeDetailsButton } from "./episode-details-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
 import { resumeDefaultSeason } from "@/lib/episode-progress";
 import { absoluteNumberFor, distinctAbsolute, seasonOffsets } from "@/lib/episode-absolute";
@@ -549,6 +551,7 @@ export function CinemetaEpisodeRow({
   const t = useT();
   const playLocalAware = useLocalAwareSeriesPlay();
   const { settings } = useSettings();
+  const { openEpisodeDetail } = useView();
   const aired = ep.released ?? ep.firstAired ?? null;
   const epNumber = ep.episode ?? ep.number ?? flatIndex ?? 1;
   const season = ep.season ?? 0;
@@ -569,6 +572,7 @@ export function CinemetaEpisodeRow({
       data-heatmap-season={season}
       data-heatmap-episode={epNumber}
       data-no-card-ring
+      data-episode-list-row
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
     >
@@ -582,7 +586,10 @@ export function CinemetaEpisodeRow({
         }
         className="flex min-w-0 flex-1 gap-6 text-start"
       >
-        <div className="relative w-[200px] shrink-0 overflow-hidden rounded-lg">
+        <div
+          data-episode-list-still
+          className="relative w-[200px] shrink-0 overflow-hidden rounded-lg"
+        >
           <div className={spoiler.thumb ? SPOILER_THUMB_CLASS : undefined}>
             <Poster
               src={ep.thumbnail}
@@ -591,7 +598,10 @@ export function CinemetaEpisodeRow({
               lazy
             />
           </div>
-          <div className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            data-episode-list-play
+            className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
               <Play size={18} fill="currentColor" />
             </div>
@@ -645,6 +655,14 @@ export function CinemetaEpisodeRow({
           season={season}
           episode={epNumber}
           episodeTitle={ep.name || ep.title || undefined}
+        />
+      )}
+      {ep.season != null && (
+        <EpisodeDetailsButton
+          mobileOnly
+          onClick={() =>
+            openEpisodeDetail(meta.id, season, epNumber, meta, { meta, episode: playEpisode })
+          }
         />
       )}
       <EpisodeDownloadButton meta={meta} episode={playEpisode} />

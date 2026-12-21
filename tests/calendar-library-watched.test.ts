@@ -39,6 +39,7 @@ type Api = {
     opts: {
       tmdbKey: string;
       onProgress?: (items: CalendarRow[]) => void;
+      signal?: AbortSignal;
       onCount?: (done: number, total: number) => void;
     },
   ) => Promise<CalendarRow[]>;
@@ -430,6 +431,31 @@ test("library resolution publishes partial rows before the slowest batch finishe
   releaseMovie();
   const final = await pending;
   assert.equal(final.length, 2);
+});
+
+test("leaving the calendar stops subsequent lookup batches", async () => {
+  const api = load();
+  const controller = new AbortController();
+  const candidates = Array.from({ length: 24 }, (_, i) => ({
+    id: "tt" + (510 + i),
+    type: "series" as const,
+    name: "Test",
+    mtime: i,
+    temp: false,
+  }));
+  let resolved = 0;
+  await assert.rejects(
+    api.resolveSavedCalendar(candidates, CURRENT_YEAR, CURRENT_MONTH, {
+      tmdbKey: "",
+      signal: controller.signal,
+      onCount: (done) => {
+        resolved = done;
+      },
+      onProgress: () => controller.abort(),
+    }),
+    { name: "AbortError" },
+  );
+  assert.ok(resolved > 0 && resolved < candidates.length);
 });
 
 test("library resolution counts every saved title it checks", async () => {

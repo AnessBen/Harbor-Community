@@ -6,6 +6,7 @@ export const PLAY_ON_ACTIONS = ["playMeta", "queueMeta", "setConfig", "setTheme"
 export type PlayOnHostAction = (typeof PLAY_ON_ACTIONS)[number];
 
 export type TrustedPeer = {
+  streamingOnly?: boolean;
   peerId: string;
   name: string;
   platform: string;
@@ -42,6 +43,7 @@ function cleanPeer(row: unknown): TrustedPeer | null {
   return {
     peerId,
     tokenHash,
+    ...(r.streamingOnly === true ? { streamingOnly: true } : {}),
     name: str(r.name),
     platform: str(r.platform),
     version: str(r.version),
@@ -88,9 +90,15 @@ export class HostTrustStore {
     return this.rows.get(peerId) ?? null;
   }
 
-  async remember(peer: PeerIdentity, token: string, pairedAt: number): Promise<void> {
+  async remember(
+    peer: PeerIdentity,
+    token: string,
+    pairedAt: number,
+    streamingOnly = false,
+  ): Promise<void> {
     this.load();
     this.rows.set(peer.id, {
+      ...(streamingOnly ? { streamingOnly: true } : {}),
       peerId: peer.id,
       name: peer.name,
       platform: peer.platform,
@@ -116,7 +124,7 @@ export class HostTrustStore {
 
   async verify(peerId: string, token: string): Promise<boolean> {
     const row = this.peer(peerId);
-    if (!row || !token) return false;
+    if (!row || row.streamingOnly || !token) return false;
     return sameSecret(await hashToken(token), row.tokenHash);
   }
 

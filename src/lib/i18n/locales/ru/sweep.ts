@@ -1977,6 +1977,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "Каналов: {n}",
   "{n} characters": "Персонажей: {n}",
   "{n} min left": "Осталось {n} мин",
+  "1 more detail": "Ещё 1 подробность",
   "{n} more details": "Ещё подробностей: {n}",
   "{n} ms round trip": "Отклик: {n} мс",
   "{n} nominations": "Номинаций: {n}",

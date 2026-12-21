@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import {
   Activity,
   Captions,
@@ -425,16 +426,18 @@ function ClipButton({ ctx }: { ctx: ExtraControlCtx }) {
               <Plus size={14} strokeWidth={2.4} />
             </button>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!x?.onClipSave}
-            onClick={() => save(true)}
-            className={MENU_ROW}
-          >
-            <Captions size={15} strokeWidth={2.1} className="text-ink-muted" />
-            <span className="min-w-0 flex-1 truncate">{t("With subtitles")}</span>
-          </button>
+          {!isAndroid() && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!x?.onClipSave}
+              onClick={() => save(true)}
+              className={MENU_ROW}
+            >
+              <Captions size={15} strokeWidth={2.1} className="text-ink-muted" />
+              <span className="min-w-0 flex-1 truncate">{t("With subtitles")}</span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

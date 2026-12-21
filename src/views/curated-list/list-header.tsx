@@ -1,3 +1,4 @@
+import { collageBackdrop, retryCollageBackdrop } from "@/lib/image-rung";
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import { formatAirDate } from "@/lib/dates";
@@ -23,7 +24,7 @@ export function ListHeader({ list }: { list: CuratedList }) {
   const tiles = useMemo(() => {
     const imgs = list.head
       .slice(0, SLOTS)
-      .map((item) => `https://images.metahub.space/background/medium/${item.imdb}/img`);
+      .map((item) => collageBackdrop(item.imdb, Math.max(360, (window.innerWidth / 6) * 1.04)));
     if (imgs.length < 3) return [];
     return Array.from({ length: SLOTS }, (_, i) => imgs[i % imgs.length]);
   }, [list]);
@@ -50,6 +51,7 @@ export function ListHeader({ list }: { list: CuratedList }) {
             <div key={`${src}-${i}`} className="overflow-hidden">
               <img
                 src={src}
+                onError={(event) => retryCollageBackdrop(event.currentTarget)}
                 alt=""
                 draggable={false}
                 loading="lazy"

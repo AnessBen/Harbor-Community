@@ -864,6 +864,22 @@ test("private-store migration preserves old dismissals only for profiles that ex
   );
 });
 
+test("each Continue Watching filter reads its own profile and follows checkpoint changes", () => {
+  const h = harness(JSON.stringify({ "tt-test": Date.now() }));
+  h.data.set("harbor.profiles.v1", JSON.stringify({ profiles: [{ id: "alice" }] }));
+  const rows = [item(), { ...item(), _id: "another" }];
+  for (const id of ["alice", "new-profile", "alice"]) {
+    h.setPrivateProfile(id);
+    const filtered = h.api.withoutDismissed(rows);
+    assert.deepEqual(
+      filtered,
+      rows.filter((entry) => !h.api.isCwDismissed(entry)),
+    );
+    assert.equal(filtered.length, id === "alice" ? 1 : 2);
+    assert.equal(rows.length, 2);
+  }
+});
+
 test("migration leaves existing private choices intact, including an empty store", () => {
   const h = harness(JSON.stringify({ "tt-test": Date.now() }));
   h.data.set("harbor.profiles.v1", JSON.stringify({ profiles: [{ id: "alice" }] }));

@@ -396,6 +396,7 @@ export function EmptyState({
             {recent.map((q) => (
               <span
                 key={q}
+                data-search-recent-chip
                 className="group inline-flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/60 ps-3.5 pe-1.5 text-[13.5px] text-ink-muted transition-colors hover:border-edge hover:text-ink"
               >
                 <button onClick={() => setQuery(q)} className="h-10 py-2 pe-1">
@@ -419,7 +420,7 @@ export function EmptyState({
 
       <section>
         <Title>{t("Jump to")}</Title>
-        <div className="flex flex-wrap gap-2">
+        <div data-search-quick-rail className="flex flex-wrap gap-2">
           {visibleJumps.map((j) => (
             <button
               key={j.view}
@@ -451,7 +452,7 @@ export function EmptyState({
 
       <section>
         <Title>{t("Try a genre")}</Title>
-        <div className="flex flex-wrap gap-2">
+        <div data-search-quick-rail className="flex flex-wrap gap-2">
           {visibleGenres.map((name) => (
             <button
               key={name}

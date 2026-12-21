@@ -1,3 +1,5 @@
+import { ResultList } from "./result-list";
+import { PacedImage } from "@/components/paced-image";
 import { Sparkles, Star } from "lucide-react";
 import { usePosterChain } from "@/components/poster";
 import type { AnimeHit } from "@/lib/search";
@@ -42,11 +44,11 @@ export function AnimeRow({ items, onClose }: { items: AnimeHit[]; onClose: () =>
         <Sparkles size={11} strokeWidth={2.2} />
         {t("Anime")}
       </h3>
-      <div className="grid min-w-0 gap-1">
+      <ResultList className="grid min-w-0 gap-1">
         {items.map((hit) => (
           <AnimeRowItem key={animeHitMetaId(hit)} hit={hit} onOpen={open} />
         ))}
-      </div>
+      </ResultList>
     </section>
   );
 }
@@ -80,10 +82,9 @@ function AnimeRowItem({ hit, onOpen }: { hit: AnimeHit; onOpen: (hit: AnimeHit) 
     >
       <span className="flex h-[96px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft">
         {poster.src ? (
-          <img
+          <PacedImage
             src={poster.src}
             alt=""
-            loading="lazy"
             draggable={false}
             onError={poster.onError}
             className="h-full w-full object-cover"

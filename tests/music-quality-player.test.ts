@@ -138,7 +138,8 @@ function player() {
     },
     "./recent-destinations": { hydrateMusicDestinations: async () => {} },
     "./pinned-playlists": { hydratePinnedMusicPlaylists: async () => {} },
-    "@/lib/platform": { isWindowsDesktop: () => false },
+    "@/lib/platform": { isWindowsDesktop: () => false, usesAndroidMpv: () => false },
+    "./android-engine": {},
     "./source-consent": {
       musicSourceAllowed: () => true,
       musicPlaybackSourceAllowed: () => true,

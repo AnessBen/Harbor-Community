@@ -29,13 +29,13 @@ function defaultHost(): string {
  * backgrounded. Strategy: drop the socket on hide, open a fresh one on show —
  * never wait on backoff or ping probes after resume.
  */
-export function useRemoteClient(initialHost?: string) {
+export function useRemoteClient(initialHost?: string, pairingKey?: string) {
   const [host, setHost] = useState(initialHost || defaultHost());
   const [status, setStatus] = useState<RemoteClientStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
   const [updateRequired, setUpdateRequired] = useState(false);
-  const keyRef = useRef<string | null | undefined>(undefined);
+  const keyRef = useRef<string | null | undefined>(pairingKey);
   const [snapshot, setSnapshot] = useState<RemoteSnapshot>(() => idleSnapshot());
   const wsRef = useRef<WebSocket | null>(null);
   const readyRef = useRef(false);

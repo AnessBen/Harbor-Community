@@ -1,4 +1,4 @@
-export type BpPosition = { key: string; scrollTop: number };
+export type BpPosition = { key: string; rowKey?: string; scrollTop: number };
 
 const positions = new Map<string, BpPosition>();
 
@@ -17,6 +17,19 @@ export function rememberBpPosition(routeKey: string, position: BpPosition): void
 
 export function readBpPosition(routeKey: string): BpPosition | null {
   return positions.get(routeKey) ?? null;
+}
+
+// Mount the saved tile before the focus engine looks for it. Other rows
+// keep the small initial slice, even if they contain the same title.
+export function bpRowRestoreCount(
+  saved: BpPosition | null,
+  rowKey: string,
+  items: readonly { id: string }[],
+  chunk: number,
+): number {
+  if (saved?.rowKey !== rowKey) return chunk;
+  const index = items.findIndex((item) => item.id === saved.key);
+  return index < chunk ? chunk : (Math.floor(index / chunk) + 1) * chunk;
 }
 
 export function forgetBpPosition(routeKey: string): void {

@@ -1,3 +1,4 @@
+import type { Settings } from "./settings/types";
 import { kawaiiCss } from "./theme-kawaii";
 import auroraPreview from "@/assets/theme-previews/aurora.png";
 import crunchPreview from "@/assets/theme-previews/crunchy.png";
@@ -2050,6 +2051,18 @@ export function getThemeById(id: string): ThemePreset | null {
     return (getCustomThemes().find((t) => t.id === id) as ThemePreset | undefined) ?? null;
   }
   return null;
+}
+
+/** Theme CSS and scripts can change card geometry independently of the preset. */
+export function usesBuiltInStyles(
+  settings: Pick<Settings, "customCss" | "customJs" | "customHtml" | "theme">,
+): boolean {
+  return (
+    !settings.customCss &&
+    !settings.customJs &&
+    !settings.customHtml &&
+    Object.hasOwn(THEME_PRESETS, settings.theme.preset)
+  );
 }
 
 export function isKnownPreset(id: string): boolean {

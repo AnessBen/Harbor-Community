@@ -1,0 +1,608 @@
+/* The inert polyfill reuses the link with id="inert-style". Harbor already
+   disables selection on body. Target selectable controls explicitly so
+   changing inert on a panel does not restyle every descendant on webOS. */
+[inert] {
+  pointer-events: none;
+  cursor: default;
+}
+
+[inert],
+[inert] input,
+[inert] textarea,
+[inert] [contenteditable],
+[inert] .select-text,
+[inert] .select-all {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.webos-poster-wall {
+  position: absolute;
+  inset: -22vh 0;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 1vw;
+  opacity: 0.32;
+  -webkit-mask-image: radial-gradient(ellipse, transparent, black 76%);
+}
+/* Fade the native scrolling surface under the search bar. Clip the fade
+   at the start of the catalog so it cannot cover the preceding hero. */
+html[data-harbor-webos] [data-scene-range] {
+  contain: paint;
+  --scene-header: 96px;
+}
+html[data-harbor-webos] [data-scene-range] > .sticky {
+  top: var(--scene-header);
+  height: calc(100vh - var(--scene-header));
+}
+html[data-harbor-webos] [data-scene-range]::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: var(--scene-header);
+  height: var(--scene-header);
+  transform: translateY(-100%);
+  margin-bottom: calc(-1 * var(--scene-header));
+  z-index: 2;
+  background: linear-gradient(var(--color-canvas) 60%, transparent 100%);
+  pointer-events: none;
+}
+/* Focus is drawn around the selected tile inside the scene. */
+html[data-harbor-webos] button[data-scene-home] {
+  outline: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.webos-poster-wall img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  object-fit: cover;
+  border-radius: 1vw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The browser can start decoding the arrival before the app bundle runs.
+     It plays once. Still copies of its last frame then take over, so only
+     the ship keeps moving until Harbor is ready. Keep the original mark for
+     reduced motion and custom launch artwork. */
+  html[data-harbor-webos] #harbor-boot > svg,
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::before,
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::after {
+    width: min(58vw, 640px);
+    height: min(21.75vw, 240px);
+    background: center / contain no-repeat;
+  }
+  html[data-harbor-webos] #harbor-boot > svg {
+    background-image: url("./harbor-intro.webp");
+    filter: none;
+    animation: webos-boot-arrived 1ms 3.9s forwards;
+  }
+  html[data-harbor-webos] #harbor-boot > svg > g {
+    opacity: 0;
+  }
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::before,
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::after {
+    content: "";
+    position: absolute;
+    /* The app's reset clears an automatic margin once it loads. */
+    top: calc(50% - min(10.875vw, 120px));
+    left: calc(50% - min(29vw, 320px));
+    opacity: 0;
+    animation: webos-boot-settled 1ms 3.9s forwards;
+  }
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::before {
+    background-image: url("./harbor-wordmark.webp");
+  }
+  html[data-harbor-webos] #harbor-boot:not([data-custom-art])::after {
+    background-image: url("./harbor-ship.webp");
+    transform-origin: 14% 56%;
+    animation:
+      webos-boot-settled 1ms 3.9s forwards,
+      webos-boot-bob 2.8s 3.9s ease-in-out infinite;
+  }
+  @keyframes webos-boot-arrived {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes webos-boot-settled {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes webos-boot-bob {
+    0%,
+    50%,
+    100% {
+      transform: none;
+    }
+    25% {
+      transform: translateY(-4px) rotate(-2deg);
+    }
+    75% {
+      transform: translateY(2px) rotate(2deg);
+    }
+  }
+  .webos-poster-wall {
+    animation: webos-wall-drift 18s ease-in-out infinite alternate;
+  }
+}
+@keyframes webos-wall-drift {
+  from {
+    transform: translateY(12vh);
+  }
+  to {
+    transform: translateY(-12vh);
+  }
+}
+
+@supports not (color: color-mix(in oklab, red, blue)) {
+  [data-bp-collection-shade] {
+    background: linear-gradient(to top, var(--bp-void), transparent 100%) !important;
+    opacity: 0.92;
+  }
+}
+
+html[data-harbor-webos] [data-bp-root] [style*="--webos-card-height"] {
+  height: var(--webos-card-height);
+}
+html[data-harbor-webos]
+  [data-bp-root]
+  [style*="--webos-height"]:not([style*="--webos-card-height"])::before {
+  display: block;
+  content: "";
+  /* The legacy cascade-layer transform gives the universal reset ID specificity. */
+  padding-top: var(--webos-height) !important;
+  pointer-events: none;
+}
+/* Compiled button utilities also outrank the runtime Big Picture focus rules. */
+html[data-harbor-webos] [data-bp-root] [data-bp-chip][data-bp-focus="true"],
+html[data-harbor-webos] [data-bp-root] [data-bp-key][data-bp-focus="true"] {
+  background: var(--color-ink) !important;
+  color: var(--color-canvas) !important;
+  border-color: transparent !important;
+  opacity: 1 !important;
+}
+/* Isolate layout work in the moving track and hero without clipping
+   the focus ring or the shadow outside a card. */
+html[data-harbor-webos] [data-bp-rail-row],
+html[data-harbor-webos] [data-bp-home-hero] {
+  contain: layout style;
+}
+html[data-harbor-webos] [data-bp-ambient] {
+  contain: strict;
+}
+
+/* The envelope sits over a solid page colour. Paint the same feather
+   over the art instead of compositing a full-height alpha mask per frame. */
+html[data-harbor-webos] [data-bp-envelope] {
+  /* Preserve the mask's stacking context. The fading image has z-index 1
+     and would otherwise paint above the combined gradient canvas. */
+  z-index: 0;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+/* Before the gradient stack settles, the outgoing image is still at
+   z-index 1 inside the envelope. Keep the feather above it here too. */
+html[data-harbor-webos] [data-bp-envelope] > [data-css-gradient] {
+  z-index: 2;
+}
+html[data-harbor-webos] [data-bp-ambient]:not([data-bp-gradient-layers]) [data-bp-envelope]::after {
+  content: "";
+  z-index: 2;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--bp-page), transparent 38%);
+}
+
+/* Recalculating the entire hero on every new burst can take longer
+   than one frame. Only its drifting images need a play-state change. */
+[data-bp-ambient][data-bp-paused] [data-bp-drift],
+[data-bp-mosaic][data-bp-mosaic-paused] * {
+  animation-play-state: paused !important;
+}
+
+@supports not (color: color-mix(in oklab, red, blue)) {
+  /* Keep the active theme's page colour behind the results and keys. */
+  [data-bp-search-wash] {
+    background: var(--bp-page);
+    -webkit-mask-image: linear-gradient(#000000bd, #000000d1 46%, #000000eb);
+  }
+  [data-bp-search-wash="results"] {
+    -webkit-mask-image: linear-gradient(#000000eb, #000000f2 46%, #000000fa);
+  }
+  [data-bp-keyboard-sheet]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bp-void);
+    -webkit-mask-image: linear-gradient(to top, black, #000000f0 62%, transparent);
+  }
+}
+
+@supports not (aspect-ratio: 1) {
+  html[data-harbor-webos] [data-css-artwork] li > div[aria-hidden] {
+    background: linear-gradient(to top, var(--color-canvas) 6%, transparent) !important;
+  }
+  /* Portrait grids need a height before lazy image loading can start.
+     Keep in-flow images and initials inside the reserved rectangle. */
+  html[data-harbor-webos] .relative.overflow-hidden[class~="aspect-[3/4]"]::before,
+  html[data-harbor-webos] .animate-pulse[class~="aspect-[3/4]"]::before {
+    content: "";
+    display: block !important;
+    padding-top: 133.333333% !important;
+    pointer-events: none;
+  }
+  html[data-harbor-webos] .relative.overflow-hidden[class~="aspect-[3/4]"] > .h-full {
+    position: absolute !important;
+    inset: 0 !important;
+  }
+  /* The inline ratio shim cannot see Tailwind utilities. The result
+     button fills a grid cell or a fluid track, so size from its own width
+     and keep the title out of flow to avoid adding a line to the height. */
+  html[data-harbor-webos] [data-collection-card][class~="aspect-[16/9]"]::before,
+  html[data-harbor-webos] .animate-pulse[class~="aspect-[16/9]"]::before,
+  html[data-harbor-webos] [data-preview-still]::before,
+  html[data-harbor-webos] [data-bp-result-card]::before,
+  html[data-harbor-webos] [data-bp-plate].aspect-\[2\/3\]::before {
+    content: "";
+    display: block !important;
+    flex: none;
+    padding-top: 56.25% !important;
+  }
+  html[data-harbor-webos] [data-bp-plate].aspect-\[2\/3\]::before {
+    padding-top: 150% !important;
+  }
+  html[data-harbor-webos] [data-bp-result-card] > .grid {
+    position: absolute !important;
+    inset: auto 0 0 !important;
+  }
+  html[data-harbor-webos] [data-bp-tab] {
+    min-width: clamp(44px, 5vh, 58px);
+  }
+
+  /* Keep the artwork independent of the transparent rail. The zoom
+     ends at identity, so release its transform layer when it finishes. */
+  html[data-harbor-webos] [data-bp-ambient] {
+    transform: translateZ(0);
+    background: var(--bp-page);
+  }
+  html[data-harbor-webos] [data-bp-ambient] img[data-bp-xfade] {
+    animation-fill-mode: none !important;
+  }
+  /* The shared fade uses color-mix, so older LG sets drop every stop. */
+  html[data-harbor-webos] [data-bp-ambient]:not([data-bp-gradient-layers])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 32%, var(--bp-page) 74%);
+  }
+}
+
+/* Chromium 87 collapses skipped rows above the ring, changing offsetTop
+   during the rail transition. Home already limits which rows are mounted. */
+html[data-harbor-webos] [data-bp-root] [data-bp-rail-row] [data-bp-row] {
+  content-visibility: visible;
+}
+/* Native scrolling keeps the rail moving when a new shelf commits.
+   Reserve room to align the last row with the top of the viewport. */
+html[data-harbor-webos] [data-bp-viewport] {
+  overflow-y: auto !important;
+  overflow-anchor: none;
+}
+html[data-harbor-webos] [data-bp-viewport]::-webkit-scrollbar {
+  display: none;
+}
+html[data-harbor-webos] [data-bp-viewport] > [data-bp-scroll-y] {
+  padding-bottom: 100vh;
+  will-change: auto !important;
+  transition: none !important;
+}
+/* The D-pad drives horizontal position. Background shelves don't need
+   individual scrolling layers while the viewport moves vertically. */
+html[data-harbor-webos] [data-bp-detail-scroll] {
+  /* Scrolling detail text must not draw underneath the fixed tab labels. */
+  top: var(--bp-bar-h);
+  height: calc(100% - var(--bp-bar-h)) !important;
+  padding-top: calc(var(--bp-page-top) - var(--bp-bar-h)) !important;
+  overflow-anchor: none;
+  will-change: scroll-position;
+}
+html[data-harbor-webos] [data-bp-detail-scroll] [data-bp-rail-row] {
+  contain: layout style;
+}
+html[data-harbor-webos] [data-bp-detail-scroll] [data-bp-scroll-x],
+html[data-harbor-webos] [data-bp-viewport] [data-bp-scroll-x] {
+  overflow-x: hidden !important;
+}
+html[data-harbor-webos] [data-bp-viewport] [data-bp-rail-row] {
+  contain: layout style paint;
+}
+/* Keep the rail slide, tile lift and artwork fades. Animating the nested
+   labels, overlays and controls at the same time stalls row changes on LG. */
+html[data-harbor-webos] [data-bp-scroll-y] > [data-bp-rail-row] :not([data-bp-tile]):not(img) {
+  transition: none !important;
+}
+/* Each absolutely positioned child adds work to the old Blink layer
+   walk. A fixed-size tile can hold its image in normal flow. Its title
+   and shade are only painted on focus (artless titles stay visible). */
+html[data-harbor-webos]
+  [data-bp-viewport]
+  [data-bp-linear]
+  [data-bp-tile][style*="--webos-card-height"]
+  > img {
+  position: static !important;
+  display: block !important;
+}
+html[data-harbor-webos]
+  [data-bp-viewport]
+  [data-bp-linear]
+  [data-bp-tile]:not([data-bp-focus="true"])
+  > span.pointer-events-none.opacity-0 {
+  display: none !important;
+}
+
+html[data-harbor-webos] [data-bp-root] [data-bp-service="apple"],
+html[data-harbor-webos] [data-bp-root] [data-bp-service="starz"] {
+  background-color: #303036 !important;
+}
+
+html[data-harbor-webos] [data-row-preparing] .harbor-poster > .harbor-shimmer {
+  display: none;
+}
+
+html[data-harbor-webos] .harbor-row-track > [data-row-placeholder] {
+  height: var(--row-poster-height);
+  margin-bottom: var(--row-placeholder-space);
+  border-radius: var(--row-placeholder-radius);
+  background: var(--color-elevated);
+  opacity: 0.4;
+}
+
+/* Match RowSkeletonCard without mounting a second element in every empty column. */
+html[data-harbor-webos] .harbor-row-track[data-row-shape="rank"] > [data-row-placeholder] {
+  height: calc(var(--row-cell-width) * 246 / 228);
+  opacity: 0.3;
+}
+html[data-harbor-webos] .harbor-row-track[data-row-shape="tile"] > [data-row-placeholder] {
+  height: calc(var(--row-cell-width) * 4 / 5);
+  border-radius: var(--radius-2xl, 1rem);
+  opacity: 0.3;
+}
+html[data-harbor-webos] .harbor-row-track[data-row-shape="service"] > [data-row-placeholder] {
+  height: 5rem;
+  border-radius: var(--radius-xl, 0.75rem);
+}
+html[data-harbor-webos] .harbor-row-track[data-row-shape="cta"] > [data-row-placeholder] {
+  height: 108px;
+  border-radius: 14px;
+}
+
+/* Older LG browsers lack both aspect-ratio and container units. Row already
+   measures the available width, including the space reserved for the sidebar. */
+@supports not (aspect-ratio: 1) {
+  .harbor-row-track [class~="aspect-[16/9]"] {
+    height: calc(var(--row-cell-width) * 9 / 16);
+  }
+  /* RowSkeletonCard replaces unloaded artwork as the wheel moves. Reserve
+     the same image height so rows above the viewport don't collapse. */
+  .harbor-row-track [data-media-card] + [class~="aspect-[2/3]"],
+  .harbor-row-track > div > .w-full > [class~="aspect-[2/3]"],
+  .harbor-row-track > div > .w-full > .aspect-square {
+    height: var(--row-poster-height);
+  }
+  .harbor-row-track[data-row-shape="portrait"] > div {
+    min-height: calc(var(--row-poster-height) + var(--row-caption-height, 0px));
+  }
+  .harbor-row-track > div > [class~="aspect-[5/4]"] {
+    height: calc(var(--row-cell-width) * 4 / 5);
+  }
+  .harbor-row-track > div > [class~="aspect-[228/246]"],
+  .harbor-row-track[data-row-shape="rank"] button[data-no-card-ring] {
+    height: calc(var(--row-cell-width) * 246 / 228);
+  }
+}
+@supports not (font-size: 1cqw) {
+  .harbor-row-track[data-row-shape="rank"] button[data-no-card-ring] > span[aria-hidden] {
+    font-size: calc(var(--row-cell-width) * 230 / 228);
+  }
+  .harbor-row-track[data-row-shape="rank"] button[data-no-card-ring] > p {
+    top: calc(var(--row-cell-width) * 0.93);
+  }
+}
+
+/* A missing color-mix stop invalidates the entire hero gradient on webOS 22. */
+@supports not (color: color-mix(in srgb, black, white)) {
+  /* Standard Anime, manga, books and announcements use a pair of
+     directional fades with explicit canvas tokens. */
+  .bg-gradient-to-r[class~="from-[var(--color-canvas)]"],
+  [data-tv-hero-zone] .bg-gradient-to-r.from-canvas {
+    background-image: linear-gradient(to right, var(--color-canvas) 5%, transparent 95%) !important;
+  }
+  [dir="rtl"] .bg-gradient-to-r[class~="from-[var(--color-canvas)]"],
+  [dir="rtl"] [data-tv-hero-zone] .bg-gradient-to-r.from-canvas {
+    background-image: linear-gradient(to left, var(--color-canvas) 5%, transparent 95%) !important;
+  }
+  .bg-gradient-to-r[class~="from-[var(--color-canvas)]"] + .absolute.bottom-0,
+  [data-tv-hero-zone] .bg-gradient-to-t.from-canvas {
+    background-image: linear-gradient(to top, var(--color-canvas), transparent) !important;
+  }
+}
+
+/* Chromium 87 repeatedly re-lays out auto-contained shelves during smooth
+   scrolling. Row still lazy-mounts its cells and artwork independently. */
+@supports not (aspect-ratio: 1) {
+  html[data-harbor-webos] .harbor-row-shell {
+    content-visibility: visible !important;
+    --harbor-row-track-transform: none;
+  }
+
+  /* Keep scrolling cards and the transparent canvas in one stacking
+     context. Otherwise Blink promotes even offscreen stills to layers
+     just because they might overlap the canvas. */
+  html[data-harbor-webos] [data-catalog-page] {
+    isolation: isolate;
+  }
+
+  /* Blink 87 repaints a transparent scrollport even with a scroll-position
+     hint. Promote the foreground page without making it a containing block
+     for fixed controls such as Back to Top. */
+  html[data-harbor-webos] .harbor-layer-active [data-catalog-page] {
+    will-change: opacity;
+  }
+
+  /* On LG's older engine every overflow:auto shelf adds several layers
+     even while stationary. Keep programmatic scrolling for the remote,
+     edge buttons and pointer drag without a native horizontal scrollbar. */
+  html[data-harbor-webos] [data-catalog-page] .harbor-row-track:not([data-webos-horizontal]),
+  html[data-harbor-webos] .harbor-detail-enter .harbor-row-track:not([data-webos-horizontal]),
+  html[data-harbor-webos] [data-home-page] .harbor-row-track:not([data-webos-horizontal]) {
+    overflow-x: hidden !important;
+  }
+}
+
+/* The placeholders in each group pulse in sync. Animate their parent
+   once instead of compositing a separate layer for every line. */
+html[data-harbor-webos] [data-calendar-placeholders] .animate-pulse,
+html[data-harbor-webos] .games-loading-posters .games-skeleton,
+html[data-harbor-webos] .games-loading-active .games-skeleton,
+html[data-harbor-webos] .games-showcase-loading .games-skeleton {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-harbor-webos] [data-calendar-placeholders] {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+  }
+  html[data-harbor-webos] .games-loading-posters,
+  html[data-harbor-webos] .games-loading-active,
+  html[data-harbor-webos] .games-showcase-loading .games-showcase-content,
+  html[data-harbor-webos] .games-showcase-loading .games-showcase-footer {
+    animation: games-skeleton-breathe 2s ease-in-out infinite !important;
+  }
+}
+
+html[data-harbor-webos] .harbor-search-body {
+  will-change: scroll-position;
+  contain: layout style paint;
+}
+
+/* Blink 87 shrink-wraps an empty absolute button to zero width despite
+   the two insets. Match Search's -inset-6 on both sides. */
+html[data-harbor-webos] [data-search-overlay] > .harbor-search-backdrop {
+  width: calc(100% + var(--spacing) * 12);
+}
+
+/* Chromium 87 draws rectangular outlines even on rounded cards. Shadows
+   follow the actual radius, including custom theme and circular artwork. */
+html[data-harbor-webos]:not([data-input-modality="pointer"])
+  .harbor-row-track
+  button[data-tv-focused="true"],
+html[data-harbor-webos] [data-tv-search-nav-focused="true"],
+html[data-harbor-webos] [data-tv-search-editing-focused="true"] {
+  outline: none !important;
+  box-shadow:
+    0 0 0 2px var(--color-canvas),
+    0 0 0 5px var(--color-accent),
+    0 10px 22px -6px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Chromium 87 understands a fixed intrinsic size but drops the auto prefix.
+   Without a placeholder, offscreen shelves shrink to their padding and pull
+   more rows into the lazy-mount threshold. */
+@supports not (contain-intrinsic-size: auto 240px) {
+  html[data-harbor-webos] .harbor-lazy-cull {
+    contain-intrinsic-size: var(--harbor-cull-min, 240px) !important;
+  }
+
+  /* On long Home feeds, skipping and restoring the outer wrapper on each
+     wheel tick stalls Chromium 87. LazyMount still gates the rows themselves. */
+  html[data-harbor-webos] [data-catalog-page] .harbor-lazy-cull,
+  html[data-harbor-webos] .harbor-detail-enter [data-episode-list-row][style*="content-visibility"],
+  html[data-harbor-webos] .harbor-detail-enter .harbor-lazy-cull,
+  html[data-harbor-webos] [data-home-page] .harbor-lazy-cull {
+    content-visibility: visible !important;
+    contain: layout style paint;
+  }
+}
+
+/* The shared focus/hover styles may lift a card out of its shelf. Keep its
+   own image for that motion and all interactive overlays. */
+html[data-harbor-webos] [data-scene-painted]:not(:hover):not(:focus-within) {
+  background-color: transparent !important;
+}
+html[data-harbor-webos] [data-scene-painted]:not(:hover):not(:focus-within) > img {
+  visibility: hidden;
+}
+
+/* The shared buttons keep their hit targets, overlays and native actions.
+   Hand off only after the GPU reports that the card is drawable. */
+html[data-harbor-webos] [data-lightning-painted],
+html[data-harbor-webos] [data-lightning-painted] .harbor-poster {
+  background: transparent !important;
+}
+html[data-harbor-webos] [data-lightning-painted] > img,
+html[data-harbor-webos] [data-lightning-painted] .harbor-poster-img,
+html[data-harbor-webos] [data-lightning-painted] [data-poster-card-caption] p {
+  visibility: hidden;
+}
+html[data-harbor-webos] [data-lightning-painted][data-bp-focus="true"],
+html[data-harbor-webos]:not([data-input-modality="pointer"])
+  .harbor-row-track
+  button[data-lightning-painted][data-tv-focused="true"] {
+  box-shadow: none !important;
+}
+
+html[data-harbor-webos]:not([data-player-chrome-visible])
+  [data-hide-video-cursor]
+  [data-player-click-stage] {
+  cursor: none;
+}
+
+@supports not (color: color-mix(in oklab, black, white)) {
+  html[data-harbor-webos] [data-bp-service] {
+    background-color: var(--svc-base) !important;
+  }
+  html[data-harbor-webos] [data-bp-service] > :first-child {
+    background-image: linear-gradient(to bottom, #ffffff1f, transparent 46%, #0000008c) !important;
+  }
+}
+
+[data-bp-gradient-layers][data-gradient-ready] [data-css-gradient],
+[data-bp-gradient-layers]:not([data-gradient-ready]) > [data-css-stack] {
+  visibility: hidden;
+}
+
+/* A ratio spacer already contributes the full height on older engines.
+   An in-flow image would add its intrinsic height a second time. */
+html[data-harbor-webos]
+  [data-bp-root]
+  [style*="--webos-height"]:not([style*="--webos-card-height"])
+  > img {
+  position: absolute !important;
+  inset: 0;
+}
+@supports not (aspect-ratio: 1) {
+  /* Chromium 87 excludes the trailing padding from a flex scroll range. */
+  html[data-harbor-webos] [data-bp-root] [data-bp-scroll-x][class*="px-[var(--bp-gutter)]"]::after {
+    content: "";
+    display: block;
+    flex: 0 0 var(--bp-gutter);
+    pointer-events: none;
+  }
+  html[data-harbor-webos]
+    [data-bp-videos]
+    [data-bp-focus="true"]
+    [class*="group-data-[bp-focus=true]:opacity-100"] {
+    opacity: 1 !important;
+    background-color: rgba(0, 0, 0, 0.55) !important;
+  }
+}
+
+html[data-harbor-webos] .harbor-search-backdrop[data-scene-frozen] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

@@ -1,0 +1,21 @@
+{
+  "id": "app.harbor.tv.setup",
+  "description": "Harbor phone setup",
+  "services": [
+    {
+      "name": "app.harbor.tv.setup",
+      "description": "Harbor phone setup",
+      "commands": [
+        {
+          "name": "open"
+        },
+        {
+          "name": "discover"
+        },
+        {
+          "name": "publish"
+        }
+      ]
+    }
+  ]
+}

@@ -115,6 +115,36 @@ test("a large episode scan reads storage once and a fresh snapshot follows profi
   assert.equal(read(2, progress.createEpisodeProgressSnapshot()).watched, false);
 });
 
+test("filtering a hero pool resolves the watched profile once per pass", () => {
+  const h = harness();
+  const flags = h.load("watched-flag", {
+    "./active-profile-id": h.profiles,
+    "./movie-watched": {},
+    "./storage-recovery": {},
+    react: {},
+  });
+  const { animeFilter } = h.load("anime-filter", {
+    "@/lib/watched-flag": flags,
+    "@/lib/anilist/browse": {},
+  });
+  const profile = (id) =>
+    h.data.set(
+      "harbor.profiles.v1",
+      JSON.stringify({ activeId: id, profiles: [{ id, isPrimary: true }] }),
+    );
+  profile("first");
+  h.data.set("harbor.watchedFlag.v1.first", JSON.stringify(["series:42"]));
+  const opts = { excludeOrigins: ["CN"], hideWatched: true, isWatched: (id) => id === "8" };
+  const keep = animeFilter(opts);
+  const before = h.reads();
+  for (let i = 0; i < 1500; i++) assert.equal(keep({ id: String(i) }), i !== 42 && i !== 8);
+  assert.equal(keep({ id: "10", country: "CN" }), false);
+  assert.equal(h.reads(), before);
+  profile("second");
+  assert.equal(animeFilter(opts)({ id: "42" }), true);
+  assert.equal(keep({ id: "42" }), false);
+});
+
 test("selected profiles stay independent while watched state follows Stremio sharing", () => {
   const h = harness();
   h.data.set(
@@ -161,6 +191,40 @@ test("selected profiles stay independent while watched state follows Stremio sha
   assert.equal(h.profiles.activeProfileId(), "default");
   assert.equal(h.profiles.stremioProfileId(), "");
   assert.equal(h.profiles.primaryProfileId(), "");
+});
+
+test("movie badge matching uses the subscribed profile snapshot throughout a poster batch", () => {
+  const h = harness();
+  const activate = (activeId) =>
+    h.data.set(
+      "harbor.profiles.v1",
+      JSON.stringify({ activeId, profiles: [{ id: "a", isPrimary: true }, { id: "b" }] }),
+    );
+  activate("a");
+  h.data.set(
+    "harbor.moviewatched.v1.a",
+    JSON.stringify(["tmdb:12", "movie:tt42", "series:7", "8"]),
+  );
+  h.data.set("harbor.moviewatched.v1.b", JSON.stringify(["tt13"]));
+  const movies = h.load("movie-watched", {
+    "./active-profile-id": h.profiles,
+    react: { useSyncExternalStore: (_, get) => get() },
+    "./storage-recovery": {},
+  });
+  const snapshot = movies.useMovieWatchedIds();
+  const reads = h.reads();
+  for (const id of ["movie:12", "12", "tmdb:tt42", "series:7", "tmdb:8", " 8 "]) {
+    assert.equal(movies.movieWatchedContains(snapshot, id), true);
+  }
+  for (let i = 0; i < 100; i++)
+    assert.equal(movies.movieWatchedContains(snapshot, "missing:" + i), false);
+  assert.equal(h.reads(), reads);
+  assert.equal(movies.isMovieWatchedLocal("missing", [undefined, null, "tmdb:tt42"]), true);
+  activate("b");
+  const next = movies.useMovieWatchedIds();
+  assert.equal(movies.movieWatchedContains(next, "12"), false);
+  assert.equal(movies.movieWatchedContains(next, "tt13"), true);
+  assert.equal(movies.movieWatchedContains(snapshot, "tt13"), false);
 });
 
 test("reading legacy movie watches before roster initialization defers migration", () => {

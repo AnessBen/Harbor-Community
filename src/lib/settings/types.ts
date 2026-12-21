@@ -233,6 +233,7 @@ export type Settings = {
   harborCursorScale: number;
   serveWebUi: boolean;
   remoteControlEnabled: boolean;
+  androidBackground: boolean;
   controllerSupportEnabled: boolean;
   controllerBackgroundInput: boolean;
   controllerDeadzone: number;
@@ -382,6 +383,7 @@ export type Settings = {
   /** Last explicit switch-on time; allows retrying a manually canceled episode. */
   autoPreDownloadNextEpisodeEnabledAt: number;
   playerHdrToSdr: boolean;
+  _phoneHdrV1?: boolean;
   playerLinuxEmbeddedHdr: boolean;
   playerRtxHdr: boolean;
   playerRtxVsr: boolean;

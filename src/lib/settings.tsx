@@ -23,7 +23,7 @@ import { readSettingsFile, writeSettingsFile } from "./settings/file-store";
 import { torrentEngineSetEnabled } from "./torrent/local-engine";
 import { loadFontData, saveFontData } from "./font-storage";
 import { isRemovedBuiltinAvatar } from "./avatars/catalog";
-import { isLinuxDesktop } from "@/lib/platform";
+import { isLinuxDesktop, isAndroid } from "@/lib/platform";
 import { svpApply } from "@/lib/svp";
 import { legacyCleanupDeletesActiveCache } from "@/lib/player/disk-cache";
 import {
@@ -74,6 +74,28 @@ type SettingsValue = {
 };
 
 const Ctx = createContext<SettingsValue | null>(null);
+
+export function SettingsEditorProvider({
+  settings,
+  update,
+  children,
+}: Pick<SettingsValue, "settings" | "update"> & { children: ReactNode }) {
+  return (
+    <Ctx.Provider
+      value={{
+        settings,
+        update,
+        torrentEnginePolicyPending: false,
+        torrentEnginePolicyError: false,
+        toggleStreaming: () => {},
+        switchProfile: () => {},
+        setSettingsLinked: () => {},
+      }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
+}
 
 export function SettingsProvider({
   children,
@@ -456,7 +478,7 @@ export function SettingsProvider({
     void import("@/lib/privacy/blocklist").then(({ setTrackerBlocking }) => {
       setTrackerBlocking(settings.blockTrackers);
     });
-    if (settingsReady && "__TAURI_INTERNALS__" in window) {
+    if (settingsReady && !isAndroid() && "__TAURI_INTERNALS__" in window) {
       void import("@tauri-apps/api/core")
         .then(({ invoke }) => invoke("privacy_set_enabled", { enabled: settings.blockTrackers }))
         .catch((error) => console.warn("Stream blocker preference could not be applied", error));
