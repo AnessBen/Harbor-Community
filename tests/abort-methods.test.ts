@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import { installAbortMethods } from "../src/lib/webos-abort";
+import { installAbortMethods } from "../src/lib/abort-methods";
 
 function legacy() {
   const { window } = new JSDOM();

@@ -6,9 +6,9 @@ import {
   compileClassTokens,
   deferGameRules,
   removeNativeStyles,
-  webOsTransforms,
-  webOsSelectors,
-} from "../scripts/webos-transforms.mjs";
+  combineTransforms,
+  expandSelectors,
+} from "../scripts/older-browser-styles.mjs";
 
 test("webOS narrows token invalidation without changing theme matching", () => {
   const root = postcss.parse(
@@ -49,7 +49,7 @@ test("legacy gradient directions preserve the theme stops and surrounding media 
   const root = postcss.parse(
     "@media (min-width:900px){.hero{--tw-gradient-position:to bottom right in oklab!important;--tw-gradient-from:var(--canvas);background-image:linear-gradient(var(--tw-gradient-stops))}.other{--tw-gradient-position:20deg}}",
   );
-  webOsTransforms(root);
+  combineTransforms(root);
   const [modern, fallback, other] = root.first.nodes;
   assert.equal(modern.first.value, "to bottom right in oklab");
   assert.match(fallback.params, /^not .*linear-gradient.*in oklab/);
@@ -64,7 +64,7 @@ test("webOS retains backdrop blur and honors explicit filter overrides", () => {
   const root = postcss.parse(
     ".glass{-webkit-backdrop-filter:blur(20px)}.flat{-webkit-backdrop-filter:blur(1px);backdrop-filter:none}",
   );
-  webOsTransforms(root);
+  combineTransforms(root);
   assert.equal(root.first.last.prop, "backdrop-filter");
   assert.equal(root.first.last.value, "blur(20px)");
   assert.equal(root.nodes[1].nodes.length, 2);
@@ -76,7 +76,7 @@ test("old webOS composes translation, rotation and focus zoom without changing m
     ".panel{--tw-translate-y:100%;translate:var(--tw-translate-x) var(--tw-translate-y)}" +
     "@media (min-width: 800px){.panel:hover{--tw-scale-x:105%;scale:var(--tw-scale-x) 105%;rotate:90deg;transition-property:opacity,scale}}";
   const root = postcss.parse(css);
-  webOsTransforms(root);
+  combineTransforms(root);
   assert.equal(root.toString().slice(0, css.length), css);
   const fallback = root.last;
   assert.equal(fallback.params, "not (translate: 0)");
@@ -101,7 +101,7 @@ test("legacy keyframes retain opacity and interpolate transform functions", () =
   const root = postcss.parse(
     "@keyframes rise {from {opacity:0;translate:0 calc(var(--size) * .5);scale:.8}to{opacity:1;translate:none;scale:1}}",
   );
-  webOsTransforms(root);
+  combineTransforms(root);
   const frames = root.last.last;
   assert.equal(frames.name, "keyframes");
   assert.equal(frames.first.first.prop, "opacity");
@@ -117,7 +117,7 @@ test("legacy selectors follow group states without changing the real selector or
       ".group:hover{opacity:0}",
   );
   const original = root.toString();
-  const legacy = webOsSelectors(root);
+  const legacy = expandSelectors(root);
   assert.equal(root.toString(), original);
   assert.equal(legacy.params, "not selector(:is(*))");
   assert.equal(legacy.first.params, "(hover:hover)");
@@ -143,7 +143,7 @@ test("legacy selector expansion skips relational shapes it cannot express", () =
   const root = postcss.parse(
     ".tile:has(.x):is(:hover,:focus){opacity:1}.tile:is(.a + .b){color:red}",
   );
-  assert.equal(webOsSelectors(root).nodes.length, 0);
+  assert.equal(expandSelectors(root).nodes.length, 0);
 });
 
 test("webOS trims empty layer ranks but preserves ties, ID overrides and selector groups", () => {

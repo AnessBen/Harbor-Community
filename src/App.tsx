@@ -6,7 +6,7 @@ import { GAMES_IN_NAV } from "@/chrome/nav-items";
 import { GameAccessProvider } from "@/views/games/game-access-context";
 import { GameLibraryDock } from "@/views/games/game-library-dock";
 import { GameDockWelcome } from "@/views/games/game-dock-welcome";
-import { loadWebOsGamesStyles } from "@/lib/webos-games-styles";
+import { loadGamesStyles } from "@/lib/games-styles";
 import { HarborLoader } from "@/components/harbor-loader";
 import { GameRouteLoading } from "@/views/games/game-route-loading";
 import { onBackButtonPress } from "@tauri-apps/api/app";
@@ -336,7 +336,7 @@ const importMusic = () => import("@/views/music");
 const importGames = () => {
   const route = import("@/views/games");
   if (import.meta.env.MODE !== "webos") return route;
-  return Promise.all([route, loadWebOsGamesStyles()]).then(([module]) => module);
+  return Promise.all([route, loadGamesStyles()]).then(([module]) => module);
 };
 const importLibrary = () => import("@/views/library");
 const importCommunityCollections = () => import("@/views/collections/community-hub");

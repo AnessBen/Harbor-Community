@@ -11,6 +11,9 @@ import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { BpTvApp } from "@/views/big-picture/bp-tv-app";
 import "@/index.css";
+import "@/styles/performance.css";
+import "@/styles/tv.css";
+import "@/styles/older-engines.css";
 
 // The Android TV entry. index.html / main.tsx stay the desktop entry and must
 // never import this file: pulling BpTvApp into that graph changes the desktop

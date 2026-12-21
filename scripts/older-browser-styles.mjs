@@ -1,5 +1,7 @@
 import selectorParser from "postcss-selector-parser";
 import postcss from "postcss";
+import oklab from "@csstools/postcss-oklab-function";
+import cascadeLayers from "@csstools/postcss-cascade-layers";
 
 const order = ["translate", "rotate", "scale"];
 const identity = { translate: "translate(0)", rotate: "rotate(0deg)", scale: "scale(1)" };
@@ -47,7 +49,7 @@ function fallback(rule) {
   return out;
 }
 
-export function webOsTransforms(root) {
+export function combineTransforms(root) {
   // Older Blink accepts any custom property, then drops the entire image
   // when Tailwind substitutes an unsupported interpolation space. Keep
   // the theme's stops, direction and selector precedence intact.
@@ -162,10 +164,10 @@ function alternatives(nodes, depth = 0) {
   return result;
 }
 
-// The IPK runs with data-os="web". Blink 87 still tests the native
+// A TV build only ever runs on one system. Blink 87 still tests the other
 // player's and library's universal descendant selectors on every card.
-export function removeNativeStyles(root) {
-  const native = new Set(["linux", "macos", "windows", "android"]);
+export function removeNativeStyles(root, os = "web") {
+  const native = new Set(["linux", "macos", "windows", "android"].filter((name) => name !== os));
   const parser = selectorParser();
   root.walkRules((rule) => {
     if (!rule.selector.includes("[data-os=")) return;
@@ -217,7 +219,7 @@ export function compileClassTokens(root) {
   });
 }
 
-export function webOsSelectors(root) {
+export function expandSelectors(root) {
   const legacy = postcss.atRule({ name: "supports", params: "not selector(:is(*))", nodes: [] });
   const parser = selectorParser();
   function visit(parent, dest) {
@@ -294,4 +296,73 @@ export function deferGameRules(root) {
   root.walkRules((rule) => {
     if (inGames(rule.selector) && rule.selectors.every(inGames)) rule.remove();
   });
+}
+
+const text = (root) => root.toString().replaceAll(/(\d)dvh\b/g, "$1vh");
+
+// Chromium 87 ignores whole @layer blocks, which hold every Tailwind utility.
+// Returns the sheet to start with and the complete one that Games needs.
+export async function convertStyles(css, os) {
+  const { root } = await postcss([oklab(), cascadeLayers()]).process(css, { from: undefined });
+  removeNativeStyles(root, os);
+  compactLayerPadding(root);
+  compileClassTokens(root);
+  combineTransforms(root);
+  const selectors = expandSelectors(root);
+  if (selectors.nodes.length) root.append(selectors);
+  const full = text(root);
+  deferGameRules(root);
+  return { startup: text(root), full };
+}
+
+// Theme presets set their colors from JavaScript.
+export function convertColors(code) {
+  return code.replace(/oklch\([\d. %/]+\)/g, (color) => {
+    const { root } = postcss([oklab()]).process(".theme{color:" + color + "}", { from: undefined });
+    return root.first.first.value;
+  });
+}
+
+// TV browsers range from Chromium 87 to current ones. Ship both stylesheets and
+// let the page pick before its first paint, so newer sets keep native layers.
+export function stylesheetPicker(href, older, full) {
+  return (
+    "<script>(function(){var m=window.CSSLayerBlockRule&&CSS.supports('color','oklch(0 0 0)')" +
+    "&&CSS.supports('translate','0')&&CSS.supports('aspect-ratio','1')&&CSS.supports('width','1cqw');" +
+    `document.write(m?'<link rel="stylesheet" href="${href}">'` +
+    `:'<link rel="stylesheet" href="${older}" data-games-styles="${full}">')})()</script>`
+  );
+}
+
+export function olderBrowserStyles(os) {
+  return {
+    name: "harbor-older-browser-styles",
+    apply: "build",
+    enforce: "post",
+    renderChunk(code) {
+      const converted = convertColors(code);
+      return converted === code ? null : { code: converted, map: null };
+    },
+    generateBundle: {
+      order: "post",
+      async handler(_options, bundle) {
+        const sheets = Object.values(bundle).filter((file) => file.fileName.endsWith(".css"));
+        const html = bundle["index.html"];
+        if (sheets.length !== 1 || !html)
+          this.error(`Expected one stylesheet and index.html, found ${sheets.length} stylesheets`);
+        const [sheet] = sheets;
+        const { startup, full } = await convertStyles(String(sheet.source), os);
+        const name = (prefix) => sheet.fileName.replace(/([^/]+)$/, prefix + "$1");
+        this.emitFile({ type: "asset", fileName: name("older-"), source: startup });
+        this.emitFile({ type: "asset", fileName: name("older-full-"), source: full });
+        const link = new RegExp(`<link rel="stylesheet"[^>]*href="([^"]*${sheet.fileName})"[^>]*>`);
+        const href = String(html.source).match(link)?.[1];
+        if (!href) this.error("index.html does not load the stylesheet");
+        const beside = (prefix) => href.replace(/([^/]+)$/, prefix + "$1");
+        html.source = String(html.source).replace(link, () =>
+          stylesheetPicker(href, beside("older-"), beside("older-full-")),
+        );
+      },
+    },
+  };
 }

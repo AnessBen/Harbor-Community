@@ -43,13 +43,9 @@ test("My Devices opens inside Big Picture and Back returns to settings", () => {
   assert.doesNotMatch(source, /exitBigPicture/);
 });
 
-test("Every startup picture the webOS stylesheet uses is packaged", () => {
-  const css = readFileSync("webos/compat.css", "utf8");
-  const packager = readFileSync("scripts/webos-package.mjs", "utf8");
+test("Every launch picture the webOS stylesheet uses exists", () => {
+  const css = readFileSync("webos/launch.css", "utf8");
   const pictures = [...css.matchAll(/url\("\.\/([^"]+)"\)/g)].map((match) => match[1]);
   assert.ok(pictures.length >= 3);
-  for (const picture of pictures) {
-    assert.ok(existsSync(`webos/${picture}`), picture);
-    assert.ok(packager.includes(`"${picture}"`), picture);
-  }
+  for (const picture of pictures) assert.ok(existsSync(`webos/${picture}`), picture);
 });

@@ -30,13 +30,10 @@ export function useStreamSwitcher(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   debrids: DebridStore[];
-<<<<<<< HEAD
   /** Shared with recovery: a new load takes ownership of the bridge. */
   loadStateRef?: RefObject<{ token: number; switching: boolean; committed: boolean }>;
-=======
   /** Told the source of a switch once the player has taken it. */
   onSourceChosen?: ChosenSourceHandler;
->>>>>>> refs/pr/226
 }) {
   const { bridgeRef, src, snap, debrids, loadStateRef } = params;
   const snapRef = useRef(snap);
@@ -149,7 +146,6 @@ export function useStreamSwitcher(params: {
       // the bridge is only cancelled when a newer switch is ready to load.
       const superseded = () => ac.signal.aborted || swapRequestSeqRef.current !== requestId;
       try {
-<<<<<<< HEAD
         const hint = src.episode
           ? { season: src.episode.season ?? null, episode: src.episode.episode ?? null }
           : undefined;
@@ -297,106 +293,38 @@ export function useStreamSwitcher(params: {
           name: stream.name ?? null,
           addonName: stream.addonName ?? null,
           title: stream.title ?? null,
-=======
-        const current = getPlaybackPosition();
-        const savedSec =
-          readResumeMs(src.meta.id, src.episode?.season, src.episode?.episode) / 1000;
-        const curDur = snapRef.current.durationSec;
-        const currentIsStub = curDur > 0 && curDur < SHORT_PLAYBACK_SEC;
-        const resumeAt = !currentIsStub && current > 5 ? current : savedSec;
-        await b.load({
-          url: playUrl,
-          subtitles: r.data.subtitles,
-          notWebReady: r.data.notWebReady,
-          // The bridge no longer infers liveness from notWebReady, so the swap has
-          // to classify the stream it is about to load the same way the picker does.
-          isLive: isLivePlaybackSrc({ meta: src.meta, streamRef: { addonId: stream.addonId } }),
-          startAtSec: resumeAt > 5 ? resumeAt : undefined,
-          startupProfile: playbackStartupProfile(stream),
-        });
-        await b.play({ reason: "stream-switch" }).catch(() => {});
-      } catch (e) {
-        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        console.warn("[player] stream swap failed", e);
-        setSwapResolvingKey(null);
-        return;
-      }
-      const previousProxySessionId = switchProxySessionRef.current;
-      switchProxySessionRef.current = nextProxySessionId;
-      if (previousProxySessionId) {
-        void unregisterStreamProxy(previousProxySessionId).catch(() => {});
-      }
-      setLiveUrl(playUrl);
-      setLiveHistoryUrl(r.data.url);
-      setLiveStreamRef({
-        selection,
-        fileIdentity: r.data.fileIdentity,
-        resolvedFilename:
-          r.data.filename ??
-          stream.behaviorHints?.filename ??
-          stream.behaviorHints?.fileName ??
-          null,
-        infoHash: stream.infoHash ?? null,
-        fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-        addonId: stream.addonId ?? null,
-        name: stream.name ?? null,
-        addonName: stream.addonName ?? null,
-        title: stream.title ?? null,
-        parsedTitle: stream.parsedTitle ?? null,
-        resolution: stream.resolution ?? null,
-        releaseGroup: stream.releaseGroupNormalized ?? null,
-        source: stream.source ?? null,
-        audioLanguages: stream.audioLanguages ?? null,
-        size: stream.size ?? null,
-        ...playbackFileHints(stream, r.data),
-        bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-        cachedSlugs: Object.entries(stream.cached ?? {})
-          .filter(([, v]) => v === true)
-          .map(([k]) => k),
-      });
-      if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
-        const entry = {
-          infoHash: stream.infoHash ?? null,
-          fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-          addonId: stream.addonId ?? null,
-          url: r.data.url,
-          title: src.meta.name,
->>>>>>> refs/pr/226
           parsedTitle: stream.parsedTitle ?? null,
           resolution: stream.resolution ?? null,
           releaseGroup: stream.releaseGroupNormalized ?? null,
           source: stream.source ?? null,
           audioLanguages: stream.audioLanguages ?? null,
           size: stream.size ?? null,
+          ...playbackFileHints(stream, r.data),
           bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
           cachedSlugs: Object.entries(stream.cached ?? {})
             .filter(([, v]) => v === true)
             .map(([k]) => k),
-<<<<<<< HEAD
         });
         if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
-          savePlayback(
-            src.meta.id,
-            {
-              infoHash: stream.infoHash ?? null,
-              fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-              addonId: stream.addonId ?? null,
-              url: r.data.url,
-              title: src.meta.name,
-              parsedTitle: stream.parsedTitle ?? null,
-              resolution: stream.resolution ?? null,
-              releaseGroup: stream.releaseGroupNormalized ?? null,
-              source: stream.source ?? null,
-              audioLanguages: stream.audioLanguages ?? null,
-              size: stream.size ?? null,
-              bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-              cachedSlugs: Object.entries(stream.cached ?? {})
-                .filter(([, v]) => v === true)
-                .map(([k]) => k),
-            },
-            src.episode?.season,
-            src.episode?.episode,
-          );
+          const entry = {
+            infoHash: stream.infoHash ?? null,
+            fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
+            addonId: stream.addonId ?? null,
+            url: r.data.url,
+            title: src.meta.name,
+            parsedTitle: stream.parsedTitle ?? null,
+            resolution: stream.resolution ?? null,
+            releaseGroup: stream.releaseGroupNormalized ?? null,
+            source: stream.source ?? null,
+            audioLanguages: stream.audioLanguages ?? null,
+            size: stream.size ?? null,
+            bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
+            cachedSlugs: Object.entries(stream.cached ?? {})
+              .filter(([, v]) => v === true)
+              .map(([k]) => k),
+          };
+          savePlayback(src.meta.id, entry, src.episode?.season, src.episode?.episode);
+          onSourceChosenRef.current?.(src.meta, src.episode, entry);
         }
         if (swapRequestSeqRef.current === requestId) {
           setSwapResolvingKey(null);
@@ -410,11 +338,6 @@ export function useStreamSwitcher(params: {
         if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
       } finally {
         pendingRequestsRef.current.delete(ac);
-=======
-        };
-        savePlayback(src.meta.id, entry, src.episode?.season, src.episode?.episode);
-        onSourceChosenRef.current?.(src.meta, src.episode, entry);
->>>>>>> refs/pr/226
       }
     },
     [debrids],
