@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 
 const TMDB = /^(https?:\/\/image\.tmdb\.org\/t\/p\/)(w\d+|original)(\/.+)$/i;
 const METAHUB = /^(https?:\/\/images\.metahub\.space\/[^/]+\/)(small|medium|large)(\/.+)$/i;
@@ -11,7 +11,7 @@ const METAHUB_SMALL_WIDTH = 480;
 function pixelWidth(cssWidth: number): number {
   // LG reports panel density even when the app composites into its
   // logical-resolution surface. Extra pixels never reach the collage.
-  if (isWebOsTv()) return Math.ceil(cssWidth);
+  if (isTvBuild()) return Math.ceil(cssWidth);
   const ratio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
   return Math.ceil(cssWidth * ratio);
 }

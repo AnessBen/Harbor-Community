@@ -54,6 +54,7 @@ function fixture(initial: any[], transition?: (render: () => void) => void) {
     previewPageStack,
     useCallback: (fn: any) => fn,
     isWebOsTv: () => !!transition,
+    isTvBuild: () => !!transition,
     startTransition: transition,
     consumeBack: () => false,
     setStack: (value: any) => {

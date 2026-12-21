@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { HoverTooltip } from "@/components/hover-tooltip";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { LazyMount } from "@/components/lazy-mount";
 import { useT } from "@/lib/i18n";
 import { orderedSectionKeys, type DetailCustomization } from "@/lib/detail-customization";
@@ -26,7 +26,7 @@ export function ContentRails({
   onMove: (key: string, delta: -1 | 1) => void;
   onToggleHidden: (key: string) => void;
 }) {
-  const tv = isWebOsTv();
+  const tv = isTvBuild();
   const available = sections.map((s) => s.key);
   const order = orderedSectionKeys(available, custom);
   const byKey = new Map(sections.map((s) => [s.key, s]));

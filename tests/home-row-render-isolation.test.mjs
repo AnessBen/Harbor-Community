@@ -60,6 +60,7 @@ test("Home builds cards only for activated rows and preserves unchanged row subt
       isMobilePhoneLayout: () => false,
       isAndroid: () => false,
       isWebOsTv: () => false,
+      isTvBuild: () => false,
     },
   };
   const code = ts.transpileModule(

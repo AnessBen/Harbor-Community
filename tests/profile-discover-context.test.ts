@@ -46,7 +46,7 @@ function componentLoader(extra: Record<string, unknown> = {}) {
         return () => {};
       },
     },
-    "@/lib/platform": { isWebOsTv: () => false },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "@/lib/cache": {
       lruSet: (map: Map<string, unknown>, key: string, value: unknown) => map.set(key, value),
     },

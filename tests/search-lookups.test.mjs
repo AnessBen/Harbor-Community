@@ -137,7 +137,7 @@ async function mountSearch(
       "@/lib/feed/tags": { MOVIE_GENRES: { Animation: 16 } },
       "@/lib/hotkeys": { effectiveBinding: () => "ctrl+k", eventToBinding: () => "" },
       "@/lib/iptv/playlists-store": { usePlaylists: () => playlists },
-      "@/lib/platform": { isWebOsTv: () => tv },
+      "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
       "@/lib/yield-to-browser": { yieldToBrowser },
       "@/lib/manga/api": { searchManga: source("manga") },
       "@/lib/metadata-addons": { orderedMetadataAddons: (addons) => addons },
@@ -532,7 +532,7 @@ test("TV search prioritizes nearby lists, drains the rest, and cancels on close"
     {
       react: React,
       "react/jsx-runtime": require("react/jsx-runtime"),
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
     },
     {
       requestAnimationFrame: enqueue(frames),

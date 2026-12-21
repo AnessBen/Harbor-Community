@@ -11,7 +11,7 @@ import {
 } from "./bp-restore";
 import { bpGuideHandledKey } from "./bp-guide-key";
 import { isBpNavJumpKey } from "./bp-logic";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { bpPressOff, bpPressOn } from "./bp-press";
 import { bpSeeAllEnter, bpSeeAllExit, isBpRowSeeAll } from "./bp-row-see-all";
 import { bpOnboardHandledKey } from "./onboarding/bp-onboard-key";
@@ -188,7 +188,7 @@ export function useBpFocusRoot(params: {
       // Translated rails have no native vertical scroll. Reading scrollTop
       // just after moving the ring forces another style flush on webOS.
       scrollTop:
-        isWebOsTv() && bpInSelfRail(el)
+        isTvBuild() && bpInSelfRail(el)
           ? 0
           : (bpFocusScrollTarget(el) ?? scrollerOf(el)?.scrollTop ?? 0),
     });
@@ -275,7 +275,7 @@ export function useBpFocusRoot(params: {
         if (ring && live) {
           const grid = ring.closest<HTMLElement>("[data-bp-grid]");
           if (grid) {
-            if (isWebOsTv() && ring.parentElement === grid && ring.hasAttribute("data-bp-tile")) {
+            if (isTvBuild() && ring.parentElement === grid && ring.hasAttribute("data-bp-tile")) {
               const next = adjacentPoster(ring, dir, true);
               if (next?.hasAttribute("data-bp-tile") && isBpMeasurable(next)) {
                 landed = focusFirstOf([next], { dir });
@@ -290,7 +290,7 @@ export function useBpFocusRoot(params: {
             const section = grid.parentElement;
             if (
               !across &&
-              isWebOsTv() &&
+              isTvBuild() &&
               section?.parentElement?.hasAttribute("data-bp-grid-stack")
             ) {
               const sibling =
@@ -318,7 +318,7 @@ export function useBpFocusRoot(params: {
             // Only flat tracks guarantee DOM order matches screen order.
             // Ranked wrappers, disabled tiles and row ends use geometry below.
             if (
-              isWebOsTv() &&
+              isTvBuild() &&
               track.hasAttribute("data-bp-linear") &&
               (ring.parentElement === track || ring.parentElement?.hasAttribute("data-bp-strip")) &&
               (bpInSelfRail(ring) || !!track.closest("[data-bp-detail-scroll]"))
@@ -495,7 +495,7 @@ export function useBpFocusRoot(params: {
         );
         if (previous) {
           const scroller = scrollerOf(previous);
-          if (scroller && !(isWebOsTv() && bpInSelfRail(previous)))
+          if (scroller && !(isTvBuild() && bpInSelfRail(previous)))
             scroller.scrollTop = saved.scrollTop;
           // Only a landed restore may disarm the seed pass below. A remembered
           // key can resolve to an element that refuses focus.
@@ -555,7 +555,7 @@ export function useBpFocusRoot(params: {
 
     const schedule = () => {
       if (cancelPending) return;
-      if (isWebOsTv() && bpInteractionSeq() !== seq) {
+      if (isTvBuild() && bpInteractionSeq() !== seq) {
         observer?.disconnect();
         return;
       }
@@ -724,7 +724,7 @@ export function useBpFocusRoot(params: {
       wheelDir = sign;
       move(sign > 0 ? "down" : "up");
     };
-    if (isWebOsTv()) window.addEventListener("wheel", onWheel, { passive: false });
+    if (isTvBuild()) window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onUp, true);
     return () => {

@@ -121,7 +121,7 @@ async function fixture(
     "@/lib/sfx": { SFX: { navigate: unused } },
     "@/lib/modal-overlay": { isModalOverlayOpen: unused, modalOverlayClose: unused },
     "@/lib/poster-backdrop-expansion": backdropExpansion,
-    "@/lib/platform": { isWebOsTv: () => false },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "./keyboard-navigation/surfaces": surfaces,
     "./keyboard-navigation/poster-grid": posters,
     "./keyboard-navigation/webos-scroll": scroll,

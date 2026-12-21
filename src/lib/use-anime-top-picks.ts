@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import type { Meta } from "@/lib/cinemeta";
 import { subscribe as subscribeTaste } from "@/lib/discover/store";
 import { getDownvotedIds, getUpvotedIds, subscribePrefs } from "@/lib/feed/preferences";
@@ -174,7 +174,7 @@ export function useAnimeTopPicks(input: {
       };
 
       const visit = (groups: [PickSource, Meta[][]][]) =>
-        visitPickLists(groups, add, () => cancelled, isWebOsTv() ? 4 : Infinity);
+        visitPickLists(groups, add, () => cancelled, isTvBuild() ? 4 : Infinity);
       await visit([
         ["rec", [recs]],
         ["genre", genreLists],
@@ -233,7 +233,7 @@ export function useAnimeTopPicks(input: {
     // can also resolve in microtasks, spending the entire first frame on
     // ranking a replacement before the cached picks have even painted.
     let idle: number | undefined;
-    if (isWebOsTv() && picksRef.current.length && typeof requestIdleCallback === "function") {
+    if (isTvBuild() && picksRef.current.length && typeof requestIdleCallback === "function") {
       idle = requestIdleCallback(
         () => {
           if (!cancelled) void refresh();

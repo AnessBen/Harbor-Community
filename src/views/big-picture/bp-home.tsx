@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Meta } from "@/lib/cinemeta";
 import type { HomeRow } from "@/views/home/home-types";
 import { pushBigPicture } from "@/lib/big-picture";
-import { isTvDevice, isWebOsTv } from "@/lib/platform";
+import { isTvDevice, isWebOsTv, isTvBuild } from "@/lib/platform";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { useMobileCwReady } from "@/views/mobile/mobile-cw-row";
 import { useBpResume } from "./bp-resume";
@@ -357,7 +357,7 @@ function HomeRail({
   useBpLayoutReflow({ railRef, signature, routeKey: "home" });
   // On return the saved tile must exist before the focus engine restores it.
   const savedRow = useRef(readBpPosition("home")?.rowKey);
-  const restoreIndex = isWebOsTv()
+  const restoreIndex = isTvBuild()
     ? entries.findIndex((e) => e.key === savedRow.current)
     : undefined;
   return (

@@ -30,7 +30,7 @@ export function requestPosterBitmap(
       !collectionArt.test(src))
   )
     return;
-  if (import.meta.env.MODE === "webos" && typeof Worker !== "undefined" && !failed) {
+  if (import.meta.env.HARBOR_TV && typeof Worker !== "undefined" && !failed) {
     try {
       client ??= posterClient(
         // LG loads classic workers from packaged files. Its module worker

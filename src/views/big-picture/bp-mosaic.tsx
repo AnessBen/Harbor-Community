@@ -3,7 +3,7 @@ import { memo, useMemo, useRef, useEffect } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { bpCardArt, bpViewportWidth } from "./bp-art";
 import { useBpDecorMotion } from "./bp-decor-motion";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 
 const COLUMNS = 6;
 const PER_COLUMN = 4;
@@ -34,7 +34,7 @@ function BpMosaicBody({
         // The masked backdrop sits behind two washes. Size LG downloads
         // to the column before magnification, leaving full detail on cards.
         .map((m) =>
-          bpCardArt(m.poster, (COL_VW * (isWebOsTv() ? 1 : SCALE) * bpViewportWidth()) / 100),
+          bpCardArt(m.poster, (COL_VW * (isTvBuild() ? 1 : SCALE) * bpViewportWidth()) / 100),
         )
         .filter(Boolean) as string[]);
     if (posters.length < COLUMNS * 2) return [];

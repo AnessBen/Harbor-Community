@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { bpArtSweep } from "./bp-art-distance";
 
 // How long after the last move the ring counts as settled. Long enough to span
@@ -8,7 +8,7 @@ import { bpArtSweep } from "./bp-art-distance";
 // a new batch of poster decodes between those taps.
 let previousMove = -Infinity;
 function quietDelay() {
-  if (!isWebOsTv()) return 190;
+  if (!isTvBuild()) return 190;
   const now = performance.now();
   const gap = now - previousMove;
   previousMove = now;
@@ -72,7 +72,7 @@ function publish(): void {
 // before shipping it, because the cost depends entirely on what selectors read
 // the attribute, not on the attribute write itself.
 export function markBpRingMoved(target: HTMLElement): void {
-  if (isWebOsTv()) warmFocusedTrack(target);
+  if (isTvBuild()) warmFocusedTrack(target);
   window.clearTimeout(timer);
   // Two states, not a continuum. A per-press scaled value would be a different
   // number nearly every press, so the guard above would never hit and every
@@ -81,7 +81,7 @@ export function markBpRingMoved(target: HTMLElement): void {
     moving = true;
     // webOS repaints the entire masked backdrop for each zoom frame. Keep
     // the current scale during navigation and resume once the ring settles.
-    if (isWebOsTv()) {
+    if (isTvBuild()) {
       pausedAmbient = document.querySelector("[data-bp-ambient], [data-bp-mosaic]");
       // The mosaic pause selector applies to every descendant. Sharing its
       // attribute with the hero invalidates the entire hero on Chromium 87.
@@ -109,16 +109,16 @@ export function bpSettledUpdate(commit: () => void) {
   let timer = 0;
   let pending = false;
   const flushPending = () => {
-    if (!pending || (isWebOsTv() && moving)) return;
+    if (!pending || (isTvBuild() && moving)) return;
     pending = false;
     commit();
   };
-  const unsubscribe = isWebOsTv() ? subscribeBpRingMotion(flushPending) : undefined;
+  const unsubscribe = isTvBuild() ? subscribeBpRingMotion(flushPending) : undefined;
   return {
     schedule(delay: number) {
       window.clearTimeout(timer);
       pending = true;
-      if (!isWebOsTv() || !moving) timer = window.setTimeout(flushPending, delay);
+      if (!isTvBuild() || !moving) timer = window.setTimeout(flushPending, delay);
     },
     dispose() {
       window.clearTimeout(timer);
@@ -135,7 +135,7 @@ export function bpBackdropHandoff(
   selected: () => string,
   apply: () => void,
 ): (() => void) | undefined {
-  if (!isWebOsTv() || !moving) {
+  if (!isTvBuild() || !moving) {
     apply();
     return;
   }
@@ -366,7 +366,7 @@ function armFirst(): void {
   const sweep = bpArtSweep(KEEP_ROWS, KEEP_COLS);
   // A search response can mount several rows in one commit. Give those
   // requests the same per-frame budget as returning to a released row.
-  const pace = isWebOsTv() && (list.length > PER_FRAME || flushing);
+  const pace = isTvBuild() && (list.length > PER_FRAME || flushing);
   try {
     for (const el of list) {
       if (!el.isConnected || el.dataset.bpHeld === "1" || el.dataset.bpArt) continue;
@@ -407,7 +407,7 @@ function releaseFar(): void {
       // There is no distance to reason about and being wrong means a blank card.
       const over = sweep.distance(el);
       if (over > 0) {
-        if (isWebOsTv()) queued.delete(el);
+        if (isTvBuild()) queued.delete(el);
         far.push(el);
         continue;
       }
@@ -424,7 +424,7 @@ function releaseFar(): void {
       if (queued.has(el)) {
         // webOS mounts new rows mid-scroll. Older queued rows must not
         // consume the decode budget before the card we actually landed on.
-        if (!isWebOsTv()) continue;
+        if (!isTvBuild()) continue;
         queued.delete(el);
       }
       // An unknown distance sorts first, for the same reason it is never

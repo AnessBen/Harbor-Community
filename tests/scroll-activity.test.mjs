@@ -8,7 +8,7 @@ function scrollActivity() {
   let id = 0;
   const activity = loadModule(
     readSource("src/lib/scroll-activity.ts"),
-    { "@/lib/platform": { isWebOsTv: () => false } },
+    { "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false } },
     {
       document: {
         documentElement: {
@@ -63,6 +63,7 @@ function cardsPerFrame(isScrollActive, webOS = false) {
     {
       isScrollActive,
       isWebOsTv: () => webOS,
+      isTvBuild: () => webOS,
       startTransition: (task) => {
         if (!webOS || !isScrollActive()) task();
       },
@@ -90,6 +91,7 @@ test("LG prioritizes visible cards without forcing a synchronous commit during s
     {
       isScrollActive: () => true,
       isWebOsTv: () => true,
+      isTvBuild: () => true,
       startTransition: () => assert.fail("lookahead would starve during a continuous gesture"),
       flushSync: () => assert.fail("scrolling must not flush other React work"),
       requestAnimationFrame: (task) => frames.push(task),
@@ -181,6 +183,7 @@ function openPage(saved, tv = false) {
     {},
     {
       isWebOsTv: () => tv,
+      isTvBuild: () => tv,
       useViewActions: () => ({
         rememberScroll: () => {},
         recallScroll: () => saved,
@@ -304,7 +307,7 @@ test("LG preview dwell requires movement on newly mounted cards and still honors
   const api = loadModule(
     readSource("src/lib/hover-preview/store.ts"),
     {
-      "../platform": { isWebOsTv: () => true },
+      "../platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "../scroll-activity": { isPageMoving: () => false },
       "./dismiss-listeners": { createDismissListeners: () => () => {} },
       "./preview-data": {},

@@ -8,7 +8,7 @@ export async function parseHtmlListOffThread(
   html: string,
   list: ListRequest["list"],
 ): Promise<ListResult | null> {
-  if (import.meta.env.MODE !== "webos" || typeof Worker === "undefined") return null;
+  if (!import.meta.env.HARBOR_TV || typeof Worker === "undefined") return null;
   try {
     const { default: ListWorker } = await import("./html-list.worker?worker&inline");
     const worker = idle ?? new ListWorker();

@@ -50,7 +50,7 @@ function harness() {
     "./discover": { trackEvent: () => {}, profileFromMeta: () => ({}) },
     "./settings": { useSettings: () => ({ settings: {} }) },
     "./smooth-scroll": {},
-    "./platform": { isWebOsTv: () => false },
+    "./platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "./scene/scene-page": { useScenePort: () => {} },
     "./scroll-activity": { noteScrollActivity: () => {} },
     "./together/provider": { useTogether: () => ({ snapshot: { state: "idle" } }) },
@@ -295,7 +295,10 @@ test("player controls only wake navigation when they affect visible app chrome",
   for (const mode of ["big-picture", "webos", "desktop", "docked", "together"]) {
     const h = harness();
     try {
-      h.dependencies["./platform"] = { isWebOsTv: () => mode !== "desktop" };
+      h.dependencies["./platform"] = {
+        isWebOsTv: () => mode !== "desktop",
+        isTvBuild: () => mode !== "desktop",
+      };
       h.dependencies["@/lib/big-picture"] = { useBigPictureActive: () => mode === "big-picture" };
       if (mode === "together") {
         h.dependencies["./together/provider"] = {
@@ -450,7 +453,7 @@ test("push, Back, and Forward save scroll before changing the active view", asyn
 
 test("webOS tabs keep the current page selected until the next catalog commits", async () => {
   const h = harness();
-  h.dependencies["./platform"] = { isWebOsTv: () => true };
+  h.dependencies["./platform"] = { isWebOsTv: () => true, isTvBuild: () => true };
   const { ViewProvider, useView } = h.load("src/lib/view.tsx");
   let finish!: () => void;
   const loading = new Promise<void>((resolve) => {

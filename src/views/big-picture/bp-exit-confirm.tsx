@@ -1,5 +1,5 @@
 import { StandardHome } from "../home/standard-home";
-import { isTvBuild, isAndroid, isWebOsTv } from "@/lib/platform";
+import { isTvBuild, isAndroid } from "@/lib/platform";
 import { useEffect, useId, useRef, useState } from "react";
 import { SFX } from "@/lib/sfx";
 import { BpExitPreview } from "./bp-exit-preview";
@@ -33,7 +33,7 @@ export function BpExitConfirm({
   // The normal shell stays unmounted on LG. Warm just its Home module
   // while the viewer decides, after the confirmation has painted.
   useEffect(() => {
-    if (!isWebOsTv() || typeof window.requestIdleCallback !== "function") return;
+    if (!isTvBuild() || typeof window.requestIdleCallback !== "function") return;
     const idle = window.requestIdleCallback(
       () => {
         void StandardHome.preload().catch(() => {});

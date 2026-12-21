@@ -3,7 +3,7 @@ import { useBpCuratedRow } from "./use-bp-collection-feed";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AwardSourceId } from "@/lib/anime-awards";
 import type { Meta } from "@/lib/cinemeta";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import type { AwardType } from "@/lib/providers/wikidata";
 import { useSettings } from "@/lib/settings";
 import { BpAnimeAward } from "./bp-anime-awards";
@@ -272,7 +272,7 @@ export function BpDiscover({ onSelect }: { onSelect: (m: Meta) => void }) {
   }, [t, awards, openQueue, tintQueue, awardActions]);
 
   const genreActive = activeRow === leading.length;
-  const prepare = isWebOsTv() && rails.length > 0;
+  const prepare = isTvBuild() && rails.length > 0;
   const genres = useMemo<BpDiscoverEntry>(
     () => ({
       key: "genres",
@@ -363,7 +363,7 @@ export function BpDiscover({ onSelect }: { onSelect: (m: Meta) => void }) {
   // The queue, awards and genres fill the first viewport. Let the shared rail
   // prepare the following bands individually, including a deep return target.
   const savedKey = savedRow.current === "collections-band" ? "collections" : savedRow.current;
-  const restoreIndex = isWebOsTv()
+  const restoreIndex = isTvBuild()
     ? entries.findIndex((entry) => entry.key === savedKey)
     : undefined;
   const renderRail = (surface?: React.ReactNode) => (

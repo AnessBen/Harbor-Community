@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => {
   const webos = mode === "webos";
   const tvExport = mode === "android-tv";
   const phone = mode === "android-phone" || tvExport;
+  const tv = webos || tvExport;
   const android = phone || mode === "android" || process.env.HARBOR_TARGET === "android";
   const devHost = process.env.TAURI_DEV_HOST;
   return {
@@ -64,20 +65,20 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       silenceMediapipeSourcemap(),
       servePublicMediapipe(),
-      webos && {
-        name: "harbor-webos-category-icons",
+      tv && {
+        name: "harbor-tv-category-icons",
         enforce: "pre" as const,
         async load(id: string) {
           if (!/\/src\/assets\/category\/[a-z-]+\.svg$/.test(id)) return null;
           // These SVGs wrap large embedded bitmaps. Package each at its
-          // intrinsic size so webOS can upload it without tainting the canvas.
+          // intrinsic size so a TV can upload it without tainting the canvas.
           const { Resvg } = await import("@resvg/resvg-js");
           const png = new Resvg(readFileSync(id)).render().asPng();
           return 'export default "data:image/png;base64,' + png.toString("base64") + '"';
         },
       },
-      webos && {
-        name: "harbor-webos-awards",
+      tv && {
+        name: "harbor-tv-awards",
         enforce: "pre" as const,
         transform(source: string, id: string) {
           if (!id.endsWith("/src/data/awards.json")) return null;
@@ -104,7 +105,7 @@ export default defineConfig(({ mode }) => {
               .replace('src="/src/main.tsx"', 'src="/src/main-webos.ts"'),
         },
       },
-      (webos || tvExport) && olderBrowserStyles(webos ? "web" : "android"),
+      tv && olderBrowserStyles(webos ? "web" : "android"),
       phone && {
         name: "harbor-phone-entry",
         transformIndexHtml: {
@@ -122,6 +123,7 @@ export default defineConfig(({ mode }) => {
     // Do not let either server invalidate the other's optimized dependency URLs.
     ...(phone ? { cacheDir: "node_modules/.vite-android-phone" } : {}),
     define: {
+      "import.meta.env.HARBOR_TV": JSON.stringify(tv),
       __APP_VERSION__: JSON.stringify(pkg.version),
       __IS_BETA_BUILD__: JSON.stringify(process.env.HARBOR_CHANNEL !== "stable"),
       __BUILD_ID__: JSON.stringify(
@@ -312,7 +314,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [
         { find: "@", replacement: "/src" },
-        ...(webos
+        ...(tv
           ? [
               {
                 find: /^@lightningjs\/renderer(?:\/(?:webgl|canvas)(?:\/shaders)?)?$/,

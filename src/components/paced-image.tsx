@@ -1,9 +1,9 @@
 import { useCallback, type ComponentPropsWithoutRef } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { enqueueArtwork } from "@/lib/scene/artwork-queue";
 
 export function PacedImage({ src, ...props }: ComponentPropsWithoutRef<"img">) {
-  const pace = import.meta.env.MODE === "webos" && isWebOsTv() && !!src;
+  const pace = import.meta.env.HARBOR_TV && isTvBuild() && !!src;
   const attach = useCallback(
     (image: HTMLImageElement | null) => {
       if (!image || !src) return;

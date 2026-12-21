@@ -21,7 +21,7 @@ import type { HomeRow } from "@/views/home/home-types";
 import { SFX } from "@/lib/sfx";
 import { useView, type PlayEpisode } from "@/lib/view";
 import { useActiveKid } from "@/lib/profiles";
-import { isTvDevice, isWebOsTv } from "@/lib/platform";
+import { isTvDevice, isWebOsTv, isTvBuild } from "@/lib/platform";
 import {
   exitBigPicture,
   getBigPictureState,
@@ -281,7 +281,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
     if (introUp) return;
     bpBootSplashDismiss(true);
     ensureBundledAwards();
-    bpWarmRoutes(isWebOsTv());
+    bpWarmRoutes(isTvBuild());
   }, [introUp]);
   // Setup waits for the splash. Two full-screen takeovers at z-60 at once would
   // leave the focus scope on whichever mounted last with nothing behind it.

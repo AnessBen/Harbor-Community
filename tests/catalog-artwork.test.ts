@@ -5,7 +5,7 @@ import { hookHarness } from "./helpers/hook-harness";
 function harness(webos: boolean) {
   const requests = new Set<string>();
   const mocks = {
-    "@/lib/platform": { isWebOsTv: () => webos },
+    "@/lib/platform": { isWebOsTv: () => webos, isTvBuild: () => webos },
     "@/lib/scene/artwork-queue": {
       enqueueArtwork(_image: unknown, src: string) {
         requests.add(src);

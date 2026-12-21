@@ -23,7 +23,7 @@ test("view warmup starts one import per idle turn, recovers from failure and can
     "useRef",
     "useEffect",
     "window",
-    "isWebOsTv",
+    "isTvBuild",
     ...names,
     `${code}\nreturn useViewPreloader;`,
   )(

@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { PosterScene } from "@/components/poster-scene";
 import type { BpBandId } from "./use-bp-sections";
 
@@ -81,7 +81,7 @@ export function BpRail({
   railShift: number;
 }) {
   // Keep the tracks for scroll position and paging, but drop distant cards.
-  const nativeScroll = isWebOsTv();
+  const nativeScroll = isTvBuild();
   const demand = restoreIndex !== undefined;
   // Keep the slide urgent. Mounting the next batch of posters can yield
   // to another remote press unless the ring has outrun its neighbours.

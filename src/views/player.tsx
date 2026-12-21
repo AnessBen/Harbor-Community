@@ -53,7 +53,7 @@ import {
   restartCastServer,
 } from "@/lib/stremio-server";
 import { playbackStartupProfile } from "@/lib/player/startup-profile";
-import { isWeb, isAndroid, isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
+import { isWeb, isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { usePauseOnInactive } from "./player/hooks/use-pause-on-inactive";
 import { spoilerMaskFor } from "@/lib/spoilers";
 import { usePlayerWatched } from "./player/hooks/use-player-watched";
@@ -352,7 +352,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     !drawMode;
   // The TV shell publishes its own focus and cursor visibility. Room chat
   // still follows the player's controls when watching with others.
-  const bpOwnsVisibility = tenFoot && isWebOsTv() && !inRoom && !docked && !src.pipDocked;
+  const bpOwnsVisibility = tenFoot && isTvBuild() && !inRoom && !docked && !src.pipDocked;
   const phonePlayer = isAndroid() && isMobilePhoneLayout();
   const { chromeVisible, wakeChrome, hideChrome, hideForResume, setAnyMenuOpen, cursorStyle } =
     useChromeVisibility({
@@ -363,7 +363,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
       pipMode,
       setChromeHidden,
       keyboardPauseShowsControls:
-        settings.keyboardPauseShowsControls || (isWebOsTv() && settings.tvNavigation),
+        settings.keyboardPauseShowsControls || (isTvBuild() && settings.tvNavigation),
     });
   const {
     enabled: screenLockEnabled,
@@ -785,7 +785,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const playerNavigation =
     settings.tvNavigation && settings.playerTvNavigation && !screenLocked && !src.pipDocked;
   const lgRemote =
-    isWebOsTv() && settings.tvNavigation && !screenLocked && !src.pipDocked && !pipMode && !docked;
+    isTvBuild() && settings.tvNavigation && !screenLocked && !src.pipDocked && !pipMode && !docked;
   const [remoteControls, setRemoteControls] = useState(false);
   useEffect(() => {
     if (!chromeVisible || !lgRemote) setRemoteControls(false);
@@ -2042,7 +2042,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   );
   // A cursor change on the whole stage forces inherited style updates
   // throughout both control bars on webOS. The click surface covers the video.
-  const surfaceCursor = isWebOsTv() && !screenLocked && !drawMode && !docked && !pipMode;
+  const surfaceCursor = isTvBuild() && !screenLocked && !drawMode && !docked && !pipMode;
   return (
     <main
       ref={stageRef}

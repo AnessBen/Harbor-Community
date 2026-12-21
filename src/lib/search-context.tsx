@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { metaLooksAnime } from "@/lib/anime-detect";
 import { useParental } from "@/lib/parental";
@@ -267,7 +267,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     // A remote key can arrive just after the desktop delay. Launching a
     // provider fan-out between keys leaves throttled HTML searches queued
     // for partial titles, even after their results have become obsolete.
-    const tv = isWebOsTv();
+    const tv = isTvBuild();
     let paints: ReturnType<typeof searchPaintQueue> | undefined;
     const delay = tv ? 420 : 180;
     const debounce = window.setTimeout(() => {

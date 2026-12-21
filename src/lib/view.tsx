@@ -33,7 +33,7 @@ import type { PeopleDept, RankSource } from "./harbor-rank";
 import { profileFromMeta, trackEvent } from "./discover";
 import type { StreamingService } from "./settings";
 import { useSettings } from "./settings";
-import { isWebOsTv } from "./platform";
+import { isTvBuild } from "./platform";
 import { useScenePort } from "./scene/scene-page";
 import { useSmoothWheel } from "./smooth-scroll";
 import { notePagePosition, noteScrollActivity, pagePosition } from "./scroll-activity";
@@ -974,7 +974,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       };
       // A synchronous sidebar click otherwise blocks the LG's first
       // frame while React builds the entire next catalog.
-      if (isWebOsTv()) startTransition(replace);
+      if (isTvBuild()) startTransition(replace);
       else replace();
     },
     [setNavStack],
@@ -1552,7 +1552,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     !!player &&
     !player.sportsDocked &&
     !player.pipDocked &&
-    isWebOsTv() &&
+    isTvBuild() &&
     together.snapshot.state !== "joined";
   const chromeHidden = requestedChromeHidden || bigPictureActive || soloTvPlayer;
 
@@ -1866,7 +1866,7 @@ export function useScrollMemory(
       if (detail.view !== key) return;
       const el = ref.current;
       if (!el) return;
-      if (isWebOsTv()) {
+      if (isTvBuild()) {
         if (pagePosition(el) !== "moved") return;
         // A sidebar click can precede the commit that reveals the page.
         // Writing to a hidden scrollport forces Blink to lay it out twice.
@@ -2072,7 +2072,7 @@ export function useScrollMemory(
 
     // A single LG wheel detent can take longer than 200ms. Don't measure
     // anchors between detents. Navigation still flushes the position now.
-    const tv = isWebOsTv();
+    const tv = isTvBuild();
     if (tv) notePagePosition(el, initialSnap && !startsAtTop ? "moved" : "initial");
     const saveDelay = tv ? 550 : 200;
     const saveAfterScroll = () => {

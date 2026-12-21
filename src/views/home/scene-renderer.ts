@@ -3,7 +3,7 @@ import { requestPosterBitmap } from "@/lib/scene/poster-bitmap";
 import type { PosterImage } from "@/lib/poster-scene-layout";
 import { getBigPictureState, routeKey, subscribeBigPicture } from "@/lib/big-picture";
 import { resolvedRadius } from "@/lib/scene/theme-css";
-import { loadSceneImage, releaseSceneImage } from "@/lib/scene/local-artwork";
+import { decodeSceneImage, loadSceneImage, releaseSceneImage } from "@/lib/scene/local-artwork";
 import {
   canvasSource,
   RasterPool,
@@ -1313,9 +1313,8 @@ export async function mountScene(
             pending = new Image();
             pending.decoding = "async";
             pending.referrerPolicy = "no-referrer";
-            pending.src = url;
             try {
-              await pending.decode();
+              await decodeSceneImage(pending, url);
               images.push(pending);
             } catch {
               images.push(null);
@@ -1359,9 +1358,16 @@ export async function mountScene(
           else complete(true);
         };
         let alternative = 0;
+        let early = prior;
         const retry = () => {
           image.onload = decode;
           image.onerror = retry;
+          if (early && src && current()) {
+            // The early request skips the native route. Try the whole path once.
+            early = undefined;
+            loadSceneImage(image, src);
+            return;
+          }
           const fallback = item.episode?.alternatives[alternative++];
           if (fallback && current()) loadSceneImage(image, bpCardArt(fallback, s.w) ?? fallback);
           else if (originalArt && alternative++ === 0 && src !== originalArt && current())

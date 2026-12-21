@@ -141,7 +141,7 @@ async function fixture(markup: string) {
       subscribeStatus: () => () => {},
     },
     "@/lib/social/unread-bridge": { getUnreadCount: () => 0, subscribeUnread: () => () => {} },
-    "@/lib/platform": { isWebOsTv: () => true },
+    "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
     "@/lib/custom-themes": { subscribeCustomThemes: () => () => {} },
     "@/lib/theme": { activeLayout: () => "custom", getThemeById: () => ({ html: "<nav></nav>" }) },
     "@/lib/theme-markup-calls": load("lib/theme-markup-calls.ts", {}),

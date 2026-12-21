@@ -52,8 +52,69 @@ export function releaseSceneImage(image: HTMLImageElement | null | undefined) {
 const providerUrls = new Map<string, string>();
 let providerBytes = 0;
 
+// WebGL only accepts another site's picture when the site allows it. An
+// installed webOS app is exempt, because its page is a local file.
+const isWebPage = () => typeof location !== "undefined" && location.protocol !== "file:";
+
+export function requestPixels(image: HTMLImageElement, url: string) {
+  if (isWebPage() && /^https?:/.test(url)) image.crossOrigin = "anonymous";
+}
+
+const NATIVE_WIDTH = 600;
+const refusingHosts = new Set<string>();
+
+function loadRemoteImage(image: HTMLImageElement, url: string) {
+  const { onload, onerror } = image;
+  const fail = () => image.onerror?.(new Event("error"));
+  const { host } = new URL(url);
+  const loadNatively = () => {
+    image.onerror = onerror;
+    void import("@/lib/remote-image-proxy")
+      .then(({ nativeImage }) => nativeImage(url, NATIVE_WIDTH))
+      .then((picture) => {
+        // A canceled load has lost its handlers by now.
+        if (!picture || !image.onload) {
+          picture?.release();
+          if (!picture) fail();
+          return;
+        }
+        refusingHosts.add(host);
+        image.onload = function (event) {
+          image.onload = onload;
+          onload?.call(image, event);
+          void image.decode().then(picture.release, picture.release);
+        };
+        image.onerror = () => {
+          picture.release();
+          image.onerror = onerror;
+          fail();
+        };
+        image.src = picture.src;
+      }, fail);
+  };
+  if (refusingHosts.has(host)) {
+    loadNatively();
+    return;
+  }
+  requestPixels(image, url);
+  image.onerror = loadNatively;
+  image.src = url;
+}
+
+export function decodeSceneImage(image: HTMLImageElement, url: string) {
+  return new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve(image.decode());
+    image.onerror = () => reject(new Error("image unavailable"));
+    loadSceneImage(image, url);
+  });
+}
+
 export function loadSceneImage(image: HTMLImageElement, path: string) {
-  if (location.protocol !== "file:" || !isPackageImage(path)) {
+  if (isWebPage() && /^https?:/.test(path)) {
+    loadRemoteImage(image, path);
+    return;
+  }
+  if (isWebPage() || !isPackageImage(path)) {
     image.src = path;
     return;
   }

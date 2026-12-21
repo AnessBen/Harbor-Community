@@ -1,5 +1,5 @@
 import type { Meta } from "../cinemeta";
-import { isWebOsTv } from "../platform";
+import { isTvBuild } from "../platform";
 import { isPageMoving } from "../scroll-activity";
 import { createDismissListeners } from "./dismiss-listeners";
 import { assemblePreviewData, type PreviewArt, type PreviewAssembly } from "./preview-data";
@@ -199,7 +199,7 @@ function startPending(meta: Meta, el: PreviewAnchor): void {
   // On webOS an intent fetch for every intermediate focus causes
   // network and layout work during remote repeats. tryCommit already
   // assembles the same preview once the dwell is confirmed.
-  if (!isWebOsTv())
+  if (!isTvBuild())
     p.intentTimer = window.setTimeout(() => {
       if (pending === p && !p.assembly) p.assembly = assemblePreviewData(meta);
     }, FETCH_INTENT_MS);
@@ -277,7 +277,7 @@ function armMorph(meta: Meta, el: PreviewAnchor): void {
   const m: Morph = { meta, el, assembly: null, settleTimer: 0, deadlineTimer: 0 };
   morph = m;
   clearGraceTimer();
-  m.settleTimer = window.setTimeout(() => commitMorph(m), isWebOsTv() ? DWELL_MS : MORPH_SETTLE_MS);
+  m.settleTimer = window.setTimeout(() => commitMorph(m), isTvBuild() ? DWELL_MS : MORPH_SETTLE_MS);
 }
 
 // Blink dispatches pointerenter when a route mounts underneath the parked
@@ -291,7 +291,7 @@ function onAnchorMove(this: HTMLElement, event: PointerEvent) {
 }
 
 export function hoverPreviewEnter(meta: Meta, el: PreviewAnchor, buttons = 0): void {
-  if (isWebOsTv() && el instanceof HTMLElement && el !== open?.el) {
+  if (isTvBuild() && el instanceof HTMLElement && el !== open?.el) {
     if (buttons || !gatesPass()) return;
     awaitingMotion.set(el, meta);
     el.addEventListener("pointermove", onAnchorMove, { once: true, passive: true });
@@ -321,7 +321,7 @@ function beginDwell(meta: Meta, el: PreviewAnchor, buttons: number): void {
 }
 
 export function hoverPreviewLeave(el: PreviewAnchor): void {
-  if (isWebOsTv() && el instanceof HTMLElement && awaitingMotion.delete(el)) {
+  if (isTvBuild() && el instanceof HTMLElement && awaitingMotion.delete(el)) {
     el.removeEventListener("pointermove", onAnchorMove);
   }
   if (pending?.el === el) {

@@ -23,7 +23,7 @@ import {
   useTmdbIdFromImdb,
   useTmdbImdbId,
 } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { firstPosterTransform, posterTransformEnabled } from "@/lib/metadata-sources";
 import { externalToKitsu, kitsuToImdb, kitsuToTvdb } from "@/lib/providers/anime-mapping";
@@ -314,7 +314,7 @@ const RATIO_AR: Record<Ratio, number> = {
 function imageWidthFor(cssWidth: number, qMult: number): number {
   // LG renders its 4K panel through a 1080p app canvas. Keep the
   // user's quality multiplier, including the original-size option.
-  const limit = isWebOsTv() ? 1.25 : 2;
+  const limit = isTvBuild() ? 1.25 : 2;
   return Math.ceil(cssWidth * Math.min(limit, window.devicePixelRatio || 1) * qMult);
 }
 
@@ -387,7 +387,7 @@ function PosterBody({
   // Wake lazy images once, and pause the shimmer outside the artwork loading range.
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || (isWebOsTv() && imageEnabledRef.current)) return;
+    if (!el || (isTvBuild() && imageEnabledRef.current)) return;
     return observeWithin(
       el,
       "360px",
@@ -478,7 +478,7 @@ function PosterBody({
     const next = candidatesRef.current[0];
     // Cached images can load before this effect runs. Do not hide that same image
     // or create a redundant crossfade base that then needs a second cleanup render.
-    const recycled = priorSeed.current !== seed && paceArtwork && isWebOsTv();
+    const recycled = priorSeed.current !== seed && paceArtwork && isTvBuild();
     priorSeed.current = seed;
     if (recycled && shown !== next) {
       // The previous cover belongs to another book. Never show that
@@ -613,7 +613,7 @@ function PosterBody({
   const currentRef = useRef(current);
   currentRef.current = current;
   const imgElRef = useRef<HTMLImageElement | null>(null);
-  const queuedSrc = paceArtwork && isWebOsTv() ? currentSrc : undefined;
+  const queuedSrc = paceArtwork && isTvBuild() ? currentSrc : undefined;
   const handleImgRef = useCallback(
     (el: HTMLImageElement | null) => {
       imgElRef.current = el;
@@ -686,7 +686,7 @@ function PosterBody({
     >
       <div aria-hidden style={{ paddingTop: ASPECT_PAD[ratio] }} />
       {showShimmer && <span aria-hidden className="harbor-shimmer absolute inset-0" />}
-      {showPlate && !displayed && fallbackTitle && isWebOsTv() && (
+      {showPlate && !displayed && fallbackTitle && isTvBuild() && (
         <span
           aria-hidden
           className="absolute inset-0 flex items-center justify-center overflow-hidden px-3 text-center text-sm font-semibold leading-tight text-white"
@@ -760,7 +760,7 @@ function gradient(hue: number) {
   const b = (hue + 140) % 360;
   const c = (hue + 60) % 360;
   // Dynamic OKLCH values cannot be lowered by the webOS CSS build.
-  if (isWebOsTv() && !window.CSS?.supports("color", "oklch(0.5 0 0)")) {
+  if (isTvBuild() && !window.CSS?.supports("color", "oklch(0.5 0 0)")) {
     return `radial-gradient(ellipse at 25% 30%, hsl(${a},45%,28%), transparent 65%),
       linear-gradient(135deg, hsl(${c},35%,14%), hsl(${b},42%,10%))`;
   }

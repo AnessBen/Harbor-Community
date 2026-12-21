@@ -11,8 +11,20 @@ export function loadPoster(
 ) {
   const controller = new AbortController();
   const { signal } = controller;
-  const bytes = load
-    .call(globalThis, src, { credentials: "omit", referrerPolicy: "no-referrer", signal })
+  const read = (cache: RequestCache) =>
+    load.call(globalThis, src, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal,
+      cache,
+    });
+  const bytes = read("default")
+    // An <img> may have cached this file without its CORS header. That copy
+    // stays unreadable until it is fetched again.
+    .catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      return read("reload");
+    })
     .then((reply) => (reply.ok ? reply.blob() : null))
     .catch(() => null);
   let held: ImageBitmap | undefined;

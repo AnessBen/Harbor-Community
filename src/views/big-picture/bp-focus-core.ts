@@ -1,6 +1,6 @@
 import { afterFocusLayout as afterBpLayout } from "@/lib/keyboard-navigation/focus-layout";
 import { navigationSurfaces } from "@/lib/keyboard-navigation/surfaces";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { bpSafeAreaPx } from "./bp-safe-area";
 import { publishBpTarget } from "./bp-focus-meta";
@@ -85,7 +85,7 @@ function inertBlocked(el: HTMLElement): boolean {
 }
 
 function unskip(row: HTMLElement, touched: HTMLElement[]): void {
-  if (isWebOsTv() && row.closest("[data-bp-rail-row]")) return;
+  if (isTvBuild() && row.closest("[data-bp-rail-row]")) return;
   if (row.style.getPropertyValue(CV) === "visible") return;
   row.style.setProperty(CV, "visible");
   touched.push(row);
@@ -365,7 +365,7 @@ export function revealBpVertical(el: HTMLElement, e: DOMRect, behavior: ScrollBe
   const above = e.top - (p.top + chromeInset());
   const below = e.bottom - (p.bottom - bottomInset(p.bottom));
   const delta = above < 0 ? above - 24 : below > 0 ? below + 24 : 0;
-  if (isWebOsTv() && page.hasAttribute("data-bp-detail-scroll")) {
+  if (isTvBuild() && page.hasAttribute("data-bp-detail-scroll")) {
     // Snapshot the destination while layout is clean. Reading scrollTop
     // after moving the ring forces style recalculation and records the
     // beginning of the smooth scroll when returning from a child page.
@@ -465,7 +465,7 @@ export function applyBpFocus(
   // scroll measurements before invalidating styles on both ends of the move.
   const measured =
     opts?.adjacent ||
-    (isWebOsTv() &&
+    (isTvBuild() &&
       (el.hasAttribute("data-scene-home") ||
         ((el.hasAttribute("data-bp-action-primary") || el.hasAttribute("data-bp-action-icon")) &&
           !!el.closest("[data-bp-hero-actions]")) ||
@@ -733,7 +733,7 @@ export function bpRailStep(from: HTMLElement, dir: BpDir): BpRailPick | null {
 
     // A flat catalog row has one destination on entry. Check that card
     // first and retain the complete search for hidden or missing targets.
-    if (isWebOsTv()) {
+    if (isTvBuild()) {
       const track = section?.querySelector<HTMLElement>("[data-bp-linear]");
       const card = wantKey
         ? track?.querySelector<HTMLElement>(`[data-bp-restore-key="${CSS.escape(wantKey)}"]`)

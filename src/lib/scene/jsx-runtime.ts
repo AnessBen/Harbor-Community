@@ -66,6 +66,6 @@ function adapt(make: typeof reactJsx): typeof reactJsx {
       ? make(Element, { ...(props as object), tag: type }, key)
       : make(type, props, key);
 }
-const enabled = import.meta.env.MODE === "webos";
+const enabled = import.meta.env.HARBOR_TV;
 export const jsx = enabled ? adapt(reactJsx) : reactJsx;
 export const jsxs = enabled ? adapt(reactJsxs) : reactJsxs;

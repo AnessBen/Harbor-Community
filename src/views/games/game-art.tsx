@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { gameLogoShape } from "@/lib/games/logo-art";
 
 const unavailable = new Set<string>();
@@ -27,7 +27,7 @@ export function GameArt({
   // Steam serves the same artwork at 1x. Keep the original URL as a fallback
   // for titles without that variant, and leave full-screen artwork alone.
   const standard =
-    thumbnail && isWebOsTv() && /^https:\/\/[\w.-]+\.steamstatic\.com\//i.test(src)
+    thumbnail && isTvBuild() && /^https:\/\/[\w.-]+\.steamstatic\.com\//i.test(src)
       ? src.replace(/^([^?#]*)_2x(?=\.(?:jpg|png|webp)(?:[?#]|$))/i, "$1")
       : undefined;
   const source = [standard, src, fallback].find(

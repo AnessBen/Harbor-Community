@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { memo } from "react";
 import { ResultList } from "./result-list";
 import { Star } from "lucide-react";
@@ -39,7 +39,7 @@ const MetaRow = memo(function MetaRow({
         className="h-[96px] w-[64px] shrink-0 overflow-hidden rounded-xl shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft"
       >
         <ResultPoster
-          width={isWebOsTv() ? 64 : undefined}
+          width={isTvBuild() ? 64 : undefined}
           id={m.id}
           type={m.type}
           poster={m.poster}

@@ -122,7 +122,7 @@ test("LG waits to fetch supplemental slides and cancels a parked page's timer", 
           return [];
         },
       },
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "@/lib/providers/jikan": {},
       "@/lib/providers/anime-hero-art-static": { ensureStaticHeroArt: async () => {} },
     },

@@ -143,6 +143,7 @@ function webOsArtwork(clock = { setTimeout() {}, clearTimeout() {} }) {
   run(
     () => ({
       isWebOsTv: () => true,
+      isTvBuild: () => true,
       bpArtSweep: () => ({ distance: (image) => image.distance ?? 0, done() {} }),
     }),
     api,
@@ -509,7 +510,7 @@ test("webOS animates deliberate row changes but compensates a late resize immedi
       "@/lib/keyboard-navigation/webos-scroll": {
         scrollWebOsRow: (page, top, behavior) => page.scrollTo({ top, behavior }),
       },
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "./bp-focus-core": {},
       "./bp-ring-motion": {},
       "./use-bp-sections": { publishBpBand() {} },
@@ -586,7 +587,7 @@ test("flat webOS rows step in reading order and fall back for unavailable tiles"
     "useBpFocusRoot",
     {
       "@/lib/keyboard-navigation/poster-grid": { adjacentPoster },
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "@/lib/sfx": {},
       "./bp-restore": { restoreKeyOf: () => "" },
       "./bp-guide-key": {},
@@ -647,7 +648,7 @@ test("late TV focus retries wait for layout and stop after the user navigates", 
     "useBpFocusRoot",
     {
       "@/lib/keyboard-navigation/poster-grid": {},
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "@/lib/sfx": {},
       "./bp-restore": { readBpPosition: noop },
       "./bp-guide-key": {},

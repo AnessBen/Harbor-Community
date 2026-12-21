@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { CornerDownLeft } from "lucide-react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { pushBpBack } from "./bp-back";
 import { BpKeyboard } from "./bp-keyboard";
@@ -68,7 +68,7 @@ export function BpKeyboardSheet({
       }`}
       // Keep the sliding panel on one layer as keys are painted. Release it
       // when closed so the search grid can use the compositor budget.
-      style={{ background: SHEET_WASH, willChange: open && isWebOsTv() ? "transform" : undefined }}
+      style={{ background: SHEET_WASH, willChange: open && isTvBuild() ? "transform" : undefined }}
     >
       {open !== undefined && (
         <div className="mx-auto flex w-full max-w-[min(94vw,1180px)] flex-col gap-[clamp(5px,0.7vh,9px)]">

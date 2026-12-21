@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scrollWebOsRow } from "@/lib/keyboard-navigation/webos-scroll";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { bpRailSignature, useBpLayoutReflow } from "../use-bp-row-layout";
 import {
   BpSearchGroup,
@@ -99,7 +99,7 @@ export function BpSearchResults({
   viewportClassName?: string;
 }) {
   const railRef = useRef<HTMLDivElement | null>(null);
-  const nativeScroll = isWebOsTv();
+  const nativeScroll = isTvBuild();
   const nativeMoved = useRef(false);
   const [activeRow, setActiveRow] = useState(0);
   const [railShift, setRailShift] = useState(0);

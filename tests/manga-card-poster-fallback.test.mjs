@@ -30,7 +30,7 @@ test("manga browse poster tries HTTPS directly and switches to native proxy afte
       ScrollRootContext: React.createContext(null),
       resolveRowScrollRoot: () => undefined,
     },
-    "@/lib/platform": { isWebOsTv: () => tv },
+    "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
     "@/lib/scene/artwork-queue": {
       enqueueArtwork(image, src) {
         issue = () => image.setAttribute("src", src);

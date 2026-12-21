@@ -16,6 +16,7 @@ test("row card mounts and artwork share the scroll budget and queued work can be
     {
       isScrollActive: () => scrolling,
       isWebOsTv: () => false,
+      isTvBuild: () => false,
       startTransition: (task) => task(),
       requestAnimationFrame: (task) => (frames.set(++id, task), id),
       cancelAnimationFrame: (frame) => frames.delete(frame),
@@ -221,6 +222,7 @@ test("scroll memory saves the outgoing anchor before navigation parks the layer"
     {},
     {
       isWebOsTv: () => false,
+      isTvBuild: () => false,
       useViewActions: () => ({
         rememberScroll: (key, snapshot) => snapshots.set(key, snapshot),
         recallScroll: (key) => snapshots.get(key),

@@ -4,7 +4,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { qualityMultiplier } from "@/lib/img-size";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import {
   collectionNameMatches,
   tmdbCollection,
@@ -81,7 +81,7 @@ export function CollectionCard({
   // before it arrives, so changing their URL would fetch the same art twice.
   const quality = qualityMultiplier(settings.posterQuality);
   const compact =
-    !knownBackdrop && cardWidth && quality && cardWidth * quality <= 500 && isWebOsTv();
+    !knownBackdrop && cardWidth && quality && cardWidth * quality <= 500 && isTvBuild();
   const thumbnail = compact ? preview?.replace("/t/p/w780/", "/t/p/w500/") : preview;
   const from = `oklch(0.42 0.13 ${hue})`;
   const to = `oklch(0.15 0.06 ${hue})`;

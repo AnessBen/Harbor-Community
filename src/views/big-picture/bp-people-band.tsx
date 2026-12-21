@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useBpBandWindow } from "./use-bp-band-window";
 import { User } from "lucide-react";
 import { pushBigPicture } from "@/lib/big-picture";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import type { HarborRankExplanation } from "@/lib/harbor-rank";
 import { SFX } from "@/lib/sfx";
 import { bpBoxCss, bpBoxPx, bpCardArt, type BpArtBox } from "./bp-art";
@@ -149,7 +149,7 @@ export function BpPeopleBand({ people }: { people: HarborRankExplanation[] }) {
     <section data-bp-row data-bp-row-key="people" aria-label={t("Top People")} className="relative">
       <div data-bp-scroll-x {...track} className={TRACK}>
         {people.map((p, i) => (
-          <BpPersonCell key={p.id} person={p} prepared={i < end} eager={isWebOsTv() && i < end} />
+          <BpPersonCell key={p.id} person={p} prepared={i < end} eager={isTvBuild() && i < end} />
         ))}
         <BpLeadTile
           label={t("Start at number one")}

@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { FlameStreak } from "@/components/icons/flame-streak";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -54,7 +54,7 @@ export function VoyageBanner({ pool }: { pool: Meta[] }) {
   const [near, setNear] = useState(true);
   useEffect(() => {
     const root = rootRef.current;
-    if (!isWebOsTv() || !root || typeof IntersectionObserver === "undefined") return;
+    if (!isTvBuild() || !root || typeof IntersectionObserver === "undefined") return;
     // The animated strip has two copies of every image and its own GL
     // context. Retire both when the user is several screens away, but
     // keep its height, the active voyage and the trigger in the page.

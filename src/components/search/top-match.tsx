@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { Star } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import type { SearchResults } from "@/lib/search";
@@ -47,7 +47,7 @@ export function TopMatch({
           className="relative aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl ring-1 ring-edge-soft"
         >
           <ResultPoster
-            width={isWebOsTv() ? 104 : undefined}
+            width={isTvBuild() ? 104 : undefined}
             id={match.meta.id}
             type={match.meta.type}
             poster={match.meta.poster}

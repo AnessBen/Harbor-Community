@@ -1,6 +1,6 @@
 import { createContext, useEffect, useLayoutEffect, type RefObject } from "react";
 import type { useSettings } from "@/lib/settings";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { supportsSceneCss } from "./theme-css";
 import { getThemeById } from "@/lib/theme";
 import type { CustomTheme } from "@/lib/custom-themes";
@@ -12,10 +12,9 @@ export const SuspendScene = createContext(false);
 
 export function sceneHomeEnabled() {
   return (
-    import.meta.env.MODE === "webos" &&
-    isWebOsTv() &&
-    (new URLSearchParams(location.search).get("sceneHome") ?? import.meta.env.VITE_WEBOS_SCENE) !==
-      "0"
+    import.meta.env.HARBOR_TV &&
+    isTvBuild() &&
+    (new URLSearchParams(location.search).get("sceneHome") ?? import.meta.env.VITE_TV_SCENE) !== "0"
   );
 }
 

@@ -112,7 +112,7 @@ export function railFixture(source, active = true, tv = false) {
         useView: () => ({ openGrid: () => {} }),
         useViewActions: () => ({ openGrid: () => {} }),
       },
-      "@/lib/platform": { isWebOsTv: () => tv },
+      "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
       "@/lib/visibility": {
         observeWithin: (_element, rootMargin, callback, scrollRoot) => {
           observer = {

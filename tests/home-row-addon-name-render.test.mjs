@@ -37,6 +37,7 @@ function loadRows(scene) {
       isMobilePhoneLayout: () => false,
       isAndroid: () => false,
       isWebOsTv: () => !!scene,
+      isTvBuild: () => !!scene,
     },
     "@/lib/view": { useViewActions: () => ({ openGrid: empty }) },
     "./row-controls": { RowControls: empty },

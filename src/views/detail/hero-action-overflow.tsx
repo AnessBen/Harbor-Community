@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { activeDownloadFor, cancelDownload, useDownloads } from "@/lib/download/downloads-store";
 import { useView } from "@/lib/view";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import { AddToListMenu } from "@/components/lists/add-to-list-menu";
 import { HoverTooltip } from "@/components/hover-tooltip";
@@ -49,7 +49,7 @@ export function useHeroActionOverflow(rowRef: RefObject<HTMLDivElement | null>, 
     };
     // On webOS the first ResizeObserver delivery can measure after browser layout.
     // Measuring here forces a synchronous layout of the whole detail page.
-    let initialMeasure = isWebOsTv();
+    let initialMeasure = isTvBuild();
     if (!initialMeasure) measure();
     let frame = 0;
     const schedule = () => {

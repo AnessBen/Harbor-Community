@@ -17,7 +17,7 @@ test("returning before the next title fades in restores the previous copy", () =
   const gate = hookHarness(
     "src/views/big-picture/bp-backdrop-commit.ts",
     "useBpCopyGate",
-    { "@/lib/platform": { isWebOsTv: () => true } },
+    { "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true } },
     { window },
   );
   const show = (key: string, value = key) => {

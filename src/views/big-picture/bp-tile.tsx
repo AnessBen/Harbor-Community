@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { memo, useRef, useState, type ReactNode } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
@@ -141,7 +141,7 @@ function BpTileBody({
   const [loaded, setLoaded] = useState(false);
   // On webOS the ring reuses the loaded poster tint. Avoid a second
   // decode and two tile renders on every focus change.
-  const sampleArt = !isWebOsTv();
+  const sampleArt = !isTvBuild();
   const [focused, setFocused] = useState(false);
   const dims = SHAPE[shape];
   // Extraction refetches and decodes the whole poster, and the glow only paints

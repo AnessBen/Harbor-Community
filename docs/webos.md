@@ -4,11 +4,11 @@ This experimental package targets webOS TV 22 and newer (Chromium 87+). Run `pnp
 
 ## WebGL rendering
 
-webOS builds draw catalog rows, grids and controls in WebGL by default. To compare with the DOM version, build with `VITE_WEBOS_SCENE=0`. In PowerShell, run
+webOS builds draw catalog rows, grids and controls in WebGL by default. To compare with the DOM version, build with `VITE_TV_SCENE=0`. In PowerShell, run
 
 ```powershell
-$env:VITE_WEBOS_SCENE = "0"
-try { pnpm run build:webos } finally { Remove-Item Env:VITE_WEBOS_SCENE }
+$env:VITE_TV_SCENE = "0"
+try { pnpm run build:webos } finally { Remove-Item Env:VITE_TV_SCENE }
 ```
 
 Adding `?sceneHome=0` or `?sceneHome=1` to the page address overrides the build's choice. Both builds use the same package name and output directory. Copy the IPK elsewhere before rebuilding if you want to compare them. Installing one replaces the other.

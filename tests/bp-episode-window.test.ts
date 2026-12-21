@@ -5,7 +5,7 @@ import { hookHarness } from "./helpers/hook-harness";
 function strip(tv: boolean, saved?: string) {
   const hook = hookHarness("src/views/big-picture/bp-episode-window.tsx", "useBpEpisodeWindow", {
     "react/jsx-runtime": {},
-    "@/lib/platform": { isWebOsTv: () => tv },
+    "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
     "@/lib/big-picture": { getBigPictureState: () => ({ stack: ["detail"] }), routeKey: String },
     "./bp-restore": { readBpRowPosition: () => saved },
     "./detail/bp-detail-chrome": {},

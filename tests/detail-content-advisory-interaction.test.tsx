@@ -122,7 +122,7 @@ test("a hidden Content Advisory on a TMDB title can be shown, with no IMDb reque
     "@/components/hover-tooltip": {
       HoverTooltip: ({ children }: { children: React.ReactNode }) => children,
     },
-    "@/lib/platform": { isWebOsTv: () => false },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "@/components/lazy-mount": {
       LazyMount: ({ children }: { children: React.ReactNode }) => children,
     },

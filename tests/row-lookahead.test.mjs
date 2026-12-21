@@ -64,7 +64,7 @@ async function withRows(
   const view = { rememberRowScroll: () => {}, recallRowScroll: () => saved };
   const mocks = {
     "@/lib/theme": { usesBuiltInStyles: () => true },
-    "@/lib/platform": { isWebOsTv: () => webOS },
+    "@/lib/platform": { isWebOsTv: () => webOS, isTvBuild: () => webOS },
     "react-dom": { flushSync: (task) => task() },
     react: {
       ...React,

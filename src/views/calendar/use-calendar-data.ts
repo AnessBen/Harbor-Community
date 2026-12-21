@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { monthRangeISO, type CalendarItem } from "@/lib/calendar-core";
 import type { Settings } from "@/lib/settings";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { t } from "@/lib/i18n";
 
 type Args = {
@@ -44,7 +44,7 @@ export function useCalendarData({
     setError(null);
     setProgress(null);
     const controller = new AbortController();
-    const tv = isWebOsTv();
+    const tv = isTvBuild();
     let pendingRows: CalendarItem[] | undefined;
     let count: { done: number; total: number } | undefined;
     let timer = 0;

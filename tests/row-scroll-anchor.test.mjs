@@ -39,7 +39,7 @@ test("row resets its horizontal position when its anchored head changes", async 
     posterDockMagnification: false,
   };
   const mocks = {
-    "@/lib/platform": { isWebOsTv: () => false },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "react-dom": { flushSync: (task) => task() },
     react: React,
     "react/jsx-runtime": jsx,

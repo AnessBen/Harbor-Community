@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 
 /**
  * Marks active scrolling on <html> so CSS can hold back work that cannot be seen
@@ -65,7 +65,7 @@ export function noteScrollActivity(byUser = true): void {
   const root = document.documentElement;
   // On LG the root selector restyles hundreds of already decoded posters
   // on both edges of a gesture. Keep the queue independent of that CSS.
-  const webOS = isWebOsTv();
+  const webOS = isTvBuild();
   if (!webOS && !root.hasAttribute("data-scrolling")) root.setAttribute("data-scrolling", "");
   if (timer !== undefined) window.clearTimeout(timer);
   if (byUser) gesture = true;

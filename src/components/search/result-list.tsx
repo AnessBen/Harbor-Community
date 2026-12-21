@@ -7,7 +7,7 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 
 export const RestoringResults = createContext(false);
 
@@ -60,7 +60,7 @@ export function ResultList({
   const restoring = useContext(RestoringResults);
   const list = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(() =>
-    !isWebOsTv() || restoring ? Infinity : primary ? 3 : 0,
+    !isTvBuild() || restoring ? Infinity : primary ? 3 : 0,
   );
   const pending = count < children.length;
   const defer = pending && !primary && typeof IntersectionObserver !== "undefined";

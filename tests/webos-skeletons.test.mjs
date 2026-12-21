@@ -66,7 +66,7 @@ test("Anime keeps the poster geometry with one sweep per loading row on webOS", 
     "@/lib/settings": {
       useSettings: () => ({ settings: { posterScale: 1.25, posterRadius: 16 } }),
     },
-    "@/lib/platform": { isWebOsTv: () => tv },
+    "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
     "@/lib/theme": { usesBuiltInStyles: () => builtIn },
   });
   const tiles = (shape) => {

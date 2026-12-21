@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { pushBigPicture } from "@/lib/big-picture";
@@ -281,7 +281,7 @@ export function BpCwRow({
             key={item._id}
             item={item}
             onSelect={onSelect}
-            eager={isWebOsTv() && i < 8}
+            eager={isTvBuild() && i < 8}
             autofocus={autofocusFirst && i === 0}
           />
         ))}

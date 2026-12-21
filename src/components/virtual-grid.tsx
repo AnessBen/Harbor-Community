@@ -6,7 +6,7 @@ import {
   stationaryRows,
 } from "@/lib/virtual-grid-range";
 import { gridArtwork } from "@/lib/scene/artwork-queue";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { observeWithin } from "@/lib/visibility";
 import {
   memo,
@@ -103,7 +103,7 @@ export function VirtualGrid<T>({
   "use no memo";
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const tv = isWebOsTv();
+  const tv = isTvBuild();
   const [width, setWidth] = useState(0);
   const [viewport, setViewport] = useState(0);
   const cols =

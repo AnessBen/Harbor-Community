@@ -368,7 +368,7 @@ async function mount() {
   );
   // SystemJS otherwise discovers the renderer only after the first
   // catalog layout. Let it load alongside storage and award metadata.
-  if (import.meta.env.MODE === "webos" && sceneHomeEnabled()) {
+  if (import.meta.env.HARBOR_TV && sceneHomeEnabled()) {
     void import("./views/home/scene-renderer").catch(() => {});
     // A hint only. The restored profile still decides which view mounts.
     try {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { isRtl, useUiLanguage } from "@/lib/i18n";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { needsImageProxy } from "@/lib/remote-image-proxy";
 import type { BigPictureRoute } from "@/lib/big-picture";
@@ -36,7 +36,7 @@ const ENRICH_GRACE_MS = 420;
 const BAND_FLOOR_MS = 600;
 // Keep the brand wash immediate. Mounting a new field of posters in the
 // gap between remote presses starts decodes for a service already left.
-const MOSAIC_SWAP_MS = isWebOsTv() ? 460 : 260;
+const MOSAIC_SWAP_MS = isTvBuild() ? 460 : 260;
 const LANDSCAPE = 1.2;
 const MOSAIC_MIN = 14;
 const NO_POSTERS: readonly string[] = [];

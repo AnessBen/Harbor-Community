@@ -2,7 +2,7 @@ import type { SceneItem, SceneRow } from "../home/scene-model";
 import type { BpCollectionEntry } from "./use-bp-collection-feed";
 import { useBpBandWindow } from "./use-bp-band-window";
 import { pushBigPicture } from "@/lib/big-picture";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import {
   collectionSceneItem,
@@ -66,7 +66,7 @@ export function collectionShelf(
 export function BpCollectionsBand({ limit = 30 }: { limit?: number }) {
   const t = useBpT();
   const { settings } = useSettings();
-  const prepare = isWebOsTv();
+  const prepare = isTvBuild();
   const { entries, settled, rowRef } = useBpCuratedRow(limit, prepare);
   const { end, track } = useBpBandWindow({
     row: "collections-band",

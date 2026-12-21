@@ -152,7 +152,7 @@ test("a grid joining a scrolled page preserves its offset and rebinds only one r
       react: React,
       "react/jsx-runtime": jsx,
       "@tanstack/react-virtual": virtual,
-      "@/lib/platform": { isWebOsTv: () => false },
+      "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
       "@/lib/virtual-grid-range": ranges,
       "@/lib/scene/artwork-queue": {},
       "@/lib/visibility": {

@@ -8,7 +8,7 @@ import { Profiled } from "@/components/profiled";
 import { releaseYear } from "@/lib/release-info";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
-import { isAndroid, isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
+import { isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { CustomSourcesRow } from "@/components/custom-sources-row";
 import { TopRankCard } from "@/components/top-rank-card";
 import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
@@ -228,7 +228,7 @@ export const CustomizableRows = memo(function CustomizableRows({
   rows,
   ...props
 }: CustomizableRowsProps) {
-  if (!props.editMode && isWebOsTv() && sceneHomeEnabled())
+  if (!props.editMode && isTvBuild() && sceneHomeEnabled())
     return <HomeCatalog rows={rows} {...props} />;
   return <NativeRows rows={rows} {...props} />;
 });
@@ -444,7 +444,7 @@ const CustomizableRow = memo(function CustomizableRow(
         ) : (
           <LazyMount
             minHeight={340}
-            rootMargin={compactLookahead ? "600px 0px" : isWebOsTv() ? "8000px 0px" : undefined}
+            rootMargin={compactLookahead ? "600px 0px" : isTvBuild() ? "8000px 0px" : undefined}
           >
             <HomeRowContent render={renderRow} />
           </LazyMount>

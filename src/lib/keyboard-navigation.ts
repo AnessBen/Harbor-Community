@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
@@ -648,7 +648,7 @@ export function focusTvPageDefault(): void {
   if (first) {
     // An asynchronous hero can leave the first action near the bottom.
     // Centering it on entry races scroll restoration and moves a visible page.
-    focusElement(first, isWebOsTv() ? "nearest" : "center");
+    focusElement(first, isTvBuild() ? "nearest" : "center");
     return;
   }
   const nav = getNavFocusTarget();
@@ -896,7 +896,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
 
   if (scroll === "none") return;
 
-  if (isWebOsTv() && (scroll === "center" ? centerWebOsShelf(el) : revealWebOsCard(el))) return;
+  if (isTvBuild() && (scroll === "center" ? centerWebOsShelf(el) : revealWebOsCard(el))) return;
 
   // Vertical moves center the focused row/card; horizontal stays nearest so
   // Left/Right in a shelf doesn't yank the page up/down.
@@ -1093,7 +1093,7 @@ function adjacentControl(active: HTMLElement, dir: Dir, root: ParentNode) {
 }
 
 export function moveFocus(dir: Dir, wrap: boolean = true): void {
-  if (!isWebOsTv()) return moveFocusInPage(dir, wrap);
+  if (!isTvBuild()) return moveFocusInPage(dir, wrap);
   try {
     moveFocusInPage(dir, wrap, true);
   } finally {
@@ -1136,7 +1136,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       }
     }
   }
-  if (active && isWebOsTv()) {
+  if (active && isTvBuild()) {
     const target = adjacentControl(active, dir, root);
     if (target) {
       SFX.navigate(dir, getSoundType(target));
@@ -1153,7 +1153,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
   if (active && (dir === "up" || dir === "down")) {
     const adjacent =
       adjacentShelf(active, dir, root) ??
-      (isWebOsTv() ? adjacentPageSection(active, dir, root) : null);
+      (isTvBuild() ? adjacentPageSection(active, dir, root) : null);
     if (adjacent) {
       SFX.navigate(dir, getSoundType(adjacent));
       focusElement(adjacent, scroll);

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribeCustomThemes, type CustomTheme } from "@/lib/custom-themes";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { getThemeById } from "@/lib/theme";
 
 // The experimental engines share Harbor's navigation and theme gates.
 export function PosterScene() {
-  if (import.meta.env.MODE !== "webos" || !isWebOsTv()) return null;
+  if (!import.meta.env.HARBOR_TV || !isTvBuild()) return null;
   const query = new URLSearchParams(location.search);
   const lightning = query.get("lightningHome") === "1";
   if (!lightning && query.get("posterScene") !== "1") return null;
@@ -36,7 +36,7 @@ function Surface({ lightning }: { lightning: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current;
-    if (!el || import.meta.env.MODE !== "webos") return;
+    if (!el || !import.meta.env.HARBOR_TV) return;
     let cancelled = false;
     let dispose: (() => void) | undefined;
     const mount = lightning

@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useState, type ReactElement } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { readBpPosition } from "./bp-restore";
 
 // Mount enough for several screens before accepting input. Growing just
@@ -16,7 +16,7 @@ export function BpProgressiveList({
   children: ReactElement[];
 }) {
   const [count, setCount] = useState(() =>
-    isWebOsTv() && !readBpPosition(route) ? initial : Infinity,
+    isTvBuild() && !readBpPosition(route) ? initial : Infinity,
   );
   const total = children.length;
   useEffect(() => {

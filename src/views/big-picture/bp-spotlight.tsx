@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useMemo } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { TmdbDetail } from "@/lib/providers/tmdb/tmdb-details";
@@ -31,7 +31,7 @@ const TITLE =
 export function BpSpotlight(_props: { phase?: BpPagePhase }) {
   // On webOS a single early logo or badge update can stall the first
   // glide. Let the backdrop and the copy subscribe to the same settled title.
-  const meta = useBpFocusedMeta(isWebOsTv() ? BP_META_SETTLE_MS : 0);
+  const meta = useBpFocusedMeta(isTvBuild() ? BP_META_SETTLE_MS : 0);
   const detail = useBpEnrich(meta);
   const { settings } = useSettings();
   const slides = useMemo(() => (meta ? [meta] : []), [meta?.id]);

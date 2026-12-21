@@ -1,4 +1,5 @@
 import { releaseSceneImage } from "@/lib/scene/local-artwork";
+import { requestPixels } from "@/lib/scene/local-artwork";
 import { requestPosterBitmap } from "@/lib/scene/poster-bitmap";
 import { bpCardArt } from "../big-picture/bp-art";
 import type { SceneRow, SceneItem } from "./scene-model";
@@ -177,6 +178,7 @@ export function posterBatch(create = () => new Image()) {
       const image = create();
       image.decoding = "async";
       image.referrerPolicy = "no-referrer";
+      requestPixels(image, src);
       image.src = src;
       slots.set(src, image);
     },

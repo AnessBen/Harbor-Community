@@ -3,7 +3,7 @@ import { animeFilter, type AnimeFilterOpts } from "@/lib/anime-filter";
 import { peekHostedHero } from "@/lib/anime-hosted-hero";
 import type { Meta } from "@/lib/cinemeta";
 import { fetchMalHeroList, type MalHeroItem } from "@/lib/mal-hero";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { animeFranchiseKey } from "@/lib/providers/jikan";
 import {
   ensureStaticHeroArt,
@@ -94,7 +94,7 @@ export function useAnimeHeroSlides(
   lead?: { hasHostedBackground: boolean },
 ) {
   const single = !!lead;
-  const defer = isWebOsTv();
+  const defer = isTvBuild();
   const [malExtra, setMalExtra] = useState<MalHeroItem[]>([]);
   const [poolReady, setPoolReady] = useState(false);
   const prepareArt = active || single;

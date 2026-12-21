@@ -6,7 +6,7 @@ import { LazyMount } from "@/components/lazy-mount";
 import { resolveRowScrollRoot, ScrollRootContext } from "@/components/row";
 import { useT } from "@/lib/i18n";
 import { useViewActions } from "@/lib/view";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { observeWithin } from "@/lib/visibility";
 
 // Memoized, and it takes only its own items rather than the whole deduped map. With the map, one
@@ -44,7 +44,7 @@ export const Rail = memo(function Rail({
     }
     // Fetch metadata ahead of the TV's mount window. Only LazyMount and
     // Row decide when to allocate cards and decode their images.
-    const margin = isWebOsTv() ? "4400px 0px" : "2400px 0px";
+    const margin = isTvBuild() ? "4400px 0px" : "2400px 0px";
     return observeWithin(el, margin, (entry) => setNear(entry.isIntersecting), scrollRoot);
   }, [active, root]);
   useEffect(() => {

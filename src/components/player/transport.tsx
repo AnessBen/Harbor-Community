@@ -1,5 +1,5 @@
 import { MoreMenu } from "./more-menu";
-import { isAndroid, isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
+import { isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { Settings2 } from "lucide-react";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -473,7 +473,7 @@ export function Transport({
   };
   // Changing a wrapper's classes makes Blink 87 restyle all its children.
   // Keep the 300ms transition and change just its opacity on built-in TV layouts.
-  const inlineFade = isWebOsTv() && usesBuiltInStyles(settings);
+  const inlineFade = isTvBuild() && usesBuiltInStyles(settings);
   const fadeStyle = inlineFade ? { opacity: visible ? 1 : 0 } : undefined;
   const fadeClassName = inlineFade
     ? "transition-opacity duration-300"

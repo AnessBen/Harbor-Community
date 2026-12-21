@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { observeSegmentThumb } from "./segment-thumb";
 import { DesktopBadge, isAndroidSettings } from "./desktop-only";
 import { AlertTriangle, Check, ChevronDown, ExternalLink, Eye, Key, Lock } from "./icons";
@@ -688,7 +688,7 @@ export function Segmented<T extends string>({
       buttons: btnRefs.current,
       active: activeIndex,
       previous,
-      afterLayout: isWebOsTv(),
+      afterLayout: isTvBuild(),
     });
   }, [activeIndex, options.length, language]);
 

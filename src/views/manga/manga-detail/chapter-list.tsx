@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { VirtualGrid } from "@/components/virtual-grid";
 import { useSettings } from "@/lib/settings";
 import { usesBuiltInStyles } from "@/lib/theme";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import {
   BookOpen,
   Check,
@@ -670,11 +670,11 @@ export function ChapterList({
   const remaining = ordered.length - visible.length;
   const useVirtual = view === "list" && ordered.length > VIRTUALIZE_AT && scrollRoot != null;
   const renderSource = useVirtual ? ordered : visible;
-  const virtualizeChapters = useVirtual || (isWebOsTv() && renderSource.length > 36);
+  const virtualizeChapters = useVirtual || (isTvBuild() && renderSource.length > 36);
   const recycleCards =
     view === "grid" &&
     virtualizeChapters &&
-    isWebOsTv() &&
+    isTvBuild() &&
     usesBuiltInStyles(settings) &&
     (!progress || progress.upNext);
   const readChapter = (chapter: MangaChapter) => {

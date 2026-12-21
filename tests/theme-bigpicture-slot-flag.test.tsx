@@ -75,7 +75,7 @@ async function fixture(markup: string) {
       subscribeStatus: () => () => {},
     },
     "@/lib/social/unread-bridge": { getUnreadCount: () => 0, subscribeUnread: () => () => {} },
-    "@/lib/platform": { isWebOsTv: () => true },
+    "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
     "@/lib/custom-themes": {
       subscribeCustomThemes: (fn: () => void) => {
         notify = fn;

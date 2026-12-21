@@ -1,7 +1,7 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useEffect, useRef, useState } from "react";
 
-export const BP_META_SETTLE_MS = isWebOsTv() ? 420 : 200;
+export const BP_META_SETTLE_MS = isTvBuild() ? 420 : 200;
 export const BP_COPY_CEILING_MS = 900;
 export const BP_COPY_OUT_MS = 180;
 export const BP_COPY_IN_MS = 300;

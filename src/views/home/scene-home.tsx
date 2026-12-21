@@ -101,7 +101,7 @@ export function SceneTracks({
   current.current = rows;
   useLayoutEffect(() => {
     const el = probe.current;
-    if (!eligible || !el || import.meta.env.MODE !== "webos") return;
+    if (!eligible || !el || !import.meta.env.HARBOR_TV) return;
     let live = true;
     let cancel: (() => void) | undefined;
     void import("@/lib/scene/card-template")
@@ -279,7 +279,7 @@ function Surface({
   const opening = useRef<ReturnType<typeof firstPosters> | undefined>(undefined);
   useLayoutEffect(() => {
     const el = host.current;
-    if (!el || import.meta.env.MODE !== "webos") return;
+    if (!el || !import.meta.env.HARBOR_TV) return;
     if (!el.isConnected || el.closest("[data-layer-inactive],[hidden],[inert]")) return;
     const first = latest.current.rows[0];
     const shelf = latest.current.layout?.shelves[0];
@@ -297,7 +297,7 @@ function Surface({
   }, [picture, isInline]);
   useEffect(() => {
     const el = host.current;
-    if (!el || import.meta.env.MODE !== "webos") return;
+    if (!el || !import.meta.env.HARBOR_TV) return;
     let disposed = false,
       starting = false;
     const fail = () => {

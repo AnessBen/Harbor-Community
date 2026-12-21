@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { Hero } from "./hero";
 import { NavChevron } from "@/components/nav-arrow";
@@ -64,7 +64,7 @@ export function HeroCarousel({
   // Each Hero subscribes to metadata, artwork and playback. Keep the
   // offscreen slide out of the opening commit on slower TVs.
   const [warm, setWarm] = useState(
-    () => !isWebOsTv() || typeof window.requestIdleCallback !== "function",
+    () => !isTvBuild() || typeof window.requestIdleCallback !== "function",
   );
   const hasNeighbor = slides.length > 1;
   const selectSlide = (index: number) => {

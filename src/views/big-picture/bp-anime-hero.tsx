@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
 import type { Meta } from "@/lib/cinemeta";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 import { useSettings } from "@/lib/settings";
 import type { LibraryItem } from "@/lib/stremio";
@@ -105,7 +105,7 @@ export function BpAnimeHero({
   // TV poster navigation already knows when a burst of presses ends.
   // Use that signal for copy and artwork together. The hero buttons still
   // follow their own focus immediately.
-  const subject = useBpFocusedMeta(isWebOsTv() && phase === "row" ? BP_META_SETTLE_MS : 0) ?? lead;
+  const subject = useBpFocusedMeta(isTvBuild() && phase === "row" ? BP_META_SETTLE_MS : 0) ?? lead;
 
   // Avoid a Kitsu/TVDB/TMDB logo lookup for every title crossed.
   const settled = useBpFocusedMeta(200) ?? lead;

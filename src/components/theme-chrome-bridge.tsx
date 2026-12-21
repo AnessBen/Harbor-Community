@@ -20,7 +20,7 @@ import {
   type PresenceStatus,
 } from "@/lib/social/presence";
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { activeLayout, getThemeById } from "@/lib/theme";
 import { subscribeCustomThemes, type CustomTheme } from "@/lib/custom-themes";
 import { runBlockedHarborCall } from "@/lib/theme-markup-calls";
@@ -298,7 +298,7 @@ export function ThemeChromeBridge() {
   const scanSlots = useSyncExternalStore(
     subscribeCustomThemes,
     () => {
-      if (!isWebOsTv() || previewing || settings.customHtml || settings.customJs) return true;
+      if (!isTvBuild() || previewing || settings.customHtml || settings.customJs) return true;
       const theme = getThemeById(settings.theme.preset) as CustomTheme | null;
       return !!(theme?.html || theme?.js);
     },

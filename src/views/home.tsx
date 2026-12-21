@@ -1,4 +1,4 @@
-import { isMobilePhoneLayout, isWebOsTv } from "@/lib/platform";
+import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { libraryGroupHomeRows } from "@/lib/library-groups";
 import {
   createContext,
@@ -205,7 +205,7 @@ export function Home({ active = true, ...props }: HomeProps) {
   const homeResetTick = useHomeResetTick();
   useEffect(() => {
     // On TV useScrollMemory already handles the sidebar reset on moved pages.
-    if (isWebOsTv()) return;
+    if (isTvBuild()) return;
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [homeResetTick]);
 
@@ -1879,7 +1879,7 @@ const HomeContent = memo(function HomeContent({
           arabicRows.length === 0 &&
           russianRows.length === 0 ? (
             Array.from({ length: 4 }).map((_, i) => (
-              <RowSkeleton key={`skel-${i}`} tiled={isWebOsTv() && usesBuiltInStyles(settings)} />
+              <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
             ))
           ) : (
             <Profiled id="home.catalog-rows">

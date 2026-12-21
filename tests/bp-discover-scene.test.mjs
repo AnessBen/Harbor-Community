@@ -44,7 +44,7 @@ test("the scene translator registers just the flex subtree with Yoga", (t) => {
 test("Discover prepares offscreen cards for D-pad, pointer and return navigation", (t) => {
   function mount(tv, saved) {
     const hook = hookHarness("src/views/big-picture/use-bp-band-window.ts", "useBpBandWindow", {
-      "@/lib/platform": { isWebOsTv: () => tv },
+      "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
       "./bp-restore": {
         readBpPosition: () => ({ rowKey: saved }),
         readBpRowPosition: () => "first",
@@ -78,7 +78,7 @@ test("Discover preserves shelf order, actions and heading across its canvas boun
   const translate = (value) => value;
   const hook = hookHarness("src/views/big-picture/bp-discover.tsx", "BpDiscover", {
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "@/lib/platform": { isWebOsTv: () => true },
+    "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
     "./bp-anime-awards": {},
     "./bp-award": {},
     "./bp-award-tiles": { useAwardShelf: () => undefined },

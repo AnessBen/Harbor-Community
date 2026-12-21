@@ -1,4 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { ResultList } from "./result-list";
 import { PacedImage } from "@/components/paced-image";
 import { Blocks, Star } from "lucide-react";
@@ -81,7 +81,7 @@ function AddonResultRow({ meta, onClose }: { meta: Meta; onClose: () => void }) 
     >
       <div className="h-[96px] w-[64px] shrink-0 overflow-hidden rounded-xl shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft">
         <Poster
-          cardWidth={isWebOsTv() ? 64 : undefined}
+          cardWidth={isTvBuild() ? 64 : undefined}
           paceArtwork
           src={poster.src}
           onError={poster.onError}

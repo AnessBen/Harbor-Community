@@ -30,7 +30,7 @@ test("already loaded poster stays revealed without scheduling a redundant crossf
     react: React,
     "./row": { ScrollRootContext, resolveRowScrollRoot: (ref) => ref?.current },
     "react/jsx-runtime": jsx,
-    "@/lib/platform": { isWebOsTv: () => webOS },
+    "@/lib/platform": { isWebOsTv: () => webOS, isTvBuild: () => webOS },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/img-size": imgSize,
     "@/lib/visibility": {

@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type UIEvent } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { readBpPosition } from "./bp-restore";
 
 // Leave every button in the focus map, including the far end of a track.
@@ -17,7 +17,7 @@ export function useBpBandWindow({
   // Crossing a row remembers its first button. Only the actual return target
   // needs a deep restore. Other rows expand on focus before they scroll.
   const [end, setEnd] = useState(() =>
-    !isWebOsTv() || readBpPosition("discover")?.rowKey === row ? Infinity : page + 3,
+    !isTvBuild() || readBpPosition("discover")?.rowKey === row ? Infinity : page + 3,
   );
   if (end >= count) return { end, track: undefined };
   const extend = (first: number) => {

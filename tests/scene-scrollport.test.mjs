@@ -50,7 +50,7 @@ test("catalogs and title pages reserve a single hidden port only for compatible 
         },
       },
       "@/lib/big-picture": {},
-      "@/lib/platform": { isWebOsTv: () => true },
+      "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
       "@/lib/theme": { getThemeById: () => null },
       "@/lib/custom-themes": {},
       "./scene-backdrop": {},
@@ -59,7 +59,7 @@ test("catalogs and title pages reserve a single hidden port only for compatible 
     {
       document: window.document,
       location: window.location,
-      env: { MODE: "webos", VITE_WEBOS_SCENE: "1" },
+      env: { HARBOR_TV: true, VITE_TV_SCENE: "1" },
     },
   );
   const mount = (active = true, customJs = "") => {

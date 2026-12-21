@@ -3,7 +3,7 @@ import type { SceneItem } from "../home/scene-model";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { bpTileArtWidth } from "./bp-art";
 import { BpArt } from "./bp-art-img";
@@ -37,7 +37,7 @@ export function BpResultCard({
   });
   const src = useProxiedImageSrc(art.url);
   const artClass = artworkClass(art.wide);
-  const cover = isWebOsTv() ? (
+  const cover = isTvBuild() ? (
     src && (
       <PacedImage
         src={src}

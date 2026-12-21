@@ -1,4 +1,4 @@
-import { isTvDevice, isWebOsTv } from "@/lib/platform";
+import { isTvDevice, isTvBuild } from "@/lib/platform";
 
 const TMDB_SIZE = /\/t\/p\/(w\d+|h\d+|original)\//;
 const METAHUB_SIZE = /\/(small|medium|large)\//;
@@ -20,7 +20,7 @@ export function bpArtDpr(): number {
   if (typeof window === "undefined") return DPR_CAP_DEFAULT;
   // Keep a 220px LG poster inside the 300px CDN tier. The next tier
   // needs almost three times the decoded memory for the same tile.
-  return window.__bpArtDpr ?? (isWebOsTv() ? 1.25 : DPR_CAP_DEFAULT);
+  return window.__bpArtDpr ?? (isTvBuild() ? 1.25 : DPR_CAP_DEFAULT);
 }
 
 export type BpHeroShape = "wide" | "portrait";
@@ -244,14 +244,14 @@ export function bpCardArt(
     targetHeight <= 400 &&
     targetWidth <= 1680 &&
     /^https:\/\/media\.kitsu\.app\/anime\/cover_images\/\d+\/large\.jpg(?:[?#]|$)/.test(url) &&
-    isWebOsTv()
+    isTvBuild()
   )
     return url.replace("/large.jpg", "/small.jpg");
   const dpr =
     typeof window === "undefined" ? 1 : Math.min(bpArtDpr(), window.devicePixelRatio || 1);
   // The 442px landscape slots are rasterized at their canvas size.
   // A 500px source covers the focus zoom without jumping to a 780px poster.
-  const wideCard = targetHeight && targetHeight < targetWidth && targetWidth <= 470 && isWebOsTv();
+  const wideCard = targetHeight && targetHeight < targetWidth && targetWidth <= 470 && isTvBuild();
   const want = wideCard ? Math.min(500, targetWidth * dpr) : targetWidth * dpr;
 
   if (TMDB_SIZE.test(url)) {
@@ -262,7 +262,7 @@ export function bpCardArt(
       targetHeight > targetWidth &&
       targetWidth * 1.05 <= 185 &&
       targetHeight * 1.05 <= 277 &&
-      isWebOsTv()
+      isTvBuild()
     )
       return url.replace(TMDB_SIZE, "/t/p/w185/");
     const bucket = TMDB_BUCKETS.find((b) => b >= want);
@@ -281,7 +281,7 @@ export function bpCardArt(
     const kind = METAHUB_KIND.exec(url)?.[1] ?? "";
     // LG reports DPR 2 for the 1080p app canvas. Its 442px Home cards
     // otherwise each decode a full 1920px backdrop instead of a 480px still.
-    if (kind === "background" && targetWidth <= 480 && isWebOsTv()) {
+    if (kind === "background" && targetWidth <= 480 && isTvBuild()) {
       return url.replace(METAHUB_SIZE, "/small/");
     }
     const tiers = METAHUB_TIERS[kind];

@@ -1,6 +1,6 @@
 import { ArrowDownToLine, BookCheck, ChevronDown, Clock3, Loader2, Sparkles } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { VirtualGrid } from "@/components/virtual-grid";
 import {
   memo,
@@ -487,10 +487,10 @@ export function MangaBrowse({
       },
       // An intermediate overflow clip defeats a viewport root's lookahead.
       {
-        root: isWebOsTv() ? scrollRef.current : null,
+        root: isTvBuild() ? scrollRef.current : null,
         // A page can end partway through a row. Start the next batch
         // while there is still time to mount and decode its first covers.
-        rootMargin: isWebOsTv() ? "0px 0px 2400px" : "800px 0px",
+        rootMargin: isTvBuild() ? "0px 0px 2400px" : "800px 0px",
       },
     );
     obs.observe(el);
@@ -503,7 +503,7 @@ export function MangaBrowse({
     [openTitle],
   );
   const uniform =
-    isWebOsTv() &&
+    isTvBuild() &&
     tagId !== FAVORITES &&
     usesBuiltInStyles(settings) &&
     displayItems.every((item) => item.year == null);
@@ -640,7 +640,7 @@ export function MangaBrowse({
         <BrowseEmpty kind={emptyKind} onRetry={reload} />
       ) : (
         <>
-          {isWebOsTv() ? (
+          {isTvBuild() ? (
             <div data-manga-browse-grid>
               <VirtualGrid
                 items={displayItems}

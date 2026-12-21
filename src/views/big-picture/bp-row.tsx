@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getBigPictureState, routeKey } from "@/lib/big-picture";
 import type { Meta } from "@/lib/cinemeta";
-import { isTvDevice, isWebOsTv } from "@/lib/platform";
+import { isTvDevice, isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import type { HomeRow } from "@/views/home/home-types";
 import { bpRowRestoreCount, readBpPosition } from "./bp-restore";
@@ -210,7 +210,7 @@ export function BpRow({
   // finds no track to glide, no scroll event fires, and onScroll never adds a
   // CHUNK. Move the header inside the track and every trip to the end of a row
   // mounts ten more tiles nobody asked to see.
-  const strip = !!windowState && !ranked && isWebOsTv();
+  const strip = !!windowState && !ranked && isTvBuild();
   const tiles = all
     .slice(0, shown)
     .map((m, i) =>

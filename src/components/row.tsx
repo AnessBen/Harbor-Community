@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { observeResize, observeWithin } from "@/lib/visibility";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { usesBuiltInStyles } from "@/lib/theme";
 import { isScrollActive, runAfterScroll } from "@/lib/scroll-activity";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -60,7 +60,7 @@ function nextCardUpdate(prepare: boolean): (() => void) | undefined {
 
 function updateQueuedCards() {
   cardUpdateFrame = undefined;
-  const webOS = isWebOsTv();
+  const webOS = isTvBuild();
   const scrolling = isScrollActive();
   const perFrame = scrolling ? CARD_UPDATES_DURING_SCROLL : CARD_UPDATES_AT_REST;
   // A full LazyMount or an offscreen row can take several frames on LG.
@@ -153,7 +153,7 @@ export function resolveRowScrollRoot(
   const scrollRoot = root && "current" in root ? root.current : root;
   // A portal can inherit the page context while living outside its scroller.
   if (scrollRoot?.contains(element)) return scrollRoot;
-  return isWebOsTv()
+  return isTvBuild()
     ? (element.closest<HTMLElement>("[data-catalog-page]") ?? undefined)
     : undefined;
 }
@@ -161,7 +161,7 @@ export function resolveRowScrollRoot(
 function isRowCovered(el: HTMLElement): boolean {
   return (
     !!el.closest("[data-standard-covered]") ||
-    (isWebOsTv() && !!el.closest("[data-layer-inactive]"))
+    (isTvBuild() && !!el.closest("[data-layer-inactive]"))
   );
 }
 
@@ -240,7 +240,7 @@ const LazyChild = memo(function LazyChild({
           mounted.current = false;
           setVisible(false);
         },
-        isWebOsTv() && !enabled() ? 250 : FAR_RELEASE_MS,
+        isTvBuild() && !enabled() ? 250 : FAR_RELEASE_MS,
       );
     };
     // The row's observer controls the vertical range. The track's observer then only
@@ -506,7 +506,7 @@ export function Row({
   const pageScrollRoot = useContext(ScrollRootContext);
   const lang = useUiLanguage();
   const rtl = checkRtl(lang);
-  const reserveRatings = isWebOsTv() && settings.showPosterFriendRatings;
+  const reserveRatings = isTvBuild() && settings.showPosterFriendRatings;
   const posterCards =
     shape === "portrait" &&
     (settings.rowCardStyle === "tv" || reserveRatings) &&
@@ -527,7 +527,7 @@ export function Row({
   // In the built-in grid Harbor sets the column width inline. Reading it
   // back via getComputedStyle during a page change flushes the entire page.
   const knownGridWidth =
-    isWebOsTv() && !expandingCards && !dockEnabled && usesBuiltInStyles(settings);
+    isTvBuild() && !expandingCards && !dockEnabled && usesBuiltInStyles(settings);
   const fixedPosters = knownGridWidth && (effShape === "portrait" || effShape === "landscape");
   const posterHeightRatio = effShape === "landscape" ? 9 / 16 : effShape === "square" ? 1 : 1.5;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -556,7 +556,7 @@ export function Row({
     onEndRef.current = onEndReached;
   });
 
-  const [trackUpdates] = useState(() => (isWebOsTv() ? new Set<() => void>() : undefined));
+  const [trackUpdates] = useState(() => (isTvBuild() ? new Set<() => void>() : undefined));
   const [near, setNear] = useState(false);
   // Measured webOS grids already update their own visible columns on scroll.
   // Use that same notification when a row enters or leaves vertical range.
@@ -575,8 +575,8 @@ export function Row({
     const root = resolveRowScrollRoot(pageScrollRoot, el);
     // A TV page can cross several shelves before the next batch of
     // artwork has decoded. Prepare only the columns around the track.
-    const tvHome = isWebOsTv() && root?.hasAttribute("data-home-page");
-    const tvCatalog = isWebOsTv() && root?.matches(".harbor-detail-enter, [data-catalog-page]");
+    const tvHome = isTvBuild() && root?.hasAttribute("data-home-page");
+    const tvCatalog = isTvBuild() && root?.matches(".harbor-detail-enter, [data-catalog-page]");
     let disposed = false;
     let cancelPrepare: (() => void) | undefined;
     let retireTimer: number | undefined;
@@ -688,7 +688,7 @@ export function Row({
       if (cellWidth === null) return null;
       if (
         !knownGridWidth &&
-        ((rendered && !isWebOsTv()) || columnRef.current?.cellWidth !== cellWidth)
+        ((rendered && !isTvBuild()) || columnRef.current?.cellWidth !== cellWidth)
       )
         columnRef.current = { cellWidth, px: trackColumn(trackRef.current, cellWidth) };
       const px = knownGridWidth ? cellWidth : columnRef.current!.px;
@@ -698,7 +698,7 @@ export function Row({
       const width = columns * stride - GAP;
       // The page observer clips against the track. Start the two adjacent
       // posters now so a horizontal move cannot reveal a deferred image.
-      const margin = rendered && isWebOsTv() ? 300 : 0;
+      const margin = rendered && isTvBuild() ? 300 : 0;
       return left < measuredRef.current.width + margin && left + width > -margin ? width : null;
     },
     [knownGridWidth],
@@ -1018,7 +1018,7 @@ export function Row({
         }
         // Writing even zero can force Blink to lay out an entire hidden
         // TV tab. The scroll handler records movement in either direction.
-        if (!isWebOsTv() || userInteractedRef.current || lastScrollPosRef.current !== 0)
+        if (!isTvBuild() || userInteractedRef.current || lastScrollPosRef.current !== 0)
           writePos(track, 0);
         if (memoryKey) rememberRowScroll(memoryKey, 0);
         userInteractedRef.current = false;
@@ -1411,7 +1411,7 @@ export function Row({
                     : Math.max(baseWidth, Math.min(desiredExpandedWidth, viewportLimit));
                 return (
                   <LazyChild
-                    eager={alwaysActive || (column < webOsEagerColumns && isWebOsTv())}
+                    eager={alwaysActive || (column < webOsEagerColumns && isTvBuild())}
                     active={
                       fixedGrid && knownGridWidth && cellWidth !== null
                         ? gridActive

@@ -76,7 +76,6 @@ import {
   isAndroid,
   isAndroidTvBuild,
   isTvBuild,
-  isWebOsTv,
   isMobilePhoneLayout,
   isRemoteRoute,
 } from "@/lib/platform";
@@ -203,7 +202,7 @@ import { usePluginCataloguesAvailable } from "@/lib/streams/plugins/available";
 // Shell re-renders on its own state (idle-evict timers, memory pressure, immersive, games nav).
 // Memoizing the view stops that from cascading into a full re-render of the home feed, which the
 // profiler measured rendering ~18 times a second while the user was on other tabs.
-if (!isWebOsTv()) void StandardHome.preload().catch(() => {});
+if (!isTvBuild()) void StandardHome.preload().catch(() => {});
 const MemoSpooktoberHome = memo(StandardHome);
 import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { ParentalProvider } from "@/lib/parental";
@@ -248,7 +247,7 @@ const MusicVideoMini = lazy(() =>
 // controls and discovery prompt on entry or first playback, including tracks
 // started remotely while another tab is open.
 function MusicControls({ browsing }: { browsing: boolean }) {
-  const [mounted, setMounted] = useState(() => !isWebOsTv() || browsing);
+  const [mounted, setMounted] = useState(() => !isTvBuild() || browsing);
   useEffect(() => {
     if (mounted) return;
     if (browsing) {
@@ -335,7 +334,7 @@ const importShows = () => import("@/views/shows");
 const importMusic = () => import("@/views/music");
 const importGames = () => {
   const route = import("@/views/games");
-  if (import.meta.env.MODE !== "webos") return route;
+  if (!import.meta.env.HARBOR_TV) return route;
   return Promise.all([route, loadGamesStyles()]).then(([module]) => module);
 };
 const importLibrary = () => import("@/views/library");
@@ -502,7 +501,7 @@ function useViewPreloader(tmdbKey: string, suspended = false) {
     };
     // Keep the webOS working set small while warming the routes reached
     // directly from the shelves. Never fetch catalogs in the background here.
-    const preloaders: Array<() => Promise<unknown>> = isWebOsTv()
+    const preloaders: Array<() => Promise<unknown>> = isTvBuild()
       ? [DetailView.preload, AnimeView.preload, PreloadedMovies.preload, Shows.preload]
       : [
           DetailView.preload,
@@ -1211,9 +1210,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   // Avoid mounting a second feed underneath Big Picture, including the first
   // render before the launch effect enters it. Standard still mounts on exit.
-  const standardCovered = isWebOsTv() && bigPicture && !picker;
+  const standardCovered = isTvBuild() && bigPicture && !picker;
   const skipStandardHome =
-    isWebOsTv() &&
+    isTvBuild() &&
     (bigPicture ||
       shouldAutoStartBigPicture({
         autoStart: settings.bigPictureAutoStart,
@@ -1323,7 +1322,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
     const active = document.activeElement;
-    const webOS = isWebOsTv();
+    const webOS = isTvBuild();
     if (
       !webOS &&
       active instanceof HTMLElement &&
@@ -1984,7 +1983,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const musicAlive = useIdleEvict(musicTop);
   // Leaving these pages via the sidebar can otherwise keep library scans
   // and large animated subtrees alive behind the next webOS screen.
-  const keepUnstacked = !isWebOsTv();
+  const keepUnstacked = !isTvBuild();
   const gamesAlive = useIdleEvict(gamesTop, stackKinds.includes("games"), keepUnstacked);
   const pluginsAlive = useIdleEvict(pluginsTop);
   const addonsAlive = useIdleEvict(addonsTop);
@@ -2347,7 +2346,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
               <div {...layerProps(gamesTop)}>
                 <Suspense
                   fallback={
-                    import.meta.env.MODE === "webos" ? (
+                    import.meta.env.HARBOR_TV ? (
                       <HarborLoader className="flex-1" />
                     ) : (
                       <GameRouteLoading />

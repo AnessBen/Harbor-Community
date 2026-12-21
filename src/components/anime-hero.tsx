@@ -16,7 +16,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { isSaved, toggleSaved } from "@/lib/feed";
 import { useT } from "@/lib/i18n";
 import { useMalRating } from "@/lib/mal-rating";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useTitleLogo } from "@/lib/title-logo";
 import { useViewActions } from "@/lib/view";
@@ -51,7 +51,7 @@ export function AnimeHero({
   const visible = usePageVisible();
   const [savedTick, setSavedTick] = useState(0);
   const n = slides.length;
-  const windowIdx = useMemo(() => heroSlideIndices(n, active, isWebOsTv() ? 1 : 3), [active, n]);
+  const windowIdx = useMemo(() => heroSlideIndices(n, active, isTvBuild() ? 1 : 3), [active, n]);
   const windowSlides = useMemo(() => windowIdx.map((i) => slides[i]), [slides, windowIdx]);
   const logos = useHeroLogos(windowSlides, settings);
   const scene = !!useContext(FeedFaces);

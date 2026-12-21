@@ -1,5 +1,5 @@
 import { bpSettledUpdate } from "./bp-ring-motion";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { useEffect, useState } from "react";
 
 export type BpBandId =
@@ -137,7 +137,7 @@ export const BP_BANDS: Record<BpBandId, BpBand> = {
 export const BP_BAND_FLOOR_REST = "46%";
 
 // Holding Down through five bands must settle once, not strobe five times.
-export const BAND_SETTLE_MS = isWebOsTv() ? 440 : 180;
+export const BAND_SETTLE_MS = isTvBuild() ? 440 : 180;
 
 export type BpBandState = { band: BpBand | null; art: BpBandArt | null };
 

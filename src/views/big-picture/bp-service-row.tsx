@@ -1,6 +1,6 @@
 import { useRef, useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { SceneRow } from "../home/scene-model";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { bpRingMoving, subscribeBpRingMotion } from "./bp-ring-motion";
 import { ServiceLogo } from "@/components/service-logo";
 import { SERVICES } from "@/lib/providers/streaming";
@@ -46,7 +46,7 @@ function useServiceFocus() {
   const [focused, setFocused] = useState<StreamingService | null>(null);
   const posters = useBpServicePosters(focused);
   const wanted = useRef<StreamingService | null>(null);
-  const settledOnly = isWebOsTv();
+  const settledOnly = isTvBuild();
   useEffect(() => {
     if (!settledOnly) return;
     return subscribeBpRingMotion(() => {

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { getBigPictureState, routeKey } from "@/lib/big-picture";
 import { readBpRowPosition } from "./bp-restore";
 import { BP_DETAIL_TRACK_GAP } from "./detail/bp-detail-chrome";
@@ -30,7 +30,7 @@ export function useBpEpisodeWindow({
   resetKey: string;
   savedIndex: (key: string) => number;
 }): BpEpisodeWindow {
-  const tv = isWebOsTv();
+  const tv = isTvBuild();
   // Capture once before focus starts changing the row memory. The episodes
   // can arrive later, so resolve the key against the current list below.
   const [saved] = useState(() => {
@@ -92,7 +92,7 @@ export function bpTrackHoldsRing(el: HTMLElement): boolean {
 // glideBpTrack translates a single strip on webOS. The scroll container
 // keeps the final offset, so its paging listener only runs once per glide.
 export function BpEpisodeTrack({ children }: { children: ReactNode }) {
-  return isWebOsTv() ? (
+  return isTvBuild() ? (
     <div
       data-bp-strip
       className="flex shrink-0"

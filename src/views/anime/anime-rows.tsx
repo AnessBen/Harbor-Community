@@ -15,7 +15,7 @@ import {
 } from "@/lib/providers/jikan";
 import { useSettings } from "@/lib/settings";
 import { usesBuiltInStyles } from "@/lib/theme";
-import { isWebOsTv } from "@/lib/platform";
+import { isTvBuild } from "@/lib/platform";
 import { SkeletonStrip } from "@/components/skeleton-strip";
 
 export type RowPool = "general" | "era" | "genre";
@@ -157,7 +157,7 @@ export function RowSkeleton({
         <h2 className="font-display text-[26px] font-medium text-ink/85">{title}</h2>
       </div>
       <div className="flex gap-5 overflow-hidden px-1">
-        {isWebOsTv() && usesBuiltInStyles(settings) ? (
+        {isTvBuild() && usesBuiltInStyles(settings) ? (
           <SkeletonStrip
             width={w}
             height={w * (landscape ? 9 / 16 : 3 / 2)}
