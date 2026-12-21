@@ -20,7 +20,11 @@ function loadBackup(overrides: Record<string, unknown>): BackupModule {
     "@/lib/active-profile-id": { activeProfileId: () => "local" },
     "@/lib/secret-store": empty,
     "@/lib/storage-recovery": empty,
-    "@/lib/durable-store": { flushDurableStore: async () => {} },
+    "@/lib/durable-store": {
+      flushDurableStore: async () => "saved",
+      owedDurableKeys: () => [][Symbol.iterator](),
+      durableRemoveItem: (key: string) => localStorage.removeItem(key),
+    },
     "@/lib/settings/backup-restore": {
       isSettingsBackupBlob: () => false,
       restoreSettingsBackup: async () => {},

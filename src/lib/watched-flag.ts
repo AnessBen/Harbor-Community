@@ -9,6 +9,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { isMovieWatchedLocal, subscribeMovieWatched } from "./movie-watched";
 import { persistCritical } from "./storage-recovery";
+import { durableRemoveItem } from "./durable-store";
 
 const KEY_PREFIX = "harbor.watchedFlag.v1.";
 const LEGACY_KEY = "harbor.watchedFlag.v1";
@@ -216,9 +217,9 @@ export function useMetaWatched(
 export function clearWatchedFlags(profileOrSlot?: string | number): void {
   const sk = watchedFlagStoreKey(profileOrSlot);
   try {
-    localStorage.removeItem(sk);
+    durableRemoveItem(sk);
     if (profileOrSlot == null) {
-      localStorage.removeItem(LEGACY_KEY);
+      durableRemoveItem(LEGACY_KEY);
     }
   } catch {}
   currentScope = "";

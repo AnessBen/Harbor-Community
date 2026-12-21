@@ -17,6 +17,10 @@ function harness() {
     removeItem: (key) => data.delete(key),
   };
   function load(file, mocks = {}) {
+    mocks = {
+      "./durable-store": { durableRemoveItem: (key) => storage.removeItem(key) },
+      ...mocks,
+    };
     const source = readFileSync(new URL(`../src/lib/${file}.ts`, import.meta.url), "utf8");
     const output = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },

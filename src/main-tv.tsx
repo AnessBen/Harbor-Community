@@ -6,7 +6,8 @@ import { applyOsDataset } from "@/lib/platform";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore } from "@/lib/durable-store";
+import { durableQuotaRescue } from "@/lib/storage-recovery";
+import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { BpTvApp } from "@/views/big-picture/bp-tv-app";
 import "@/index.css";
@@ -30,6 +31,8 @@ applyOsDataset();
 
 async function mount() {
   performance.mark("harbor:mount-start");
+  // Registered before loadDurableStore so a quota hit while restoring the file can spend caches.
+  setDurableQuotaRescue(durableQuotaRescue);
   await Promise.all([loadSecrets(), loadDurableStore(), hydrateCustomThemes().catch(() => {})]);
   restoreStremioSessions();
   performance.mark("harbor:secrets-done");

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useProfiles } from "./profiles";
 import { persistCritical, setItemWithRecovery } from "./storage-recovery";
-import { syncDurableStore } from "./durable-store";
+import { durableRemoveItem, syncDurableStore } from "./durable-store";
 import { queueSuwayomiProgress } from "./manga/sources/suwayomi/progress-bridge";
 
 export type MangaProgressEntry = {
@@ -266,8 +266,8 @@ export function removeMangaProgressEntry(pid: string, id: string): void {
 export function removeMangaProgress(pid: string): void {
   try {
     const base = keyFor(pid);
-    for (let i = 0; i < SHARDS; i++) localStorage.removeItem(`${base}.bucket.${i}`);
-    localStorage.removeItem(base);
+    for (let i = 0; i < SHARDS; i++) durableRemoveItem(`${base}.bucket.${i}`);
+    durableRemoveItem(base);
   } catch {
     return;
   }

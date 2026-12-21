@@ -9,7 +9,7 @@ import {
 import type { LibraryItem } from "@/lib/stremio";
 import { noteNotify } from "@/lib/render-cause";
 import { persistCritical } from "@/lib/storage-recovery";
-import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "@/lib/durable-store";
 
 const PREFIXES = {
   watched: "harbor.manualwatched.v1.",
@@ -904,11 +904,11 @@ export function clearManualWatched(profileOrSlot?: string | number): void {
           typeof profileOrSlot === "number" || /^\d+$/.test(String(profileOrSlot))
             ? `nuvio.${profileOrSlot}`
             : String(profileOrSlot);
-        localStorage.removeItem(`${PREFIXES[kind]}${slotKey}`);
+        durableRemoveItem(`${PREFIXES[kind]}${slotKey}`);
       } else {
-        localStorage.removeItem(LEGACY_KEYS[kind]);
+        durableRemoveItem(LEGACY_KEYS[kind]);
         const id = activeProfileId();
-        if (id) localStorage.removeItem(`${PREFIXES[kind]}${id}`);
+        if (id) durableRemoveItem(`${PREFIXES[kind]}${id}`);
       }
     }
   } catch {}
@@ -934,7 +934,7 @@ export function clearAllNuvioManualWatched(): void {
         toRemove.push(k);
       }
     }
-    for (const k of toRemove) localStorage.removeItem(k);
+    for (const k of toRemove) durableRemoveItem(k);
   } catch {}
   syncDurableStore();
   resetManualWatchedCache();

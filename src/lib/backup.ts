@@ -12,7 +12,7 @@ import {
   STREMIO_SESSION_SECRET_PREFIX,
 } from "@/lib/secret-store";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { flushDurableStore } from "@/lib/durable-store";
+import { durableRemoveItem, flushDurableStore, owedDurableKeys } from "@/lib/durable-store";
 import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
 import { isSettingsSecretsKey } from "@/lib/settings/secret-fields";
 import { URL_SECRET_PLACEHOLDER, hasUrlSecrets as urlHasSecrets } from "@/lib/iptv/url-credentials";
@@ -568,16 +568,22 @@ export async function applyBackup(backup: Backup): Promise<void> {
       [...ALL_SECTION_KEYS].filter((key) => filled.has(key)),
     );
     const stale: string[] = [];
+    const candidates = new Set<string>();
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !isPortable(key)) continue;
+      if (key) candidates.add(key);
+    }
+    // File-only values still owed a restore are part of the store this backup replaces.
+    for (const key of owedDurableKeys()) candidates.add(key);
+    for (const key of candidates) {
+      if (!isPortable(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
       // Keep the prior history until the replacement base has been written.
       const historyBase = MANGA_HISTORY_BUCKET.exec(key)?.[1] ?? key;
       if (MANGA_HISTORY_BASE.test(historyBase) && data[historyBase] != null) continue;
       stale.push(key);
     }
-    for (const key of stale) localStorage.removeItem(key);
+    for (const key of stale) durableRemoveItem(key);
     for (const key of Object.keys(getAllSecrets())) {
       if (!isPortable(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
@@ -599,7 +605,7 @@ export async function applyBackup(backup: Backup): Promise<void> {
         console.warn(`[backup] storage refused "${k}" during restore`);
       } else if (MANGA_HISTORY_BASE.test(k)) {
         // The complete portable value is now authoritative. Remove obsolete shards.
-        for (let i = 0; i < 32; i++) localStorage.removeItem(`${k}.bucket.${i}`);
+        for (let i = 0; i < 32; i++) durableRemoveItem(`${k}.bucket.${i}`);
       }
     } catch (e) {
       if (k === PROFILES_STATE_KEY || MANGA_HISTORY_BASE.test(k)) throw e;
@@ -638,6 +644,7 @@ export async function applyBackup(backup: Backup): Promise<void> {
     }
   }
   await flushSecrets();
-  await flushDurableStore();
+  const durableFlush = await flushDurableStore();
+  if (durableFlush === "failed") throw new Error("Could not write user-data.json");
   await restoreSettingsBackup(backup.data);
 }

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 import type { AddonProgress } from "./streams/addons";
 import type { PlayerSrc } from "./view";
 import type { PlaybackAudioChoice } from "./player/audio-choice";
@@ -253,7 +253,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = STORAGE_KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    durableRemoveItem(LEGACY_STORAGE_KEY);
     syncDurableStore();
   } catch {
     /* noop */

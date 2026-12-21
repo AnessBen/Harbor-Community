@@ -1,7 +1,12 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
-import { syncDurableStore } from "./durable-store";
+import {
+  durableRemoveItem,
+  durableSetItem,
+  owedDurableKeys,
+  syncDurableStore,
+} from "./durable-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
   createContext,
@@ -152,6 +157,15 @@ const PROFILE_KEY_PREFIXES = [
 ];
 
 function purgeProfileStorage(id: string): void {
+  const encoded = encodeURIComponent(id);
+  const ownedByProfile = (key: string): boolean =>
+    PROFILE_KEY_PREFIXES.some((prefix) => key === `${prefix}${id}`) ||
+    key === `harbor.games.search-history.v1:${encoded}` ||
+    key === `harbor.league.pool:${encoded}` ||
+    key.startsWith(`harbor.games.tft.teams:${encoded}:`) ||
+    key.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
+    key.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`) ||
+    key.startsWith(`harbor.games.notes.v1:${encoded}:`);
   try {
     purgeGameNotes(id);
   } catch {
@@ -160,19 +174,17 @@ function purgeProfileStorage(id: string): void {
   try {
     // Also drops the session's secrets.json mirror, so a later WebView wipe cannot bring it back.
     writeStremioSession(id, null);
-    for (const prefix of PROFILE_KEY_PREFIXES) localStorage.removeItem(`${prefix}${id}`);
-    localStorage.removeItem(`harbor.games.search-history.v1:${encodeURIComponent(id)}`);
-    localStorage.removeItem(`harbor.league.pool:${encodeURIComponent(id)}`);
-    const tftPrefix = `harbor.games.tft.teams:${encodeURIComponent(id)}:`;
+    const keys = new Set<string>();
+    for (const prefix of PROFILE_KEY_PREFIXES) keys.add(`${prefix}${id}`);
+    keys.add(`harbor.games.search-history.v1:${encoded}`);
+    keys.add(`harbor.league.pool:${encoded}`);
     for (let index = localStorage.length - 1; index >= 0; index--) {
       const key = localStorage.key(index);
-      if (
-        key?.startsWith(tftPrefix) ||
-        key?.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
-        key?.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`)
-      )
-        localStorage.removeItem(key);
+      if (key && ownedByProfile(key)) keys.add(key);
     }
+    // Owed values live only in user-data.json; deleting them must clear that debt too.
+    for (const key of owedDurableKeys()) if (ownedByProfile(key)) keys.add(key);
+    for (const key of keys) durableRemoveItem(key);
   } catch {
     /* ignore */
   }
@@ -863,7 +875,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as ProfilesState;
         parsed.activeId = id;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        durableSetItem(STORAGE_KEY, JSON.stringify(parsed));
       }
     } catch {}
     window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail: { id } }));

@@ -24,7 +24,7 @@ import {
   saveLocalCw,
 } from "@/lib/local-cw";
 import { clearResume, clearResumeBatch, createResumeReader } from "@/lib/resume";
-import { persistCritical } from "@/lib/storage-recovery";
+import { persistCritical, writeCacheBestEffort } from "@/lib/storage-recovery";
 import {
   isNuvioProviderActive,
   getNuvioActiveSlot,
@@ -2953,11 +2953,9 @@ function getCachedNuvioManifest(url: string): Addon["manifest"] | null {
 }
 
 function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
-    }
-  } catch {}
+  if (typeof localStorage === "undefined") return;
+  // Best effort: quota recovery may have evicted this key, and a refetch must not undo that.
+  writeCacheBestEffort(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
 }
 
 /**

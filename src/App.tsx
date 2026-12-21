@@ -1579,8 +1579,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
         await Promise.all([
           flushCloudSync().catch(() => {}),
           flushPendingTorrentRemovals().catch(() => {}),
-          flushDurableStore(),
         ]);
+        const durableFlush = await flushDurableStore();
+        if (durableFlush === "failed") {
+          console.error(
+            "[durable-store] could not flush before close; user-data.json may be stale",
+          );
+        }
+        // A failed durable flush is logged, but the window must still acknowledge the close or
+        // the native side waits forever.
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("harbor_flush_done").catch(() => {});
       }).then((rawUnlisten) => {

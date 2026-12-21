@@ -15,7 +15,7 @@ import {
 } from "@/lib/simkl/watchlist";
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { isAuthenticated as simklConnected } from "@/lib/simkl/session";
-import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
 import {
   ANIME_CLOUD_ID,
@@ -250,26 +250,13 @@ function read(): Map<string, LocalEntry> {
 }
 
 function write(map: Map<string, LocalEntry>) {
-  if (isNuvioProviderActive()) {
-    try {
-      durableSetItem(storeKey(), JSON.stringify(Array.from(map.values())));
-    } catch {}
-    for (const s of subs) s();
-    return;
-  }
   const payload = JSON.stringify(Array.from(map.values()));
-  const ok = setItemWithRecovery(storeKey(), payload);
-  if (!ok) {
-    freeStorageSpace();
-    const retry = setItemWithRecovery(storeKey(), payload);
-    if (!retry) {
-      memoryFallback = new Map(map);
-      console.warn("[watchlist] localStorage exhausted, holding watchlist in memory only");
-    } else {
-      memoryFallback = null;
-    }
-  } else {
+  // One persistence path for both providers: the store key already follows the active one.
+  if (setItemWithRecovery(storeKey(), payload)) {
     memoryFallback = null;
+  } else {
+    memoryFallback = new Map(map);
+    console.warn("[watchlist] localStorage exhausted, holding watchlist in memory only");
   }
   for (const s of subs) s();
 }

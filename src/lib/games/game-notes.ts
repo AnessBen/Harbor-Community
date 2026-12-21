@@ -1,4 +1,4 @@
-import { durableSetItem } from "@/lib/durable-store";
+import { durableRemoveItem, durableSetItem, owedDurableKeys } from "@/lib/durable-store";
 
 export type GameNote = {
   id: string;
@@ -20,8 +20,10 @@ export function purgeGameNotes(profile: string) {
   for (const key of notebookDrafts.keys()) if (key.startsWith(prefix)) notebookDrafts.delete(key);
   for (let index = localStorage.length - 1; index >= 0; index--) {
     const key = localStorage.key(index);
-    if (key?.startsWith(prefix)) localStorage.removeItem(key);
+    if (key?.startsWith(prefix)) durableRemoveItem(key);
   }
+  // A note still owed from a failed restore exists only in user-data.json.
+  for (const key of owedDurableKeys()) if (key.startsWith(prefix)) durableRemoveItem(key);
 }
 export function notebookKey(profile: string, game: string) {
   if (

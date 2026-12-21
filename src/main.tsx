@@ -17,7 +17,11 @@ import {
 } from "@/lib/webos-startup";
 import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore } from "@/lib/durable-store";
+import {
+  durableRecoveryNeeded,
+  loadDurableStore,
+  setDurableQuotaRescue,
+} from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install";
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
@@ -31,7 +35,7 @@ import "@/index.css";
 import "flag-icons/css/flag-icons.min.css";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
-import { proactiveStorageCleanup } from "@/lib/storage-recovery";
+import { durableQuotaRescue, proactiveStorageCleanup } from "@/lib/storage-recovery";
 import { observeStoredHarborCursor } from "@/lib/harbor-cursor";
 import {
   armStalledStartupTrace,
@@ -290,6 +294,9 @@ function CompanionCursor() {
 
 async function mount() {
   startupMark("mount.start");
+  // Before the isAuxWindow branch: every window that shares this localStorage may write durable
+  // keys, and each entry registers its own rescue instead of relying on an import side effect.
+  setDurableQuotaRescue(durableQuotaRescue);
   if (!isAuxWindow) {
     observeStartupPerformance();
     armStalledStartupTrace();
@@ -378,7 +385,7 @@ async function mount() {
     "__TAURI_INTERNALS__" in window && !isAuxWindow && !isRemote
       ? import("@/lib/fs-scope").then((m) => m.allowStoredFsPaths()).catch(() => {})
       : undefined;
-  const [secrets, themes, locale, music, awards] = await Promise.all([
+  const [secrets, themes, locale, music, awards, , durable] = await Promise.all([
     secretsPromise,
     themesPromise,
     localePromise,
@@ -391,6 +398,9 @@ async function mount() {
   if (locale.timedOut || locale.failed) markBootFallback("locale");
   if (music.timedOut || music.failed) markBootFallback("music");
   if (awards.timedOut || awards.failed) markBootFallback("awards");
+  if (durable?.timedOut || durable?.failed || durableRecoveryNeeded()) {
+    markBootFallback("user-data");
+  }
   const secretsUnavailable = secrets.timedOut || secrets.failed;
   if (secretsUnavailable) startupMarkOnce("boot.secrets.unavailable");
   // Needs both the restored roster and secrets.json, so it runs after their reads and before any reader.
