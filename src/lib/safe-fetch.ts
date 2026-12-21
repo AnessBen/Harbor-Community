@@ -74,6 +74,8 @@ const PROXY_HOSTS = new Set([
   "api.alldebrid.com",
   "debrid-link.com",
   "www.premiumize.me",
+  "de1.api.radio-browser.info",
+  "fi1.api.radio-browser.info",
   "openlibrary.org",
   "covers.openlibrary.org",
   "graphql.anilist.co",

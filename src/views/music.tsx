@@ -118,6 +118,7 @@ import { newReleaseCtaBand } from "./music/music-new-release-ctas";
 import { personalBands } from "./music/music-personal-bands";
 import { spotifyBands } from "./music/music-spotify-band";
 import { MusicTopPlaylists } from "./music/music-top-playlists";
+import { MusicRadio } from "./music/music-radio";
 import { MusicSearchPanel } from "./music/music-search-panel";
 import { rememberMusicSearchItem } from "@/lib/music/search-history";
 import { useMusicData } from "./music/use-music-data";
@@ -1394,11 +1395,16 @@ function MusicViewContent({ active }: { active: boolean }) {
     connectionsStatus === "ready" &&
     !connectionsPage &&
     tab !== "sources" &&
+    tab !== "radio" &&
     !hasUsableMusicSource(connections)
   ) {
     return (
       <main className="media-start-scroll pt-24">
-        <MediaStartPage kind="music" onSetup={() => openConnections()} />
+        <MediaStartPage
+          kind="music"
+          onSetup={() => openConnections()}
+          onRadio={() => changeTab("radio")}
+        />
       </main>
     );
   }
@@ -1423,20 +1429,26 @@ function MusicViewContent({ active }: { active: boolean }) {
             className="mx-auto flex w-full max-w-[1480px] flex-col gap-6 pb-24 [&_[data-music-inner-back]]:hidden"
           >
             <section data-scroll-anchor="mast">
-              <MusicMast
-                initialQuery={search && search.mode !== "genre" ? search.query : ""}
-                videoSearch={watch !== null && !sourceRequest}
-                onSubmit={runSearch}
-                onClear={clearSearch}
-                onPick={(item, siblings) => {
-                  if (sourceRequest) {
-                    connectionOrigin.current = null;
-                    closeConnections();
-                  }
-                  openItem(item, siblings, true, true);
-                }}
-                searching={searching}
-              />
+              {layerKey === "tab:radio" ? (
+                <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+                  {t("music.title")}
+                </h1>
+              ) : (
+                <MusicMast
+                  initialQuery={search && search.mode !== "genre" ? search.query : ""}
+                  videoSearch={watch !== null && !sourceRequest}
+                  onSubmit={runSearch}
+                  onClear={clearSearch}
+                  onPick={(item, siblings) => {
+                    if (sourceRequest) {
+                      connectionOrigin.current = null;
+                      closeConnections();
+                    }
+                    openItem(item, siblings, true, true);
+                  }}
+                  searching={searching}
+                />
+              )}
             </section>
 
             {notice && <MusicNotice notice={notice} onDismiss={() => setNotice(null)} />}
@@ -1700,6 +1712,7 @@ function MusicViewContent({ active }: { active: boolean }) {
                       />
                     </section>
                   )}
+                  {visibleTab === "radio" && <MusicRadio />}
                   {visibleTab === "explore" && (
                     <>
                       <MusicGenres

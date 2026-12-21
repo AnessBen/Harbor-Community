@@ -250,6 +250,8 @@ export default defineConfig(({ mode }) => {
           "graphql.anilist.co",
           "graphql.imdb.com",
           "api.graphql.imdb.com",
+          "de1.api.radio-browser.info",
+          "fi1.api.radio-browser.info",
           "openlibrary.org",
           "covers.openlibrary.org",
           "www.googleapis.com",

@@ -21,11 +21,13 @@ export function MediaStartPage({
   onSetup,
   actionLabel,
   actionRef,
+  onRadio,
 }: {
   kind: MediaStartKind;
   onSetup: () => void;
   actionLabel?: string;
   actionRef?: Ref<HTMLButtonElement>;
+  onRadio?: () => void;
 }) {
   const root = useRef<HTMLElement>(null);
   const t = useT();
@@ -102,6 +104,16 @@ export function MediaStartPage({
               )}
             <ArrowRight size={19} className="dir-icon" aria-hidden="true" />
           </button>
+          {onRadio && (
+            <button
+              type="button"
+              className="media-start-primary ms-2 rounded-lg bg-elevated text-ink"
+              onClick={onRadio}
+            >
+              <Radio size={19} aria-hidden />
+              {t("music.tab.radio")}
+            </button>
+          )}
         </header>
         <div className="media-start-paths">
           <h2>{t("start.ways")}</h2>
