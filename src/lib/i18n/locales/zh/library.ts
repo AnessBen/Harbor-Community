@@ -884,7 +884,6 @@ const library: Record<string, string> = {
   "Open the library, hit Share a theme, and your first publication shows up here with its review status, downloads, and version history.":
     "打开媒体库，点击“分享主题”。首次发布后，这里将显示审核状态、下载量和版本历史。",
   "Paused on Trakt": "已在 Trakt 上暂停观看",
-  "On Letterboxd": "在 Letterboxd 上查看",
   "Open Letterboxd profile": "打开 Letterboxd 个人资料",
   "Connect Letterboxd": "连接 Letterboxd",
   "No Letterboxd lists shared yet": "尚未分享任何 Letterboxd 列表",

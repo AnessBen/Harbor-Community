@@ -94,7 +94,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Przeglądaj strony",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Przeglądaj swoje listy anime w Harbor i aktualizuj postęp odcinków podczas oglądania. Zaloguj się do AniList, aby połączyć konto.",
-  "Browser details": "Szczegóły przeglądarki",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Utwórz nazwany filtr i stosuj go w wyborze źródeł, aby ograniczyć długą listę strumieni do tego, czego szukasz.",
   "Buster Keaton sets off to recover his stolen locomotive.":

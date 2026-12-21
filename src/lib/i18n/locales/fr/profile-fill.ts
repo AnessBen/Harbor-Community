@@ -135,7 +135,6 @@ const profileFill: Record<string, string> = {
     "Désactivé par défaut. Affiche votre nom Letterboxd, vos listes et votre nombre de films sur votre profil à tous ses visiteurs. Gérez la connexion elle-même dans Paramètres, Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Désactivé par défaut. Affiche votre avatar, votre nom et vos statistiques de visionnage Simkl sur votre profil à tous ses visiteurs. Gérez la connexion elle-même dans Paramètres, Simkl.",
-  "On Letterboxd": "Sur Letterboxd",
   "On Simkl": "Sur Simkl",
   "Online now": "En ligne actuellement",
   "Open @{handle} profile": "Ouvrir le profil de @{handle}",

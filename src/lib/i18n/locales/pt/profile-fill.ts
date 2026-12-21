@@ -312,7 +312,6 @@ const profileFill: Record<string, string> = {
   Books: "Livros",
   "Show your favourite games, books and music on your profile":
     "Mostre seus jogos, livros e música favoritos no seu perfil",
-  "On Letterboxd": "No Letterboxd",
   "Open Letterboxd profile": "Abrir perfil do Letterboxd",
   "Connect Letterboxd": "Conectar Letterboxd",
   "No Letterboxd lists shared yet": "Ainda não há listas do Letterboxd compartilhadas",

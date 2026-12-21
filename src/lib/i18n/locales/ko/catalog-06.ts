@@ -915,7 +915,6 @@ const catalog06: Record<string, string> = {
     "Cloudflare에서 {b1}을(를) 클릭한 다음 {b2}을(를) 찾아 {b3}을(를) 클릭합니다.",
   "On Edge": "벼랑 끝 긴장감",
   "On Hold": "보류 중",
-  "On Letterboxd": "Letterboxd 프로필",
   "On Shelf": "서재에 있음",
   "On Simkl": "Simkl에서 보기",
   "On Stremio-Addons": "Stremio-Addons에서 보기",

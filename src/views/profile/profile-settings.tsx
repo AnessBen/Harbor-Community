@@ -34,6 +34,7 @@ import { useProfiles } from "@/lib/profiles";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { nameEquals } from "@/lib/account/name-sync";
 import { setPrivate } from "@/lib/social/privacy";
+import { liveSwitchState, useSharesWatchActivity } from "@/lib/social/watch-sharing";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { saveSettings } from "./profile-api";
@@ -327,7 +328,12 @@ export function ProfileSettings({
     private: summary.private ?? false,
     showJoinDate: summary.showJoinDate !== false,
   });
-  const liveWatchingAvailable = form.shareActivity && !form.private;
+  const liveSwitch = liveSwitchState(
+    settings.shareWatchPresence,
+    useSharesWatchActivity(),
+    form.shareActivity ?? false,
+    summary.shareActivity ?? false,
+  );
   const initialForm = useRef(form);
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
   const [section, setSection] = useState<SectionId>("general");
@@ -1035,27 +1041,29 @@ export function ProfileSettings({
                             "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly",
                           )}
                         </div>
-                        {!liveWatchingAvailable && (
+                        {liveSwitch.hint && (
                           <div className="mt-1 text-[12.5px] leading-relaxed text-ink-subtle">
-                            {t("Needs Share watch activity on and a public profile.")}
+                            {liveSwitch.hint === "save"
+                              ? t("Save your profile to apply the Share watch activity change.")
+                              : t("Needs Share watch activity on and a public profile.")}
                           </div>
                         )}
                       </div>
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={settings.shareWatchPresence && liveWatchingAvailable}
-                        aria-disabled={!liveWatchingAvailable}
-                        disabled={!liveWatchingAvailable}
+                        aria-checked={liveSwitch.on}
+                        aria-disabled={!liveSwitch.enabled}
+                        disabled={!liveSwitch.enabled}
                         aria-label={t("Share live watching status")}
                         onClick={() =>
                           updateSettings({ shareWatchPresence: !settings.shareWatchPresence })
                         }
                         style={{ minHeight: 0 }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${settings.shareWatchPresence && liveWatchingAvailable ? "bg-accent" : "bg-edge"}`}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${liveSwitch.on ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence && liveWatchingAvailable ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${liveSwitch.on ? "translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1107,14 +1115,9 @@ export function ProfileSettings({
                         role="switch"
                         aria-checked={settings.showLetterboxdCard}
                         aria-label={t("Show your Letterboxd card")}
-                        onClick={() => {
-                          const next = !settings.showLetterboxdCard;
-                          updateSettings({ showLetterboxdCard: next });
-                          if (!next)
-                            void socialPatch("/social/me/profile", { letterboxd: null }).catch(
-                              () => {},
-                            );
-                        }}
+                        onClick={() =>
+                          updateSettings({ showLetterboxdCard: !settings.showLetterboxdCard })
+                        }
                         style={{ minHeight: 0 }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showLetterboxdCard ? "bg-accent" : "bg-edge"}`}
                       >

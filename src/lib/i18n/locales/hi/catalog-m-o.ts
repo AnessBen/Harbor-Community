@@ -994,7 +994,6 @@ const catalogMO: Record<string, string> = {
     "Cloudflare में {b1} पर क्लिक करें, फिर {b2} ढूँढें और {b3} पर क्लिक करें।",
   "On Edge": "Edge पर",
   "On Hold": "होल्ड पर",
-  "On Letterboxd": "Letterboxd पर",
   "On Shelf": "शेल्फ़ पर",
   "On Simkl": "Simkl पर",
   "On Stremio-Addons": "Stremio-Addons पर",

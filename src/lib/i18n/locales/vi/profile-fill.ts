@@ -13,7 +13,6 @@ const profileFill: Record<string, string> = {
   "Show your Letterboxd card": "Hiển thị thẻ Letterboxd của bạn",
   "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
     "Mặc định tắt. Hiển thị tên, danh sách và số phim trên Letterboxd trong hồ sơ của bạn cho mọi người truy cập. Quản lý kết nối trong Cài đặt, Letterboxd.",
-  "On Letterboxd": "Trên Letterboxd",
   "Open Letterboxd profile": "Mở hồ sơ Letterboxd",
   "Connect Letterboxd": "Kết nối Letterboxd",
   "No Letterboxd lists shared yet": "Chưa chia sẻ danh sách Letterboxd nào",

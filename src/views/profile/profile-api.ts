@@ -1,5 +1,9 @@
 import { publishProfileCardSummary } from "@/lib/social/profile-card-summary";
-import { reportOwnProfile } from "@/lib/social/own-profile-sink";
+import {
+  foldHandle,
+  ownProfileReadStart,
+  reportOwnProfileRead,
+} from "@/lib/social/own-profile-sink";
 import { safeFetch } from "@/lib/safe-fetch";
 import { authToken, currentAuthor, refreshToken } from "@/lib/theme-auth";
 import { HARBOR_API_BASE } from "@/lib/config/endpoints";
@@ -77,30 +81,28 @@ export class ProfileApiError extends Error {
   }
 }
 
-function foldHandle(s: string): string {
-  return s.replace(/[‎‏‪-‮⁦-⁩]/g, "").trim().toLowerCase();
-}
-
 function sameHandle(mine: string | null | undefined, viewing: string): boolean {
   return !!mine && foldHandle(mine) === foldHandle(viewing);
 }
 
 export async function fetchSummary(handle: string, signal?: AbortSignal) {
+  const startedAt = ownProfileReadStart();
   const summary = await getJson<ProfileSummary>(`/u/${encodeURIComponent(handle)}`, signal);
-  if (summary.isOwner) return recordSharingFrom(summary);
+  if (summary.isOwner) return recordSharingFrom(summary, startedAt);
   if (!authToken() || !sameHandle(currentAuthor()?.handle, handle)) return summary;
   if (!(await refreshToken())) return summary;
   try {
     return recordSharingFrom(
       await getJson<ProfileSummary>(`/u/${encodeURIComponent(handle)}`, signal),
+      startedAt,
     );
   } catch {
     return summary;
   }
 }
 
-function recordSharingFrom(summary: ProfileSummary): ProfileSummary {
-  reportOwnProfile(summary);
+function recordSharingFrom(summary: ProfileSummary, startedAt: number): ProfileSummary {
+  reportOwnProfileRead(summary, startedAt);
   return summary;
 }
 

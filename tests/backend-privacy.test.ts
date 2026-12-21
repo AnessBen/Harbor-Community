@@ -114,15 +114,149 @@ test("scrubber keeps the app's own stack frames readable on every platform", asy
     "at PlayerView (http://tauri.localhost/assets/player-Dk2Lm.js:12:3456)",
     "at PlayerView (https://tauri.localhost/assets/player-Dk2Lm.js:12:3456)",
     "at PlayerView (tauri://localhost/assets/player-Dk2Lm.js:12:3456)",
-    "at PlayerView (http://localhost:1420/src/views/player.tsx:88:7)",
     "Source: http://tauri.localhost/assets/index-Ab12Cd.js:3:99",
   ]) {
     assert.equal(scrubText(frame), frame);
+  }
+  const devFrame = "at PlayerView (http://localhost:1420/src/views/player.tsx:88:7)";
+  assert.notEqual(
+    scrubText(devFrame),
+    devFrame,
+    "a local port is not the app unless it is location.origin",
+  );
+  Object.assign(globalThis, { location: { origin: "http://localhost:1420" } });
+  try {
+    assert.equal(scrubText(devFrame), devFrame);
+  } finally {
+    delete (globalThis as { location?: unknown }).location;
   }
   assert.equal(
     scrubText("at useResumeAutosave (http://tauri.localhost/assets/a.js:1:2)"),
     "at useResumeAutosave (http://tauri.localhost/assets/a.js:1:2)",
   );
+});
+
+test("scrubber treats Harbor's local servers like any other host", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, secrets] of [
+    [
+      "http://127.0.0.1:11470/hlsv2/abc/master.m3u8?mediaURL=https%3A%2F%2Fx.download.real-debrid.com%2Fd%2FQWERTYUIOPASDFGH%2Fmovie.mkv&videoCodecs=h264",
+      ["QWERTYUIOPASDFGH", "real-debrid", "mediaURL"],
+    ],
+    ["http://127.0.0.1:8898/login?code=AQBxyzSECRETCODE12345&state=s1", ["AQBxyz", "state=s1"]],
+    ["http://127.0.0.1:11471/?key=supersecretremotekey1", ["supersecretremotekey1"]],
+    [
+      "http://localhost:32400/library/metadata/1?X-Plex-Token=abcDEF123ghiJKL456",
+      ["abcDEF123ghiJKL456"],
+    ],
+    ["http://admin:hunter2pass@localhost:4567/api/graphql:1:2", ["admin", "hunter2pass"]],
+    ["http://tauri.localhost/search?q=my%20private%20search#/x", ["private", "#/x"]],
+  ] as const) {
+    const out = scrubText(input);
+    for (const secret of secrets) assert.ok(!out.includes(secret), `${input} -> ${out}`);
+  }
+  assert.equal(
+    scrubText("http://tauri.localhost/search?q=my%20private%20search#/x"),
+    "http://tauri.localhost/search",
+  );
+  assert.equal(
+    scrubText("https://media.example.com:8443"),
+    "https://media.example.com:8443/[REDACTED]",
+  );
+});
+
+test("scrubber covers IPv6, encoded user folders and letter-only tokens", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, secret] of [
+    ["connect to [fe80::1c2b:3cff:fe4d:5e6f]:8080", "fe4d"],
+    ["peer 2001:db8:85a3::8a2e:370:7334 refused", "8a2e"],
+    ["asset://localhost/%2FUsers%2Fameer%2FMovies%2Ffam.mkv", "ameer"],
+    ["open C%3A%5CUsers%5Cameer%5CVideos failed", "ameer"],
+    ["sess abcdefghijKLMNOPqrstuv_wxyz", "abcdefghijKLMNOPqrstuv"],
+    ["Invalid API key 'abcdefghijKLMNOPqrstuv'", "abcdefghijKLMNOPqrstuv"],
+    ['invalid key "abcdefghijKLMNOPqrstuv" for addon', "abcdefghijKLMNOPqrstuv"],
+    ['{\n  "session": "abcdefghijKLMNOPqrstuv"\n}', "abcdefghijKLMNOPqrstuv"],
+    ['["abcdefghijKLMNOPqrstuv"]', "abcdefghijKLMNOPqrstuv"],
+    ["rejected abcdefghijKLMNOPqrstuv (401)", "abcdefghijKLMNOPqrstuv"],
+    ["user abcdefghijKLMNOPqrstuv@", "abcdefghijKLMNOPqrstuv"],
+    ["blob Zm9vYmFyYmF6+cXV4/cXV1eA9Zm9vYmFyYmF6cXV4cXV1eA==", "Zm9vYmFy"],
+    ["key k3J+8sQ2/Wm1Zm9vYmFyYmF6cXV4cXV1eA9Zm9vYmFy==", "k3J+8sQ2"],
+    [
+      "GET https://app.harbor.site/api-proxy/x.strem.fun/eyJhbGciOiJIUzI1NiJ9abc/manifest.json",
+      "eyJhbGci",
+    ],
+  ]) {
+    const out = scrubText(input);
+    assert.ok(!out.includes(secret), `${input} -> ${out}`);
+  }
+  for (const kept of [
+    "[12:00:01] [vo/gpu] dropped frames: 3",
+    "at useResumeAutosave (http://tauri.localhost/assets/a.js:1:2)",
+    "    at PlayerViewContainerElement (http://tauri.localhost/assets/a.js:1:2)",
+    "TypeError: Cannot read properties of null (reading 'getBoundingClientRect')",
+    "Object.handleSubscriptionChanges@tauri://localhost/assets/a.js:4:5",
+    "TypeError: Cannot read properties of undefined (reading 'thumbnailOverlayTimeStatusRenderer')",
+    "at createSubtitleFpsAvailabilityController (http://tauri.localhost/assets/index-Dk2Lm.js:12:3456)",
+  ]) {
+    assert.equal(scrubText(kept), kept);
+  }
+  for (const [input, secret] of [
+    ["sess QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZn", "QUJDREVGR0hJ"],
+    ["note thumbnailOverlayTimeStatusRenderer here", "thumbnailOverlayTimeStatusRenderer"],
+  ]) {
+    assert.ok(!scrubText(input).includes(secret), `${input} -> ${scrubText(input)}`);
+  }
+});
+
+test("scrubber work grows linearly with input size", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  const line = JSON.stringify({ infoHash: "a".repeat(20) + "0123456789abcdef0123", note: "x." });
+  const input = (scale: number) =>
+    Array.from({ length: 750 * scale }, () => line).join("\n") +
+    "a".repeat(6_250 * scale) +
+    "x.".repeat(3_125 * scale);
+  // Best of three per size, then compare 8x the input: linear work stays near 8x, quadratic nears 64x.
+  const timeOf = (text: string) =>
+    Math.min(
+      ...[0, 1, 2].map(() => {
+        const started = performance.now();
+        scrubText(text);
+        return performance.now() - started;
+      }),
+    );
+  const small = timeOf(input(1));
+  const large = timeOf(input(8));
+  assert.ok(input(8).length > 500_000);
+  assert.ok(large / Math.max(small, 1) < 24, `8x input took ${(large / small).toFixed(1)}x longer`);
+});
+
+test("redaction values include every secret-store string, longest first", async () => {
+  const { collectRedactionValues } = await import("../src/lib/diagnostics/collect-runtime");
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  store.set("harbor.settings-secrets.v1", JSON.stringify({ omdbKey: "a1b2c3d4" }));
+  store.set(
+    "harbor.iptv.credentials.v1",
+    JSON.stringify({ p1: { username: "tvviewer9", server: "http://iptv.example:8080" } }),
+  );
+  store.set("harbor.prefs", JSON.stringify({ mpvToken: "abcd1234" }));
+  store.set("harbor.prefs2", JSON.stringify({ mpvToken: "abcd1234efgh" }));
+  const values = collectRedactionValues();
+  for (const secret of ["a1b2c3d4", "tvviewer9", "abcd1234efgh"]) {
+    assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
+  }
+  assert.ok(!values.includes("http://iptv.example:8080"), "a server URL stays readable for triage");
+  for (let i = 1; i < values.length; i += 1) {
+    assert.ok(values[i - 1].length >= values[i].length, values.join(","));
+  }
+  assert.equal(scrubText("x abcd1234efgh y", values), "x [REDACTED] y");
+  for (const key of [
+    "harbor.settings-secrets.v1",
+    "harbor.iptv.credentials.v1",
+    "harbor.prefs",
+    "harbor.prefs2",
+  ]) {
+    store.delete(key);
+  }
 });
 
 test("error capture costs nothing and the report scrubs once", async () => {
@@ -144,7 +278,8 @@ test("error capture costs nothing and the report scrubs once", async () => {
 test("watch sharing follows only the signed-in owner's profile", async () => {
   const auth = await import("../src/lib/theme-auth");
   const sharing = await import("../src/lib/social/watch-sharing");
-  const { reportOwnProfile } = await import("../src/lib/social/own-profile-sink");
+  const { reportOwnProfileWrite: reportOwnProfile } =
+    await import("../src/lib/social/own-profile-sink");
   assert.equal(sharing.sharesWatchActivity(), false, "signed out shares nothing");
   auth.applyAuthResult({
     token: "t",
@@ -173,7 +308,8 @@ test("watch sharing follows only the signed-in owner's profile", async () => {
 
 test("stats and activity uploads wait for sharing", async () => {
   const auth = await import("../src/lib/theme-auth");
-  const { reportOwnProfile } = await import("../src/lib/social/own-profile-sink");
+  const { reportOwnProfileWrite: reportOwnProfile } =
+    await import("../src/lib/social/own-profile-sink");
   const { pushStats } = await import("../src/lib/social/stats-sync");
   auth.applyAuthResult({
     token: "t3",
@@ -195,6 +331,138 @@ test("stats and activity uploads wait for sharing", async () => {
   assert.equal(requests.filter((r) => r.url.includes("/u/me/stats")).length, 1, "on: one upload");
 });
 
+function deferredProfiles() {
+  const pending: Array<{ url: string; resolve: (body: unknown) => void }> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((url: string) => {
+    if (!String(url).includes("/social/u/")) return realFetch(url);
+    return new Promise<Response>((resolve) =>
+      pending.push({
+        url: String(url),
+        resolve: (body) => resolve(new Response(JSON.stringify(body), { status: 200 })),
+      }),
+    );
+  }) as typeof fetch;
+  const settle = async () => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { pending, settle, restore: () => void (globalThis.fetch = realFetch) };
+}
+
+test("switching account during a sharing read starts a read for the new account", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const sharing = await import("../src/lib/social/watch-sharing");
+  const net = deferredProfiles();
+  try {
+    auth.applyAuthResult({
+      token: "ta",
+      refresh: "ra",
+      user: { id: "ua", username: "a", handle: "alice" },
+    });
+    const first = sharing.refreshOwnSharing();
+    await net.settle();
+    auth.applyAuthResult({
+      token: "tb",
+      refresh: "rb",
+      user: { id: "ub", username: "b", handle: "bob" },
+    });
+    const second = sharing.refreshOwnSharing();
+    assert.notEqual(second, first, "bob must not reuse alice's read");
+    await net.settle();
+    assert.deepEqual(
+      net.pending.map((p) => p.url.split("/u/")[1]),
+      ["alice", "bob"],
+    );
+    net.pending[0].resolve({ handle: "alice", isOwner: true, shareActivity: true });
+    net.pending[1].resolve({ handle: "bob", isOwner: true, shareActivity: true });
+    await Promise.all([first, second]);
+    assert.equal(sharing.sharesWatchActivity(), true, "bob's own answer applies");
+  } finally {
+    net.restore();
+  }
+});
+
+test("a read sent before a sharing write cannot undo it", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const sharing = await import("../src/lib/social/watch-sharing");
+  const { reportOwnProfileWrite } = await import("../src/lib/social/own-profile-sink");
+  const net = deferredProfiles();
+  try {
+    auth.applyAuthResult({
+      token: "tc",
+      refresh: "rc",
+      user: { id: "uc", username: "c", handle: "carol" },
+    });
+    reportOwnProfileWrite({ handle: "carol", isOwner: true, shareActivity: true });
+    const read = sharing.refreshOwnSharing();
+    await net.settle();
+    reportOwnProfileWrite({ handle: "carol", isOwner: true, shareActivity: false });
+    assert.equal(sharing.sharesWatchActivity(), false, "after the PATCH reply");
+    net.pending.at(-1)!.resolve({ handle: "carol", isOwner: true, shareActivity: true });
+    await read;
+    assert.equal(sharing.sharesWatchActivity(), false, "the older read lands and is dropped");
+    const next = sharing.refreshOwnSharing();
+    await net.settle();
+    reportOwnProfileWrite({ handle: "someone-else", isOwner: true, shareActivity: false });
+    net.pending.at(-1)!.resolve({ handle: "carol", isOwner: true, shareActivity: true });
+    await next;
+    assert.equal(
+      sharing.sharesWatchActivity(),
+      true,
+      "another account's write does not drop carol's read",
+    );
+  } finally {
+    net.restore();
+  }
+});
+
+test("a write reply without sharing fields does not drop the read that has them", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const sharing = await import("../src/lib/social/watch-sharing");
+  const { reportOwnProfileWrite } = await import("../src/lib/social/own-profile-sink");
+  const net = deferredProfiles();
+  try {
+    auth.applyAuthResult({
+      token: "td",
+      refresh: "rd",
+      user: { id: "ud", username: "d", handle: "dave" },
+    });
+    const read = sharing.refreshOwnSharing();
+    await net.settle();
+    reportOwnProfileWrite({ handle: "dave", isOwner: true });
+    net.pending.at(-1)!.resolve({ handle: "dave", isOwner: true, shareActivity: true });
+    await read;
+    assert.equal(sharing.sharesWatchActivity(), true);
+  } finally {
+    net.restore();
+  }
+});
+
+test("the live-watching switch shows the stored setting and follows saved sharing, not the form", async () => {
+  const { liveSwitchState } = await import("../src/lib/social/watch-sharing");
+  assert.deepEqual(liveSwitchState(true, false, false, false), {
+    on: true,
+    enabled: false,
+    hint: "needsSharing",
+  });
+  assert.deepEqual(
+    liveSwitchState(false, false, true, false),
+    { on: false, enabled: false, hint: "save" },
+    "turning sharing on in the form does not unlock the switch before Save",
+  );
+  assert.deepEqual(
+    liveSwitchState(true, true, false, true),
+    { on: true, enabled: true, hint: "save" },
+    "turning sharing off in the form keeps showing what is still published",
+  );
+  assert.deepEqual(liveSwitchState(true, true, true, true), {
+    on: true,
+    enabled: true,
+    hint: null,
+  });
+});
+
 test("crowd sync reports leave out the IMDb id and audio fingerprint", async () => {
   const { reportVerifiedSync } = await import("../src/lib/subtitles/autosync/crowd-db");
   const cues = Array.from({ length: 12 }, (_, i) => [i * 5, i * 5 + 2] as [number, number]);
@@ -213,7 +481,440 @@ test("crowd sync reports leave out the IMDb id and audio fingerprint", async () 
   );
   assert.equal(ok, true);
   const sent = requests.at(-1)?.body ?? {};
-  assert.equal(sent.imdbId, undefined);
-  assert.equal(sent.chromaprint, undefined);
+  assert.deepEqual(Object.keys(sent).sort(), [
+    "confidence",
+    "durationMs",
+    "moviehash",
+    "offsetMs",
+    "ratio",
+    "subTimelineHash",
+  ]);
   assert.equal(sent.moviehash, "0123456789abcdef", "the file hash still identifies the release");
+});
+
+test("crowd feedback sends only the subtitle hash and the verdict", async () => {
+  const { reportCrowdFeedback } = await import("../src/lib/subtitles/autosync/crowd-db");
+  const cues = Array.from({ length: 12 }, (_, i) => [i * 5, i * 5 + 2] as [number, number]);
+  requests.length = 0;
+  await reportCrowdFeedback(cues, true, { baseUrl: "https://sync.example" });
+  assert.deepEqual(Object.keys(requests.at(-1)?.body ?? {}).sort(), ["good", "subTimelineHash"]);
+});
+
+test("crowd lookups send only what the server matches on", async () => {
+  const { lookupCrowdSync, crowdConfigFromSettings } =
+    await import("../src/lib/subtitles/autosync/crowd-db");
+  const cues = Array.from({ length: 12 }, (_, i) => [i * 7, i * 7 + 3] as [number, number]);
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "fedcba9876543210" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  const url = new URL(requests.at(-1)?.url ?? "");
+  assert.deepEqual([...url.searchParams.keys()].sort(), ["mh", "sub"]);
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "/home/ann/x.mkv" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  assert.deepEqual(
+    [...new URL(requests.at(-1)?.url ?? "").searchParams.keys()],
+    ["sub"],
+    "a value that is not a 16-hex file hash is not sent",
+  );
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "/home/ann/0123456789abcdef.mkv" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  assert.deepEqual(
+    [...new URL(requests.at(-1)?.url ?? "").searchParams.keys()],
+    ["sub"],
+    "a path that only contains 16 hex characters is not sent either",
+  );
+  assert.deepEqual(Object.keys(crowdConfigFromSettings({}) ?? {}).sort(), [
+    "baseUrl",
+    "optOut",
+    "userAgent",
+  ]);
+});
+
+test("stats pushes carry only the counts", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const { reportOwnProfileWrite } = await import("../src/lib/social/own-profile-sink");
+  const { pushStats } = await import("../src/lib/social/stats-sync");
+  auth.applyAuthResult({
+    token: "ts",
+    refresh: "rs",
+    user: { id: "us", username: "q", handle: "q" },
+  });
+  reportOwnProfileWrite({ handle: "q", isOwner: true, shareActivity: true });
+  requests.length = 0;
+  await pushStats(10, 2, 3, 4, 500);
+  const body = requests.find((r) => r.url.includes("/u/me/stats"))?.body ?? {};
+  assert.deepEqual(Object.keys(body).sort(), [
+    "episodesWatched",
+    "mangaRead",
+    "minutesWatched",
+    "moviesWatched",
+    "watched",
+  ]);
+});
+
+test("bug reports name the WebView engine, not the raw user agent or window size", async () => {
+  const bug = await import("../src/lib/bug-report");
+  const winUa =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.86";
+  assert.equal(bug.webviewEngine(winUa), "Edge/131");
+  assert.equal(
+    bug.webviewEngine(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    ),
+    "WebKit",
+  );
+  assert.equal(bug.webviewEngine(""), "");
+  assert.equal(
+    bug.webviewEngine(
+      "Mozilla/5.0 (Linux; Android 13; SM-T870 Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Safari/537.36",
+    ),
+    "Chrome/131",
+    "Android WebView: engine and major only, no Android version or device model",
+  );
+  const sent: FormData[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
+    sent.push(init.body as FormData);
+    return new Response(JSON.stringify({ id: "r1" }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const diag = await bug.collectDiagnostics({
+      playerEngine: "mpv",
+      region: "US",
+      hasTmdb: false,
+      hasRpdb: false,
+      hasTrakt: false,
+      hasStremio: false,
+      debridCount: 0,
+      addonCount: 0,
+      iptvCount: 0,
+    });
+    await bug.submitBugReport(
+      {
+        summary: "Something broke",
+        severity: "normal",
+        steps: "",
+        expected: "",
+        actual: "",
+        reporterName: "",
+        reporterGithub: "",
+        reporterContact: "",
+        consentCredit: false,
+        files: [],
+      },
+      diag,
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const form = sent.at(-1)!;
+  assert.deepEqual([...new Set(form.keys())].sort(), [
+    "actual",
+    "app_version",
+    "consent_credit",
+    "diagnostics",
+    "expected",
+    "locale",
+    "os",
+    "os_version",
+    "reporter_contact",
+    "reporter_github",
+    "reporter_name",
+    "severity",
+    "steps",
+    "summary",
+    "ua",
+  ]);
+  assert.equal(form.get("ua"), bug.webviewEngine(navigator.userAgent));
+  assert.ok(!String(form.get("ua")).includes("Mozilla"), "never the full user agent");
+});
+
+test("live watching shares what the profile card shows, not when the session began", async (t) => {
+  const { hookHarness } = await import("./helpers/hook-harness.ts");
+  const patches: Array<Record<string, unknown>> = [];
+  let feed: ((s: unknown) => void) | null = null;
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const timers = { setTimeout, clearTimeout, setInterval, clearInterval };
+  Object.assign(globalThis, { window: timers });
+  const share = hookHarness("src/lib/social/watch-presence.ts", "useWatchShare", {
+    "@/lib/discord/presence": {
+      subscribeActivity: (fn: (s: unknown) => void) => {
+        feed = fn;
+        return () => (feed = null);
+      },
+    },
+    "./client": {
+      socialPatch: async (_path: string, body: Record<string, unknown>) => void patches.push(body),
+    },
+    "@/lib/theme-auth": { currentAuthor: () => ({ id: "u", handle: "h" }) },
+    "@/lib/settings": { useSettings: () => ({ settings: { shareWatchPresence: true } }) },
+    "./watch-sharing": { useSharesWatchActivity: () => true },
+  });
+  try {
+    share.render();
+    feed!({
+      party: null,
+      playback: {
+        title: "Some Show",
+        metaId: "tt1",
+        metaType: "series",
+        subtitle: "S1 E2",
+        posterUrl: "https://img.example/p.jpg",
+        paused: false,
+        durationSec: 1500,
+        positionSec: 300,
+      },
+    });
+    t.mock.timers.tick(3000);
+    const watching = patches.at(-1)?.watching as Record<string, unknown>;
+    assert.ok(watching, "a payload was sent");
+    assert.deepEqual(
+      Object.keys(watching)
+        .filter((k) => watching[k] !== undefined)
+        .sort(),
+      [
+        "durationSec",
+        "kind",
+        "metaId",
+        "metaType",
+        "positionAt",
+        "positionSec",
+        "posterUrl",
+        "sub",
+        "title",
+      ],
+    );
+  } finally {
+    share.unmount();
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("the Simkl card publishes its last-watched time cut to the hour", async () => {
+  const { simklPublishSnapshot } = await import("../src/views/profile/use-simkl-card");
+  const profile = {
+    userId: 7,
+    displayName: "Ann",
+    avatarUrl: null,
+    joinedAt: "2020-01-01T00:00:00Z",
+    bio: "private bio",
+    location: "Athens",
+    gender: null,
+    accountType: "free",
+    profileUrl: "https://simkl.com/ann",
+  };
+  const stats = {
+    moviesCompleted: 3,
+    showsCompleted: 2,
+    totalCompleted: 5,
+    lastWatchedAt: "2026-12-08T17:43:21.456Z",
+  };
+  const snap = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "ready", stats } } as Parameters<
+      typeof simklPublishSnapshot
+    >[0],
+    "ann",
+  );
+  assert.equal(snap?.stats?.lastWatchedAt, "2026-12-08T17:00:00.000Z");
+  assert.deepEqual(Object.keys(snap ?? {}).sort(), [
+    "accountType",
+    "avatar",
+    "displayName",
+    "profileUrl",
+    "stats",
+    "username",
+  ]);
+  assert.equal(simklPublishSnapshot({ kind: "disconnected" }, null), null);
+  assert.equal(simklPublishSnapshot({ kind: "loading" }, "ann"), undefined);
+  type State = Parameters<typeof simklPublishSnapshot>[0];
+  assert.equal(
+    simklPublishSnapshot({ kind: "ready", profile, stats: { kind: "loading" } } as State, "ann"),
+    undefined,
+    "loading stats publish nothing yet",
+  );
+  const kept = { ...stats, lastWatchedAt: "2026-12-08T16:00:00.000Z" };
+  const failed = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "ann",
+    { ...snap!, stats: kept },
+  );
+  assert.deepEqual(failed?.stats, kept, "a failed stats call keeps the published counts");
+  const switched = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "bob",
+    { ...snap!, stats: kept },
+  );
+  assert.equal(switched?.stats, null, "another Simkl account's counts are not republished");
+});
+
+test("the owner's Simkl card keeps the published counts when its stats call fails", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ts = (await import("typescript")).default;
+  const source = readFileSync(
+    new URL("../src/views/profile/simkl-card.tsx", import.meta.url),
+    "utf8",
+  );
+  const tree = ts.createSourceFile("simkl-card.tsx", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "SimklCard",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+    },
+  }).outputText;
+  const { simklPublishSnapshot } = await import("../src/views/profile/use-simkl-card");
+  const pushed: unknown[] = [];
+  const controller = {
+    state: {
+      kind: "ready",
+      profile: {
+        userId: 7,
+        displayName: "Ann",
+        avatarUrl: null,
+        joinedAt: null,
+        bio: null,
+        location: null,
+        gender: null,
+        accountType: "free",
+        profileUrl: null,
+      },
+      stats: { kind: "unavailable" },
+    },
+    username: "ann",
+    reload: () => {},
+  };
+  const exports: { SimklCard?: (props: unknown) => unknown } = {};
+  const scope: Record<string, unknown> = {
+    React: { createElement: () => null, Fragment: "Fragment" },
+    useT: () => (key: string) => key,
+    useView: () => ({ openSettings: () => {} }),
+    useState: (initial: unknown) => [initial, () => {}],
+    useRef: (initial: unknown) => ({ current: initial }),
+    useEffect: (run: () => void) => run(),
+    useSimklCard: () => controller,
+    simklPublishSnapshot,
+    socialPatch: (_path: string, body: { simkl: unknown }) => {
+      pushed.push(body.simkl);
+      return Promise.resolve();
+    },
+    exports,
+  };
+  // Components and class names only need to exist; createElement ignores them.
+  const tags = ["PublishedSimklCard", "CENTERED", "SimklMark", "Link2", "RefreshCw", "Settings2"];
+  for (const name of [...tags, "Identity", "StatsSkeleton", "StatsRow", "SimklDeviceModal"])
+    scope[name] = name;
+  new Function(...Object.keys(scope), code)(...Object.values(scope));
+  const published = {
+    username: "ann",
+    displayName: "Ann",
+    avatar: null,
+    profileUrl: null,
+    accountType: "free",
+    stats: {
+      moviesCompleted: 3,
+      showsCompleted: 2,
+      totalCompleted: 5,
+      lastWatchedAt: "2026-12-08T16:00:00.000Z",
+    },
+  };
+  exports.SimklCard!({ isOwner: true, published });
+  assert.equal(pushed.length, 1);
+  assert.deepEqual((pushed[0] as typeof published).stats, published.stats);
+});
+
+test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ts = (await import("typescript")).default;
+  const source = readFileSync(
+    new URL("../src/views/profile/simkl-card.tsx", import.meta.url),
+    "utf8",
+  );
+  const tree = ts.createSourceFile("simkl-card.tsx", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "PublishedSimklCard",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+    },
+  }).outputText;
+  const { visitorLastWatched } = await import("../src/lib/simkl/profile");
+  const shown: Array<string | null> = [];
+  const React = {
+    createElement: (type: unknown, props: Record<string, unknown> | null) => {
+      if (type === "Identity") shown.push(props?.lastWatchedAt as string | null);
+      return null;
+    },
+  };
+  const exports: { PublishedSimklCard?: (props: unknown) => unknown } = {};
+  new Function(
+    "React",
+    "useT",
+    "visitorLastWatched",
+    "Identity",
+    "StatsRow",
+    "SimklMark",
+    "exports",
+    code + "\nexports.PublishedSimklCard = PublishedSimklCard;",
+  )(
+    React,
+    () => (key: string) => key,
+    visitorLastWatched,
+    "Identity",
+    "StatsRow",
+    "SimklMark",
+    exports,
+  );
+  // The start of the current hour is always under an hour old, at any minute of the hour.
+  const thisHour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+  exports.PublishedSimklCard!({
+    published: {
+      username: "ann",
+      displayName: "Ann",
+      avatar: null,
+      profileUrl: null,
+      accountType: null,
+      stats: {
+        moviesCompleted: 1,
+        showsCompleted: 1,
+        totalCompleted: 2,
+        lastWatchedAt: thisHour.toISOString(),
+      },
+    },
+  });
+  assert.equal(shown.length, 1);
+  assert.ok(Date.now() - Date.parse(shown[0]!) >= 3_600_000, `${shown[0]}`);
+});
+
+test("the published Simkl last-watched time is cut to the hour", async () => {
+  const { publishedLastWatched, visitorLastWatched } = await import("../src/lib/simkl/profile");
+  assert.equal(publishedLastWatched("2026-12-08T17:43:21.456Z"), "2026-12-08T17:00:00.000Z");
+  assert.equal(publishedLastWatched(null), null);
+  assert.equal(publishedLastWatched("not a date"), null);
+  const now = Date.parse("2026-12-08T17:45:00.000Z");
+  assert.equal(
+    visitorLastWatched("2026-12-08T17:00:00.000Z", now),
+    "2026-12-08T16:45:00.000Z",
+    "an hour-cut time never reads as minutes ago",
+  );
+  assert.equal(visitorLastWatched("2026-12-07T09:00:00.000Z", now), "2026-12-07T09:00:00.000Z");
 });

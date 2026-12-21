@@ -307,7 +307,6 @@ const profileFill: Record<string, string> = {
   Books: "書籍",
   "Show your favourite games, books and music on your profile":
     "お気に入りのゲーム、本、音楽をプロフィールに表示",
-  "On Letterboxd": "Letterboxdで見る",
   "Open Letterboxd profile": "Letterboxdプロフィールを開く",
   "Connect Letterboxd": "Letterboxdに接続",
   "No Letterboxd lists shared yet": "共有されているLetterboxdのリストはまだありません",

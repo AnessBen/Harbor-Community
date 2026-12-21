@@ -625,7 +625,6 @@ const catalog14: Record<string, string> = {
   "View {title}": "Wyświetl {title}",
   "View {type}": "Wyświetl: {type}",
   "Viewer avatars": "Awatary widzów",
-  Viewport: "Obszar wyświetlania",
   Villain: "Złoczyńca",
   "Violence & Gore": "Przemoc i drastyczne sceny",
   Visible: "Widoczny",
