@@ -42,6 +42,23 @@ export function subtitleFpsFromMetadata(
   return undefined;
 }
 
+/** A Stremio subtitle row's release: OpenSubtitles' `subtitleFileName`, else `m` (OpenSubtitles' is a match letter). */
+export function subtitleRowRelease(row: {
+  m?: string;
+  subtitleFileName?: string;
+}): string | undefined {
+  return row.subtitleFileName?.trim() || row.m || undefined;
+}
+
+/** A Stremio subtitle row's frame rate: `fps`, else OpenSubtitles' `fpsMilli` in thousandths. */
+export function subtitleRowFps(row: {
+  fps?: number | string;
+  fpsMilli?: number;
+}): number | string | undefined {
+  if (row.fps != null) return row.fps;
+  return typeof row.fpsMilli === "number" && row.fpsMilli > 0 ? row.fpsMilli / 1000 : undefined;
+}
+
 export function providerLabel(r: Pick<SubResult, "source" | "title" | "upstreamProvider">): string {
   switch (r.source) {
     case "opensubtitles":

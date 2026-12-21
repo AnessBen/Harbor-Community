@@ -15,6 +15,8 @@ import {
   inferSubtitleUpstreamProvider,
   subtitleContextTitle,
   subtitleFpsFromMetadata,
+  subtitleRowFps,
+  subtitleRowRelease,
 } from "../provider-label";
 
 type RawAddonSub = ProviderSubtitleFlags & {
@@ -22,8 +24,10 @@ type RawAddonSub = ProviderSubtitleFlags & {
   url: string;
   lang: string;
   m?: string;
+  subtitleFileName?: string;
   SubFormat?: string;
   fps?: number | string;
+  fpsMilli?: number;
   author?: string;
   uploader?: string;
   provider?: string;
@@ -274,8 +278,8 @@ export async function searchAddons(
         label: s.label?.trim() || undefined,
         source: "addon",
         format: (s.SubFormat?.toLowerCase() as SubResult["format"]) || undefined,
-        release: s.m || undefined,
-        fps: subtitleFpsFromMetadata(s.fps, s.m),
+        release: subtitleRowRelease(s),
+        fps: subtitleFpsFromMetadata(subtitleRowFps(s), s.m),
         author: s.author?.trim() || s.uploader?.trim() || undefined,
         ...classification,
         ...(localTrusted ? { localTrusted: true } : {}),

@@ -6,6 +6,7 @@ import {
   classifyProviderSubtitleMetadata,
   type ProviderSubtitleFlags,
 } from "../provider-classification";
+import { subtitleFpsFromMetadata, subtitleRowFps, subtitleRowRelease } from "../provider-label";
 
 const ENDPOINTS = ["https://opensubtitles-v3.strem.io"];
 
@@ -14,8 +15,10 @@ type RawSub = ProviderSubtitleFlags & {
   url: string;
   lang: string;
   m?: string;
+  subtitleFileName?: string;
   SubFormat?: string;
   fps?: number;
+  fpsMilli?: number;
   encoding?: string;
 };
 
@@ -83,8 +86,8 @@ export async function searchOpenSubtitlesV3(q: SubSearchQuery): Promise<SubResul
       source: "opensubtitles" as const,
       format: (s.SubFormat?.toLowerCase() as SubResult["format"]) || undefined,
       encoding: s.encoding,
-      fps: s.fps,
-      release: s.m || undefined,
+      fps: subtitleFpsFromMetadata(subtitleRowFps(s)),
+      release: subtitleRowRelease(s),
       ...classification,
     };
   });
