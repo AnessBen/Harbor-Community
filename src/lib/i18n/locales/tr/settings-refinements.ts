@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Yetişkin içerik filtresini kapatmak için üç soruyu yanıtlayın.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Yetişkinlere yönelik içerikleri gizler ve bu tür içerikler sunan eklentilerin ve modüllerin çalışmasını engeller. Varsayılan olarak açıktır.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Bu eklentiyi yüklemek için Ayarlar’da “Yetişkinlere yönelik içerikleri gizle” seçeneğini kapatın.",
   "Lock controls": "Kontrolleri kilitle",
   "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
   "Hide shortcut in tooltip": "Kısayolu araç ipucunda gizle",

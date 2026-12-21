@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -257,6 +258,7 @@ const addon = (id, resources = ["meta"]) => ({
 });
 function metadataFixture(remote = async () => [], local = []) {
   return load("src/lib/meta-resource.ts", {
+    "./addons-store/adult-filter": adultFilter,
     "./metadata-addons": { providesMetadata: (a) => a.manifest.resources.includes("meta") },
     "./addons": {
       cachedUserAddons: remote,

@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
 import assert from "node:assert/strict";
@@ -16,6 +17,7 @@ function load(file, dependencies, globals = {}) {
   new Function("require", "module", "exports", ...Object.keys(globals), compiled)(
     (id) => {
       if (id === "@/lib/addon-url") return addonUrl;
+      if (id.endsWith("/addons-store/adult-filter")) return adultFilter;
       assert.ok(id in dependencies, `Unexpected dependency ${id}`);
       return dependencies[id];
     },
@@ -40,6 +42,7 @@ function addonsHarness(response) {
   const store = load("src/lib/addon-store.ts", {
     ...shared,
     "./auth": {},
+    "./i18n/translate": { t: (message) => message },
     "./addons": {},
     "./addons-store/reorder": {},
     "./durable-store": { durableSetItem: (key, value) => localStorage.setItem(key, value) },

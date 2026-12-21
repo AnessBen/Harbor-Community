@@ -1,3 +1,10 @@
+import { addonConfigurationKey } from "@/lib/addon-configuration-key";
+import { addonBaseUrl } from "@/lib/addon-url";
+import { storedAdultFilter } from "@/lib/settings/adult-filter";
+import type { Addon } from "@/lib/addons";
+import { readSettingsMirror } from "@/lib/metadata-policy";
+import { curatedById } from "./curated";
+
 const SUBSTRING_TERMS = [
   "porn",
   "pornhub",
@@ -222,20 +229,108 @@ export function isAdultText(...fields: Array<string | undefined | null>): boolea
   return SUBSTRING_RX.test(normalized) || WORD_TERMS_RX.test(tokens);
 }
 
-let cachedAdultPreference: { raw: string; hidden: boolean } | undefined;
+let activeHideAdult: boolean | undefined;
+
+export function setActiveAdultFilter(hidden: boolean): void {
+  activeHideAdult = hidden;
+}
 
 export function adultContentHidden(): boolean {
+  if (activeHideAdult !== undefined) return activeHideAdult;
   try {
-    const raw = localStorage.getItem("harbor.settings");
-    if (!raw) return true;
-    if (cachedAdultPreference?.raw === raw) return cachedAdultPreference.hidden;
-    const parsed = JSON.parse(raw) as { hideContent?: { adult?: boolean } };
-    const hidden = parsed.hideContent?.adult !== false;
-    cachedAdultPreference = { raw, hidden };
-    return hidden;
+    return storedAdultFilter(readSettingsMirror());
   } catch {
     return true;
   }
+}
+
+export function isAdultCategory(value: string | undefined): boolean {
+  return (
+    typeof value === "string" &&
+    /^(?:adult|adult[-_ ]content|nsfw|xxx|hentai|erotica|18\+)$/i.test(value.trim())
+  );
+}
+
+export function isAdultCatalog(catalog: { type?: string; id?: string; name?: string }): boolean {
+  return [catalog.type, catalog.id, catalog.name].some(isAdultCategory);
+}
+
+const COMMUNITY_KEY = "harbor.community-adult.v1";
+const communityAdult = new Set<string>();
+try {
+  const keys: unknown = JSON.parse(localStorage.getItem(COMMUNITY_KEY) ?? "[]");
+  if (Array.isArray(keys)) {
+    for (const key of keys) if (typeof key === "string") communityAdult.add(key);
+  }
+} catch {
+  // Storage may be unavailable in a secondary window.
+}
+
+function installationKey(url: string): string | undefined {
+  try {
+    return addonConfigurationKey(addonBaseUrl(url));
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberAdultInstallations(urls: string[]): void {
+  const before = communityAdult.size;
+  for (const url of urls) {
+    const key = installationKey(url);
+    if (key) communityAdult.add(key);
+  }
+  if (before === communityAdult.size) return;
+  try {
+    // Configured URLs can contain credentials. Only persist their configuration keys.
+    localStorage.setItem(COMMUNITY_KEY, JSON.stringify([...communityAdult]));
+  } catch {
+    // Keep the in-memory classification when storage is full.
+  }
+}
+
+export function isAdultTransport(url: string): boolean {
+  return communityAdult.size > 0 && communityAdult.has(installationKey(url) ?? "");
+}
+
+export function isAdultManifest(manifest?: Addon["manifest"] | null, fallbackId = ""): boolean {
+  const id = typeof manifest?.id === "string" ? manifest.id : fallbackId;
+  const name = typeof manifest?.name === "string" ? manifest.name : undefined;
+  return (
+    manifest?.adult === true ||
+    manifest?.behaviorHints?.adult === true ||
+    curatedById(id)?.nsfw === true ||
+    (Array.isArray(manifest?.types) &&
+      manifest.types.length > 0 &&
+      manifest.types.every(isAdultCategory)) ||
+    isAdultText(id, name) ||
+    id.split(".").some(isAdultCategory) ||
+    isAdultCategory(name)
+  );
+}
+
+type Installation = {
+  manifest?: Addon["manifest"] | null;
+  id?: string;
+  transportUrl?: string;
+};
+
+export function isAdultInstallation(addon: Installation): boolean {
+  return (
+    (!!addon.transportUrl && isAdultTransport(addon.transportUrl)) ||
+    isAdultManifest(addon.manifest, addon.id)
+  );
+}
+
+export function filterAdultAddons<T extends Installation>(
+  addons: T[],
+  hideAdult = adultContentHidden(),
+): T[] {
+  return hideAdult ? addons.filter((addon) => !isAdultInstallation(addon)) : addons;
+}
+
+export function adultMetaVisible(meta: { adult?: boolean } | null | undefined): boolean {
+  return meta?.adult !== true || !adultContentHidden();
 }
 
 const ADULT_ANIME_GENRES = new Set(["hentai", "erotica"]);

@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -19,6 +20,7 @@ function load(file, dependencies, globals = {}) {
     setTimeout,
     clearTimeout,
     require(name) {
+      if (name === "./addons-store/adult-filter") return adultFilter;
       assert.ok(name in dependencies, `Unexpected import ${name}`);
       return dependencies[name];
     },

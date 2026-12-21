@@ -66,7 +66,7 @@ export type SecondaryProfilePrivileges = {
 
 export type ContentCategory = "anime" | "sports" | "adult";
 
-export type ContentFilters = Record<ContentCategory, boolean>;
+export type ContentFilters = Record<ContentCategory, boolean> & { unifiedAdult?: boolean };
 
 export type LetterboxdSettings = {
   enabled: boolean;
@@ -337,7 +337,6 @@ export type Settings = {
   traktExpiresAt: number;
   traktUsername: string | null;
   streaming: Record<StreamingService, boolean>;
-  showAdultAddons: boolean;
   togetherRelayUrl: string;
   togetherCfToken: string;
   togetherCfAccountId: string;

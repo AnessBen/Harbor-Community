@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -13,6 +14,7 @@ function load(path, mocks) {
   const module = { exports: {} };
   new Function("require", "module", "exports", outputText)(
     (name) => {
+      if (name === "@/lib/addons-store/adult-filter") return adultFilter;
       assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency: ${name}`);
       return mocks[name];
     },

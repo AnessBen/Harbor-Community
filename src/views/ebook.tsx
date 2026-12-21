@@ -1,3 +1,4 @@
+import { useSettings } from "@/lib/settings";
 import { useLocalBackCapability } from "@/lib/use-local-back-capability";
 import {
   ArrowUp,
@@ -264,6 +265,7 @@ function scheduleEBookBackground(run: () => void, delay = 1_200): () => void {
 }
 
 export function EBookView() {
+  const { settings } = useSettings();
   const t = useT();
   const { ebookId, ebookPreview, openEBook, topKind } = useView();
   const browsing = !ebookId && topKind === "ebook";
@@ -645,7 +647,7 @@ export function EBookView() {
       sources();
       extensions();
     };
-  }, [browsing, loadSources, metadataVersion, uiLanguage]);
+  }, [browsing, loadSources, metadataVersion, uiLanguage, settings.hideContent.adult]);
 
   useEffect(() => {
     const update = () => {

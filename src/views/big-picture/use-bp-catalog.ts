@@ -41,6 +41,7 @@ export function bpTmdbScope(settings: ReturnType<typeof useSettings>["settings"]
   return JSON.stringify([
     activeProfileId(),
     settings.tmdbKey,
+    settings.hideContent.adult,
     settings.region,
     settings.translateTitles,
     effectiveTmdbLanguage(),
@@ -61,6 +62,7 @@ export function useBpCatalog(): BpCatalog {
     activeProfileId(),
     settings.tmdbKey ? "tmdb" : "cinemeta",
     settings.homeMode,
+    settings.hideContent.adult,
     settings.homeShowAllAddonRows,
     settings.region,
     settings.translateTitles,
