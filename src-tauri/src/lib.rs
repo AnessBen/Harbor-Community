@@ -915,7 +915,7 @@ const REVEAL_FAILSAFE_MS: u64 = 12_000;
 
 #[cfg(desktop)]
 fn install_reveal_failsafe(app: &tauri::AppHandle) {
-    use tauri::Manager;
+    use tauri::{Emitter, Manager};
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(REVEAL_FAILSAFE_MS));
@@ -929,6 +929,8 @@ fn install_reveal_failsafe(app: &tauri::AppHandle) {
             "[harbor::reveal] page load did not finish in {REVEAL_FAILSAFE_MS}ms, showing window anyway"
         );
         let _ = window.show();
+        startup_trace::mark_window_shown();
+        let _ = window.emit_to("main", "harbor://main-window-shown", ());
         let _ = window.unminimize();
         let _ = window.set_focus();
     });
@@ -1183,8 +1185,11 @@ pub fn run() {
             if webview.label() == "main"
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
             {
+                use tauri::Emitter;
                 let _ = webview.window().show();
                 startup_trace::mark_window_shown();
+                // The launch animation starts from this moment (src/lib/boot-splash/shown.ts).
+                let _ = webview.emit_to("main", "harbor://main-window-shown", ());
             }
         })
         .setup(move |app| {

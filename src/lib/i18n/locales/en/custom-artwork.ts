@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Used across connecting and loading screens.",
   "artwork.launch": "Launch logo",
   "artwork.launchHint": "Shown when Harbor opens, including Big Picture.",
+  "artwork.launchAnimation": "Launch animation",
+  "artwork.launchAnimationHint":
+    "The boat sails in while Harbor opens, then docks. Turn off to open Harbor a little sooner.",
+  "artwork.launchAnimationCustom": "Your launch logo is shown instead.",
+  "artwork.launchAnimationBigPicture": "Big Picture opens with its own intro.",
+  "artwork.launchAnimationMotion": "Off while reduced motion is on.",
   "artwork.original": "Harbor original",
   "artwork.choose": "Choose file",
   "artwork.saving": "Saving…",

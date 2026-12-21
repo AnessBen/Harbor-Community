@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "Используется на экранах подключения и загрузки.",
   "artwork.launch": "Логотип запуска",
   "artwork.launchHint": "Показывается при открытии Harbor, включая Big Picture.",
+  "artwork.launchAnimation": "Анимация запуска",
+  "artwork.launchAnimationHint":
+    "Лодка подплывает при открытии Harbor, а затем швартуется. Если выключить, Harbor откроется чуть быстрее.",
+  "artwork.launchAnimationCustom": "Вместо неё показывается ваш логотип запуска.",
+  "artwork.launchAnimationBigPicture": "Big Picture открывается со своей заставкой.",
+  "artwork.launchAnimationMotion": "Отключена, пока включено уменьшение движения.",
   "artwork.original": "Оригинал Harbor",
   "artwork.choose": "Выбрать файл",
   "artwork.saving": "Сохранение…",

@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "कनेक्ट करने और लोड होने वाली स्क्रीन पर दिखता है।",
   "artwork.launch": "लॉन्च लोगो",
   "artwork.launchHint": "Harbor खुलने पर दिखता है, Big Picture में भी।",
+  "artwork.launchAnimation": "लॉन्च ऐनिमेशन",
+  "artwork.launchAnimationHint":
+    "Harbor खुलते समय नाव तैरती हुई आती है और फिर किनारे लगती है। बंद करने पर Harbor थोड़ा जल्दी खुलता है।",
+  "artwork.launchAnimationCustom": "इसकी जगह आपका लॉन्च लोगो दिखता है।",
+  "artwork.launchAnimationBigPicture": "Big Picture अपने खुद के इंट्रो के साथ खुलता है।",
+  "artwork.launchAnimationMotion": "कम गति की सेटिंग चालू रहने तक बंद है।",
   "artwork.original": "Harbor का मूल डिज़ाइन",
   "artwork.choose": "फ़ाइल चुनें",
   "artwork.saving": "सहेजा जा रहा है…",

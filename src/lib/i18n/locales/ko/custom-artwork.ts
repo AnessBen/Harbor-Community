@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "연결 및 로딩 화면에 사용됩니다.",
   "artwork.launch": "시작 로고",
   "artwork.launchHint": "Big Picture를 포함하여 Harbor를 열 때 표시됩니다.",
+  "artwork.launchAnimation": "시작 애니메이션",
+  "artwork.launchAnimationHint":
+    "Harbor를 열 때 보트가 들어와 정박합니다. 끄면 Harbor가 조금 더 빨리 열립니다.",
+  "artwork.launchAnimationCustom": "대신 설정한 시작 로고가 표시됩니다.",
+  "artwork.launchAnimationBigPicture": "Big Picture는 자체 인트로로 열립니다.",
+  "artwork.launchAnimationMotion": "동작 줄이기가 켜져 있는 동안 꺼져 있습니다.",
   "artwork.original": "Harbor 기본 이미지",
   "artwork.choose": "파일 선택",
   "artwork.saving": "저장 중…",

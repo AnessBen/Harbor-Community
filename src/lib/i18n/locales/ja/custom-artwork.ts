@@ -5,6 +5,12 @@ export default {
   "artwork.loadingHint": "接続中や読み込み中の画面で使用します。",
   "artwork.launch": "起動ロゴ",
   "artwork.launchHint": "Big Picture を含め、Harbor の起動時に表示します。",
+  "artwork.launchAnimation": "起動アニメーション",
+  "artwork.launchAnimationHint":
+    "Harbor の起動時にボートが進んできて、そのまま停泊します。オフにすると Harbor が少し早く開きます。",
+  "artwork.launchAnimationCustom": "代わりに設定した起動ロゴを表示します。",
+  "artwork.launchAnimationBigPicture": "Big Picture は独自のイントロで開きます。",
+  "artwork.launchAnimationMotion": "視差効果を減らす設定が有効な間はオフです。",
   "artwork.original": "Harbor の標準画像",
   "artwork.choose": "ファイルを選択",
   "artwork.saving": "保存中…",
