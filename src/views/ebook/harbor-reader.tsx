@@ -25,7 +25,6 @@ import {
   Link2,
   Loader2,
   MessageSquareText,
-  Moon,
   Pause,
   Play,
   Search,
@@ -51,6 +50,7 @@ import { createEBookFlipPages, type EBookFlipPages } from "@/lib/ebook/book-page
 import { PdfDocumentError, pdfPageCount } from "@/lib/ebook/pdf";
 import { zoomPdfView, type PdfViewSettings } from "@/lib/ebook/pdf-view-settings";
 import { PdfViewToolbar } from "./pdf-view-toolbar";
+import { ReaderPaperPicker } from "./reader-paper-picker";
 import { PdfContinuousView, type PdfScrollApi } from "./pdf-continuous-view";
 import {
   createPdfFlipbookPageUrls,
@@ -3405,27 +3405,11 @@ function Settings({
         )}
       </Setting>
       <Setting label={t("Paper")}>
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              { background: "dark", label: t("Dark") },
-              { background: "dim", label: t("Dim") },
-              { background: "light", label: t("Light") },
-            ] as const
-          ).map(({ background, label }) => (
-            <button
-              key={background}
-              aria-label={label}
-              onClick={() => patch({ background })}
-              className={`grid h-12 place-items-center rounded-xl border capitalize ${prefs.background === background ? "border-accent text-accent" : ""}`}
-              style={{
-                borderColor: prefs.background === background ? undefined : `${colors.muted}35`,
-              }}
-            >
-              {background === "light" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-          ))}
-        </div>
+        <ReaderPaperPicker
+          value={prefs.background}
+          edge={`${colors.muted}35`}
+          onChange={(background) => patch({ background })}
+        />
       </Setting>
       <Setting label={t("Type")}>
         <div className="grid grid-cols-3 gap-2">

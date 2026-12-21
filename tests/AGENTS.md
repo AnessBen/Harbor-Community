@@ -9,7 +9,7 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 
 ## Harnesses
 
-- `helpers/hook-harness.ts` (`hookHarness(file, exportName, mocks)`, `flushPromises`) runs a hook from source with mocked imports. Others: `mpv-bridge-harness.ts`, `playback-persistence-harness.ts` (`use-resume-autosave`), `subtitle-memory-harness.ts`, `text-sync-harness.ts`, `picker-dom.tsx`, `modern-picker.tsx`. Reuse one before writing new mocks.
+- `helpers/hook-harness.ts` (`hookHarness(file, exportName, mocks)`, `flushPromises`) runs a hook from source with mocked imports. Others: `mpv-bridge-harness.ts`, `playback-persistence-harness.ts` (`use-resume-autosave`), `subtitle-memory-harness.ts`, `text-sync-harness.ts`, `picker-dom.tsx`, `modern-picker.tsx`, `load-source.ts` (`loadSource(file, imports)` runs a component from source for a real React render), `shader-card.tsx` (the Shaders settings card). Reuse one before writing new mocks.
 - These harnesses (and many single tests) evaluate the source with a mock `require` that allows only listed imports. A new import in the module under test fails them with `Unexpected import` or `Unexpected dependency` until the mock gets an entry; `git grep` the module path in `tests/` when adding an import.
 - About 150 tests read source files and match text (a marker present or absent). Renaming the matched text fails them with a "did not match" style error; `git grep` the old text in `tests/` before renaming.
 

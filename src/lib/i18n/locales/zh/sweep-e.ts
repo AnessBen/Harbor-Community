@@ -106,9 +106,9 @@ const sweepE: Record<string, string> = {
   "Quiz time!": "测验时间！",
   Quote: "引用",
   Radius: "圆角",
-  "Radius 2": "圆角 2",
-  "Radius 3": "圆角 3",
-  "Radius 4": "圆角 4",
+  "Radius 2": "半径 2",
+  "Radius 3": "半径 3",
+  "Radius 4": "半径 4",
   Rainbow: "彩虹",
   "Raise subtitles": "上移字幕",
   "Raise this if an addon usually shows nothing until you hit refresh a few times.":
