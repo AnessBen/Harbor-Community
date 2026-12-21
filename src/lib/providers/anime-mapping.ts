@@ -52,8 +52,10 @@ const XML_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type ArmKitsuEntry = { mal?: number; anidb?: number; anilist?: number; t: number };
 // ARM names the MyAnimeList id `myanimelist`; `mal` is read too in case it is ever sent.
-type ArmIds = { myanimelist?: number; mal?: number; anidb?: number; anilist?: number };
-const armMal = (j: ArmIds | null | undefined) => j?.myanimelist ?? j?.mal;
+type ArmIds = { myanimelist?: unknown; mal?: unknown; anidb?: number; anilist?: number };
+const validMal = (id: unknown) =>
+  typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+const armMal = (j: ArmIds | null | undefined) => validMal(j?.myanimelist) ?? validMal(j?.mal);
 
 type AnidbMapCache = {
   tvdb: Record<string, number>;
@@ -75,11 +77,17 @@ function readJson<T>(key: string, fallback: T): T {
 const inflightArm = new Map<number, Promise<ArmKitsuEntry | null>>();
 const armKitsuCache = mappingStore<ArmKitsuEntry>(ARM_KITSU_KEY);
 
-async function armFromKitsu(kitsuId: number): Promise<ArmKitsuEntry | null> {
+async function armFromKitsu(
+  kitsuId: number,
+  field: "mal" | "anidb" | "anilist",
+): Promise<ArmKitsuEntry | null> {
   await armKitsuCache.ready;
   const hit = armKitsuCache.get(String(kitsuId));
-  const known = hit && (hit.anilist != null || hit.anidb != null || hit.mal != null);
-  if (hit && Date.now() - hit.t < (known ? ARM_TTL_MS : ARM_NEG_TTL_MS)) return hit;
+  if (hit) {
+    const mal = validMal(hit.mal);
+    const known = field === "mal" ? mal != null : hit[field] != null;
+    if (Date.now() - hit.t < (known ? ARM_TTL_MS : ARM_NEG_TTL_MS)) return { ...hit, mal };
+  }
   const existing = inflightArm.get(kitsuId);
   if (existing) return existing;
   const p = (async () => {
@@ -361,7 +369,7 @@ async function alternateKitsuAniZip(
 export async function kitsuToTvdb(kitsuId: number, maxAge?: number): Promise<number | null> {
   const az = await validatedKitsuAniZip(kitsuId, maxAge);
   if (az?.mappings?.thetvdb_id) return az.mappings.thetvdb_id;
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "anidb");
   if (arm?.anidb) {
     const maps = await loadAnidbMaps();
     const mapped = maps.tvdb[String(arm.anidb)];
@@ -373,7 +381,7 @@ export async function kitsuToTvdb(kitsuId: number, maxAge?: number): Promise<num
 export async function kitsuToImdb(kitsuId: number, maxAge?: number): Promise<string | null> {
   const az = await validatedKitsuAniZip(kitsuId, maxAge);
   if (az?.mappings?.imdb_id) return az.mappings.imdb_id;
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "anidb");
   if (arm?.anidb) {
     const maps = await loadAnidbMaps();
     const mapped = maps.imdb[String(arm.anidb)];
@@ -415,7 +423,7 @@ export async function applyAnidbSeasonWindow(
 }
 
 export async function kitsuToAnidb(kitsuId: number, maxAge?: number): Promise<number | null> {
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "anidb");
   if (arm?.anidb != null) return arm.anidb;
   return (await animeMappingByKitsu(kitsuId, ["anidb_id"], maxAge))?.mappings?.anidb_id ?? null;
 }
@@ -425,7 +433,7 @@ export async function kitsuToAnilist(
   maxAge?: number,
   strict = false,
 ): Promise<number | null> {
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "anilist");
   if (arm?.anilist != null) return arm.anilist;
   const az = await validatedKitsuAniZip(kitsuId, maxAge, strict);
   if (az?.mappings?.anilist_id != null) return az.mappings.anilist_id;
@@ -442,7 +450,7 @@ export async function kitsuToAnilist(
  * goes on to the next service and rejects when a miss leaves one unheard.
  */
 export async function kitsuToAnilistConfirmed(kitsuId: number): Promise<number | null> {
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "anilist");
   if (arm?.anilist != null) return arm.anilist;
   let unheard = arm == null;
   // Any other error is the service answering with something unusable, which
@@ -482,7 +490,7 @@ export async function animeMappingByKitsu(
 }
 
 export async function kitsuToMal(kitsuId: number, maxAge?: number): Promise<number | null> {
-  const arm = await armFromKitsu(kitsuId);
+  const arm = await armFromKitsu(kitsuId, "mal");
   if (arm?.mal != null) return arm.mal;
   const az = await validatedKitsuAniZip(kitsuId, maxAge);
   if (az?.mappings?.mal_id != null) return az.mappings.mal_id;
@@ -501,7 +509,10 @@ async function armSourceToMal(source: "anilist" | "anidb", id: number): Promise<
   await armSrcCache.ready;
   const key = `${source}:${id}`;
   const hit = armSrcCache.get(key);
-  if (hit && Date.now() - hit.t < (hit.mal == null ? ARM_NEG_TTL_MS : ARM_TTL_MS)) return hit.mal;
+  if (hit) {
+    const mal = validMal(hit.mal);
+    if (Date.now() - hit.t < (mal == null ? ARM_NEG_TTL_MS : ARM_TTL_MS)) return mal ?? null;
+  }
   const existing = inflightArmSrc.get(key);
   if (existing) return existing;
   const p = (async () => {

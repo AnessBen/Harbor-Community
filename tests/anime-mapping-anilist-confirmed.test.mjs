@@ -35,6 +35,7 @@ const json = (body, status = 200) => ({
 });
 
 function armAnswer(arm) {
+  if (typeof arm === "function") return json(arm());
   if (arm === DOWN) throw new Error("socket hang up");
   if (arm === HTTP_500) return json({}, 500);
   // ARM answers 200 with null for an id it does not know; it names the MAL id `myanimelist`.
@@ -258,4 +259,30 @@ test("the AniList runtime prior goes through the shared client, anonymously", as
     throw new Error("anonymous rate limit cooldown");
   });
   assert.deepEqual(await refused.resolveRuntimeFacts(ref, refused.defaultProviders({})), []);
+});
+
+test("ARM accepts only positive safe MAL ids and falls through to the legacy field", async () => {
+  for (const invalid of ["123", 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const h = harness({ arm: () => ({ myanimelist: invalid, mal: invalid }) });
+    assert.equal(await h.mapping.kitsuToMal(KITSU_ID), null);
+    assert.ok(h.asked.includes("anizip"));
+    assert.equal(await h.mapping.anilistToMal(ANILIST_ID), null);
+  }
+  const legacy = harness({ arm: () => ({ myanimelist: "123", mal: MAL_ID }) });
+  assert.equal(await legacy.mapping.kitsuToMal(KITSU_ID), MAL_ID);
+  assert.equal(await legacy.mapping.anilistToMal(ANILIST_ID), MAL_ID);
+});
+
+test("partial ARM mappings refresh missing ids after six hours but keep known ids", async () => {
+  const clock = { now: 0 };
+  let response = { anidb: 1 };
+  const h = harness({ arm: () => response }, clock);
+  assert.equal(await h.mapping.kitsuToMal(KITSU_ID), null);
+  response = { anidb: 1, myanimelist: MAL_ID, anilist: ANILIST_ID };
+  clock.now = 7 * 60 * 60 * 1000;
+  assert.equal(await h.mapping.kitsuToAnidb(KITSU_ID), 1);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 1);
+  assert.equal(await h.confirmed(), ANILIST_ID);
+  assert.equal(await h.mapping.kitsuToMal(KITSU_ID), MAL_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 2);
 });

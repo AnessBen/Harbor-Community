@@ -449,8 +449,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Kısa bir beklemeden sonra öne çıkan alanda fragman oynatın.",
   "Play preview": "Önizlemeyi oynat",
-  "Playback and navigation preferences stay as they are.":
-    "Oynatma ve gezinme tercihleri olduğu gibi kalır.",
+  "settings.hotkeys.resetEffects":
+    "Kısayollar varsayılan ayarlarına dönecek. Gizlenen kısayollar, etkin araç ipuçlarında yeniden gösterilecek.",
   "Playback buffering": "Oynatma arabelleği",
   "Playback controls": "Oynatma kontrolleri",
   "Please check the details you entered and try again.":
@@ -769,8 +769,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Oturumunuzun süresi doldu. Tekrar oturum açın.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Oturumunuz, izlediklerinizi takip eden hizmetler ve aktarımınız.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} özel kısayolunuz varsayılanlarına dönecek.",
+  "settings.hotkeys.resetCounts":
+    "Özel kısayollar ({bindings}) · Gizlenen kısayol ipuçları ({hints})",
   code: "kod",
   "each poster": "her afiş",
   "on hover": "üzerine gelince",

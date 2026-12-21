@@ -457,8 +457,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Lancez une bande-annonce dans la zone à la une après une courte pause.",
   "Play preview": "Lire l’aperçu",
-  "Playback and navigation preferences stay as they are.":
-    "Les préférences de lecture et de navigation restent inchangées.",
+  "settings.hotkeys.resetEffects":
+    "Les raccourcis par défaut seront rétablis. Les raccourcis masqués réapparaîtront dans les infobulles activées.",
   "Playback buffering": "Mise en mémoire tampon",
   "Playback controls": "Commandes de lecture",
   "Please check the details you entered and try again.":
@@ -777,8 +777,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Votre session a expiré. Reconnectez-vous.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Votre connexion, les services qui suivent vos visionnages et votre relais.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Vos {n} raccourcis personnalisés reviendront à leurs valeurs par défaut.",
+  "settings.hotkeys.resetCounts":
+    "Raccourcis personnalisés ({bindings}) · Indications masquées ({hints})",
   code: "code",
   "each poster": "chaque affiche",
   "on hover": "au survol",

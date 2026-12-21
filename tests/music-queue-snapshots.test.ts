@@ -82,3 +82,23 @@ test("leaving a song through the transport marks it heard and keeps it in Previo
   assert.deepEqual(musicUpcoming(queue, index, 3), [first, second]);
   assert.equal(musicPrevious(queue, index), queue[0]);
 });
+
+test("a restored repeat-all preview uses the pending shuffle without dealing again", () => {
+  const queue = ["a", "b", "c", "d"].map(song);
+  const order = new MusicQueueOrder();
+  const mode = { shuffle: true, repeat: "all" as const };
+  const last = order.upcoming(queue, 0, mode, 3)[2];
+  const index = queue.indexOf(last);
+  const preview = order.upcoming(queue, index, mode, 3);
+  const saved = structuredClone(order.snapshot(queue, index, true));
+  const restored = new MusicQueueOrder();
+  restored.restore(saved, queue);
+  const noDeal = () => assert.fail("already previewed");
+  assert.deepEqual(restored.upcoming(queue, index, mode, 3, noDeal), preview);
+  assert.equal(restored.next(queue, index, mode, true, null, noDeal), preview[0]);
+  const duplicate = saved.order.map(() => "local:a");
+  for (const nextLap of [undefined, [], [...saved.order, "gone"], duplicate]) {
+    restored.restore({ ...saved, nextLap }, queue);
+    assert.equal(restored.snapshot(queue, index, true).nextLap, undefined);
+  }
+});

@@ -181,7 +181,7 @@ export function parseFromBatch(stream: Stream, seeders: number | null): boolean 
   // Torrentio leaves the file line out when the file is within 5% of the torrent's size, or
   // when the file's path holds the torrent's name. Only the second can hide more episodes. We
   // get the file's name without its folders, so a folder named like the torrent is missed.
-  const hint = stream.behaviorHints?.filename;
+  const hint = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName;
   const mayBeCut = release.length === CUT_AT || release.length === CUT_AT - 1;
   // Read only where no file line decides: it costs as much as reading the torrent's name.
   const picked = () =>

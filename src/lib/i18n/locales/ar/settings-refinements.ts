@@ -436,7 +436,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "شغّل مقطعًا دعائيًا في المنطقة المميّزة بعد انتظار قصير.",
   "Play preview": "تشغيل المعاينة",
-  "Playback and navigation preferences stay as they are.": "تبقى تفضيلات التشغيل والتنقل كما هي.",
+  "settings.hotkeys.resetEffects":
+    "ستعود الاختصارات إلى إعداداتها الافتراضية، وستظهر الاختصارات المخفية مجددًا في تلميحات الأدوات المفعّلة.",
   "Playback buffering": "التخزين المؤقت للتشغيل",
   "Playback controls": "عناصر التحكم بالتشغيل",
   "Please check the details you entered and try again.":
@@ -751,8 +752,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "انتهت صلاحية جلستك. سجّل الدخول مجددًا.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "تسجيل دخولك وخدمات تتبّع مشاهداتك ومرحل الاتصال الخاص بك.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "ستعود اختصاراتك المخصصة وعددها {n} إلى إعداداتها الافتراضية.",
+  "settings.hotkeys.resetCounts":
+    "الاختصارات المخصّصة ({bindings}) · تلميحات الاختصارات المخفية ({hints})",
   code: "الكود",
   "each poster": "كل ملصق",
   "on hover": "عند تمرير المؤشر",

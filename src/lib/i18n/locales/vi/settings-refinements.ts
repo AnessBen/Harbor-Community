@@ -443,8 +443,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Phát trailer ở khu vực nổi bật sau một khoảng dừng ngắn.",
   "Play preview": "Phát bản xem trước",
-  "Playback and navigation preferences stay as they are.":
-    "Tùy chọn phát và điều hướng được giữ nguyên.",
+  "settings.hotkeys.resetEffects":
+    "Các phím tắt sẽ trở về mặc định. Phím tắt đã ẩn sẽ hiển thị lại trong chú giải công cụ nếu tính năng này đang bật.",
   "Playback buffering": "Bộ đệm phát",
   "Playback controls": "Nút điều khiển phát",
   "Please check the details you entered and try again.":
@@ -759,8 +759,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Phiên của bạn đã hết hạn. Hãy đăng nhập lại.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Đăng nhập, các dịch vụ theo dõi nội dung bạn xem và chuyển tiếp của bạn.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} phím tắt tùy chỉnh sẽ trở về mặc định.",
+  "settings.hotkeys.resetCounts":
+    "Phím tắt tùy chỉnh ({bindings}) · Gợi ý phím tắt đã ẩn ({hints})",
   code: "mã",
   "each poster": "từng áp phích",
   "on hover": "khi di chuột lên",

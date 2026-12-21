@@ -452,8 +452,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Riproduci un trailer nell’area in evidenza dopo una breve pausa.",
   "Play preview": "Riproduci anteprima",
-  "Playback and navigation preferences stay as they are.":
-    "Le preferenze di riproduzione e navigazione restano invariate.",
+  "settings.hotkeys.resetEffects":
+    "Verranno ripristinate le scorciatoie predefinite. Quelle nascoste torneranno a comparire nelle descrizioni comandi attive.",
   "Playback buffering": "Buffer di riproduzione",
   "Playback controls": "Controlli di riproduzione",
   "Please check the details you entered and try again.": "Controlla i dati inseriti e riprova.",
@@ -770,8 +770,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "La sessione è scaduta. Accedi di nuovo.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Il tuo accesso, i servizi che registrano ciò che guardi e il tuo relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Le tue {n} scorciatoie personalizzate torneranno ai valori predefiniti.",
+  "settings.hotkeys.resetCounts":
+    "Scorciatoie personalizzate ({bindings}) · Suggerimenti nascosti ({hints})",
   code: "codice",
   "each poster": "ogni locandina",
   "on hover": "al passaggio del puntatore",

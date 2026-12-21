@@ -230,13 +230,16 @@ function takeLists(line: string): { rest: string; audio: string[]; subs: boolean
   let done = 0;
   const labels = [...line.matchAll(LIST_LABEL_RX)];
   const isAudio = (label: RegExpMatchArray) => label[1]?.toLowerCase() === "audio";
-  for (const label of labels) {
+  let next = 0;
+  for (const [index, label] of labels.entries()) {
     if (label.index < done) continue;
     const from = label.index + label[0].length;
     const close = groupEnd(line, from);
     // "[Audio: JPN]" is one more bracket of a name, read where it stands.
     if (isAudio(label) && close < line.length) continue;
-    const other = labels.find((next) => next.index >= from && isAudio(next) !== isAudio(label));
+    next = Math.max(next, index + 1);
+    while (next < labels.length && isAudio(labels[next]) === isAudio(label)) next++;
+    const other = labels[next];
     let list = upTo(PICTURE_RX, line.slice(from, Math.min(other?.index ?? line.length, close)));
     if (isAudio(label)) {
       list = upTo(FIELD_RX, list);
@@ -340,7 +343,11 @@ export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLangua
     if (!subtitles) languages.forEach((language) => name(at, language));
     return blank(match);
   });
+  for (const m of text.slice(0, audio.length).matchAll(ITEM_RX)) {
+    name(m.index, languageOf(m[0]));
+  }
   for (const m of text.matchAll(NAMED_RX)) {
+    if (m.index < audio.length) continue;
     const word = m[1].toUpperCase();
     if (ALSO_WORDS.has(word) && m[1] !== word) continue;
     const beside =

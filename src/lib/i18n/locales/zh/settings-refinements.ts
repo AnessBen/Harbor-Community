@@ -422,7 +422,8 @@ const settingsRefinements: Record<string, string> = {
   "Picker details": "选择器详情",
   "Play a trailer in the featured area after a short pause.": "短暂停留后，在精选区域播放预告片。",
   "Play preview": "播放预览",
-  "Playback and navigation preferences stay as they are.": "播放和导航偏好保持不变。",
+  "settings.hotkeys.resetEffects":
+    "快捷键将恢复为默认设置。启用工具提示后，之前隐藏的快捷键将重新显示。",
   "Playback buffering": "播放缓冲",
   "Playback controls": "播放控件",
   "Please check the details you entered and try again.": "请检查输入的信息后重试。",
@@ -716,8 +717,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "登录会话已过期，请重新登录。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "登录、观看记录服务和中继。",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "你的 {n} 个自定义快捷键将恢复为默认值。",
+  "settings.hotkeys.resetCounts":
+    "自定义快捷键（{bindings} 个）· 已隐藏的快捷键提示（{hints} 个）",
   code: "代码",
   "each poster": "每张海报",
   "on hover": "悬停时",

@@ -1918,3 +1918,28 @@ test("an English sub and dub is an English dub", () => {
   // A word that starts like one is no dub.
   assert.deepEqual(sound(`English Sub - Dublin Murders S01E05 1080p${STATS}`), sub);
 });
+
+test("addon sound fields cannot supply picker badges or flags", () => {
+  const raw = { title: "Show S01E05", dubSub: "dual", soundLanguages: "English" };
+  const stream = parseStream(raw as Parameters<typeof parseStream>[0]);
+  assert.equal(stream.dubSub, undefined);
+  assert.equal(stream.soundLanguages, undefined);
+  assert.equal(sourceDubSub(stream, false), null);
+  const malformed = { ...stream, dubSub: "invalid", soundLanguages: "English", audioLanguages: [] };
+  assert.equal(sourceDubSub(malformed as unknown as typeof stream, false), null);
+  assert.deepEqual(soundOf(malformed as unknown as typeof stream), []);
+  const mixed = { ...stream, soundLanguages: [null, 1, "Japanese"] };
+  assert.deepEqual(soundOf(mixed as unknown as typeof stream), ["Japanese"]);
+});
+
+test("explicit audio codes are separate from adjacent subtitle lists", () => {
+  for (const [title, expected] of [
+    ["Audio: JA / EN", ["Japanese", "English"]],
+    ["Audio: EN / ES | Subs: JA / FR", ["English", "Spanish"]],
+    ["Subs: ES Audio: JA / EN Subtitles: FR", ["Japanese", "English"]],
+  ] as const) {
+    const stream = torrentio(title);
+    assert.deepEqual(stream.soundLanguages, expected);
+    assert.equal(stream.dubSub, "dual");
+  }
+});

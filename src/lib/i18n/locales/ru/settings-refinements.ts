@@ -446,8 +446,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Воспроизводить трейлер в выделенной области после небольшой паузы.",
   "Play preview": "Воспроизвести предпросмотр",
-  "Playback and navigation preferences stay as they are.":
-    "Настройки воспроизведения и навигации остаются прежними.",
+  "settings.hotkeys.resetEffects":
+    "Будут восстановлены стандартные сочетания клавиш. Скрытые сочетания снова появятся во всплывающих подсказках, если они включены.",
   "Playback buffering": "Буферизация воспроизведения",
   "Playback controls": "Элементы управления воспроизведением",
   "Please check the details you entered and try again.":
@@ -766,8 +766,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Срок действия сеанса истёк. Войдите снова.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Вход в аккаунт, сервисы учёта просмотренного и ваш ретранслятор.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Ваши настроенные сочетания клавиш ({n}) будут сброшены к значениям по умолчанию.",
+  "settings.hotkeys.resetCounts":
+    "Изменённые сочетания клавиш ({bindings}) · Скрытые подсказки ({hints})",
   code: "код",
   "each poster": "каждый постер",
   "on hover": "при наведении",
