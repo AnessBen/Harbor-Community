@@ -746,8 +746,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।",
   "Your sign-in, the services that track what you watch, and your relay.":
     "आपका साइन-इन, देखने का रिकॉर्ड रखने वाली सेवाएँ और रिले।",
-  "settings.hotkeys.resetCounts":
-    "कस्टम शॉर्टकट ({bindings}) · छिपाए गए शॉर्टकट संकेत ({hints})",
+  "settings.hotkeys.resetCounts": "कस्टम शॉर्टकट ({bindings}) · छिपाए गए शॉर्टकट संकेत ({hints})",
   code: "कोड",
   "each poster": "हर पोस्टर",
   "on hover": "माउस रखने पर",

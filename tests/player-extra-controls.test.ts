@@ -21,7 +21,10 @@ import * as jumpMarks from "../src/lib/player/jump-marks.ts";
 function loadExtras(
   settings: Record<string, unknown> = {},
   update: (patch: Record<string, unknown>) => void = () => {},
-  { android = false, overrides = {} }: {
+  {
+    android = false,
+    overrides = {},
+  }: {
     android?: boolean;
     overrides?: Record<string, unknown>;
   } = {},
@@ -194,11 +197,9 @@ for (const android of [false, true]) {
     });
     const updates: unknown[] = [];
     const saves: boolean[] = [];
-    const { ExtraControl } = loadExtras(
-      { clipLengthSec: 30 },
-      (patch) => updates.push(patch),
-      { android },
-    );
+    const { ExtraControl } = loadExtras({ clipLengthSec: 30 }, (patch) => updates.push(patch), {
+      android,
+    });
     const root = createRoot(dom.window.document.getElementById("root")!);
     try {
       await React.act(async () =>

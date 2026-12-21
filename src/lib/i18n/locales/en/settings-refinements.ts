@@ -769,8 +769,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Your session expired. Sign in again.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Your sign-in, the services that track what you watch, and your relay.",
-  "settings.hotkeys.resetCounts":
-    "Custom shortcuts ({bindings}) · Hidden shortcut hints ({hints})",
+  "settings.hotkeys.resetCounts": "Custom shortcuts ({bindings}) · Hidden shortcut hints ({hints})",
   code: "code",
   "each poster": "each poster",
   "on hover": "on hover",

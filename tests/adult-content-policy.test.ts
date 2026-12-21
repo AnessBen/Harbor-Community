@@ -205,7 +205,8 @@ test("switching profiles dismisses the age check without authorizing either prof
   });
   const controls = () => h.render().props.children[0].props.children;
   const gate = () => controls().find((child: { type: string }) => child.type === "age-gate");
-  controls().find((child: { props: { label: string } }) => child.props.label === "Hide adult content")
+  controls()
+    .find((child: { props: { label: string } }) => child.props.label === "Hide adult content")
     .props.onChange(false);
   assert.equal(gate().props.open, true);
   id = "second";

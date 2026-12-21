@@ -3,7 +3,7 @@ const profilePrivacy: Record<string, string> = {
     "Hanya Anda yang dapat melihat nama, daftar, dan jumlah film Letterboxd Anda di profil ini. Kelola koneksi di pengaturan Letterboxd.",
   "profile.letterboxd.empty": "Belum ada daftar Letterboxd",
   "profile.simkl.recent": "Terakhir ditonton kurang dari satu jam yang lalu",
-  "WebView": "WebView",
+  WebView: "WebView",
 };
 
 export default profilePrivacy;

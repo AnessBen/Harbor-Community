@@ -1495,8 +1495,8 @@ async function applyNextUpRemovals(
     const features = settingsJson?.features;
     const raw = features?.continue_watching_settings_payload;
     const payload = typeof raw === "string" && raw.trim() ? JSON.parse(raw) : raw;
-    const field = ["dismissedNextUpKeys", "dismissedKeys", "dismissed_next_up_keys"].find(
-      (key) => Array.isArray(payload?.[key]),
+    const field = ["dismissedNextUpKeys", "dismissedKeys", "dismissed_next_up_keys"].find((key) =>
+      Array.isArray(payload?.[key]),
     );
     const owner = field ? payload : features;
     const name = field ?? "dismissedNextUpKeys";

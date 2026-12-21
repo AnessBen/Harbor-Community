@@ -42,7 +42,8 @@ function backdropUrl(path: string): URL | null {
       url.password ||
       !url.pathname.startsWith("/t/p/") ||
       screensaverKind(url.pathname) !== "image"
-    ) return null;
+    )
+      return null;
     return url;
   } catch {
     return null;

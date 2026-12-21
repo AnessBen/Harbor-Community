@@ -268,9 +268,7 @@ export function makeSuwayomiProvider(
     if (!q) return [];
     const exhaustive = opts?.exhaustive === true;
     const filter = loadMangaLangFilter(server.base);
-    const sources = visibleSuwayomiSources(
-      await loadSources(client, await pickTransport(client)),
-    )
+    const sources = visibleSuwayomiSources(await loadSources(client, await pickTransport(client)))
       .filter((s) => langFilterMatches(filter, s.lang))
       .sort(
         bySuwayomiSourceOrder(
@@ -299,9 +297,7 @@ export function makeSuwayomiProvider(
   ): Promise<MangaSummary[]> {
     if (offset > 0 || isCancelled()) return [];
     const filter = loadMangaLangFilter(server.base);
-    const sources = visibleSuwayomiSources(
-      await loadSources(client, await pickTransport(client)),
-    )
+    const sources = visibleSuwayomiSources(await loadSources(client, await pickTransport(client)))
       .filter((s) => langFilterMatches(filter, s.lang))
       .sort(
         bySuwayomiSourceOrder(

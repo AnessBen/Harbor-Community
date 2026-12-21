@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as adultFilter from "../src/lib/settings/adult-filter";
 import * as seekStep from "../src/lib/seek-step.ts";
 import * as language from "../src/lib/subtitles/language.ts";
 import {
@@ -73,6 +74,7 @@ function fixture(android: "phone" | "tv" | "dual" | null = null) {
     const module = { exports: {} };
     new Function("require", "module", "exports", "localStorage", compiled)(
       (name: string) => {
+        if (name === "./adult-filter") return adultFilter;
         if (!(name in dependencies)) throw new Error(`Unexpected fixture dependency: ${name}`);
         return dependencies[name];
       },
@@ -199,13 +201,16 @@ test("unsafe screensaver sources are rejected before creation, restore and rende
   const path = "https://image.tmdb.org/t/p/w780/a.jpg";
   const good = { id: "good", path, kind: "image", name: "Example" };
   const f = fixture();
-  f.data.set("harbor.settings", f.complete({
-    screensaverMedia: [
-      ...paths.map((path) => ({ ...good, id: path, path })),
-      { ...good, id: "video", kind: "video" },
-      good,
-    ],
-  }));
+  f.data.set(
+    "harbor.settings",
+    f.complete({
+      screensaverMedia: [
+        ...paths.map((path) => ({ ...good, id: path, path })),
+        { ...good, id: "video", kind: "video" },
+        good,
+      ],
+    }),
+  );
   assert.deepEqual(f.settings.loadStoredSettings().screensaverMedia, [good]);
 });
 

@@ -723,8 +723,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "登录会话已过期，请重新登录。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "登录、观看记录服务和中继。",
-  "settings.hotkeys.resetCounts":
-    "自定义快捷键（{bindings} 个）· 已隐藏的快捷键提示（{hints} 个）",
+  "settings.hotkeys.resetCounts": "自定义快捷键（{bindings} 个）· 已隐藏的快捷键提示（{hints} 个）",
   code: "代码",
   "each poster": "每张海报",
   "on hover": "悬停时",

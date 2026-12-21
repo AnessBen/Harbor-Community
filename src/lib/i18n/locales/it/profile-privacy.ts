@@ -3,7 +3,7 @@ const profilePrivacy: Record<string, string> = {
     "Solo tu puoi vedere il tuo nome, le tue liste e il numero di film di Letterboxd su questo profilo. Gestisci il collegamento nelle impostazioni di Letterboxd.",
   "profile.letterboxd.empty": "Ancora nessuna lista Letterboxd",
   "profile.simkl.recent": "Ultima visione meno di un’ora fa",
-  "WebView": "WebView",
+  WebView: "WebView",
 };
 
 export default profilePrivacy;

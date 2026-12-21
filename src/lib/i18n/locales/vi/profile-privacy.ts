@@ -3,7 +3,7 @@ const profilePrivacy: Record<string, string> = {
     "Chỉ bạn mới thấy tên, danh sách và số lượng phim trên Letterboxd của mình trong hồ sơ này. Quản lý kết nối trong phần cài đặt Letterboxd.",
   "profile.letterboxd.empty": "Chưa có danh sách Letterboxd nào",
   "profile.simkl.recent": "Xem lần cuối trong vòng một giờ qua",
-  "WebView": "WebView",
+  WebView: "WebView",
 };
 
 export default profilePrivacy;

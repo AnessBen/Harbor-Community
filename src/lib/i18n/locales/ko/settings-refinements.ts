@@ -761,8 +761,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "세션이 만료되었습니다. 다시 로그인하세요.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "로그인, 시청 기록 서비스, 릴레이 설정입니다.",
-  "settings.hotkeys.resetCounts":
-    "사용자 지정 단축키 {bindings}개 · 숨긴 단축키 안내 {hints}개",
+  "settings.hotkeys.resetCounts": "사용자 지정 단축키 {bindings}개 · 숨긴 단축키 안내 {hints}개",
   code: "코드",
   "each poster": "각 포스터",
   "on hover": "마우스를 올리면",

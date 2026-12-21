@@ -18,7 +18,10 @@ function harness() {
   };
   function load(file, mocks = {}) {
     mocks = {
-      "./durable-store": { durableRemoveItem: (key) => storage.removeItem(key) },
+      "./durable-store": {
+        durableRemoveItem: (key) => storage.removeItem(key),
+        readDurableItem: (key) => storage.getItem(key),
+      },
       ...mocks,
     };
     const source = readFileSync(new URL(`../src/lib/${file}.ts`, import.meta.url), "utf8");

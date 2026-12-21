@@ -38,7 +38,7 @@ test("Anime probes use the live provider policy and the same keys as fetching ea
     assert.equal(new Set(keys).size, SPECS.length);
     assert.equal(
       keys[0],
-      hidden ? "/seasons/now?limit=25&sfw=true&page=1" : "/seasons/now?limit=25&page=1",
+      hidden ? "/seasons/now?limit=25&page=1&sfw=true" : "/seasons/now?limit=25&page=1",
     );
     for (const spec of SPECS) {
       assert.equal(initial[spec.key].metas, result);

@@ -187,6 +187,9 @@ for (const empty of [hashedUrl, bareUrl]) {
       t.mock.timers.tick(100);
       for (let i = 0; i < 20; i++) await Promise.resolve();
     }
-    assert.deepEqual((await result).map((row) => row.id), [`os3:${liveRow.id}`]);
+    assert.deepEqual(
+      (await result).map((row) => row.id),
+      [`os3:${liveRow.id}`],
+    );
   });
 }
