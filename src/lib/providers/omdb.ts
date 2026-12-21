@@ -77,6 +77,7 @@ function load() {
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, OmdbScores>;
       for (const [k, v] of Object.entries(obj)) cache.set(k, v);
+      cacheCopy.writtenAt = Date.now();
     }
   } catch {
     /* ignore */
@@ -89,6 +90,7 @@ function load() {
       for (const [k, ts] of Object.entries(obj)) {
         if (now - ts < MISS_TTL_MS) misses.set(k, ts);
       }
+      missCopy.writtenAt = now;
     }
   } catch {
     /* ignore */
@@ -126,22 +128,54 @@ function freshBudget(): OmdbBudget {
   };
 }
 
+// writtenAt: when this window last stored the map or found it on disk (0: never).
+// floor: entries older than this were on disk when the stored copy was dropped.
+type StoredCopy = { writtenAt: number; floor: number };
+const cacheCopy: StoredCopy = { writtenAt: 0, floor: 0 };
+const missCopy: StoredCopy = { writtenAt: 0, floor: 0 };
+
+/**
+ * Writes the entries of `map` that may go to disk. When the stored copy is gone since our last
+ * write, quota recovery (or a cache clear) needed that room: what was on disk then stays in memory
+ * for this session but is not written back. When the store refuses the write, the newer half goes
+ * to disk and memory keeps everything, so nothing is fetched again against the daily budget.
+ */
+function writeCopy<V>(
+  key: string,
+  map: Map<string, V>,
+  timeOf: (v: V) => number,
+  copy: StoredCopy,
+) {
+  if (copy.writtenAt > 0 && localStorage.getItem(key) === null) copy.floor = copy.writtenAt;
+  const entries = [...map].filter(([, v]) => timeOf(v) >= copy.floor);
+  const writtenAt = Date.now();
+  try {
+    localStorage.setItem(key, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    entries.sort((a, b) => timeOf(a[1]) - timeOf(b[1]));
+    const newer = entries.slice(Math.floor(entries.length / 2));
+    try {
+      localStorage.setItem(key, JSON.stringify(Object.fromEntries(newer)));
+    } catch {
+      return;
+    }
+  }
+  copy.writtenAt = writtenAt;
+}
+
 function persistSoon() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     saveTimer = null;
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(cache)));
-      localStorage.setItem(MISS_KEY, JSON.stringify(Object.fromEntries(misses)));
+      writeCopy(CACHE_KEY, cache, (v) => v.fetchedAt, cacheCopy);
     } catch {
-      const sorted = [...cache.entries()].sort((a, b) => a[1].fetchedAt - b[1].fetchedAt);
-      cache.clear();
-      for (const [k, v] of sorted.slice(Math.floor(sorted.length / 2))) cache.set(k, v);
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(cache)));
-      } catch {
-        /* give up */
-      }
+      /* storage unreadable: the next persist tries again */
+    }
+    try {
+      writeCopy(MISS_KEY, misses, (ts) => ts, missCopy);
+    } catch {
+      /* storage unreadable: the next persist tries again */
     }
   }, 5000);
 }
