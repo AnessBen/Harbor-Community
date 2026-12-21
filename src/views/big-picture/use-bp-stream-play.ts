@@ -53,6 +53,7 @@ export function useBpStreamPlay(params: {
   s: BpStreams;
   autoPlay?: boolean;
   resume?: boolean;
+  startFromZero?: boolean;
   intent?: "play" | "download";
   onPick?: (s: ScoredStream) => void | Promise<void>;
 }): BpStreamPlay {
@@ -151,6 +152,7 @@ export function useBpStreamPlay(params: {
 
   const openPlayerGated = useCallback(
     (src: PlayerSrc) => {
+      if (params.startFromZero) src = { ...src, resume: false, startFromZero: true };
       const applicable =
         settings.subtitlePreselect &&
         !inSession &&
@@ -165,7 +167,7 @@ export function useBpStreamPlay(params: {
       setResolving(null);
       setPreselect(src);
     },
-    [settings.subtitlePreselect, inSession, openPlayer],
+    [settings.subtitlePreselect, inSession, openPlayer, params.startFromZero],
   );
 
   const keepSeasonLock = useCallback(

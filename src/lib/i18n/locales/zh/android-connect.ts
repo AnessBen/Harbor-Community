@@ -11,6 +11,7 @@ const androidConnect: Record<string, string> = {
   "devices.autoEngine": "需要时自动选择",
   "devices.network": "Harbor Web 和已配对设备共用一个连接。",
   "nav.devices": "你的设备",
+  "devices.pairOutward": "要远程控制 Harbor，请在此发起与手机或电脑的配对。",
   "devices.local": "此设备",
   "Changing settings on {device}": "正在更改 {device} 上的设置",
   "Return to this device": "返回此设备",

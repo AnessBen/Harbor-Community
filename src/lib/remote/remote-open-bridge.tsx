@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { isBigPictureActive, pushBigPicture } from "@/lib/big-picture";
+import type { RemoteCommand } from "./protocol";
+import { validRemotePlayback } from "./phone-playback";
 import type { Meta } from "@/lib/cinemeta";
 import { useProfiles } from "@/lib/profiles";
 import { useView, type PlayEpisode } from "@/lib/view";
@@ -18,16 +20,7 @@ type RemoteOpen =
   | { action: "openMeta"; metaId: string; metaType: string; name?: string; poster?: string }
   | { action: "openService"; service: string }
   | { action: "goView"; view: string }
-  | {
-      action: "playMeta";
-      metaId: string;
-      metaType: string;
-      name?: string;
-      poster?: string;
-      season?: number;
-      episode?: number;
-      resume?: boolean;
-    };
+  | Extract<RemoteCommand, { action: "playMeta" }>;
 
 type MetaOpen = Extract<RemoteOpen, { metaId: string }>;
 
@@ -78,6 +71,8 @@ export function RemoteOpenBridge() {
         if (Number.isFinite(pid)) openPerson(pid);
         return;
       }
+      if (d.action === "playMeta" && !validRemotePlayback(d)) return;
+      const remote = d.action === "playMeta" ? { stream: d.stream, resume: d.resume } : undefined;
       const meta = toMeta(d);
       if (isBigPictureActive()) {
         const metaId = `${meta.type}:${meta.id}`;
@@ -85,6 +80,7 @@ export function RemoteOpenBridge() {
           requestBpPlay(
             metaId,
             d.season != null && d.episode != null ? { season: d.season, episode: d.episode } : null,
+            remote,
           );
         pushBigPicture({ kind: "detail", metaId });
         return;
@@ -97,8 +93,14 @@ export function RemoteOpenBridge() {
         d.season != null && d.episode != null
           ? { season: d.season, episode: d.episode }
           : undefined;
-      const stream = () =>
-        openPicker(meta, episode, { autoPlay: settings.instantPlay, resume: d.resume ?? true });
+      const stream = (onMiss?: () => void) =>
+        openPicker(meta, episode, {
+          autoPlay: settings.instantPlay,
+          resume: d.resume ?? true,
+          remote: { ...remote, onMiss },
+        });
+      const play = (src: Parameters<typeof openPlayer>[0]) =>
+        openPlayer(d.resume === false ? { ...src, resume: false, startFromZero: true } : src);
       void (async () => {
         const tmdb = meta.id.match(/^tmdb:(?:movie|tv|series):(\d+)$/);
         const identity = {
@@ -121,42 +123,45 @@ export function RemoteOpenBridge() {
           stream();
           return;
         }
-        if (decision.kind === "local" && local[0]) {
-          openPlayer(localPlayerSrc(local[0], metaIsAnime(meta), episode));
-          return;
-        }
-        const playServer = async (copy: (typeof serverCopies)[number]) => {
-          const item = serverItems.find(
-            (candidate) =>
-              candidate.connectionId === copy.connectionId && candidate.id === copy.itemId,
-          );
-          const connection =
-            item && connections.find((candidate) => candidate.id === item.connectionId);
-          if (!item || !connection) return;
-          openPlayer(
-            await createMediaServerPlayerSrc({
-              meta,
-              episode,
-              connection,
-              item,
-              versionId: copy.version.id,
-            }),
-          );
+        const fallback = async () => {
+          if (decision.kind === "local" && local[0]) {
+            return play(localPlayerSrc(local[0], metaIsAnime(meta), episode));
+          }
+          const playServer = async (copy: (typeof serverCopies)[number]) => {
+            const item = serverItems.find(
+              (candidate) =>
+                candidate.connectionId === copy.connectionId && candidate.id === copy.itemId,
+            );
+            const connection =
+              item && connections.find((candidate) => candidate.id === item.connectionId);
+            if (!item || !connection) return;
+            play(
+              await createMediaServerPlayerSrc({
+                meta,
+                episode,
+                connection,
+                item,
+                versionId: copy.version.id,
+              }),
+            );
+          };
+          if (decision.kind === "home-server") {
+            await playServer(decision.copy);
+            return;
+          }
+          openLocalVersions({
+            title: meta.name,
+            poster: meta.poster,
+            entries: local,
+            onPlayLocal: (entry) => play(localPlayerSrc(entry, metaIsAnime(meta), episode)),
+            serverCopies,
+            onPlayServer: playServer,
+            onStream: () => stream(),
+          });
         };
-        if (decision.kind === "home-server") {
-          await playServer(decision.copy);
-          return;
-        }
-        openLocalVersions({
-          title: meta.name,
-          poster: meta.poster,
-          entries: local,
-          onPlayLocal: (entry) => openPlayer(localPlayerSrc(entry, metaIsAnime(meta), episode)),
-          serverCopies,
-          onPlayServer: playServer,
-          onStream: stream,
-        });
-      })().catch(stream);
+        if (d.stream) stream(() => void fallback().catch(() => stream()));
+        else await fallback();
+      })().catch(() => stream());
     };
     window.addEventListener("harbor:remote-open", onOpen);
     return () => window.removeEventListener("harbor:remote-open", onOpen);

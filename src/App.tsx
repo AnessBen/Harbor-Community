@@ -2714,6 +2714,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                     intent={picker.intent}
                     seasonEpisodes={picker.seasonEpisodes}
                     resume={picker.resume}
+                    remote={picker.remote}
                     continuation={picker.continuation}
                     playerActive={playerActive}
                   />

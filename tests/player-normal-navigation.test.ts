@@ -887,14 +887,19 @@ test("paired playback preserves the browsing stack and never redirects downloads
     await React.act(() => view.setView("library"));
     await React.act(() => view.openPicker(meta, episode, { resume: false }));
     await React.act(() => view.openPlayer({ meta, episode, url: "fixture://private" }));
+    const streamRef = { infoHash: "a".repeat(40), fileIdx: 0, title: "private" };
+    await React.act(() =>
+      view.openPlayer({ meta, episode, streamRef, url: "fixture://private", startFromZero: true }),
+    );
     assert.equal(view.topKind, "library");
     assert.deepEqual(sent, [
       [meta, episode, false],
       [meta, episode, true],
+      [meta, episode, false, { infoHash: streamRef.infoHash, fileIdx: 0 }],
     ]);
     await React.act(() => view.openPicker(meta, episode, { intent: "download" }));
     assert.equal(view.topKind, "picker");
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 3);
   } finally {
     stop();
     await h.dispose();

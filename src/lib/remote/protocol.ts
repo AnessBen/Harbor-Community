@@ -4,6 +4,16 @@ export const REMOTE_PROTO = 1;
 export const REMOTE_WS_PATH = "/api/remote";
 export const WEB_PORT = 11471;
 
+export type RemoteStream = {
+  addon?: string;
+  release?: string;
+  infoHash?: string;
+  fileIdx?: number;
+  size?: number;
+};
+
+export type RemotePlayback = { resume?: boolean; stream?: RemoteStream };
+
 export type RemoteEpisodeRef = {
   season: number;
   episode: number;
@@ -297,6 +307,7 @@ export type RemoteCommand =
       season?: number;
       episode?: number;
       resume?: boolean;
+      stream?: RemoteStream;
     }
   | {
       action: "libraryAction";

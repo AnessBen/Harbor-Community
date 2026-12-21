@@ -2,6 +2,7 @@ import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react"
 import { createPortal } from "react-dom";
 import { ArrowLeft, MonitorPlay, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useBigPictureActive } from "@/lib/big-picture";
 import { pushBackHandler } from "@/lib/back-intercept";
 import type { DeviceLink } from "@/lib/devices/channel";
 import { bindPhonePlayback } from "@/lib/remote/phone-playback";
@@ -10,6 +11,9 @@ import { RemoteControlsProvider } from "./mobile-remote";
 import { SheetLockProvider } from "./mobile-sheet-lock";
 import { DpadRemote } from "./dpad-remote";
 import { setMobileRemoteStyle, useMobileRemoteStyle } from "./remote-style";
+const BpRemoteControls = lazy(() =>
+  import("../big-picture/bp-devices").then((m) => ({ default: m.BpRemoteControls })),
+);
 const Touchpad = lazy(() =>
   import("@/views/remote-app").then((m) => ({ default: m.RemoteSurface })),
 );
@@ -19,6 +23,7 @@ const Reader = lazy(() =>
 
 export default function PairedRemote({ link, close }: { link: DeviceLink; close: () => void }) {
   const t = useT();
+  const bigPicture = useBigPictureActive();
   const style = useMobileRemoteStyle();
   const [visible, setVisible] = useState(true);
   const [snapshot, setSnapshot] = useState<RemoteSnapshot>(() => idleSnapshot());
@@ -74,7 +79,7 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
   );
   useEffect(
     () =>
-      bindPhonePlayback((meta, ep, resume) => {
+      bindPhonePlayback((meta, ep, resume, stream) => {
         if (
           !sendCommand({
             action: "playMeta",
@@ -85,6 +90,7 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
             season: ep?.season,
             episode: ep?.episode,
             resume,
+            stream,
           })
         )
           setFailed(true);
@@ -92,7 +98,14 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
     [sendCommand],
   );
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      const reopen = (e: Event) => {
+        if ((e as CustomEvent<string>).detail === link.id) setVisible(true);
+      };
+      window.addEventListener("harbor:paired-remote", reopen);
+      return () => window.removeEventListener("harbor:paired-remote", reopen);
+    }
+    if (bigPicture) return;
     function minimize() {
       setVisible(false);
       return true;
@@ -110,8 +123,21 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
       off();
       window.removeEventListener("keydown", escape, true);
     };
-  }, [visible]);
+  }, [visible, bigPicture, link.id]);
   const name = link.name || "Harbor";
+  if (bigPicture)
+    return (
+      <Suspense fallback={null}>
+        <BpRemoteControls
+          name={failed ? t("Connection failed") : connected ? name : t("Connecting...")}
+          visible={visible}
+          setVisible={setVisible}
+          close={close}
+          send={sendCommand}
+          playing={snapshot.playing}
+        />
+      </Suspense>
+    );
   return createPortal(
     visible ? (
       <section

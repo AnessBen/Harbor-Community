@@ -47,6 +47,7 @@ import {
   streamOfferedByAddon,
 } from "@/lib/playback-history";
 import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
+import { usePlayRemoteMatch, useRemotePick } from "./play-picker/use-remote-pick";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
@@ -145,6 +146,7 @@ export function PlayPicker({
   intent,
   seasonEpisodes,
   resume,
+  remote,
   continuation,
   playerActive,
 }: {
@@ -156,6 +158,7 @@ export function PlayPicker({
   intent?: "play" | "download";
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
+  remote?: import("@/lib/view").RemotePick;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
   playerActive?: boolean;
 }) {
@@ -604,7 +607,9 @@ export function PlayPicker({
   const [autoExhausted, setAutoExhausted] = useState(false);
   const [autoCancelled, setAutoCancelled] = useState(false);
   const isLiveLikeContent = isLivePlaybackSrc({ meta });
+  const pick = useRemotePick(inSession ? undefined : remote, pipelineDone, filteredPicker?.allRaw);
   const autoActive =
+    !pick.blocked &&
     !!((autoPlay && !isLiveLikeContent) || wasInvitedTo(inviteKey)) &&
     !autoCancelled &&
     !autoExhausted &&
@@ -759,6 +764,7 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
+      if (remote?.resume === false) s = { ...s, resume: false, startFromZero: true };
       const source = queueItemId
         ? { ...s, meta: metaForDisplay, episode, queueItemId }
         : { ...s, queueItemId: undefined };
@@ -778,6 +784,7 @@ export function PlayPicker({
       setPendingPreselect(source);
     },
     [
+      remote,
       settings.subtitlePreselect,
       isDownload,
       inSession,
@@ -853,6 +860,12 @@ export function PlayPicker({
       onPlay(s);
     },
     [onPlay],
+  );
+
+  usePlayRemoteMatch(
+    pick.match,
+    playManually,
+    pipelineDone && !autoCancelled && !inSession ? remote?.onMiss : undefined,
   );
 
   useEffect(() => {
@@ -1060,6 +1073,7 @@ export function PlayPicker({
   }, [streamIds]);
   useEffect(() => {
     if (
+      !pick.blocked &&
       autoPlay &&
       pipelineDone &&
       autoCandidates.length === 0 &&
@@ -1068,7 +1082,7 @@ export function PlayPicker({
     ) {
       setAutoExhausted(true);
     }
-  }, [autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
+  }, [pick.blocked, autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
 
   const engineWarming = isEngineWarmingError(pickerError);
   const pickerErrorText = pickerError ? translatePickerError(t, pickerError) : null;
@@ -1097,6 +1111,7 @@ export function PlayPicker({
   // false between stream IDs resolving and the first source arriving, exposing
   // the picker for a frame before switching back to the loading screen.
   const showAutoTransition = !pickerErrorText && !isDownload && (autoActive || resolving != null);
+  const showTransition = showAutoTransition || pick.waiting;
   void terminalEmpty;
 
   const pickerScrollKey = useMemo(() => {
@@ -1105,7 +1120,7 @@ export function PlayPicker({
       ? `picker:${meta.id}:${episode.season}:${episode.episode}${attemptKey}`
       : `picker:${meta.id}${attemptKey}`;
   }, [attempt, episode, meta.id]);
-  useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
+  useScrollMemory(pickerScrollKey, mainRef, !showTransition);
 
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
 
@@ -1145,7 +1160,7 @@ export function PlayPicker({
     );
   }
 
-  if (showAutoTransition) {
+  if (showTransition) {
     return (
       <AutoPlayTransition
         meta={metaForDisplay}
@@ -1158,6 +1173,7 @@ export function PlayPicker({
         onCancel={() => {
           abortResolve();
           setResolving(null);
+          pick.cancel();
           setAutoCancelled(true);
         }}
       />

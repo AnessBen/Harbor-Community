@@ -131,8 +131,8 @@ function PlaybackDestination({ onDestination }: { onDestination: (name: string) 
   }, [name, onDestination]);
   useEffect(
     () =>
-      bindPhonePlayback((meta, ep, resume) =>
-        playOnHost(meta, { season: ep?.season, episode: ep?.episode, resume }),
+      bindPhonePlayback((meta, ep, resume, stream) =>
+        playOnHost(meta, { season: ep?.season, episode: ep?.episode, resume, stream }),
       ),
     [playOnHost],
   );

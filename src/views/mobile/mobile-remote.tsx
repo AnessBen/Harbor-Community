@@ -10,13 +10,13 @@ import {
 } from "react";
 import { Check, QrCode, WifiOff } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
-import type { RemoteCommand, RemoteSnapshot } from "@/lib/remote/protocol";
+import type { RemoteCommand, RemotePlayback, RemoteSnapshot } from "@/lib/remote/protocol";
 import { useRemoteClient } from "@/lib/remote/use-remote-client";
 import { isChapterScopedCommand, readingScope } from "@/lib/remote/manga-devices";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 
-type PlayOpts = { season?: number; episode?: number; resume?: boolean };
+type PlayOpts = RemotePlayback & { season?: number; episode?: number };
 
 type MobileRemoteValue = {
   connected: boolean;
@@ -140,6 +140,7 @@ export function RemoteControlsProvider({
         season: opts?.season,
         episode: opts?.episode,
         resume: opts?.resume ?? true,
+        stream: opts?.stream,
       });
       showFlash(
         sent,

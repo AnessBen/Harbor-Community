@@ -261,6 +261,9 @@ export function PairDevice({
 
   return (
     <div>
+      {!external && !waiting && (isWebOsTv() || !isTauri()) && (
+        <p className="px-4 py-2 text-sm text-ink-muted">{t("devices.pairOutward")}</p>
+      )}
       {!external && !manual && !waiting ? (
         <>
           <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-ink-muted">
