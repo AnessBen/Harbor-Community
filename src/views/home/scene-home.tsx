@@ -409,6 +409,7 @@ function Surface({
                 type="button"
                 className="absolute inset-0 block w-full"
                 data-bp-row
+                data-scene-row
                 data-bp-row-key={row.key}
                 data-bp-focusable
                 data-bp-autofocus={row.autofocus ? "true" : undefined}
@@ -510,6 +511,7 @@ function Surface({
                   : "relative h-full min-h-0 min-w-0 flex-1"
       }
       data-bp-row={picture || undefined}
+      data-scene-row=""
       data-bp-scene-viewport={picture && !embedded ? "" : undefined}
       data-bp-row-tab={lead?.tab}
       data-bp-row-key={lead?.rowKey}

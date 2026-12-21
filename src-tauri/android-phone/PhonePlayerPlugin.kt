@@ -126,6 +126,9 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: WebView) {
         web = webView
+        // Without these the page cannot ask for the 1920 pixel canvas the TV layout uses.
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
         (host as AppCompatActivity).addOnPictureInPictureModeChangedListener { info ->
             active?.pictureInPicture(info.isInPictureInPictureMode)
             web.visibility = if (info.isInPictureInPictureMode) View.INVISIBLE else View.VISIBLE

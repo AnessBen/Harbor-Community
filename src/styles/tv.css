@@ -33,6 +33,12 @@ html[data-harbor-tv] [data-bp-envelope] {
   mask-image: none !important;
 }
 
+/* The feather canvas is a quarter of the panel's size, so its first column can
+   miss a pixel of the art. Start the art inside the solid part of the feather. */
+html[data-harbor-tv] [data-bp-envelope] > [data-bp-xfade] {
+  left: 4px;
+}
+
 /* Chromium 87 collapses skipped rows above the ring, changing offsetTop
    during the rail transition. Home already limits which rows are mounted. */
 html[data-harbor-tv] [data-bp-root] [data-bp-rail-row] [data-bp-row] {

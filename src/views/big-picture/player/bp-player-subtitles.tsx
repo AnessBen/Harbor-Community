@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Captions,
   CaptionsOff,
@@ -17,7 +17,14 @@ import { pickBestMatch } from "@/components/player/subtitle-menu/best-match";
 import { useSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { useSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
-import { groupByLang, variantTitle } from "@/components/player/subtitle-menu/utils";
+import {
+  groupByLang,
+  groupBySource,
+  readBySource,
+  variantTitle,
+  writeBySource,
+} from "@/components/player/subtitle-menu/utils";
+import type { TrackInfo } from "@/lib/player/bridge";
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
 import { hasImportedSubTitle, markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
@@ -69,6 +76,7 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
   const [source, setSource] = useState<"all" | "embedded" | "external">("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
+  const [bySource, setBySource] = useState(readBySource);
   const [localError, setLocalError] = useState<string | null>(null);
   const autoSync = useAutoSyncHandle();
   const search = useSubtitleSearch();
@@ -109,6 +117,19 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
       return !(forcedOnly && !track.forced);
     });
   }, [activeLang, langTracks, groups, source, hideHI, forcedOnly]);
+  const isImported = (track: TrackInfo) =>
+    track.imported === true ||
+    hasImportedSubTitle(track.title) ||
+    importedTitles.has(track.title ?? "");
+  const sections = bySource
+    ? groupBySource(visible, (track) =>
+        isImported(track)
+          ? t("Imported")
+          : track.external
+            ? track.provider?.trim() || t("External")
+            : t("Embedded"),
+      )
+    : [{ source: "", tracks: visible }];
   const best = useMemo(() => pickBestMatch(visible, search?.hints ?? null), [visible, search]);
   const better = best && best.track.id !== selectedId ? best : null;
   const pickSecondary = props.onSelectSecondary ?? setSecondarySub;
@@ -257,6 +278,14 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                   on={forcedOnly}
                   onPress={() => setForcedOnly((v) => !v)}
                 />
+                <Chip
+                  label={t("Sort by source")}
+                  on={bySource}
+                  onPress={() => {
+                    writeBySource(!bySource);
+                    setBySource(!bySource);
+                  }}
+                />
                 {search && (
                   <Chip
                     label={
@@ -303,46 +332,54 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                 seed={selectedId == null}
                 onPress={() => onSelect(null)}
               />
-              {visible.map((track) => {
-                const imported =
-                  track.imported ||
-                  hasImportedSubTitle(track.title) ||
-                  importedTitles.has(track.title ?? "");
-                const badges = tagsOf(track, t);
-                if (imported) badges.unshift(t("Yours"));
-                if (best?.track.id === track.id) badges.unshift(t("Best match"));
-                const on = track.id === selectedId;
-                return (
-                  <SubLine
-                    key={track.id}
-                    title={variantTitle(track)}
-                    detail={trackDetail(track, imported, t)}
-                    badges={badges}
-                    icon={
-                      on ? (
-                        <Check size={22} strokeWidth={3} />
-                      ) : (
-                        <Flag
-                          language={subtitleTrackLanguageLabel(track)}
-                          size="md"
-                          showLabel={false}
-                        />
-                      )
-                    }
-                    on={on}
-                    seed={on}
-                    onPress={() => onSelect(track.id)}
-                    side={
-                      <Chip
-                        label={t("2nd")}
-                        icon={<Languages size={19} strokeWidth={2.2} />}
-                        on={track.id === secondary?.id}
-                        onPress={() => pickSecondary(track.id === secondary?.id ? null : track.id)}
+              {sections.map((section) => (
+                <Fragment key={section.source}>
+                  {section.source && (
+                    <span className={LABEL}>
+                      {section.source} · {section.tracks.length}
+                    </span>
+                  )}
+                  {section.tracks.map((track) => {
+                    const imported = isImported(track);
+                    const badges = tagsOf(track, t);
+                    if (imported) badges.unshift(t("Yours"));
+                    if (best?.track.id === track.id) badges.unshift(t("Best match"));
+                    const on = track.id === selectedId;
+                    return (
+                      <SubLine
+                        key={track.id}
+                        title={variantTitle(track)}
+                        detail={trackDetail(track, imported, t)}
+                        badges={badges}
+                        icon={
+                          on ? (
+                            <Check size={22} strokeWidth={3} />
+                          ) : (
+                            <Flag
+                              language={subtitleTrackLanguageLabel(track)}
+                              size="md"
+                              showLabel={false}
+                            />
+                          )
+                        }
+                        on={on}
+                        seed={on}
+                        onPress={() => onSelect(track.id)}
+                        side={
+                          <Chip
+                            label={t("2nd")}
+                            icon={<Languages size={19} strokeWidth={2.2} />}
+                            on={track.id === secondary?.id}
+                            onPress={() =>
+                              pickSecondary(track.id === secondary?.id ? null : track.id)
+                            }
+                          />
+                        }
                       />
-                    }
-                  />
-                );
-              })}
+                    );
+                  })}
+                </Fragment>
+              ))}
               {visible.length === 0 && !externalMpv && (
                 <p className={NOTE}>
                   {t("No tracks match these filters. Try toggling HI/SDH or Forced.")}

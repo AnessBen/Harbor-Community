@@ -30,12 +30,20 @@ import {
   EmptyState,
   HiddenLanguagesNote,
   ImportBanner,
+  SourceSection,
   Tab,
   ToggleChip,
 } from "./menu-body-parts";
 import type { SubtitleMenuProps } from "./types";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
-import { groupByLang, isVeryNewRelease, variantTitle } from "./utils";
+import {
+  groupByLang,
+  groupBySource,
+  isVeryNewRelease,
+  readBySource,
+  variantTitle,
+  writeBySource,
+} from "./utils";
 
 type SourceFilter = "all" | "embedded" | "external";
 const ALL_LANGS = "__all__";
@@ -108,6 +116,8 @@ export function MenuBody(
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
+  const [bySource, setBySource] = useState(readBySource);
+  const [closedSources, setClosedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocusLang, setSearchFocusLang] = useState<string | null>(null);
   const [justImported, setJustImported] = useState<string | null>(null);
@@ -147,6 +157,20 @@ export function MenuBody(
       return true;
     });
   }, [allLangs, sortedLanguageTracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
+
+  const sourceGroups = useMemo(
+    () =>
+      bySource
+        ? groupBySource(visibleVariants, (track) =>
+            isImportedTrack(track)
+              ? tr("Imported")
+              : track.external
+                ? track.provider?.trim() || tr("External")
+                : tr("Embedded"),
+          )
+        : null,
+    [bySource, visibleVariants, isImportedTrack, tr],
+  );
 
   const totalEmbedded = languageTracks.filter((t) => !t.external).length;
   const totalExternal = languageTracks.filter((t) => t.external).length;
@@ -209,6 +233,29 @@ export function MenuBody(
       console.warn("[subtitles] local load failed", e);
       setLocalError(tr("Couldn't load that subtitle file. Try another."));
     }
+  };
+
+  const renderVariant = (t: TrackInfo, index: number) => {
+    const verdict = verdictByTrack.get(t.id);
+    return (
+      <VariantRow
+        key={t.id}
+        track={t}
+        rank={index + 1}
+        compatibilityPercent={verdict?.compatibilityPercent}
+        matchReasons={verdict?.reasons}
+        selected={t.id === selectedId}
+        isSecondary={t.id === secondaryTrack?.id}
+        onPick={() => {
+          onSelect(t.id);
+        }}
+        onPickSecondary={
+          canBeSecondarySub(t)
+            ? () => pickSecondary(t.id === secondaryTrack?.id ? null : t.id)
+            : undefined
+        }
+      />
+    );
   };
 
   return (
@@ -386,6 +433,14 @@ export function MenuBody(
               </Tab>
               <span className="ms-auto flex items-center gap-1">
                 <ToggleChip
+                  active={bySource}
+                  onClick={() => {
+                    writeBySource(!bySource);
+                    setBySource(!bySource);
+                  }}
+                  label={tr("Sort by source")}
+                />
+                <ToggleChip
                   active={!hideHI}
                   onClick={() => setHideHI((v) => !v)}
                   label={tr("HI")}
@@ -493,28 +548,29 @@ export function MenuBody(
                 </p>
               ) : (
                 <div className="flex flex-col gap-0.5 p-2">
-                  {visibleVariants.map((t, index) => {
-                    const verdict = verdictByTrack.get(t.id);
-                    return (
-                      <VariantRow
-                        key={t.id}
-                        track={t}
-                        rank={index + 1}
-                        compatibilityPercent={verdict?.compatibilityPercent}
-                        matchReasons={verdict?.reasons}
-                        selected={t.id === selectedId}
-                        isSecondary={t.id === secondaryTrack?.id}
-                        onPick={() => {
-                          onSelect(t.id);
-                        }}
-                        onPickSecondary={
-                          canBeSecondarySub(t)
-                            ? () => pickSecondary(t.id === secondaryTrack?.id ? null : t.id)
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
+                  {sourceGroups
+                    ? sourceGroups.map((group) => {
+                        const open = !closedSources.has(group.source);
+                        return (
+                          <SourceSection
+                            key={group.source}
+                            source={group.source}
+                            count={group.tracks.length}
+                            open={open}
+                            hasSelected={group.tracks.some((t) => t.id === selectedId)}
+                            onToggle={() =>
+                              setClosedSources((closed) => {
+                                const next = new Set(closed);
+                                if (!next.delete(group.source)) next.add(group.source);
+                                return next;
+                              })
+                            }
+                          >
+                            {group.tracks.map(renderVariant)}
+                          </SourceSection>
+                        );
+                      })
+                    : visibleVariants.map(renderVariant)}
                   {search && (
                     <button
                       type="button"

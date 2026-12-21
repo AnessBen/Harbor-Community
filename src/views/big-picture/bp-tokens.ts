@@ -479,7 +479,9 @@ export const BP_TOKENS = `
 }
 
 
-[data-bp-root] [data-bp-row] {
+/* A row drawn on a canvas brings its own gutter and position. This sheet has no
+   cascade layer, so on current engines it would outrank those utilities. */
+[data-bp-root] [data-bp-row]:not([data-scene-row]) {
   padding: 0 var(--bp-gutter);
   margin: 0 calc(var(--bp-gutter) * -1);
   position: relative;

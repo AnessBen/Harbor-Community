@@ -112,7 +112,11 @@ export default defineConfig(({ mode }) => {
           order: "pre",
           handler: (html: string) =>
             (tvExport
-              ? html.replace("<html", "<html data-harbor-tv data-harbor-tv-build")
+              ? html
+                  .replace("<html", "<html data-harbor-tv data-harbor-tv-build")
+                  // Both TV builds lay out on a 1920 pixel canvas. Android would
+                  // otherwise pick 960 and scale WebGL rows up.
+                  .replace("width=device-width, initial-scale=1.0", "width=1920")
               : html
             ).replace('src="/src/main.tsx"', 'src="/src/main-phone.ts"'),
         },
