@@ -1909,6 +1909,8 @@ pub fn run() {
             save_text_file,
             subsync::moviehash::compute_moviehash,
             subsync::sync_subtitle,
+            subsync::align::subsync_align_builtin,
+            subsync::align::subsync_align_speech,
             subsync::analysis_control::subsync_cancel_session,
             subsync::cache_audio::subsync_prepare_cache_audio,
             subsync::embedded_reference::subsync_embedded_reference,

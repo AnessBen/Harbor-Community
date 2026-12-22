@@ -65,11 +65,11 @@ test("retries restart the watchdog even if the visible phase name stays the same
 });
 
 test("transitioning from embedded subtitle extraction to audio analysis restarts the UI watchdog", () => {
-  const start = hook.indexOf('armDeadline("embedded")');
   const embeddedRead = hook.indexOf("await readEmbeddedReference(");
-  const audioStart = hook.indexOf('armDeadline("audio")');
+  const start = hook.lastIndexOf('armDeadline("embedded")', embeddedRead);
+  const audioStart = hook.indexOf('armDeadline("audio")', embeddedRead);
   const watchdogReset = hook.indexOf("setAnalysisRevision((revision) => revision + 1)", audioStart);
-  const audioAnalysis = hook.indexOf("const ctx = {", audioStart);
+  const audioAnalysis = hook.indexOf("buildTierPorts(ctx", audioStart);
   assert.ok(start > 0 && start < embeddedRead && embeddedRead < audioStart);
   assert.ok(audioStart < watchdogReset && watchdogReset < audioAnalysis);
   // A stale or cancelled scope must not start either timer again.

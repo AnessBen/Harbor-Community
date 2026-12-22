@@ -249,6 +249,10 @@ pub fn run() {
             #[cfg(target_os = "android")]
             crate::subsync::sync_subtitle,
             #[cfg(target_os = "android")]
+            crate::subsync::align::subsync_align_builtin,
+            #[cfg(target_os = "android")]
+            crate::subsync::align::subsync_align_speech,
+            #[cfg(target_os = "android")]
             crate::subsync::analysis_control::subsync_cancel_session,
             #[cfg(target_os = "android")]
             crate::subsync::cache_audio::subsync_prepare_cache_audio,
