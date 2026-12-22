@@ -82,6 +82,7 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*")
                         host.startActivity(Intent.createChooser(view, null))
                     }
+                    "bars" -> paintBars(Color.rgb(data.getInt("r"), data.getInt("g"), data.getInt("b")), data.getBoolean("light"))
                     "background" -> HarborBackgroundService.sync(host, data)
                     "alarms" -> HarborAlarm.refresh(host, data)
                     "notify" -> HarborBackgroundService.alert(host, data)
@@ -134,12 +135,7 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
             web.visibility = if (info.isInPictureInPictureMode) View.INVISIBLE else View.VISIBLE
             if (!info.isInPictureInPictureMode) web.requestApplyInsets()
         }
-        val canvas = Color.rgb(16, 17, 18)
-        host.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvas))
-        (webView.parent as? View)?.setBackgroundColor(canvas)
-        val controller = WindowCompat.getInsetsController(host.window, webView)
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
+        paintBars(Color.rgb(16, 17, 18), false)
         // WebView versions without CSS safe area support draw under Android's buttons.
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
@@ -153,6 +149,15 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
             insets
         }
         webView.requestApplyInsets()
+    }
+
+    private fun paintBars(color: Int, light: Boolean) {
+        host.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
+        (web.parent as? View)?.setBackgroundColor(color)
+        WindowCompat.getInsetsController(host.window, web).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 
     @Command

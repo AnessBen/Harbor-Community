@@ -81,7 +81,8 @@ import {
 } from "@/lib/platform";
 import { usePhoneShell } from "@/hooks/use-phone-shell";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
-import { activeLayout } from "@/lib/theme";
+import { activeLayout, syncThemeLayout } from "@/lib/theme";
+import { paintAndroidBars } from "@/lib/android-bars";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
 import { ErrorView } from "@/components/error-view";
@@ -219,7 +220,7 @@ import {
   focusTvPageDefault,
   isVisible,
 } from "@/lib/keyboard-navigation";
-import { enterBigPicture, useBigPictureActive } from "@/lib/big-picture";
+import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
 import { shouldAutoStartBigPicture, shouldOfferBigPicture } from "@/views/big-picture/bp-logic";
@@ -1170,6 +1171,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const searchOpen = useSearchOpen();
   const { setOpen: setSearchOpen } = useSearchActions();
   const bigPicture = useBigPictureActive();
+  useBigPictureReturn(topKind);
   const bigPictureBootChecked = useRef(false);
   const uiScaleRef = useRef(settings.uiScale);
   const { activeProfile } = useProfiles();
@@ -2057,11 +2059,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
     const root = document.documentElement;
     root.toggleAttribute("data-harbor-phone-layout", mobilePreview);
     root.toggleAttribute("data-harbor-phone-nav", mobileNavigationVisible);
+    syncThemeLayout();
     return () => {
       root.removeAttribute("data-harbor-phone-layout");
       root.removeAttribute("data-harbor-phone-nav");
     };
   }, [mobilePreview, mobileNavigationVisible]);
+  useEffect(() => {
+    if (!touchApp || !isAndroid()) return;
+    // The settings provider applies the theme after this effect.
+    const frame = requestAnimationFrame(paintAndroidBars);
+    return () => cancelAnimationFrame(frame);
+  }, [touchApp, settings.theme, kid]);
   // A hidden sidebar still subscribes to navigation and starts its animations.
   // The picker can expose Standard even while Big Picture is active.
   const showStandardNav = !skipStandardHome || !!picker;

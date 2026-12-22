@@ -1,3 +1,4 @@
+import { LayoutGrid } from "lucide-react";
 import { NavGlyph } from "@/components/icons/nav-glyph";
 import { AnimeIcon } from "@/components/icons/anime-icon";
 import { HomeIcon } from "@/components/icons/home-icon";
@@ -304,7 +305,7 @@ function BpShoulderHint({ label }: { label: string }) {
   );
 }
 
-export function BpTopBar({ active }: { active: BigPictureTabKind }) {
+export function BpTopBar({ active, onMore }: { active: BigPictureTabKind; onMore: () => void }) {
   const t = useBpT();
   const { mark: customMark, wordmark: customWordmark } = useHarborLogo();
   const usingPad = useGamepads().length > 0;
@@ -387,7 +388,7 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
             className="h-[clamp(28px,3.4vh,44px)] w-auto shrink-0 object-contain"
           />
         ) : (
-          <HarborMark className="h-[clamp(28px,3.4vh,44px)] w-[clamp(28px,3.4vh,44px)] shrink-0" />
+          <HarborMark className="h-[clamp(28px,3.4vh,44px)] w-[clamp(28px,3.4vh,44px)] shrink-0 text-[color:var(--theme-primary,currentColor)]" />
         )}
         {customWordmark ? (
           <img
@@ -431,6 +432,22 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
               aria-hidden
               className="h-[clamp(20px,2.4vh,30px)] w-px shrink-0 bg-[var(--bp-edge-2)]"
             />
+            <button
+              type="button"
+              data-bp-focusable
+              data-bp-chip
+              onClick={onMore}
+              onMouseEnter={(e) => onHint(e.currentTarget, t("More"))}
+              onMouseLeave={() => onHint(null, "")}
+              onFocus={(e) => onHint(e.currentTarget, t("More"))}
+              onBlur={() => onHint(null, "")}
+              aria-label={t("More")}
+              className={`${TAB_BASE} aspect-square justify-center text-ink-subtle hover:text-ink`}
+            >
+              <span data-bp-tab-icon className={ICON_BOX}>
+                <LayoutGrid size={23} strokeWidth={2} />
+              </span>
+            </button>
             <BpProfileMenu onHint={onHint} />
             {cog && (
               <BpTabButton

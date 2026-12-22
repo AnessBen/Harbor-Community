@@ -2944,6 +2944,11 @@ html[data-theme-primary="white"] {
   --theme-on-primary: #000;
 }
 
+/* Only a light accent stays visible as a focus ring against a dark page. */
+html[data-theme-primary="black"] {
+  --theme-focus: var(--color-accent);
+}
+
 html[data-theme-primary="white"] {
   --theme-on-primary: #fff;
 }

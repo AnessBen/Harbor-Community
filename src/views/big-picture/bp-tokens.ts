@@ -13,7 +13,10 @@ export const BP_TOKENS = `
   --bp-plate-hi: color-mix(in oklab, var(--color-ink) 11%, transparent);
 
   --bp-touch: var(--color-accent);
-  --bp-focus-stroke: color-mix(in oklab, var(--color-ink) 86%, transparent);
+  --bp-focus-stroke: var(
+    --theme-focus,
+    color-mix(in oklab, var(--color-ink) 86%, transparent)
+  );
   --bp-focus-face: color-mix(in oklab, var(--color-ink) 22%, var(--bp-panel-2));
   --bp-primary: var(--theme-primary, var(--bp-on));
   --bp-on-primary: var(--theme-on-primary, var(--color-ink));
@@ -169,7 +172,7 @@ export const BP_TOKENS = `
     --bp-on: var(--color-raised);
     --bp-plate-lo: var(--bp-glass);
     --bp-plate-hi: var(--bp-edge);
-    --bp-focus-stroke: var(--color-ink);
+    --bp-focus-stroke: var(--theme-focus, var(--color-ink));
     --bp-focus-face: var(--color-raised);
     --bp-scrim-up: linear-gradient(0deg, var(--bp-void), transparent 70%);
     --bp-scrim-side: linear-gradient(100deg, var(--bp-void), transparent 70%);

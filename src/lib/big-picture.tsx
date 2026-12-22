@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { pushBackHandler } from "@/lib/back-intercept";
 import type { StreamingService } from "@/lib/settings/types";
 import type { SportsGame } from "@/lib/sports/espn-types";
 
@@ -64,6 +65,26 @@ export function enterBigPicture(): void {
 export function exitBigPicture(): void {
   if (!state.active) return;
   emit({ active: false, stack: [HOME] });
+}
+
+let visiting: string | null = null;
+
+/** Opens a page that only Standard has. Back from it returns to Big Picture. */
+export function visitFromBigPicture(view: string): void {
+  visiting = view;
+  exitBigPicture();
+}
+
+export function useBigPictureReturn(view: string): void {
+  const active = useBigPictureActive();
+  useEffect(() => {
+    if (active) visiting = null;
+    if (active || view !== visiting) return;
+    return pushBackHandler(() => {
+      enterBigPicture();
+      return true;
+    });
+  }, [active, view]);
 }
 
 export function pushBigPicture(route: BigPictureRoute): void {

@@ -165,10 +165,16 @@ function selectedTab(tabs: TabOrder) {
 
 // The body can yield while a catalog mounts. The tab strip and repeated
 // shoulder presses must follow the requested destination immediately.
-const CurrentTopBar = memo(function CurrentTopBar({ tabs }: { tabs: TabOrder }) {
+const CurrentTopBar = memo(function CurrentTopBar({
+  tabs,
+  onMore,
+}: {
+  tabs: TabOrder;
+  onMore: () => void;
+}) {
   const snapshot = useCallback(() => selectedTab(tabs), [tabs]);
   const active = useSyncExternalStore(subscribeBigPicture, snapshot, snapshot);
-  return <BpTopBar active={active} />;
+  return <BpTopBar active={active} onMore={onMore} />;
 });
 
 // Retain only the provider state across a quick tab round trip. BpResume
@@ -378,6 +384,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
     runBpBack();
   }, []);
 
+  const openQuick = useCallback(() => setQuickOpen(true), []);
   // Stays wired while setup is up and declines inside instead. Passing
   // undefined here also drops the shell's preventDefault on Tab, and Tab out of
   // an aria-modal setup layer walks native tab order into the route behind it.
@@ -540,7 +547,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
                 <BpAmbient route={route} pool={mosaicPool} still={route.kind === "anime"} />
               )}
           </AmbientHost>
-          <CurrentTopBar tabs={tabOrder} />
+          <CurrentTopBar tabs={tabOrder} onMore={openQuick} />
           <BpResume
             key={activeProfileId()}
             tab={route.kind === "home" || route.kind === "shows" ? route.kind : ""}

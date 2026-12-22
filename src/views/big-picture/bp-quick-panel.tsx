@@ -7,7 +7,10 @@ import { detectLayout } from "@/lib/gamepad/layout";
 import { ButtonGlyph, type GlyphKind } from "@/components/gamepad-button-glyph";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
-import { exitBigPicture, pushBigPicture } from "@/lib/big-picture";
+import { exitBigPicture, pushBigPicture, visitFromBigPicture } from "@/lib/big-picture";
+import { applyNavCustomization, useAvailableNavItems } from "@/chrome/nav-items";
+import { useParental } from "@/lib/parental";
+import { useView } from "@/lib/view";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
 import { forceBpMeta, readBpCwItem, useBpFocusedMeta } from "./bp-focus-meta";
 import { pushBpBack } from "./bp-back";
@@ -15,8 +18,23 @@ import { requestBpPlay } from "./bp-play-request";
 import { dismissCw } from "@/lib/cw-dismiss";
 import { useAuth } from "@/lib/auth";
 import { useBpT } from "./bp-i18n";
+import { bpTvShell } from "./bp-logic";
 import { bpSoundLabel } from "./bp-settings-catalog";
 import { setBpFocus } from "./use-bp-focus";
+
+// Pages Big Picture has no version of. Every other one is a tab or a route here.
+const STANDARD_ONLY = new Set(["music", "manga", "ebook", "games", "vod", "calendar", "downloads"]);
+
+function useStandardPages() {
+  const items = useAvailableNavItems();
+  const { settings } = useSettings();
+  const { locked, hiddenTabs } = useParental();
+  if (bpTvShell()) return [];
+  return applyNavCustomization(items, settings.navCustomization).filter(
+    (item) =>
+      STANDARD_ONLY.has(item.id) && !(locked && item.parentalKey && hiddenTabs[item.parentalKey]),
+  );
+}
 
 type Binding = { id: string; pad: string; key: string; label: string };
 
@@ -86,6 +104,8 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
   const { settings, update } = useSettings();
   const pads = useGamepads();
   const usingPad = pads.length > 0;
+  const { setView } = useView();
+  const pages = useStandardPages();
   const layout = detectLayout(pads.map((pad) => pad.name));
   const focused = useBpFocusedMeta();
   const saved = useInWatchlist(focused?.id ?? "");
@@ -206,6 +226,17 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
           }}
           autofocus={!focused}
         />
+        {pages.map((page) => (
+          <BpQuickAction
+            key={page.id}
+            icon={page.render(false)}
+            label={t(page.label)}
+            onPress={() => {
+              setView(page.view);
+              visitFromBigPicture(page.view);
+            }}
+          />
+        ))}
         <BpQuickAction
           icon={
             soundOn ? (

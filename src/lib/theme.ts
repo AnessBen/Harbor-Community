@@ -2141,6 +2141,16 @@ export function isLightColor(value: string | undefined): boolean {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
 }
 
+let themeLayout: ThemeLayout = "sidebar";
+
+/** The phone layout has its own navigation, so a theme's rail or dock must not reserve room for one. */
+export function syncThemeLayout(): void {
+  const root = document.documentElement;
+  root.dataset.themeLayout = root.hasAttribute("data-harbor-phone-layout")
+    ? "sidebar"
+    : themeLayout;
+}
+
 export function applyTheme(theme: ThemeSettings): void {
   const root = document.documentElement;
   const tokens = resolveTokens(theme);
@@ -2162,7 +2172,7 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty("--font-display", pair.display);
     root.style.setProperty("--font-sans", pair.sans);
   }
-  const layout: ThemeLayout = preset?.layout ?? "sidebar";
+  themeLayout = preset?.layout ?? "sidebar";
   const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
   const accent = tokens["--color-accent"];
@@ -2172,7 +2182,7 @@ export function applyTheme(theme: ThemeSettings): void {
   const darkText = rgb ? relativeLuminance(rgb) >= 0.175 : isLightColor(accent);
   root.dataset.themePrimary =
     tokens === THEME_PRESETS["cool-grey"].tokens ? "default" : darkText ? "black" : "white";
-  root.dataset.themeLayout = layout;
+  syncThemeLayout();
   root.dataset.themeCard = cardStyle;
   root.dataset.themeButton = buttonStyle;
   root.dataset.themeBokeh = preset?.bokeh ? "on" : "off";
