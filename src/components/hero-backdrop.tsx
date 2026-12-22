@@ -35,6 +35,10 @@ function Layer({
   const lowUrl = tmdbBackdropAtSize(url, "w300");
   const highUrl = tmdbBackdropAtSize(url, fullQuality ? "original" : "w1280");
   const canBlurUp = first && lowUrl !== highUrl;
+  // An original can take seconds to arrive; a sharp 1280 px copy covers the wait.
+  const quickUrl = tmdbBackdropAtSize(url, "w1280");
+  const showQuick = canBlurUp && fullQuality && !openingScene && quickUrl !== highUrl;
+  const [quickReady, setQuickReady] = useState(false);
   const [ready, setReady] = useState(false);
   const measured = useRef(false);
   const done = (width: number, height: number) => {
@@ -78,6 +82,17 @@ function Layer({
           aria-hidden="true"
           decoding="async"
           className="absolute inset-0 h-full w-full scale-105 object-cover blur-2xl"
+        />
+      )}
+      {showQuick && (
+        <img
+          src={quickUrl}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          onLoad={() => setQuickReady(true)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${quickReady ? "opacity-100" : "opacity-0"}`}
+          style={{ objectPosition }}
         />
       )}
       {bitmap ? (
