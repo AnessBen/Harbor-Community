@@ -6,6 +6,7 @@ import { useDockDrag, type DockSpot } from "./sports/use-dock-drag";
 import { readEmbedRect } from "@/lib/player/embed-rect";
 import { EmbeddedBroadcastPlayer } from "./sports/embedded-broadcast-player";
 import { resolveChromeTheme } from "@/lib/theme";
+import { consumeBack } from "@/lib/back-intercept";
 import { useLocalBackCapability } from "@/lib/use-local-back-capability";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { useBigPicture } from "@/lib/big-picture";
@@ -772,16 +773,19 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     }
     await closePlayer();
   }, [src, replacePlayerSrc, closePlayer]);
+  const [episodePanelOpen, setEpisodePanelOpen] = useState(false);
   useLocalBackCapability(true);
   useEffect(() => {
     const onLocalBack = (e: Event) => {
       e.preventDefault();
       if (dismissChatHistory()) return;
+      // The open panel is the newest back handler, so it closes and the player stays.
+      if (episodePanelOpen && consumeBack()) return;
       void backFromPlayer();
     };
     window.addEventListener("harbor:local-back", onLocalBack);
     return () => window.removeEventListener("harbor:local-back", onLocalBack);
-  }, [backFromPlayer]);
+  }, [backFromPlayer, episodePanelOpen]);
 
   const playerNavigation =
     settings.tvNavigation && settings.playerTvNavigation && !screenLocked && !src.pipDocked;
@@ -910,7 +914,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     }
   }, [liveOverlay, pickAnother]);
 
-  const [episodePanelOpen, setEpisodePanelOpen] = useState(false);
   const { watchedFor } = usePlayerWatched({
     meta: src.meta,
     authKey,

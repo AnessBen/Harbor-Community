@@ -83,6 +83,14 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                         host.startActivity(Intent.createChooser(view, null))
                     }
                     "bars" -> paintBars(Color.rgb(data.getInt("r"), data.getInt("g"), data.getInt("b")), data.getBoolean("light"))
+                    // Swipes that start here belong to the page, not to Android's back gesture.
+                    "swipe-area" -> web.let { view ->
+                        val scale = data.getDouble("scale")
+                        fun px(key: String) = (data.getDouble(key) * scale).toInt()
+                        androidx.core.view.ViewCompat.setSystemGestureExclusionRects(view,
+                            if (data.has("left")) listOf(android.graphics.Rect(px("left"), px("top"), px("right"), px("bottom")))
+                            else emptyList())
+                    }
                     "background" -> HarborBackgroundService.sync(host, data)
                     "alarms" -> HarborAlarm.refresh(host, data)
                     "notify" -> HarborBackgroundService.alert(host, data)
