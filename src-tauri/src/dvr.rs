@@ -469,7 +469,9 @@ pub async fn dvr_reveal(_app: AppHandle, path: String) -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = std::process::Command::new("xdg-open").arg(&target).spawn();
+        let mut command = std::process::Command::new("xdg-open");
+        crate::system_env::use_system_libraries(&mut command);
+        let _ = command.arg(&target).spawn();
     }
     Ok(())
 }

@@ -99,6 +99,8 @@ async fn find_python() -> Result<Python, String> {
         cmd.args(prefix)
             .args(["-I", "-c", "import sys; print(sys.version_info.major)"]);
         cmd.kill_on_drop(true);
+        #[cfg(target_os = "linux")]
+        crate::system_env::use_system_libraries(cmd.as_std_mut());
         #[cfg(windows)]
         cmd.creation_flags(0x0800_0000);
         if let Ok(Ok(output)) =
@@ -139,6 +141,8 @@ fn base_command(python: &Python) -> Command {
     let mut cmd = Command::new(&python.program);
     cmd.args(&python.prefix);
     cmd.kill_on_drop(true);
+    #[cfg(target_os = "linux")]
+    crate::system_env::use_system_libraries(cmd.as_std_mut());
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
     cmd

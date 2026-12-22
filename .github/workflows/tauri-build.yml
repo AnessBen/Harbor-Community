@@ -59,6 +59,7 @@ jobs:
             libmpv-dev \
             libpulse-dev \
             librsvg2-dev \
+            squashfs-tools \
             libssl-dev \
             libudev-dev \
             libwebkit2gtk-4.1-dev \
@@ -225,6 +226,10 @@ jobs:
           # linuxdeploy resolves the bundled JRE's libnio.so and fails unless it can see libjvm.so in lib/server.
           LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/resources/capstan/runtime/lib/server:${{ github.workspace }}/src-tauri/target/${{ matrix.platform.target }}/release/bundle/appimage/Harbor.AppDir/usr/lib/Harbor/resources/capstan/runtime/lib/server
         run: pnpm tauri build --target ${{ matrix.platform.target }} --bundles deb,appimage --verbose
+
+      - name: Make the AppImage run on newer distributions
+        if: contains(matrix.platform.runner, 'ubuntu')
+        run: bash scripts/linux-appimage-compat.sh "$(find "src-tauri/target/${{ matrix.platform.target }}/release/bundle/appimage" -maxdepth 1 -name 'Harbor_*.AppImage' -print -quit)"
 
       - name: Sign the Linux AppImage for the updater
         if: contains(matrix.platform.runner, 'ubuntu') && steps.sign.outputs.enabled == 'true'
