@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Wifi, WifiOff, BatteryCharging, CloudOff } from "lucide-react";
-import { isAndroid } from "@/lib/platform";
+import { isAndroid, isTvBuild } from "@/lib/platform";
 import { useSyncQueueStale } from "@/lib/profile-sync";
 import { useBpT } from "./bp-i18n";
 
@@ -18,7 +18,8 @@ function useBattery(): BatteryInfo | null {
 
   useEffect(() => {
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
-    if (typeof nav.getBattery !== "function") return;
+    // A TV has none, but its browser still reports one at 100%.
+    if (isTvBuild() || typeof nav.getBattery !== "function") return;
     let battery: BatteryLike | null = null;
     let alive = true;
     const sync = () => {
