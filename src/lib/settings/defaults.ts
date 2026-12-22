@@ -387,8 +387,10 @@ export const DEFAULT: Settings = {
   secondarySubLang: "",
   subSecondaryPlacement: "top",
   subSecondaryScale: 0.85,
-  subtitleAutoSync: false,
-  autoSyncApplyStructural: false,
+  subtitleAutoSync: true,
+  autoSyncApplyStructural: true,
+  // Set for new installs too, or turning auto sync off would be undone by the upgrade in load.ts.
+  _autoSyncOnV1: true,
   autoSyncDrift: false,
   subtitleAutoSyncAsr: true,
   subtitleMoonshineLanguage: "auto",

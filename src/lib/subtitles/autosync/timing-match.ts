@@ -95,6 +95,8 @@ export function alignmentOutcome(
   result: NativeAlignment,
   cues: SubCue[],
   source: "builtin" | "speech",
+  /** The viewer's choice for corrections worked out from audio: apply them, or ask first. */
+  applySpeech = true,
 ): PipelineOutcome | null {
   const candidate = alignmentTransform(result);
   if (!candidate) return null;
@@ -104,7 +106,7 @@ export function alignmentOutcome(
   const aligned = largestShiftSec(cues, candidate) < smallest;
   return {
     decision: {
-      decision: aligned ? "refuse" : "apply",
+      decision: aligned ? "refuse" : source === "builtin" || applySpeech ? "apply" : "offer",
       reason: aligned ? "The subtitle already lines up." : "The subtitle was lined up.",
       bindingRule: aligned
         ? "already-good"

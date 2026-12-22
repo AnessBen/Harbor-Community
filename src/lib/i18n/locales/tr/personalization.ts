@@ -1534,8 +1534,6 @@ const personalization: Record<string, string> = {
   "When a new season premieres": "Yeni bir sezon başladığında",
   "When a release ships multiple audio tracks, Harbor selects the first match from this list.":
     "Bir sürüm birden fazla ses parçasıyla geldiğinde Harbor bu listedeki ilk eşleşmeyi seçer.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Altyazı erken veya geç geldiğinde Harbor konuşmayı ölçer ve zamanlamayı kendiliğinden düzeltir. Varsayılan olarak kapalıdır.",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Bir bölüm bittiğinde sonrakini otomatik olarak başlatır. Kapalı olduğunda bölüm biter ve oynatma durur.",
   "When off, a P2P transfer stops the moment you close or switch the stream, so nothing keeps downloading in the background. Turn on to let it keep going after you leave; manage or pause those from the Downloads tab.":

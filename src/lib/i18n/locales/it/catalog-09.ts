@@ -775,8 +775,6 @@ const catalog09: Record<string, string> = {
     "Se una versione include più tracce audio, Harbor seleziona la prima corrispondenza in questo elenco.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Se un sottotitolo è in anticipo o in ritardo, Harbor analizza il parlato e ne corregge automaticamente la sincronizzazione.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Se un sottotitolo è in anticipo o in ritardo, Harbor analizza il parlato e ne corregge automaticamente la sincronizzazione. Disattivato per impostazione predefinita.",
   "When a title is in your local library": "Quando un titolo è nella libreria locale",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Alla fine di un Episodio, avvia automaticamente quello successivo. Se l'opzione è disattivata, l'Episodio termina e la riproduzione si ferma.",

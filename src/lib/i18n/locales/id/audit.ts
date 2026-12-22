@@ -1524,8 +1524,6 @@ const audit: Record<string, string> = {
     "Saat film atau episode dimulai, tampilkan sebentar panduan orang tua IMDb (kekerasan, kata-kata kasar, penggunaan zat, adegan menakutkan, dan lainnya) beserta tingkat keparahannya. Menghilang otomatis.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Jika subtitle muncul terlalu awal atau terlambat, Harbor menganalisis ucapan dan mengoreksi waktu subtitle secara otomatis.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Jika subtitle muncul terlalu awal atau terlambat, Harbor menganalisis ucapan dan mengoreksi waktu subtitle secara otomatis. Nonaktif secara default.",
   "When the Up Next pill appears before an episode ends. Auto scales to the episode length, so short episodes stop prompting so early. Off hides it.":
     "Waktu munculnya label Berikutnya sebelum episode berakhir. Otomatis menyesuaikan dengan durasi episode agar episode pendek tidak memunculkannya terlalu dini. Jika dinonaktifkan, label akan disembunyikan.",
   "When you exit playback, keep the window fullscreen instead of dropping back to a window. Turn off to leave fullscreen automatically whenever the player closes.":

@@ -663,8 +663,6 @@ const catalog11: Record<string, string> = {
     "릴리스에 오디오 트랙이 여러 개 있으면 Harbor가 이 목록에서 처음 일치하는 트랙을 선택합니다.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "자막이 빠르거나 늦으면 Harbor가 음성을 분석해 타이밍을 자동으로 보정합니다.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "자막이 빠르거나 느리면 Harbor가 음성을 분석해 타이밍을 자동으로 보정합니다. 기본값은 꺼짐입니다.",
   "When a title is in your local library": "작품이 로컬 라이브러리에 있을 때",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "에피소드가 끝나면 다음 에피소드를 자동으로 재생합니다. 끄면 해당 에피소드가 끝난 뒤 재생이 중지됩니다.",

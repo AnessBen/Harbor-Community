@@ -489,6 +489,7 @@ export type Settings = {
   subSecondaryPlacement: "top" | "bottom";
   subSecondaryScale: number;
   subtitleAutoSync: boolean;
+  _autoSyncOnV1: boolean;
   autoSyncApplyStructural: boolean;
   autoSyncDrift: boolean;
   subtitleAutoSyncAsr: boolean;

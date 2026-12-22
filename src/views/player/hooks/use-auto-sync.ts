@@ -969,9 +969,14 @@ export function useAutoSync(params: {
                   `[harbor/autosync] ${source}=${result.status} score=${result.score.toFixed(2)} lead=${result.lead.toFixed(2)} heard=${result.heardSec.toFixed(0)} span=${result.span.toFixed(2)} parts=${result.segments.length} offset=${result.segments[0]?.offsetSec.toFixed(2) ?? "na"} ratio=${result.segments[0]?.ratio.toFixed(4) ?? "na"} run=${runLabel}`,
                 ],
               }).catch(() => {});
-              const outcome = alignmentOutcome(result, cues, source);
+              const outcome = alignmentOutcome(
+                result,
+                cues,
+                source,
+                settingsRef.current.autoSyncApplyStructural,
+              );
               if (!outcome) return false;
-              if (outcome.candidate?.kind === "affine" && outcome.decision.decision === "apply") {
+              if (outcome.candidate?.kind === "affine" && outcome.decision.decision !== "refuse") {
                 lastReportRef.current = {
                   ctx,
                   transform: outcome.candidate,

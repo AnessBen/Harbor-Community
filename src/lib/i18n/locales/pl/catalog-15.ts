@@ -115,8 +115,6 @@ const catalog15: Record<string, string> = {
     "Jeśli wydanie zawiera wiele ścieżek dźwiękowych, Harbor wybiera pierwsze dopasowanie z tej listy.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Gdy napisy pojawiają się za wcześnie lub za późno, Harbor analizuje mowę i automatycznie koryguje ich synchronizację.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Gdy napisy pojawiają się za wcześnie lub za późno, Harbor analizuje mowę i samodzielnie koryguje ich czas. Funkcja jest domyślnie wyłączona.",
   "When a title is in your local library": "Gdy tytuł znajduje się w lokalnej bibliotece",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Po zakończeniu odcinka automatycznie rozpoczyna odtwarzanie następnego. Po wyłączeniu odcinek dobiegnie końca, a odtwarzanie zostanie zatrzymane.",

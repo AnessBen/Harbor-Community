@@ -295,6 +295,11 @@ export function parseStoredSettings(raw: string | null): {
     if (typeof parsed.contentAdvisoryShowIgnore !== "boolean") {
       parsed.contentAdvisoryShowIgnore = true;
     }
+    if (!parsed._autoSyncOnV1) {
+      parsed.subtitleAutoSync = true;
+      parsed.autoSyncApplyStructural = true;
+      parsed._autoSyncOnV1 = true;
+    }
     if (!parsed._anilistSyncOnV1) {
       parsed.anilistAutoSync = true;
       parsed._anilistSyncOnV1 = true;

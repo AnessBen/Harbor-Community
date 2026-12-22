@@ -662,8 +662,6 @@ const catalog: Record<string, string> = {
     "Jika suatu rilis memiliki beberapa trek audio, Harbor memilih kecocokan pertama dari daftar ini.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Jika subtitle terlalu cepat atau terlambat, Harbor mengukur ucapan dan mengoreksi waktunya secara otomatis.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Jika subtitle terlalu cepat atau terlambat, Harbor mengukur ucapan dan mengoreksi waktunya secara otomatis. Nonaktif secara default.",
   "When a title is in your local library": "Saat suatu judul ada di perpustakaan lokal Anda",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Saat episode berakhir, mulai episode berikutnya secara otomatis. Jika dinonaktifkan, episode akan selesai lalu berhenti.",

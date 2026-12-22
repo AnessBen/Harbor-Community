@@ -47,6 +47,13 @@ test("a confident match is applied without asking, whatever correction it needs"
   assert.equal(cut!.candidate!.kind === "piecewise" && cut!.candidate!.segments[1].toSec, Infinity);
 });
 
+test("a viewer who reviews audio corrections is asked first", () => {
+  const speech = alignmentOutcome(found([segment(4)]), cues, "speech", false);
+  assert.equal(speech?.decision.decision, "offer");
+  const builtin = alignmentOutcome(found([segment(4)]), cues, "builtin", false);
+  assert.equal(builtin?.decision.decision, "apply");
+});
+
 test("nothing is applied when nothing fits or nothing could be compared", () => {
   for (const status of ["different", "unavailable"] as const) {
     assert.equal(alignmentOutcome({ ...found([]), status }, cues, "builtin"), null);

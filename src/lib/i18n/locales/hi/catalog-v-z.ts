@@ -269,8 +269,6 @@ const catalogVZ: Record<string, string> = {
     "जब किसी रिलीज़ में कई ऑडियो ट्रैक हों, तो Harbor इस सूची से पहला मेल चुनता है।",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "जब कोई सबटाइटल समय से पहले या देर से चलता है, तो Harbor बोली का विश्लेषण करके उसकी टाइमिंग अपने-आप ठीक करता है।",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "जब सबटाइटल जल्दी या देर से चलता है, तो Harbor संवाद को मापकर अपने-आप उसकी टाइमिंग ठीक करता है। डिफ़ॉल्ट रूप से बंद।",
   "When a title is in your local library": "जब कोई टाइटल आपकी लोकल लाइब्रेरी में हो",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "एपिसोड खत्म होने पर अगला एपिसोड अपने-आप शुरू करें। बंद होने पर एपिसोड पूरा होकर रुक जाता है।",
