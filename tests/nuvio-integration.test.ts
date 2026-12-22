@@ -93,7 +93,7 @@ test("Issue 1: Player scrobble hook is mounted in use-player-media pipeline and 
   );
   assert.match(
     playerMediaSrc,
-    /useNuvioScrobble\(\{\s*src,\s*snap,\s*season,\s*episode\s*\}\)/,
+    /useNuvioScrobble\(\{\s*src,\s*snap: progressSnap,\s*season,\s*episode\s*\}\)/,
     "useNuvioScrobble must be mounted alongside Trakt, Simkl, and PMDB",
   );
 

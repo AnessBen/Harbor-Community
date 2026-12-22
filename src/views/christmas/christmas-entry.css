@@ -252,3 +252,11 @@
   width: 20px;
   height: 24px;
 }
+
+/* The TMDB setup bar overlays the top of the hero until it is dismissed. */
+body:has([data-tmdb-nudge]) [data-hero-overlay-slot="seasonal"]:not(.harbor-hero-full *) {
+  top: 88px;
+}
+body:has([data-tmdb-nudge]) .harbor-hero-full [data-hero-overlay-slot="seasonal"] {
+  top: 200px;
+}

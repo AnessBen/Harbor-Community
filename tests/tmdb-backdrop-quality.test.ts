@@ -73,12 +73,16 @@ test("detail backdrop URL selection respects the full-quality setting", () => {
   assert.equal(toHiResBackdrop(undefined, true), undefined);
 });
 
-test("detail hero loads w300 placeholders and honors full-quality choice", () => {
+test("detail hero covers the wait for its chosen quality with smaller copies", () => {
   assert.deepEqual(
     urls(
       renderToStaticMarkup(React.createElement(HeroBackdrop, { url: original, fullQuality: true })),
     ),
-    ["https://image.tmdb.org/t/p/w300/backdrop.jpg", original],
+    [
+      "https://image.tmdb.org/t/p/w300/backdrop.jpg",
+      "https://image.tmdb.org/t/p/w1280/backdrop.jpg",
+      original,
+    ],
   );
   assert.deepEqual(
     urls(
