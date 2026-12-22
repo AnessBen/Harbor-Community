@@ -116,7 +116,7 @@ export function BpStepLanguage() {
                   <span
                     lang={lang.code}
                     dir={lang.rtl ? "rtl" : "ltr"}
-                    className={`truncate text-[clamp(16px,2.4vh,30px)] font-semibold leading-tight ${
+                    className={`max-w-full self-start truncate text-[clamp(16px,2.4vh,30px)] font-semibold leading-tight ${
                       lang.rtl ? "font-arabic" : ""
                     }`}
                   >
