@@ -41,7 +41,7 @@ async function withRows(
     clientWidth: { configurable: true, get: () => 1000 },
     scrollWidth: { configurable: true, get: () => Math.max(1000, 170 * (cellsIn(0)?.length ?? 0)) },
   });
-  const page = { column: undefined, isRendered: false };
+  const page = { column: undefined, isRendered: false, phone: false };
   dom.window.getComputedStyle = () => ({ gridAutoColumns: page.column });
   globalThis.getComputedStyle = dom.window.getComputedStyle;
   dom.window.HTMLElement.prototype.checkVisibility = (options) =>
@@ -64,7 +64,11 @@ async function withRows(
   const view = { rememberRowScroll: () => {}, recallRowScroll: () => saved };
   const mocks = {
     "@/lib/theme": { usesBuiltInStyles: () => true },
-    "@/lib/platform": { isWebOsTv: () => webOS, isTvBuild: () => webOS },
+    "@/lib/platform": {
+      isWebOsTv: () => webOS,
+      isTvBuild: () => webOS,
+      isMobilePhoneLayout: () => page.phone,
+    },
     "react-dom": { flushSync: (task) => task() },
     react: {
       ...React,
@@ -134,6 +138,7 @@ async function withRows(
     cards,
     renders,
     cellsRendered,
+    phone: () => (page.phone = true),
     column: (value) => (page.column = value),
     browserRenders: (value) => (page.isRendered = value),
     skips: (name) =>
@@ -321,14 +326,15 @@ test("webOS uses the measured Home grid to prepare nearby cards on horizontal sc
   );
 });
 
-test("phone lookahead uses a smaller preparation range without losing visible cards", async () => {
+test("a phone row prepares a flick's worth of cards, the ones on screen first", async () => {
   await withRows(async (page) => {
+    page.phone();
     await page.render(page.row("card", 20, { compactLookahead: true }));
     assert.deepEqual(page.nearMargins(), ["450px 0px"]);
     await page.measure();
     await page.near(600);
     await page.settle();
-    assert.deepEqual(page.cellMargins(), ["150px"]);
+    assert.deepEqual(page.cellMargins(), ["1200px"]);
     assert.deepEqual(page.built(), names(0, 5));
   });
 });

@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { observeResize, observeWithin } from "@/lib/visibility";
-import { isTvBuild } from "@/lib/platform";
+import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { usesBuiltInStyles } from "@/lib/theme";
 import { isScrollActive, runAfterScroll } from "@/lib/scroll-activity";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -35,6 +35,8 @@ function columnSpan(value?: string): number {
   return span ? Math.max(1, Number(span)) : 1;
 }
 const NEAR_MARGIN = "300px";
+// A flick crosses several phone screens before new artwork can arrive.
+const PHONE_NEAR_MARGIN = "1200px";
 const PAGE_MARGIN = "800px 0px";
 const FAR_RELEASE_MS = 15000;
 const RESIZE_SETTLE_MS = 150;
@@ -42,6 +44,9 @@ const RESIZE_SETTLE_MS = 150;
 // can fill more cards at once.
 const CARD_UPDATES_DURING_SCROLL = 1;
 const CARD_UPDATES_AT_REST = 6;
+// A sideways flick on a phone moves one row, which the page's scroll activity never sees.
+const ROW_FLICK_IDLE_MS = 120;
+let lastRowFlick = -Infinity;
 const pendingCardUpdates = new Map<() => void, RefObject<boolean> | undefined>();
 let cardUpdateFrame: number | undefined;
 // React can merge several animation callbacks into one expensive commit.
@@ -62,7 +67,8 @@ function updateQueuedCards() {
   cardUpdateFrame = undefined;
   const webOS = isTvBuild();
   const scrolling = isScrollActive();
-  const perFrame = scrolling ? CARD_UPDATES_DURING_SCROLL : CARD_UPDATES_AT_REST;
+  const moving = scrolling || performance.now() - lastRowFlick < ROW_FLICK_IDLE_MS;
+  const perFrame = moving ? CARD_UPDATES_DURING_SCROLL : CARD_UPDATES_AT_REST;
   // A full LazyMount or an offscreen row can take several frames on LG.
   // Keep lookahead at React's normal priority so it can yield to input.
   // Transition work can starve for the entire gesture on Chromium 87.
@@ -177,7 +183,7 @@ const LazyChild = memo(function LazyChild({
   shownWidth,
   isSkipped,
   rowOnScreen,
-  compactLookahead,
+  phone,
   shape,
   span,
   expansion,
@@ -193,7 +199,7 @@ const LazyChild = memo(function LazyChild({
   shownWidth: (column: number, columns: number, rendered?: boolean) => number | null | undefined;
   isSkipped: (observationTime?: number) => boolean;
   rowOnScreen: RefObject<boolean>;
-  compactLookahead: boolean;
+  phone: boolean;
   shape: RowShape;
   span?: string;
   expansion?: {
@@ -261,9 +267,17 @@ const LazyChild = memo(function LazyChild({
       setCardWidth(shownWidth(column, columns, rendered) ?? null);
       setVisible(true);
     };
+    // The long phone lookahead must not delay the cards of the next row down.
+    const shownFirst = phone
+      ? {
+          get current() {
+            return rowOnScreen.current && shownWidth(column, columns) !== null;
+          },
+        }
+      : rowOnScreen;
     const queueMount = () => {
       cancelMount?.();
-      cancelMount = queueRowCardUpdate(mount, rowOnScreen);
+      cancelMount = queueRowCardUpdate(mount, shownFirst);
     };
     const syncCell = (visible: boolean, observationTime?: number) => {
       rendered = visible;
@@ -308,7 +322,7 @@ const LazyChild = memo(function LazyChild({
       queueMount();
     const stop = observeWithin(
       el,
-      compactLookahead ? "150px" : NEAR_MARGIN,
+      phone ? PHONE_NEAR_MARGIN : NEAR_MARGIN,
       (entry) => syncCell(entry.isIntersecting, entry.time),
       root,
     );
@@ -328,7 +342,7 @@ const LazyChild = memo(function LazyChild({
     shownWidth,
     isSkipped,
     rowOnScreen,
-    compactLookahead,
+    phone,
   ]);
 
   // A long TV row may have hundreds of offscreen cards. Its grid already
@@ -482,7 +496,7 @@ export function Row({
   webOsEagerColumns?: number;
   /** Retain only the prepared columns of a frequently revisited rail. */
   retainWindow?: boolean;
-  /** Use a smaller offscreen preparation range for phone catalog rails. */
+  /** Prepare fewer rows above and below the screen, for phone catalog rails. */
   compactLookahead?: boolean;
   renderTrack?: (width: number, near: boolean) => ReactNode;
   /** Keep the interactive header mounted while the track loads or is empty. */
@@ -501,6 +515,7 @@ export function Row({
   titleScale?: number;
 }) {
   const { settings } = useSettings();
+  const phone = isMobilePhoneLayout();
   const t = useT();
   const { rememberRowScroll, recallRowScroll } = useViewActions();
   const pageScrollRoot = useContext(ScrollRootContext);
@@ -956,6 +971,7 @@ export function Row({
     });
     let saveTimer: number | null = null;
     const onScroll = () => {
+      if (phone) lastRowFlick = performance.now();
       readPos(track);
       trackUpdates?.forEach((refresh) => refresh());
       scheduleMeasure();
@@ -1363,7 +1379,7 @@ export function Row({
               }}
               onClickCapture={onClickCapture}
               onDragStart={(e) => e.preventDefault()}
-              className={`harbor-row-track items-start gap-5 overflow-x-auto overflow-y-hidden ${trackPad} [scroll-snap-type:x_mandatory] [&>*]:[scroll-snap-align:start] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] [overflow-anchor:none] [overscroll-behavior-x:contain] [&_img]:select-none [&_img]:[-webkit-user-drag:none] ${
+              className={`harbor-row-track items-start gap-5 overflow-x-auto overflow-y-hidden ${trackPad} ${phone ? "" : "[scroll-snap-type:x_mandatory]"} [&>*]:[scroll-snap-align:start] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] [overflow-anchor:none] [overscroll-behavior-x:contain] [&_img]:select-none [&_img]:[-webkit-user-drag:none] ${
                 expandingCards
                   ? "harbor-expanding-card-scope harbor-expanding-row flex flex-nowrap"
                   : "grid grid-flow-col"
@@ -1429,7 +1445,7 @@ export function Row({
                     shownWidth={shownWidth}
                     isSkipped={isSkipped}
                     rowOnScreen={onScreenRef}
-                    compactLookahead={compactLookahead}
+                    phone={phone}
                     shape={effShape}
                     span={span}
                     expansion={

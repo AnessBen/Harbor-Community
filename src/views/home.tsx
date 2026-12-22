@@ -1647,7 +1647,9 @@ const HomeContent = memo(function HomeContent({
           className={`relative flex flex-col ${mobilePreview ? "gap-6" : "gap-12"}`}
         >
           {!editMode && <PosterScene />}
-          {!mobilePreview && (
+          {mobilePreview ? (
+            tmdbNudge
+          ) : (
             <div className={tmdbNudgePosition}>
               <div className="pointer-events-auto">{tmdbNudge}</div>
             </div>
@@ -1860,7 +1862,6 @@ const HomeContent = memo(function HomeContent({
             <>
               {!showContinueWatchingFirst && cwBlock}
               {streamingRail}
-              {tmdbNudge}
               {!editMode && settings.homeMode !== "classic" && (
                 <div className="self-start">
                   <CustomizeBar

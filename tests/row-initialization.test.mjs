@@ -47,7 +47,11 @@ test("row initialization consumes observer width and passes the known page scrol
     posterDockMagnification: false,
   };
   const mocks = {
-    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
+    "@/lib/platform": {
+      isWebOsTv: () => false,
+      isTvBuild: () => false,
+      isMobilePhoneLayout: () => false,
+    },
     "react-dom": { flushSync: (task) => task() },
     react: React,
     "@/lib/poster-dock": { resetPosterDock: () => {}, updatePosterDock: () => {} },
