@@ -139,6 +139,7 @@ function byItself(
     continuation: undefined,
     episode: undefined,
     isAnimeMetaId: false,
+    pick: { blocked: false },
     inviteKey: "tt0000001||",
     isLiveLikeContent: false,
     isDownload: false,

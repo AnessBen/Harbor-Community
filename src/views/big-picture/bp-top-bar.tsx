@@ -284,7 +284,11 @@ const BpTabButton = memo(function BpTabButton({
       <span data-bp-tab-icon className={ICON_BOX}>
         {tab.icon(on)}
       </span>
-      {!compact && on && <span className="hidden min-[1400px]:inline">{title}</span>}
+      {!compact && on && (
+        <span data-bp-tab-label className="hidden min-[1400px]:inline">
+          {title}
+        </span>
+      )}
     </button>
   );
 });
@@ -316,7 +320,8 @@ export function BpTopBar({ active }: { active: BigPictureTabKind }) {
 
   const onHint = useCallback((el: HTMLElement | null, label: string) => {
     const nav = navRef.current;
-    if (!el || !nav || !label) {
+    const labelled = el?.querySelector<HTMLElement>("[data-bp-tab-label]")?.offsetWidth;
+    if (!el || !nav || !label || labelled) {
       setHint(null);
       return;
     }

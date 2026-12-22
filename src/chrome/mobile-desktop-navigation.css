@@ -1215,7 +1215,7 @@ html[data-harbor-phone-layout] [data-stream-check] button {
 }
 
 html[data-harbor-phone-layout] [data-onboarding] {
-  z-index: 500;
+  z-index: 230;
   background: var(--color-canvas);
 }
 html[data-harbor-phone-layout] [data-onboarding] > div {

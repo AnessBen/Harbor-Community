@@ -577,7 +577,7 @@ const sweepD: Record<string, string> = {
   "No such captain": "查无此船长",
   "no tab locks": "没有锁定的标签页",
   "No tabs selected": "未选择标签页",
-  "No telemetry, no servers, no bundled keys.": "无遥测、无服务器、不内置密钥。",
+  "You choose your sources. No bundled keys.": "来源由你选择，不内置密钥。",
   "No themes match your filter.": "没有符合筛选条件的主题。",
   "No titles clear that rating.": "没有作品达到该评分要求。",
   "No titles match these filters.": "没有符合这些筛选条件的内容。",

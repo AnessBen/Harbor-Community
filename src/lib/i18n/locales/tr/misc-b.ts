@@ -716,8 +716,8 @@ const miscB: Record<string, string> = {
   "No story summary is available for this eBook.": "Bu eKitap için hikâye özeti bulunmuyor.",
   "No streaming sources yet": "Henüz yayın kaynağı yok",
   "No subtitle languages set": "Altyazı dili ayarlanmadı",
-  "No telemetry, no servers, no bundled keys.":
-    "Telemetri yok, sunucu yok, paketlenmiş anahtar yok.",
+  "You choose your sources. No bundled keys.":
+    "Kaynaklarını sen seçersin. Paketlenmiş anahtar yok.",
   "No themes match your search.": "Aramanızla eşleşen tema yok.",
   "No themes to share yet": "Henüz paylaşılacak tema yok",
   "No threads for this title yet.": "Bu içerik için henüz konu yok.",

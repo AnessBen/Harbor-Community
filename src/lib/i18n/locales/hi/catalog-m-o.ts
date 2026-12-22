@@ -758,7 +758,7 @@ const catalogMO: Record<string, string> = {
     "कोई सबटाइटल नहीं मिला। ऊपर कोई दूसरा शीर्षक आज़माएँ या सीज़न और एपिसोड बदलें।",
   "No such captain": "ऐसा कोई कैप्टन नहीं",
   "No tabs selected": "कोई टैब चुना नहीं गया",
-  "No telemetry, no servers, no bundled keys.": "न टेलीमेट्री, न सर्वर, न ही साथ में दी गई कुंजियाँ।",
+  "You choose your sources. No bundled keys.": "अपने स्रोत आप चुनते हैं। साथ में कोई कुंजी नहीं दी गई।",
   "No themes match your filter.": "आपके फ़िल्टर से कोई थीम मेल नहीं खाती।",
   "No themes match your search.": "आपकी खोज से मेल खाती कोई थीम नहीं है।",
   "No themes to share yet": "अभी शेयर करने के लिए कोई थीम नहीं है",

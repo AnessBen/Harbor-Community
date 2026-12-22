@@ -687,7 +687,7 @@ const catalog06: Record<string, string> = {
     "자막을 찾지 못했습니다. 위에서 다른 제목을 선택하거나 시즌과 에피소드를 조정하세요.",
   "No such captain": "존재하지 않는 선장",
   "No tabs selected": "선택한 탭 없음",
-  "No telemetry, no servers, no bundled keys.": "원격 측정도, 서버도, 기본 제공 키도 없습니다.",
+  "You choose your sources. No bundled keys.": "소스는 직접 선택합니다. 기본 제공 키는 없습니다.",
   "No themes match your filter.": "필터와 일치하는 테마가 없습니다.",
   "No themes match your search.": "검색과 일치하는 테마가 없습니다.",
   "No themes to share yet": "아직 공유할 테마가 없습니다",
