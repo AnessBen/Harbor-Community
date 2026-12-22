@@ -34,6 +34,7 @@ import {
 import type { PlayerSrc } from "@/lib/view";
 import { useExitSnapshot } from "./use-exit-snapshot";
 import { usePowerInhibit } from "./use-power-inhibit";
+import { useProgressSnapshot } from "./use-progress-snapshot";
 import { useResumeAutosave } from "./use-resume-autosave";
 import { useLiveScrobbleResolution } from "@/lib/identity/use-live-scrobble";
 import { useActualPlayback } from "./use-actual-playback";
@@ -93,6 +94,7 @@ export function usePlayerMedia(params: {
     episode,
   } = params;
   const watchedThresholdRatio = watchedThreshold(settings, isAnimePlayback(src), 90) / 100;
+  const progressSnap = useProgressSnapshot(src, snap, season, episode);
 
   useWebviewMemory(engine === "mpv");
   const progressRef = useRef(0);
@@ -373,11 +375,11 @@ export function usePlayerMedia(params: {
     () => (liveScrobble.proof ? { ...src, episode: liveScrobble.proof.episode } : src),
     [src, liveScrobble.proof],
   );
-  useTraktScrobble({ src: trackerSrc, snap, liveScrobble });
-  useSimklScrobble({ src: trackerSrc, snap, liveScrobble });
-  usePublicMetaDbScrobble({ src: trackerSrc, snap, liveScrobble });
-  useMediaServerProgress({ src, snap });
-  useNuvioScrobble({ src, snap, season, episode });
+  useTraktScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  useSimklScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  usePublicMetaDbScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  useMediaServerProgress({ src, snap: progressSnap });
+  useNuvioScrobble({ src, snap: progressSnap, season, episode });
   const download = useVideoDownload({
     url: src.url,
     meta: src.meta,
@@ -439,7 +441,7 @@ export function usePlayerMedia(params: {
   useActualPlayback(src, snap);
   useResumeAutosave({
     src,
-    snap,
+    snap: progressSnap,
     season,
     episode,
     resolvedImdbId,
@@ -448,7 +450,7 @@ export function usePlayerMedia(params: {
   });
   useStremioSync({
     src,
-    snap,
+    snap: progressSnap,
     authKey,
     resolvedImdbId,
     resolvedImdbVerified,
@@ -475,6 +477,7 @@ export function usePlayerMedia(params: {
   }, [engine, src.url, src.meta.name, src.meta.poster, src.episode, snap.durationSec]);
 
   return {
+    progressSnap,
     resolvedImdbId,
     resolvedImdbVerified,
     suspendAutoSyncForManualTiming: autoSync.suspendForManualTiming,

@@ -619,6 +619,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const enterLiveSyncRef = useRef<() => void>(() => {});
   const handleEnterSync = useCallback(() => enterLiveSyncRef.current(), []);
   const {
+    progressSnap,
     resolvedImdbId,
     resolvedImdbVerified,
     subAssNative,
@@ -703,7 +704,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     src: activeMediaSrc,
     season,
     episode,
-    snap,
+    snap: progressSnap,
     bridgeRef,
     liveUrl,
     liveStreamRef,
