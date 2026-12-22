@@ -95,7 +95,7 @@ export default defineConfig(({ mode }) => {
               /(["'`])\/(?=(?:avatars|awards|christmas|explore-icons|kids|player-icons|reader-icons|remote-icons|services|spooktober|universe-logos)\/|[\w-]+\.(?:png|riv|svg|webp)["'`])/g,
               "$1./",
             )
-            .replaceAll("./services/", "./provider-icons/");
+            .replace(/\.\/services\//g, "./provider-icons/");
         },
         transformIndexHtml: {
           order: "pre",
