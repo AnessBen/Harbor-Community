@@ -13,6 +13,12 @@ use tokio::process::Command;
 #[cfg(not(all(target_os = "android", feature = "phone")))]
 const VERSION: &str = "0.1.6";
 #[cfg(not(all(target_os = "android", feature = "phone")))]
+const PIP_URL: &str = "https://files.pythonhosted.org/packages/29/a2/d40fb2460e883eca5199c62cfc2463fd261f760556ae6290f88488c362c0/pip-25.1.1-py3-none-any.whl";
+#[cfg(not(all(target_os = "android", feature = "phone")))]
+const PIP_SHA256: &str = "2913a38a2abf4ea6b64ab507bd9e967f3b53dc1ede74b01b0931e1ce548751af";
+#[cfg(not(all(target_os = "android", feature = "phone")))]
+const PIP_MAX_BYTES: usize = 4_000_000;
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 const RESULT_PREFIX: &str = "HARBOR_MOONSHINE_RESULT=";
 const SUPPORTED_LANGUAGES: &[&str] = &["en", "ar", "de", "es", "ja", "zh", "tl", "vi"];
 
@@ -242,21 +248,82 @@ pub async fn moonshine_model_status(
 }
 
 #[cfg(not(all(target_os = "android", feature = "phone")))]
+fn verified_pip(bytes: &[u8]) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    if format!("{:x}", Sha256::digest(bytes)) == PIP_SHA256 {
+        Ok(())
+    } else {
+        Err("moonshine-pip-verification-failed".into())
+    }
+}
+
+/// The arguments that start pip. Debian and Ubuntu ship Python without it, so there a pinned copy
+/// is run straight from its wheel, leaving the system's Python untouched.
+#[cfg(not(all(target_os = "android", feature = "phone")))]
+async fn pip_args(python: &Python, root: &Path) -> Result<Vec<std::ffi::OsString>, String> {
+    let mut probe = base_command(python);
+    probe.args(["-I", "-m", "pip", "--version"]);
+    if output(probe, 20).await?.status.success() {
+        return Ok(vec!["-m".into(), "pip".into()]);
+    }
+    let wheel = root.join("pip-25.1.1-py3-none-any.whl");
+    let cached = tokio::fs::read(&wheel).await.unwrap_or_default();
+    if verified_pip(&cached).is_err() {
+        let failed = |_| "moonshine-pip-download-failed".to_owned();
+        let mut response = reqwest::Client::builder()
+            .user_agent("Harbor")
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(90))
+            .build()
+            .map_err(failed)?
+            .get(PIP_URL)
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(failed)?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(failed)? {
+            if bytes.len() + chunk.len() > PIP_MAX_BYTES {
+                return Err("moonshine-pip-verification-failed".into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        verified_pip(&bytes)?;
+        tokio::fs::write(&wheel, &bytes)
+            .await
+            .map_err(|_| "moonshine-install-dir")?;
+    }
+    Ok(vec![wheel.join("pip").into_os_string()])
+}
+
+/// pip's own reason, shown to the person who pressed install and never logged.
+#[cfg(not(all(target_os = "android", feature = "phone")))]
+fn pip_failure(stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    match text.lines().rev().find_map(|l| l.trim().strip_prefix("ERROR:")) {
+        Some(reason) => format!(
+            "moonshine-runtime-install-failed: {}",
+            reason.trim().chars().take(200).collect::<String>()
+        ),
+        None => "moonshine-runtime-install-failed".into(),
+    }
+}
+
+#[cfg(not(all(target_os = "android", feature = "phone")))]
 #[tauri::command]
 pub async fn moonshine_runtime_install(app: tauri::AppHandle) -> Result<(), String> {
     if bundled_worker(&app).is_some() {
         return Ok(());
     }
     let python = find_python().await?;
-    let install_dir = root(&app)?.join("runtime");
+    let root = root(&app)?;
+    let install_dir = root.join("runtime");
     tokio::fs::create_dir_all(&install_dir)
         .await
         .map_err(|_| "moonshine-install-dir")?;
+    let pip = pip_args(&python, &root).await?;
     let mut cmd = base_command(&python);
-    cmd.args([
-        "-I",
-        "-m",
-        "pip",
+    cmd.arg("-I").args(pip).args([
         "install",
         "--disable-pip-version-check",
         "--no-warn-script-location",
@@ -267,7 +334,7 @@ pub async fn moonshine_runtime_install(app: tauri::AppHandle) -> Result<(), Stri
         .arg(format!("moonshine-voice=={VERSION}"));
     let result = output(cmd, 300).await?;
     if !result.status.success() {
-        return Err("moonshine-runtime-install-failed".into());
+        return Err(pip_failure(&result.stderr));
     }
     Ok(())
 }
@@ -355,6 +422,22 @@ pub async fn moonshine_transcribe_windows(
 #[cfg(test)]
 mod tests {
     use super::language_code;
+    #[cfg(not(all(target_os = "android", feature = "phone")))]
+    #[test]
+    fn a_changed_pip_download_is_refused_and_pip_errors_are_kept_short() {
+        assert!(super::verified_pip(b"not pip").is_err());
+        assert_eq!(
+            super::pip_failure(b"WARNING: x\nERROR: No matching distribution found\n"),
+            "moonshine-runtime-install-failed: No matching distribution found"
+        );
+        assert_eq!(
+            super::pip_failure(b"python3: No module named pip"),
+            "moonshine-runtime-install-failed"
+        );
+        let long = format!("ERROR: {}", "x".repeat(900));
+        assert!(super::pip_failure(long.as_bytes()).len() < 260);
+    }
+
     #[test]
     fn moonshine_languages_reject_unavailable_models() {
         assert_eq!(language_code("en-US"), Ok("en"));
