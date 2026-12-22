@@ -9,4 +9,6 @@ export default {
   "Add your Letterboxd username to link your profile here.":
     "Letterboxd 사용자 이름을 추가하면 여기에 프로필이 연결됩니다.",
   "Your saved Trakt, Simkl, MAL, and AniList logins.": "저장된 Trakt, Simkl, MAL, AniList 로그인.",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "선택 사항입니다. 팔로우하는 사람들의 리뷰만 보는 필터를 추가합니다.",
 } as Record<string, string>;

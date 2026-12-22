@@ -10,4 +10,6 @@ export default {
     "Add your Letterboxd username to link your profile here.",
   "Your saved Trakt, Simkl, MAL, and AniList logins.":
     "Your saved Trakt, Simkl, MAL, and AniList logins.",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "Optional. Adds a filter for reviews from people you follow.",
 } as Record<string, string>;

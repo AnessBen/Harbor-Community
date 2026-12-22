@@ -10,4 +10,6 @@ export default {
     "Tambahkan nama pengguna Letterboxd untuk menautkan profilmu di sini.",
   "Your saved Trakt, Simkl, MAL, and AniList logins.":
     "Login Trakt, Simkl, MAL, dan AniList yang tersimpan.",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "Opsional. Menambahkan filter untuk ulasan dari orang yang kamu ikuti.",
 } as Record<string, string>;

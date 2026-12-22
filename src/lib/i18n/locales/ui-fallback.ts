@@ -1364,8 +1364,6 @@ const uiFallback: Record<string, string> = {
     "The filled part of the timeline. Default follows your Harbor accent.",
   "The full text of every licence covering software distributed with Harbor. Select any entry to save a copy.":
     "The full text of every licence covering software distributed with Harbor. Select any entry to save a copy.",
-  "The handle in your profile address, letterboxd.com/your-name.":
-    "The handle in your profile address, letterboxd.com/your-name.",
   "The most memory the head start is allowed to take while a video plays.":
     "The most memory the head start is allowed to take while a video plays.",
   "The principal open source components Harbor is built from.":

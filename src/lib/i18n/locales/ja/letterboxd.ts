@@ -10,4 +10,6 @@ export default {
     "Letterboxdのユーザー名を追加すると、ここにプロフィールへのリンクが表示されます。",
   "Your saved Trakt, Simkl, MAL, and AniList logins.":
     "保存済みのTrakt、Simkl、MAL、AniListのログイン情報。",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "任意。フォローしている人のレビューに絞り込むフィルターを追加します。",
 } as Record<string, string>;

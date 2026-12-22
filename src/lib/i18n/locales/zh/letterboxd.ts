@@ -10,4 +10,6 @@ export default {
     "添加你的 Letterboxd 用户名，在这里链接你的个人主页。",
   "Your saved Trakt, Simkl, MAL, and AniList logins.":
     "你保存的 Trakt、Simkl、MAL 和 AniList 登录信息。",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "可选。添加一个筛选，只看你关注的人的影评。",
 } as Record<string, string>;

@@ -39,7 +39,7 @@ export function LetterboxdPanel() {
           <SettingRow
             wide
             label={t("Letterboxd username")}
-            desc={t("The handle in your profile address, letterboxd.com/your-name.")}
+            desc={t("Optional. Adds a filter for reviews from people you follow.")}
           >
             <input
               type="text"

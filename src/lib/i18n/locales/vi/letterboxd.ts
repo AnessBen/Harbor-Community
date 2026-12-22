@@ -10,4 +10,6 @@ export default {
     "Thêm tên người dùng Letterboxd để liên kết hồ sơ của bạn tại đây.",
   "Your saved Trakt, Simkl, MAL, and AniList logins.":
     "Các đăng nhập Trakt, Simkl, MAL và AniList đã lưu.",
+  "Optional. Adds a filter for reviews from people you follow.":
+    "Không bắt buộc. Thêm bộ lọc đánh giá từ những người bạn theo dõi.",
 } as Record<string, string>;
