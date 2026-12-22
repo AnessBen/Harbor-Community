@@ -63,10 +63,10 @@ test("a slow answer for an earlier request never replaces the latest one's revie
     "@/components/hover-tooltip": {
       HoverTooltip: ({ children }: { children: React.ReactNode }) => children,
     },
-    "@/lib/stremboxd/provider": {
-      useLetterboxd: () => ({ isActive: true, isFullConnected: false, username: "" }),
+    "@/lib/letterboxd/use-letterboxd": {
+      useLetterboxd: () => ({ isActive: true, username: "" }),
     },
-    "@/lib/stremboxd/client": {
+    "@/lib/letterboxd/reviews": {
       fetchLetterboxdReviewsDirect: (id: string, _page: number, sort: string) => {
         const d = deferred();
         pending.set(`${id}:${sort}`, d);

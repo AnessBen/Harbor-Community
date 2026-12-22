@@ -441,7 +441,6 @@ const catalog03: Record<string, string> = {
   "Edit profile": "Modifica profilo",
   "Edit reminder": "Modifica promemoria",
   "Edit review": "Modifica recensione",
-  "Edit row": "Modifica riga",
   "Edit rule": "Modifica regola",
   "Edit the HTML and CSS by hand": "Generazione Edge TTS non riuscita",
   "Edit your profile and reorder it your way: pick a font, a background, and drag your cards into the order you like.":
@@ -486,7 +485,6 @@ const catalog03: Record<string, string> = {
   "Empty. The dials above cover what most people ever need.":
     "Vuoto. I controlli qui sopra coprono quasi tutte le esigenze.",
   "Enable Anime4K": "Abilita Anime4K",
-  "Enable Letterboxd integration": "Abilita l'integrazione con Letterboxd",
   "Enable Roku Network Access": "Abilita l'accesso alla rete su Roku",
   "Enable SVP": "Abilita SVP",
   "Enable TV navigation above to use focus navigation in the player.":

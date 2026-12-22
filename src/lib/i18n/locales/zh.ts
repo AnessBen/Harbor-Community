@@ -1,3 +1,4 @@
+import letterboxd from "./zh/letterboxd";
 import profilePrivacy from "./zh/profile-privacy";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
@@ -442,6 +443,7 @@ const zh: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
 };
 
 export default zh;

@@ -6,7 +6,6 @@ const miscA: Record<string, string> = {
     " için kurulum sayfası Harbor'ın yerleşik tarayıcısında açılır. Seçeneklerinizi belirleyin. Sayfadaki Yükle'ye tıkladığınızda Harbor bağlantıyı otomatik olarak yakalar ve eklentiyi günceller.",
   "'s setup page. Pick your options, then copy the install link it gives you and paste it below to update the addon.":
     " için kurulum sayfasını açın. Seçeneklerinizi belirleyin, ardından verilen yükleme bağlantısını kopyalayıp eklentiyi güncellemek için aşağıya yapıştırın.",
-  "+ Watchlist": "+ İzleme Listesi",
   "+{count} more": "+{count} daha",
   "+{n} more, search to find yours": "+{n} tane daha, sizinkini bulmak için arayın",
   ", {hiddenCount} hidden": ", {hiddenCount} gizli",
@@ -457,7 +456,6 @@ const miscA: Record<string, string> = {
   "Available sources": "Kullanılabilir kaynaklar",
   "Average /10": "Ortalama /10",
   "Average Letterboxd rating out of 5.": "5 üzerinden ortalama Letterboxd puanı.",
-  "Avg ★ {rating}": "Ort. ★ {rating}",
   Award: "Ödül",
   "Award Winners": "Ödüllü Eserler",
   "Award icons": "Ödül simgeleri",
@@ -1216,7 +1214,6 @@ const miscA: Record<string, string> = {
   "Edit filter": "Filtreyi düzenle",
   "Edit hover style": "Üzerine gelme stilini düzenle",
   "Edit profile": "Profili düzenle",
-  "Edit row": "Satırı düzenle",
   "Edit the HTML and CSS by hand": "HTML ve CSS'yi elle düzenle",
   "Editing the TV": "TV ayarları düzenleniyor",
   "Editing the TV for {name}": "{name} için TV ayarları düzenleniyor",

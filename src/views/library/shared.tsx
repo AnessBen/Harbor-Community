@@ -23,7 +23,6 @@ export type Tab =
   | "anilist"
   | "simkl"
   | "publicmetadb"
-  | "letterboxd"
   | "mal";
 
 export type TypeKey = "all" | "movie" | "series" | "collections";

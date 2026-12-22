@@ -755,7 +755,6 @@ const catalog06: Record<string, string> = {
   "Not on this source": "이 소스에 없음",
   "Not out yet": "아직 공개 전",
   "Not provided": "제공되지 않음",
-  "Not rated": "평가 없음",
   "Not right?": "맞지 않나요?",
   "Not running": "실행 중이 아님",
   "Not set": "설정되지 않음",

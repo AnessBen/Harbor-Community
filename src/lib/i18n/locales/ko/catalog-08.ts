@@ -105,7 +105,6 @@ const catalog08: Record<string, string> = {
   "Recommendations are temporarily unavailable.": "추천을 일시적으로 이용할 수 없습니다.",
   Recommended: "추천",
   "Recommended eBooks": "추천 eBook",
-  "Recommended for You": "회원님을 위한 추천",
   "Recommended for you": "회원님을 위한 추천",
   Reconfigure: "재설정",
   Reconnecting: "다시 연결하는 중",

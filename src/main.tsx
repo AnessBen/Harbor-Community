@@ -26,6 +26,7 @@ import {
   setDurableQuotaRescue,
 } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
+import { forgetStremboxdSession } from "@/lib/letterboxd/forget-session";
 import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install";
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
 import { CaptionsApp } from "@/views/captions-app";
@@ -429,6 +430,7 @@ async function mount() {
   if (secretsUnavailable) startupMarkOnce("boot.secrets.unavailable");
   // Needs both the restored roster and secrets.json, so it runs after their reads and before any reader.
   if (!isAuxWindow && !isRemote) restoreStremioSessions();
+  forgetStremboxdSession();
   startupMarkOnce("boot.critical-done");
   // Retry queued Refract watches only from the regular app window.
   if (!isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck && !isRemote) {

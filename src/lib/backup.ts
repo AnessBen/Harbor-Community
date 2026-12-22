@@ -111,14 +111,13 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
   {
     key: "sessions",
     label: "Service sign-ins",
-    description: "Your saved Trakt, Simkl, MAL, AniList, and Letterboxd logins.",
+    description: "Your saved Trakt, Simkl, MAL, and AniList logins.",
     warning: true,
     patterns: [
       "harbor.trakt.session.v1",
       "harbor.simkl.session.v1",
       "harbor.mal.session.v1",
       "harbor.anilist.session.v1",
-      "harbor.letterboxd.session.v1",
     ],
   },
   {

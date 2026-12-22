@@ -324,12 +324,6 @@ const catalog: Record<string, string> = {
   "−15s": "−15 dtk",
   "≈{count}m left": "≈tersisa {count} mnt",
   "≈{count}s left": "≈tersisa {count} dtk",
-  "○ Mark watched": "○ Tandai sudah ditonton",
-  "★ Rate": "★ Beri nilai",
-  "★ {rating} — Change": "★ {rating} - Ubah",
-  "♡ Like": "♡ Suka",
-  "♥ Liked": "♥ Disukai",
-  "✓ Watched": "✓ Sudah ditonton",
 };
 
 export default catalog;

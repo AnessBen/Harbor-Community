@@ -50,7 +50,6 @@ const coverage: Record<string, string> = {
   "'s setup page. Pick your options, then copy the install link it gives you and paste it below to update the addon.":
     " membuka halaman penyiapannya. Pilih opsi yang Anda inginkan, lalu salin tautan instalasi yang diberikan dan tempel di bawah untuk memperbarui addon.",
   "), put that suffix here.": "), masukkan akhiran tersebut di sini.",
-  "+ Watchlist": "+ Daftar tontonan",
   "+{n} ep": "+{n} ep",
   "+{n} more": "+{n} lainnya",
   "+{n} more, search to find yours": "+{n} lainnya, cari untuk menemukan pilihan Anda",
@@ -341,7 +340,6 @@ const coverage: Record<string, string> = {
   "About AniList": "Tentang AniList",
   "About MyAnimeList": "Tentang MyAnimeList",
   "About Simkl": "Tentang Simkl",
-  "About Stremboxd": "Tentang Stremboxd",
   "About Trakt": "Tentang Trakt",
   "About avatar packs": "Tentang paket avatar",
   "About the same": "Kurang lebih sama",

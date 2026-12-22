@@ -1,3 +1,4 @@
+import letterboxd from "./ja/letterboxd";
 import profilePrivacy from "./ja/profile-privacy";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
@@ -494,6 +495,7 @@ const ja: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
 };
 
 export default ja;

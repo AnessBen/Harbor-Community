@@ -247,7 +247,6 @@ const catalog: Record<string, string> = {
   "Show me more like this": "Tampilkan lebih banyak yang seperti ini",
   "Show more": "Tampilkan lebih banyak",
   "Show more chapters": "Tampilkan lebih banyak bab",
-  "Show my rating on movie posters": "Tampilkan rating saya di poster film",
   "Show off your taste": "Pamerkan selera Anda",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "Pamerkan. [b]tebal[/b], [color=gold]warna[/color], [youtube]tautan[/youtube], [img]https://...[/img] dan lainnya.",

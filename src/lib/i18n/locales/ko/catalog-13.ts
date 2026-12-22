@@ -156,12 +156,6 @@ const catalog13: Record<string, string> = {
   "← name it like the manga": "← 만화와 같은 이름으로 지정",
   "≈{count}m left": "약 {count}분 남음",
   "≈{count}s left": "약 {count}초 남음",
-  "○ Mark watched": "○ 시청함으로 표시",
-  "★ Rate": "★ 평가하기",
-  "★ {rating} — Change": "★ {rating} · 변경",
-  "♡ Like": "♡ 좋아요",
-  "♥ Liked": "♥ 좋아함",
-  "✓ Watched": "✓ 시청함",
 };
 
 export default catalog13;

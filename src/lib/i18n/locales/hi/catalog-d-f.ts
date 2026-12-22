@@ -477,7 +477,6 @@ const catalogDF: Record<string, string> = {
   "Edit profile": "प्रोफ़ाइल संपादित करें",
   "Edit reminder": "रिमाइंडर संपादित करें",
   "Edit review": "समीक्षा संपादित करें",
-  "Edit row": "पंक्ति संपादित करें",
   "Edit rule": "नियम संपादित करें",
   "Edit the HTML and CSS by hand": "HTML और CSS को हाथ से एडिट करें",
   "Edit theme": "थीम एडिट करें",
@@ -524,7 +523,6 @@ const catalogDF: Record<string, string> = {
     "खाली। ऊपर दिए गए डायल अधिकतर लोगों की सभी ज़रूरतें पूरी करते हैं।",
   Enable: "चालू करें",
   "Enable Anime4K": "Anime4K सक्षम करें",
-  "Enable Letterboxd integration": "Letterboxd इंटीग्रेशन सक्षम करें",
   "Enable Roku Network Access": "Roku नेटवर्क एक्सेस चालू करें",
   "Enable SVP": "SVP सक्षम करें",
   "Enable TV navigation above to use focus navigation in the player.":

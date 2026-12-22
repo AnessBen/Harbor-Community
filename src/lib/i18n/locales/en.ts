@@ -1,3 +1,4 @@
+import letterboxd from "./en/letterboxd";
 import profilePrivacy from "./en/profile-privacy";
 import androidConnect from "./en/android-connect";
 import hdrAuto from "./en/hdr-auto";
@@ -516,6 +517,7 @@ const en: Record<string, string> = {
   ...ebookPdf,
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
   ...hdrAuto,
   ...androidConnect,
 };

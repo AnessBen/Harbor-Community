@@ -1253,7 +1253,6 @@ const miscC: Record<string, string> = {
   "You were mentioned": "Sizden bahsedildi",
   "You will get a one-time recovery code right after this.":
     "Bundan hemen sonra tek kullanımlık bir kurtarma kodu alacaksınız.",
-  "You ★ {rating}": "Siz ★ {rating}",
   "You'll compete with peers for it": "Bunu almak için meslektaşlarınızla rekabet edeceğinizi",
   "You'll need this to access settings while controls are on.":
     "Denetimler açıkken ayarlara erişmek için bu PIN'e ihtiyacınız olacak.",
@@ -1672,12 +1671,6 @@ const miscC: Record<string, string> = {
   "دوري MLS": "MLS Ligi",
   "≈{count}m left": "≈{count} dk kaldı",
   "≈{count}s left": "≈{count} sn kaldı",
-  "○ Mark watched": "○ İzlendi olarak işaretle",
-  "★ Rate": "★ Puan ver",
-  "★ {rating} — Change": "★ {rating} · Değiştir",
-  "♡ Like": "♡ Beğen",
-  "♥ Liked": "♥ Beğenildi",
-  "✓ Watched": "✓ İzlendi",
 };
 
 export default miscC;

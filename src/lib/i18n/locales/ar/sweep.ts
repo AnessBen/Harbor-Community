@@ -811,7 +811,6 @@ const sweep: Record<string, string> = {
     "اتركه فارغًا لاستخدام خادم مجتمع Harbor، أو أدخل عنوان خادم تشغّله بنفسك.",
   "Let the TV keep its own theme": "ترك التلفزيون بسمته الخاصة",
   Letterboxd: "Letterboxd",
-  "Letterboxd connection": "الاتصال بـ Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "تقييمات Letterboxd وTrakt وMetacritic والجمهور.",
   "Library, watch progress, and addons are syncing.":

@@ -133,21 +133,6 @@ export type SimklPublished = {
   } | null;
 };
 
-export type LetterboxdPublishedList = {
-  id: string;
-  name: string;
-  filmCount?: number;
-};
-
-export type LetterboxdPublished = {
-  username: string | null;
-  displayName: string | null;
-  profileUrl: string | null;
-  listCount: number;
-  filmCount: number;
-  lists: LetterboxdPublishedList[];
-};
-
 export type Friend = {
   handle: string;
   alias: string;

@@ -901,7 +901,6 @@ const sweep: Record<string, string> = {
     "Laissez ce champ vide pour utiliser le serveur communautaire de Harbor, ou saisissez l’adresse d’un serveur que vous gérez vous-même.",
   "Let the TV keep its own theme": "Conserver le thème du téléviseur",
   Letterboxd: "Letterboxd",
-  "Letterboxd connection": "Connexion à Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Notes de Letterboxd, Trakt, Metacritic et du public.",
   "Library, watch progress, and addons are syncing.":

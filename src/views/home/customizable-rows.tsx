@@ -11,8 +11,6 @@ import { Row, usePosterRow } from "@/components/row";
 import { isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { CustomSourcesRow } from "@/components/custom-sources-row";
 import { TopRankCard } from "@/components/top-rank-card";
-import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { useT } from "@/lib/i18n";
 import { homeRowAddonLabel, type HomeRowCustomization } from "@/lib/home-customization";
 import { useViewActions } from "@/lib/view";
@@ -126,37 +124,12 @@ function RowTitle({
 }) {
   const t = useT();
   const { openGrid } = useViewActions();
-  const lb = useLetterboxd();
-  const isLetterboxd = row.key.startsWith("letterboxd-");
-  const catalogId = isLetterboxd ? row.key.replace("letterboxd-", "") : "";
-
-  const badge = isLetterboxd ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
-      Letterboxd
-    </span>
-  ) : null;
-
-  const menu = isLetterboxd ? (
-    <LetterboxdRowMenu
-      canMoveUp={lb.catalogOrder.indexOf(catalogId) > 0}
-      canMoveDown={
-        lb.catalogOrder.indexOf(catalogId) < lb.catalogOrder.length - 1 &&
-        lb.catalogOrder.indexOf(catalogId) !== -1
-      }
-      hidden={lb.hiddenCatalogs.includes(catalogId)}
-      onMoveUp={() => lb.moveCatalog(catalogId, -1)}
-      onMoveDown={() => lb.moveCatalog(catalogId, 1)}
-      onToggleHidden={() => lb.toggleHidden(catalogId)}
-    />
-  ) : null;
 
   if (!row.fetcher)
     return (
       <>
         {title}
-        {badge}
         <RowAddonTag label={addonLabel} spaced />
-        {menu}
       </>
     );
   return (
@@ -165,33 +138,12 @@ function RowTitle({
       className="group/see inline-flex items-center gap-1.5 text-ink transition-colors hover:text-ink-muted"
     >
       {title}
-      {badge}
       <RowAddonTag label={addonLabel} />
       <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-ink-subtle opacity-0 transition-opacity duration-200 group-hover/see:opacity-100">
         {t("See all")}
         <ChevronRight size={14} strokeWidth={2.4} className="dir-icon" />
       </span>
     </button>
-  );
-}
-
-function RowTitleExtra({ row }: { row: HomeRow }) {
-  const lb = useLetterboxd();
-  const isLetterboxd = row.key.startsWith("letterboxd-");
-  if (!isLetterboxd) return null;
-  const catalogId = row.key.replace("letterboxd-", "");
-  return (
-    <LetterboxdRowMenu
-      canMoveUp={lb.catalogOrder.indexOf(catalogId) > 0}
-      canMoveDown={
-        lb.catalogOrder.indexOf(catalogId) < lb.catalogOrder.length - 1 &&
-        lb.catalogOrder.indexOf(catalogId) !== -1
-      }
-      hidden={lb.hiddenCatalogs.includes(catalogId)}
-      onMoveUp={() => lb.moveCatalog(catalogId, -1)}
-      onMoveDown={() => lb.moveCatalog(catalogId, 1)}
-      onToggleHidden={() => lb.toggleHidden(catalogId)}
-    />
   );
 }
 
@@ -332,7 +284,6 @@ function HomeCatalog({ rows, ...props }: CustomizableRowsProps) {
       header: (
         <>
           <RowTitle row={row} title={title} addonLabel={addonLabel} />
-          <RowTitleExtra row={row} />
         </>
       ),
       viewAll,
@@ -384,7 +335,6 @@ const CustomizableRow = memo(function CustomizableRow(
       rowEl = (
         <Row
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
-          titleExtra={<RowTitleExtra row={row} />}
           min={mobilePreview ? 118 : 180}
           shape="rank"
           compactLookahead={compactLookahead}
@@ -401,7 +351,6 @@ const CustomizableRow = memo(function CustomizableRow(
         <Row
           {...posterRow}
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
-          titleExtra={<RowTitleExtra row={row} />}
           compactLookahead={compactLookahead}
           scrollKey={`home:${row.key}`}
           onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}

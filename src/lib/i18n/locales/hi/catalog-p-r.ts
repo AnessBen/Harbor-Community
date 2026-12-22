@@ -446,7 +446,6 @@ const catalogPR: Record<string, string> = {
   "Popular Manga": "लोकप्रिय मंगा",
   "Popular Movies": "लोकप्रिय फ़िल्में",
   "Popular Series": "लोकप्रिय सीरीज़",
-  "Popular This Week": "इस सप्ताह लोकप्रिय",
   "Popular community addons ranked by the public directory's stars. Install anything else by URL on the Browse tab.":
     "सार्वजनिक डायरेक्टरी में मिले स्टार के अनुसार रैंक किए गए लोकप्रिय कम्युनिटी ऐडऑन। कोई और ऐडऑन इंस्टॉल करने के लिए ब्राउज़ टैब में उसका URL डालें।",
   "Popular eBooks": "लोकप्रिय ई-बुक्स",
@@ -747,7 +746,6 @@ const catalogPR: Record<string, string> = {
   "Rate on stremio-addons.net": "stremio-addons.net पर रेट करें",
   "Rate this": "इसे रेट करें",
   "Rate this build": "इस बिल्ड को रेट करें",
-  "Rate this film": "इस फ़िल्म को रेट करें",
   "Rate this pack": "इस पैक को रेटिंग दें",
   "Rate this theme": "इस थीम को रेटिंग दें",
   "Rate {count} stars": "{count} स्टार दें",
@@ -863,7 +861,6 @@ const catalogPR: Record<string, string> = {
   "Recommendations are temporarily unavailable.": "सुझाव फ़िलहाल उपलब्ध नहीं हैं।",
   Recommended: "सुझाए गए",
   "Recommended eBooks": "सुझाई गई ई-बुक्स",
-  "Recommended for You": "आपके लिए सुझाए गए",
   "Recommended for you": "आपके लिए सुझाए गए",
   Reconfigure: "फिर से कॉन्फ़िगर करें",
   Reconnecting: "फिर से कनेक्ट हो रहा है",

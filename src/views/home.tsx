@@ -131,8 +131,6 @@ import {
 import { removeExternalCwItem, setExternalCwSources, useExternalCw } from "@/lib/feed/external-cw";
 import { useSimkl } from "@/lib/simkl/provider";
 import { useAnilistWatchedMap } from "@/lib/anilist/use-watched-map";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
-import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
 import { useMediaFavorites, type MediaEntry } from "@/lib/media-favorites";
 import { useLocalWatchlist } from "@/lib/local-watchlist";
 import { useScrollMemory, useHomeResetTick, useViewActions } from "@/lib/view";
@@ -284,7 +282,6 @@ const HomeContent = memo(function HomeContent({
   const [russianRows, setRussianRows] = useState<HomeRow[]>([]);
   const [traktRows, setTraktRows] = useState<HomeRow[]>([]);
   const [simklRows, setSimklRows] = useState<HomeRow[]>([]);
-  const [letterboxdRows, setLetterboxdRows] = useState<HomeRow[]>([]);
   const externalCw = useExternalCw(
     isNuvioProvider ||
       (!hideSharedCw &&
@@ -331,7 +328,6 @@ const HomeContent = memo(function HomeContent({
   const [buildTick, setBuildTick] = useState(0);
   const { isConnected: traktConnected, session: traktSession } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
-  const letterboxd = useLetterboxd();
   const rowsRef = useRef<HomeRow[]>([]);
   const loadingRef = useRef(new Map<string, NonNullable<HomeRow["fetcher"]>>());
   useEffect(() => {
@@ -625,46 +621,6 @@ const HomeContent = memo(function HomeContent({
       cancelled = true;
     };
   }, [simklConnected]);
-
-  useEffect(() => {
-    if (!letterboxd.isActive) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "full" && !letterboxd.session) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "public" && !letterboxd.configSegment) {
-      setLetterboxdRows([]);
-      return;
-    }
-    let cancelled = false;
-    buildLetterboxdHomeRows({
-      configSegment: letterboxd.configSegment,
-      selectedCatalogs: letterboxd.selectedCatalogs,
-      hiddenCatalogs: letterboxd.hiddenCatalogs,
-      catalogOrder: letterboxd.catalogOrder,
-      session: letterboxd.session,
-      listRefs: letterboxd.listRefs,
-    })
-      .then((rs) => {
-        if (!cancelled) setLetterboxdRows(rs);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    letterboxd.isActive,
-    letterboxd.mode,
-    letterboxd.configSegment,
-    letterboxd.selectedCatalogs,
-    letterboxd.hiddenCatalogs,
-    letterboxd.catalogOrder,
-    letterboxd.session,
-    letterboxd.listRefs,
-  ]);
 
   const trackedRef = useRef<Set<string>>(new Set());
   const syncLibrary = useCallback(
@@ -1254,7 +1210,6 @@ const HomeContent = memo(function HomeContent({
       ...personalRows,
       ...traktRows,
       ...simklRows,
-      ...letterboxdRows,
       ...rows,
       ...animeRows,
     ];
@@ -1266,7 +1221,6 @@ const HomeContent = memo(function HomeContent({
     personalRows,
     traktRows,
     simklRows,
-    letterboxdRows,
     rows,
     animeRows,
   ]);
@@ -1505,7 +1459,6 @@ const HomeContent = memo(function HomeContent({
       ...personalRows,
       ...traktRows,
       ...simklRows,
-      ...letterboxdRows,
       ...restRows,
       ...animeRows,
     ],
@@ -1519,7 +1472,6 @@ const HomeContent = memo(function HomeContent({
       personalRows,
       traktRows,
       simklRows,
-      letterboxdRows,
       restRows,
       animeRows,
     ],

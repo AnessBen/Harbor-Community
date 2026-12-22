@@ -941,7 +941,6 @@ const sweep: Record<string, string> = {
     "Déjalo en blanco para usar el servidor comunitario de Harbor o ingresa la dirección de un servidor propio.",
   "Let the TV keep its own theme": "Dejar que la TV conserve su propio tema",
   Letterboxd: "Letterboxd",
-  "Letterboxd connection": "Conexión con Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Puntuaciones de Letterboxd, Trakt, Metacritic y la audiencia.",
   "Library, watch progress, and addons are syncing.":

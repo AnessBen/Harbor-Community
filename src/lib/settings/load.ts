@@ -624,9 +624,10 @@ export function parseStoredSettings(raw: string | null): {
         ...DEFAULT.animeRows,
         ...parsed.animeRows,
       },
+      // Rebuilt field by field so the Stremboxd address earlier versions made is dropped.
       letterboxd: {
-        ...DEFAULT.letterboxd,
-        ...parsed.letterboxd,
+        enabled: parsed.letterboxd?.enabled === true,
+        username: typeof parsed.letterboxd?.username === "string" ? parsed.letterboxd.username : "",
       },
       preferredSubLangs: (Array.isArray(parsed.preferredSubLangs)
         ? parsed.preferredSubLangs.filter((l): l is string => typeof l === "string")

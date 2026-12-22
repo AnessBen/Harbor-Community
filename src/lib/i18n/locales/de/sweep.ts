@@ -808,7 +808,6 @@ const sweep: Record<string, string> = {
   "Leave this blank to use Harbor's own community server, or enter the address of a server you run yourself.":
     "Lass dieses Feld leer, um Harbors eigenen Community-Server zu verwenden, oder gib die Adresse eines selbst betriebenen Servers ein.",
   "Let the TV keep its own theme": "Eigenes Design des Fernsehers beibehalten",
-  "Letterboxd connection": "Letterboxd-Verbindung",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Letterboxd-, Trakt- und Metacritic-Bewertungen sowie Publikumswertungen.",
   "Library, watch progress, and addons are syncing.":

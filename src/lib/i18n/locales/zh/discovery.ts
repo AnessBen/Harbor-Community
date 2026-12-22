@@ -177,11 +177,8 @@ const discovery: Record<string, string> = {
   "Show P2P status overlay": "显示 P2P 状态浮层",
   "Shows your Letterboxd catalogs on the home page and a Letterboxd panel on film pages.":
     "在首页显示你的 Letterboxd 目录，并在电影页面显示 Letterboxd 面板。",
-  "Catalogs to show": "要显示的目录",
-  "Show my rating on movie posters": "在电影海报上显示我的评分",
   "Overlays your Letterboxd rating on catalog posters (when available).":
     "在目录海报上叠加显示你的 Letterboxd 评分（如有）。",
-  "Popular This Week": "本周热门",
   Trending: "趋势",
   Popular: "热门",
   "Trending · Cinemeta": "趋势 · Cinemeta",

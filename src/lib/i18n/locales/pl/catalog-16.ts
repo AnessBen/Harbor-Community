@@ -526,12 +526,6 @@ const catalog16: Record<string, string> = {
   "−15s": "−15 s",
   "≈{count}m left": "Pozostało ≈{count} min",
   "≈{count}s left": "Pozostało ≈{count} s",
-  "○ Mark watched": "○ Oznacz jako obejrzane",
-  "★ Rate": "★ Oceń",
-  "★ {rating} — Change": "★ {rating} · Zmień",
-  "♡ Like": "♡ Polub",
-  "♥ Liked": "♥ Lubisz",
-  "✓ Watched": "✓ Obejrzano",
 };
 
 export default catalog16;

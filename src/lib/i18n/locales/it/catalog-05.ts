@@ -931,7 +931,6 @@ const catalog05: Record<string, string> = {
   "Not out yet": "Non ancora uscito",
   "Not provided": "Non fornito",
   "Not quit without long notice": "Non dimetterti senza un lungo preavviso",
-  "Not rated": "Senza valutazione",
   "Not right?": "Non è così?",
   "Not running": "Non in esecuzione",
   "Not set": "Non impostato",

@@ -980,7 +980,6 @@ const catalog07: Record<string, string> = {
   "Show me more like this": "Mostramene altri simili a questo",
   "Show more": "Mostra altro",
   "Show more chapters": "Mostra altri capitoli",
-  "Show my rating on movie posters": "Mostra la mia valutazione sulle locandine dei film",
   "Show off your taste": "Metti in mostra i tuoi gusti",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "Mettiti in mostra. Puoi usare [b]grassetto[/b], [color=gold]colore[/color], [youtube]link[/youtube], [img]https://...[/img] e altro.",

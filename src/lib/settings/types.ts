@@ -70,14 +70,7 @@ export type ContentFilters = Record<ContentCategory, boolean> & { unifiedAdult?:
 
 export type LetterboxdSettings = {
   enabled: boolean;
-  mode: "public" | "full";
   username: string;
-  encodedConfig: string;
-  selectedCatalogs: string[];
-  hiddenCatalogs: string[];
-  catalogOrder: string[];
-  showRatingsOnPosters: boolean;
-  listRefs: Array<{ id: string; name: string; owner?: string; filmCount?: number }>;
 };
 
 export interface SimklGranularFilters {

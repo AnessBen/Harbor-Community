@@ -255,7 +255,6 @@ const coverage: Record<string, string> = {
   "Edit your review": "Modifica la tua recensione",
   "Eisner Award Winners": "Vincitori dell'Eisner Award",
   "Eisner Winner": "Vincitore dell'Eisner Award",
-  "Enable Letterboxd integration": "Abilita l'integrazione con Letterboxd",
   "Enter a URL or path.": "Inserisci un URL o un percorso.",
   "Enter your code": "Inserisci il tuo codice",
   Entertainment: "Intrattenimento",
@@ -1295,10 +1294,7 @@ const coverage: Record<string, string> = {
     "{count} titoli non mostreranno mai più l'avvertenza sui contenuti.",
   "Paused on Trakt": "In pausa su Trakt",
   "Open Letterboxd profile": "Apri il profilo Letterboxd",
-  "Connect Letterboxd": "Collega Letterboxd",
   "No Letterboxd lists shared yet": "Ancora nessuna lista Letterboxd condivisa",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Collega Letterboxd e qui compariranno i film e le liste che tieni lì.",
   "Show your Letterboxd card": "Mostra la tua scheda Letterboxd",
   "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
     "Disattivato per impostazione predefinita. Mostra il nome, le liste e il numero di film di Letterboxd sul tuo profilo a chiunque lo visiti. Gestisci la connessione nelle Impostazioni, alla voce Letterboxd.",

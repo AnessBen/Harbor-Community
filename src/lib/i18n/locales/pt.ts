@@ -1,3 +1,4 @@
+import letterboxd from "./pt/letterboxd";
 import profilePrivacy from "./pt/profile-privacy";
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
@@ -502,6 +503,7 @@ const pt: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
 };
 
 export default pt;

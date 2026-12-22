@@ -798,7 +798,6 @@ const sweep: Record<string, string> = {
   "Leave this blank to use Harbor's own community server, or enter the address of a server you run yourself.":
     "Để trống để dùng máy chủ cộng đồng của Harbor hoặc nhập địa chỉ máy chủ do bạn tự vận hành.",
   "Let the TV keep its own theme": "Giữ nguyên giao diện riêng của TV",
-  "Letterboxd connection": "Kết nối Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Điểm Letterboxd, Trakt, Metacritic và khán giả.",
   "Library, watch progress, and addons are syncing.":

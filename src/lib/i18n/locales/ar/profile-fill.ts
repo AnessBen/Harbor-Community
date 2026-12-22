@@ -305,9 +305,6 @@ const profileFill: Record<string, string> = {
     "معطّل افتراضيًا. يعرض اسمك على Letterboxd وقوائمك وعدد أفلامك في ملفك الشخصي لأي زائر. أما الاتصال نفسه فيُدار من الإعدادات، قسم Letterboxd.",
   "Open Letterboxd profile": "فتح ملف Letterboxd",
   "No Letterboxd lists shared yet": "لا توجد قوائم Letterboxd مشتركة بعد",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "اربط Letterboxd وستظهر هنا الأفلام والقوائم التي تحتفظ بها هناك.",
-  "Connect Letterboxd": "ربط Letterboxd",
 };
 
 export default profileFill;

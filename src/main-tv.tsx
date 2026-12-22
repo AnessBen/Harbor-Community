@@ -9,6 +9,7 @@ import { loadSecrets } from "@/lib/secret-store";
 import { durableQuotaRescue } from "@/lib/storage-recovery";
 import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
+import { forgetStremboxdSession } from "@/lib/letterboxd/forget-session";
 import { BpTvApp } from "@/views/big-picture/bp-tv-app";
 import "@/index.css";
 import "@/styles/performance.css";
@@ -38,6 +39,7 @@ async function mount() {
   setDurableQuotaRescue(durableQuotaRescue);
   await Promise.allSettled([loadSecrets(), loadDurableStore(), hydrateCustomThemes()]);
   restoreStremioSessions();
+  forgetStremboxdSession();
   performance.mark("harbor:secrets-done");
   // Only the selected language, and only if it is not the one compiled in.
   // The other catalogs never enter this entry's graph.

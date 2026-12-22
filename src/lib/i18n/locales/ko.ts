@@ -1,3 +1,4 @@
+import letterboxd from "./ko/letterboxd";
 import profilePrivacy from "./ko/profile-privacy";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
@@ -453,6 +454,7 @@ const ko: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
 };
 
 export default ko;

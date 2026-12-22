@@ -14,10 +14,7 @@ const profileFill: Record<string, string> = {
   "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
     "Mặc định tắt. Hiển thị tên, danh sách và số phim trên Letterboxd trong hồ sơ của bạn cho mọi người truy cập. Quản lý kết nối trong Cài đặt, Letterboxd.",
   "Open Letterboxd profile": "Mở hồ sơ Letterboxd",
-  "Connect Letterboxd": "Kết nối Letterboxd",
   "No Letterboxd lists shared yet": "Chưa chia sẻ danh sách Letterboxd nào",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Liên kết Letterboxd để phim và danh sách bạn lưu ở đó xuất hiện ngay tại đây.",
   "Tap the heart on any movie, show, manga, or character to save it here.":
     "Nhấn vào biểu tượng trái tim trên phim, phim bộ, manga hoặc nhân vật bất kỳ để lưu vào đây.",
   "Your rating {n}/10": "Điểm bạn đánh giá: {n}/10",

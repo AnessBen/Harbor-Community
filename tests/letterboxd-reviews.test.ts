@@ -26,10 +26,10 @@ async function openDetails({
     "react/jsx-runtime": jsxRuntime,
     "lucide-react": {},
     "@/components/hover-tooltip": {},
-    "@/lib/stremboxd/provider": {
-      useLetterboxd: () => ({ isActive: active, isFullConnected: full, username: "fixture" }),
+    "@/lib/letterboxd/use-letterboxd": {
+      useLetterboxd: () => ({ isActive: active, username: full ? "fixture" : "" }),
     },
-    "@/lib/stremboxd/client": {
+    "@/lib/letterboxd/reviews": {
       fetchLetterboxdReviewsDirect: async (id: string) => {
         requests.push(`reviews:${id}`);
         return { reviews: [], hasNext: false };
@@ -115,14 +115,12 @@ for (const status of [403, 404, 503]) {
             : new Response("<title>Just a moment...</title>", { status });
         },
       },
-      "./config": { STREMBOXD_BASE: "https://example.invalid" },
-      "./cache": {},
     };
-    const source = readFileSync("src/lib/stremboxd/client.ts", "utf8");
+    const source = readFileSync("src/lib/letterboxd/reviews.ts", "utf8");
     const compiled = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText;
-    const exports = {} as typeof import("../src/lib/stremboxd/client");
+    const exports = {} as typeof import("../src/lib/letterboxd/reviews");
     new Function("require", "exports", compiled)((name: string) => {
       assert.ok(name in mocks, `unexpected import ${name}`);
       return mocks[name];
@@ -140,14 +138,12 @@ function loadClient(safeFetch: (url: string) => Promise<Response>) {
   globalThis.DOMParser ??= new JSDOM().window.DOMParser;
   const mocks: Record<string, unknown> = {
     "@/lib/safe-fetch": { safeFetch },
-    "./config": { STREMBOXD_BASE: "https://example.invalid" },
-    "./cache": {},
   };
-  const source = readFileSync("src/lib/stremboxd/client.ts", "utf8");
+  const source = readFileSync("src/lib/letterboxd/reviews.ts", "utf8");
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText;
-  const exports = {} as typeof import("../src/lib/stremboxd/client");
+  const exports = {} as typeof import("../src/lib/letterboxd/reviews");
   new Function("require", "exports", compiled)((name: string) => {
     assert.ok(name in mocks, `unexpected import ${name}`);
     return mocks[name];

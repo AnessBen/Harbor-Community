@@ -577,7 +577,6 @@ const catalog08: Record<string, string> = {
   "Not on this source": "Niedostępne w tym źródle",
   "Not out yet": "Jeszcze bez premiery",
   "Not provided": "Nie podano",
-  "Not rated": "Brak oceny",
   "Not right?": "Coś się nie zgadza?",
   "Not running": "Nie działa",
   "Not set": "Nie ustawiono",

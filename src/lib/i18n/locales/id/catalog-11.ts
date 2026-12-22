@@ -121,7 +121,6 @@ const catalog: Record<string, string> = {
   "Two pages": "Dua halaman",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "Dua cara: Harbor menangani deploy untuk Anda, atau Anda melakukannya sendiri dengan wrangler.",
-  "Two-factor authentication code": "Kode autentikasi dua faktor",
   Type: "Jenis",
   "Type a key on this TV": "Ketik kunci di TV ini",
   "Type a name to find their photo.": "Ketik nama untuk menemukan fotonya.",
@@ -404,7 +403,6 @@ const catalog: Record<string, string> = {
   "Verified Harbor Staff": "Staf Harbor Terverifikasi",
   "Verified status": "Status terverifikasi",
   Verify: "Verifikasi",
-  "Verify & connect": "Verifikasi & hubungkan",
   "Verify and witness the signing": "Verifikasi dan saksikan penandatanganan",
   "Verify it works": "Pastikan berfungsi",
   "Verify key": "Verifikasi kunci",
@@ -969,7 +967,6 @@ const catalog: Record<string, string> = {
     "Anda akan mendapatkan kode pemulihan sekali pakai tepat setelah ini.",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Anda tidak dapat mengubahnya lagi selama 14 hari, dan nama pengguna lama Anda mungkin diambil orang lain.",
-  "You ★ {rating}": "Anda ★ {rating}",
   "You'll compete with peers for it": "Anda akan bersaing dengan rekan-rekan untuk mendapatkannya",
   "You'll leave the player and open the full details page.":
     "Anda akan keluar dari pemutar dan membuka halaman detail lengkap.",

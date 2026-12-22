@@ -32,7 +32,6 @@ const profileFill: Record<string, string> = {
   "Choose which stats show in the row at the top of your profile":
     "Wähle aus, welche Statistiken oben in deinem Profil angezeigt werden",
   "Clear status": "Status löschen",
-  "Connect Letterboxd": "Mit Letterboxd verbinden",
   "Contains spoilers": "Enthält Spoiler",
   "Copied for Discord": "Für Discord kopiert",
   "Copy for Discord": "Für Discord kopieren",
@@ -99,8 +98,6 @@ const profileFill: Record<string, string> = {
   "Leave group": "Gruppe verlassen",
   "Like comment": "Kommentar liken",
   "Like list": "Liste mit „Gefällt mir“ markieren",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Verknüpfe Letterboxd und die Filme und Listen, die du dort pflegst, erscheinen genau hier.",
   "Link Simkl and everything you watch shows up right here.":
     "Verknüpfe Simkl und alles, was du ansiehst, erscheint genau hier.",
   "Link and social": "Links und soziale Netzwerke",

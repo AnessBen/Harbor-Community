@@ -1,3 +1,4 @@
+import letterboxd from "./vi/letterboxd";
 import profilePrivacy from "./vi/profile-privacy";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
@@ -494,6 +495,7 @@ const vi: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...profilePrivacy,
+  ...letterboxd,
 };
 
 export default vi;

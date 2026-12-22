@@ -181,7 +181,6 @@ const catalogAC: Record<string, string> = {
   "About AniList": "AniList के बारे में",
   "About MyAnimeList": "MyAnimeList के बारे में",
   "About Simkl": "Simkl के बारे में",
-  "About Stremboxd": "Stremboxd के बारे में",
   "About Trakt": "Trakt के बारे में",
   "About a minute. Free for personal use.": "लगभग एक मिनट. निजी उपयोग के लिए मुफ़्त.",
   "About avatar packs": "अवतार पैक के बारे में",
@@ -874,7 +873,6 @@ const catalogAC: Record<string, string> = {
   "Average /5": "औसत /5",
   "Average Letterboxd rating out of 5.": "5 में से औसत Letterboxd रेटिंग।",
   "Average time": "औसत समय",
-  "Avg ★ {rating}": "औसत ★ {rating}",
   Award: "पुरस्कार",
   "Award Icons": "पुरस्कार आइकन",
   "Award Nominee": "पुरस्कार के लिए नामांकित",
@@ -1165,8 +1163,6 @@ const catalogAC: Record<string, string> = {
   "Bring the Tissues": "रूमाल साथ रखें",
   "Bring trusted source packages aboard through Harbor’s isolated extension worker.":
     "Harbor के आइसोलेटेड एक्सटेंशन वर्कर के ज़रिए भरोसेमंद स्रोत पैकेज जोड़ें.",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "Stremboxd ब्रिज के ज़रिए अपनी Letterboxd वॉचलिस्ट, डायरी, पसंद की गई फ़िल्में और सूचियाँ Harbor में लाएँ।",
   "Bring your lists with you": "अपनी सूचियाँ साथ लाएँ",
   "Bring your own": "अपना खुद का लाएँ",
   "Bring your own avatars into the library.": "अपने अवतारों को लाइब्रेरी में लाएँ।",
@@ -1357,7 +1353,6 @@ const catalogAC: Record<string, string> = {
   Catalog: "कैटलॉग",
   Catalogs: "कैटलॉग",
   "Catalogs & metadata": "कैटलॉग और मेटाडेटा",
-  "Catalogs to show": "दिखाए जाने वाले कैटलॉग",
   "Catch stremio:// install links inside Harbor": "Harbor में stremio:// इंस्टॉल लिंक हैंडल करें",
   Categories: "श्रेणियाँ",
   Cause: "कारण",
@@ -1759,13 +1754,11 @@ const catalogAC: Record<string, string> = {
   Conflict: "टकराव",
   "Congrats! Tap to view your badges.": "बधाई! अपने बैज देखने के लिए टैप करें।",
   Connect: "कनेक्ट करें",
-  "Connect / Verify": "कनेक्ट करें / सत्यापित करें",
   "Connect AniList": "AniList कनेक्ट करें",
   "Connect AniList in Harbor on your computer to see your lists here.":
     "अपनी सूचियाँ यहाँ देखने के लिए अपने कंप्यूटर पर Harbor में AniList कनेक्ट करें।",
   "Connect Discord or Telegram and Harbor posts a message when something you follow is about to drop. Hit Test to send yourself a sample first.":
     "Discord या Telegram कनेक्ट करें और जब आपकी फ़ॉलो की हुई कोई चीज़ रिलीज़ होने वाली हो, तो Harbor एक संदेश पोस्ट करेगा। पहले खुद को एक टेस्ट मैसेज भेजने के लिए टेस्ट दबाएँ।",
-  "Connect Letterboxd": "Letterboxd कनेक्ट करें",
   "Connect MyAnimeList": "MyAnimeList कनेक्ट करें",
   "Connect MyAnimeList in Harbor on your computer to see your lists here.":
     "अपनी सूचियाँ यहाँ देखने के लिए अपने कंप्यूटर पर Harbor में MyAnimeList कनेक्ट करें।",
@@ -2006,7 +1999,6 @@ const catalogAC: Record<string, string> = {
   "Could not remove photo.": "फ़ोटो हटाई नहीं जा सकी।",
   "Could not remove your rating": "आपकी रेटिंग हटाई नहीं जा सकी",
   "Could not resolve hostname": "होस्टनेम रिज़ॉल्व नहीं हो सका",
-  "Could not resolve that Letterboxd list URL.": "उस Letterboxd लिस्ट के URL को पहचाना नहीं जा सका।",
   "Could not respond to that invite.": "उस आमंत्रण का जवाब नहीं दिया जा सका।",
   "Could not save changes.": "बदलाव सेव नहीं किए जा सके।",
   "Could not save that edit.": "वह संपादन सेव नहीं किया जा सका।",
@@ -2091,7 +2083,6 @@ const catalogAC: Record<string, string> = {
   "Couldn't reach Harbor, check your connection": "Harbor से संपर्क नहीं हो सका, अपना कनेक्शन जाँचें",
   "Couldn't reach Harbor. Showing this device only.":
     "Harbor से संपर्क नहीं हो सका। केवल यह डिवाइस दिखाई जा रहा है।",
-  "Couldn't reach Letterboxd. Try refreshing.": "Letterboxd से संपर्क नहीं हो सका। रीफ़्रेश करके देखें।",
   "Couldn't reach MyAnimeList. Check the connection and reopen Big Picture.":
     "MyAnimeList से संपर्क नहीं हो सका। कनेक्शन जाँचें और Big Picture फिर से खोलें।",
   "Couldn't reach MyAnimeList. Try refreshing.": "MyAnimeList से संपर्क नहीं हो सका। रीफ़्रेश करके देखें।",

@@ -313,7 +313,6 @@ const catalog12: Record<string, string> = {
   "last {episode}": "마지막 {episode}",
   "lead or co-lead of {n} acclaimed titles": "호평받은 작품 {n}편의 주연 또는 공동 주연",
   left: "왼쪽",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   "libmpv did not load, so playback falls back to HTML5 and formats like MKV may refuse to play. On Linux, install your distribution's libmpv package, then restart Harbor.":
     "libmpv를 불러오지 못해 HTML5로 대체 재생되며 MKV 같은 형식은 재생되지 않을 수 있습니다. Linux에서는 배포판의 libmpv 패키지를 설치한 다음 Harbor를 다시 시작하세요.",
   like: "예:",

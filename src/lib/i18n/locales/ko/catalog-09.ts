@@ -361,7 +361,6 @@ const catalog09: Record<string, string> = {
   "Show me more like this": "비슷한 작품 더 보기",
   "Show more": "더 보기",
   "Show more chapters": "챕터 더 보기",
-  "Show my rating on movie posters": "영화 포스터에 내 평점 표시",
   "Show off your taste": "취향 뽐내기",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "마음껏 꾸며 보세요. [b]굵게[/b], [color=gold]색상[/color], [youtube]링크[/youtube], [img]https://...[/img] 등을 사용할 수 있습니다.",
