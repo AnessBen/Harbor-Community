@@ -209,3 +209,28 @@ test("private reader clears RPC immediately and prevents every fallback until ex
   assert.equal(h.last().details, "Berserk");
   assert.match(h.last().state, /page 15\/24/);
 });
+
+test("an episode keeps the show first and always carries Discord's episode pattern", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  const watching = {
+    title: "Severance",
+    subtitle: "S1 E2 · Half Loop",
+    year: "2022",
+    season: 1,
+    episode: 2,
+    paused: false,
+    positionSec: 60,
+    durationSec: 3000,
+  };
+  h.api.setPlaybackPresence(watching);
+  await h.advance();
+  assert.equal(h.last().details, "Severance");
+  assert.equal(h.last().state, "S1 E2 · Half Loop");
+  assert.equal(h.last().largeText, "Severance (2022) Season 1, Episode 2");
+
+  h.api.setPlaybackPresence({ ...watching, title: "A".repeat(200) });
+  await h.advance(20_000);
+  assert.equal(Array.from(h.last().largeText).length, 128);
+  assert.ok(h.last().largeText.endsWith(" Season 1, Episode 2"));
+});

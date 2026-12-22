@@ -76,8 +76,6 @@ export function usePlaybackPresence(params: {
         year,
         season: src.episode?.imdbSeason ?? season,
         episode: src.episode?.imdbEpisode ?? episode,
-        episodeTitle: epTitle,
-        episodeDescription: src.episode?.overview?.trim() || undefined,
         paused: snap.status === "paused",
         positionSec: getPlaybackPosition(),
         durationSec: snap.durationSec,
