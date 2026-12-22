@@ -1080,12 +1080,39 @@ test("a newest release without latest.json reads as up to date", async () => {
   assert.equal(h.updater.useUpdate().error, null);
 });
 
+test("a newest release without a build for this platform reads as up to date", async () => {
+  for (const [platform, targets] of [
+    ["darwin-x86_64", '["darwin-x86_64-app", "darwin-x86_64"]'],
+    ["darwin-x86_64", '["darwin-x86_64"]'],
+    ["linux-x86_64", '["linux-x86_64-appimage", "linux-x86_64"]'],
+  ]) {
+    const h = harness({ platform, managed: false });
+    h.config.checkRejection = `None of the fallback platforms \`${targets}\` were found in the response \`platforms\` object`;
+    await h.updater.checkForUpdate(true);
+    assert.equal(h.updater.useUpdate().status, "uptodate", targets);
+    assert.equal(h.updater.useUpdate().error, null, targets);
+  }
+});
+
 test("a network failure during the latest.json check still reports an error", async () => {
   const h = harness();
   h.config.checkRejection =
     "error sending request for url (https://github.com/HarborCommunity/Harbor/releases/latest/download/latest.json)";
   await h.updater.checkForUpdate(true);
   assert.equal(h.updater.useUpdate().status, "error");
+});
+
+test("other errors that mention platforms are still reported", async () => {
+  for (const message of [
+    "missing field `platforms` at line 1 column 42",
+    "the platform `darwin-x86_64` was not found in the response `platforms` object",
+    'update failed: None of the fallback platforms `["darwin-x86_64"]` were found in the response `platforms` object',
+  ]) {
+    const h = harness({ platform: "darwin-x86_64" });
+    h.config.checkRejection = message;
+    await h.updater.checkForUpdate(true);
+    assert.equal(h.updater.useUpdate().status, "error", message);
+  }
 });
 
 test("managed Windows installs stage the signed Shipyard installer from latest.json", async () => {

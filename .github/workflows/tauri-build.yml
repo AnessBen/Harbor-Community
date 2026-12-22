@@ -1,12 +1,6 @@
 name: tauri-build
 
 on:
-  workflow_call:
-    inputs:
-      intel-only:
-        description: Build only macOS Intel and treat its failure as fatal.
-        type: boolean
-        default: false
   workflow_dispatch:
   push:
     tags:
@@ -24,14 +18,27 @@ jobs:
     name: ${{ matrix.platform.name }} (${{ matrix.platform.target }})
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 120
-    continue-on-error: ${{ !inputs.intel-only && (matrix.platform.target == 'x86_64-apple-darwin' || contains(matrix.platform.target, 'linux')) }}
+    continue-on-error: ${{ contains(matrix.platform.target, 'linux') }}
     strategy:
       fail-fast: false
       matrix:
-        platform: >-
-          ${{ fromJSON(inputs.intel-only &&
-          '[{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"}]' ||
-          '[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"msi"},{"name":"macOS-AppleSilicon","runner":"macos-15","target":"aarch64-apple-darwin","bundle":"dmg"},{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"},{"name":"Linux","runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","bundle":"deb,appimage"},{"name":"Linux-arm64","runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","bundle":"deb,appimage"}]') }}
+        platform:
+          - name: Windows
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: msi
+          - name: macOS-AppleSilicon
+            runner: macos-15
+            target: aarch64-apple-darwin
+            bundle: dmg
+          - name: Linux
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundle: deb,appimage
+          - name: Linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundle: deb,appimage
 
     steps:
       - uses: actions/checkout@v4
@@ -345,7 +352,6 @@ jobs:
           CHANNEL="${HARBOR_CHANNEL:-stable}"
           case "${{ matrix.platform.target }}" in
             aarch64-apple-darwin) PLATFORM="macos-apple-silicon-aarch64" ;;
-            x86_64-apple-darwin) PLATFORM="macos-intel-x64" ;;
             *) echo "::error::Unknown macOS target ${{ matrix.platform.target }}"; exit 1 ;;
           esac
           copied=0
@@ -392,7 +398,7 @@ jobs:
   publish:
     name: Publish the release
     needs: build
-    if: ${{ !inputs.intel-only && !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
