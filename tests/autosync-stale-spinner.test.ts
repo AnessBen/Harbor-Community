@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import { readFileSync } from "node:fs";
-import { autoSyncUiWatchdogMs } from "../src/views/player/hooks/use-auto-sync.helpers.ts";
+import {
+  autoSyncUiWatchdogMs,
+  isStreamProxyLink,
+} from "../src/views/player/hooks/use-auto-sync.helpers.ts";
 
 const hook = readFileSync(
   new URL("../src/views/player/hooks/use-auto-sync.ts", import.meta.url),
@@ -106,5 +109,16 @@ test("an embedded deadline abandons the old session before handing off to buffer
   assert.match(
     deadline,
     /if \(phase === "embedded" && playbackFallbackRef.current\) \{\s*playbackFallbackRef.current\(true\);\s*return;/,
+  );
+});
+
+test("a stream behind Harbor's proxy gets the whole-film check before the playback one", () => {
+  assert.equal(isStreamProxyLink("http://127.0.0.1:41000/s/a1b2"), true);
+  assert.equal(isStreamProxyLink("http://127.0.0.1:41000/s/a1b2.ts"), true);
+  assert.equal(isStreamProxyLink("http://127.0.0.1:11470/other/file.mkv"), false);
+  assert.equal(isStreamProxyLink("https://example.com/s/a1b2"), false);
+  assert.match(
+    hook,
+    /if \(localLink\) \{\s*clearDeadline\(\);\s*if \(force && playbackFallbackRef\.current\) \{\s*playbackFallbackRef\.current\(true\);\s*return;/,
   );
 });

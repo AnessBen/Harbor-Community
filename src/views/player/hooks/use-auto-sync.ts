@@ -117,6 +117,7 @@ import {
   autoSyncUiWatchdogMs,
   buildContext,
   isLoopback,
+  isStreamProxyLink,
   liveSyncFailureReason,
   outcomeScore,
   shouldFallbackToPlayback,
@@ -804,7 +805,7 @@ export function useAutoSync(params: {
       const isTorrent = cls === "torrent";
       // Harbor's own proxy links lead to a readable source. Other local addresses do not.
       const localLink = !isTorrent && isLoopback(active.url);
-      if (localLink && !force && !/^[^?#]*\/s\/[^/]+$/i.test(active.url)) return null;
+      if (localLink && !force && !isStreamProxyLink(active.url)) return null;
       const sourceKind = sourceKindFor(cls, active.url);
       const fileIdx = active.streamRef?.fileIdx ?? 0;
 
@@ -1036,6 +1037,10 @@ export function useAutoSync(params: {
             if (fromSpeech) return;
             if (localLink) {
               clearDeadline();
+              if (force && playbackFallbackRef.current) {
+                playbackFallbackRef.current(true);
+                return;
+              }
               setReason(
                 "Harbor couldn't finish verifying the subtitle timing through a separate audio read. Playback can still be fine. Try Sync from playback to analyze buffered audio, or use Manual offset.",
               );
@@ -2563,8 +2568,8 @@ export function useAutoSync(params: {
       infoHash: active.streamRef?.infoHash ?? null,
       fileIdx: active.streamRef?.fileIdx ?? null,
     });
-    // Internal loopback endpoints deliberately cannot use the full analyzer.
-    if (cls !== "torrent" && isLoopback(active.url)) {
+    // Other local addresses cannot be read by the full analyzer.
+    if (cls !== "torrent" && isLoopback(active.url) && !isStreamProxyLink(active.url)) {
       listen(true);
       return;
     }
