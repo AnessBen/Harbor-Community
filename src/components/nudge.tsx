@@ -1,4 +1,5 @@
 import { ArrowRight, X } from "lucide-react";
+import { useLayoutEffect } from "react";
 import tmdbLogo from "@/assets/addon-logos/tmdb.png";
 import { useT } from "@/lib/i18n";
 import { useOnboarding } from "@/lib/onboarding";
@@ -7,13 +8,28 @@ import { useView } from "@/lib/view";
 
 const KEY = "tmdb-nudge";
 
+// Several pages stay mounted at once, so the flag goes only when the last bar does.
+let shown = 0;
+function flagShown(delta: 1 | -1): void {
+  shown += delta;
+  document.documentElement.toggleAttribute("data-tmdb-nudge-shown", shown > 0);
+}
+
 export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
   const { settings } = useSettings();
   const { isDismissed, dismiss } = useOnboarding();
   const { openSettings } = useView();
   const t = useT();
 
-  if (settings.tmdbKey || isDismissed(KEY) || suppress) return null;
+  const visible = !settings.tmdbKey && !isDismissed(KEY) && !suppress;
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    flagShown(1);
+    return () => flagShown(-1);
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
     <div

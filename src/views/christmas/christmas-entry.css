@@ -254,9 +254,9 @@
 }
 
 /* The TMDB setup bar overlays the top of the hero until it is dismissed. */
-body:has([data-tmdb-nudge]) [data-hero-overlay-slot="seasonal"]:not(.harbor-hero-full *) {
-  top: 88px;
+html[data-tmdb-nudge-shown] [data-hero-overlay-slot="seasonal"]:not(.harbor-hero-full *) {
+  top: 100px;
 }
-body:has([data-tmdb-nudge]) .harbor-hero-full [data-hero-overlay-slot="seasonal"] {
+html[data-tmdb-nudge-shown] .harbor-hero-full [data-hero-overlay-slot="seasonal"] {
   top: 200px;
 }
