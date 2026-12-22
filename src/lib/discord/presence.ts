@@ -45,6 +45,10 @@ export type PlaybackPresence = {
   posterUrl?: string;
   smallImageUrl?: string;
   year?: string | number;
+  season?: number;
+  episode?: number;
+  episodeTitle?: string;
+  episodeDescription?: string;
   paused: boolean;
   positionSec: number;
   durationSec: number;
@@ -139,22 +143,49 @@ function computeBase(): Base {
     const nowSec = Math.floor(Date.now() / 1000);
     const remaining = playback.durationSec - playback.positionSec;
     const live = !playback.paused && playback.durationSec > 0 && remaining > 0;
+    const hasEpisode = playback.season != null && playback.episode != null;
+    const epTitle = playback.episodeTitle?.trim() || undefined;
+    const epDescription = playback.episodeDescription?.trim() || undefined;
+    // Episode playback puts the episode title on the details line and its description under
+    // it (state), instead of the show title with an "S3 E10 · name" subtitle.
+    const details = clipPresence(hasEpisode && epTitle ? epTitle : playback.title, 128);
     const state = playback.paused
       ? "Paused"
-      : playback.subtitle || (playback.year != null ? String(playback.year) : undefined);
+      : epDescription
+        ? clipPresence(epDescription, 128)
+        : playback.subtitle || (playback.year != null ? String(playback.year) : undefined);
+    // Discord's special season/episode indicator: with type=Watching, a "Season {s},
+    // Episode {e}" pattern in large_text makes Discord itself render "S{s}E{e}" with its TV
+    // icon under the description, next to the elapsed time. Title-only large_text (or the
+    // pattern only in small_text) does not trigger it (verified live against Discord IPC).
+    // The title part is clipped first so the pattern suffix always fits within 128 chars.
+    const titlePart =
+      playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
+    let largeText = titlePart;
+    let smallText: string | undefined;
+    if (hasEpisode) {
+      const suffix = ` Season ${playback.season}, Episode ${playback.episode}`;
+      const budget = Math.max(2, 128 - Array.from(suffix).length);
+      largeText = clipPresence(titlePart, budget) + suffix;
+      smallText = clipPresence(
+        `Season ${playback.season}, Episode ${playback.episode}${epTitle ? `: ${epTitle}` : ""}`,
+        128,
+      );
+    }
     return {
       payload: {
-        details: playback.title,
-        state,
+        details,
+        state: state ? clipPresence(state, 128) : undefined,
         posterUrl: config.showPoster ? playback.posterUrl : undefined,
         smallImageUrl: (config.showPoster && playback.smallImageUrl) || undefined,
-        largeText: playback.year != null ? `${playback.title} (${playback.year})` : playback.title,
+        largeText,
+        smallText,
         startTs:
           live && config.showTimestamp ? nowSec - Math.floor(playback.positionSec) : undefined,
         endTs: live && config.showTimestamp ? nowSec + Math.floor(remaining) : undefined,
         paused: playback.paused,
       },
-      key: `play:${playback.title}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${live ? "ts" : "nots"}`,
+      key: `play:${playback.title}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${live ? "ts" : "nots"}`,
     };
   }
   // Keep the manga title first in Discord's collapsed Details display.
