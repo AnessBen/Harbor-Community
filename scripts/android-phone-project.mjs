@@ -16,10 +16,11 @@ export function preparePhone(env) {
     );
     if (init.status !== 0) throw new Error("Android project initialization failed");
   }
-  function patch(path, pattern, replacement) {
+  // `marker` recognises an earlier edit that a Tauri plugin has since written into.
+  function patch(path, pattern, replacement, marker = replacement) {
     const file = base + path;
     const source = readFileSync(file, "utf8");
-    if (source.includes(replacement)) return;
+    if (source.includes(marker)) return;
     const next = source.replace(pattern, replacement);
     if (next === source) throw new Error("Unexpected Android template in " + path);
     writeFileSync(file, next);
@@ -143,6 +144,7 @@ android.sourceSets.getByName("main").java.apply`,
     "app/src/main/AndroidManifest.xml",
     "        <activity-alias",
     '        <activity android:name=".DiscordCallback" android:enabled="${harborPip}" android:exported="true" android:noHistory="true" android:excludeFromRecents="true">\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="discord-1560796168663859263" />\n            </intent-filter>\n        </activity>\n        <activity-alias',
+    'android:name=".DiscordCallback"',
   );
   // Build-type resources take precedence over Tauri's generated launcher artwork.
   patch(
