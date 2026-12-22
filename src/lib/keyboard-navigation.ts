@@ -1401,7 +1401,7 @@ type TVNavigationOptions = {
   wrap?: boolean;
   arrows?: boolean;
   /** Return an initial focus target to spend this press revealing the controls. */
-  revealControls?: (input: "direction" | "select") => HTMLElement | null;
+  revealControls?: (input: Dir | "select") => HTMLElement | null;
   onBack?: () => boolean;
   onBackToNav?: () => void;
 };
@@ -1643,7 +1643,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         !getActiveModal(active) &&
         !getTopFocusScope()?.matches(":not([data-harbor-player])")
       ) {
-        const control = revealRef.current(dir ? "direction" : "select");
+        const control = revealRef.current(dir ?? "select");
         if (control) {
           e.preventDefault();
           e.stopPropagation();

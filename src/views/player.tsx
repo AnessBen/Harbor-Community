@@ -796,11 +796,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     enabled: !tenFoot && (playerNavigation || lgRemote),
     wrap: true,
     arrows: chromeVisible && !pipMode && (playerNavigation || remoteControls),
-    // OK opens the shared transport. Outside it, leave arrows available
-    // for seeking unless the viewer opted into directional player navigation.
+    // OK, Up and Down open the shared transport. A television has its own volume
+    // keys, so only Left and Right stay with the player, for seeking.
     revealControls: lgRemote
       ? (input) => {
-          if (input === "direction" && !playerNavigation && !remoteControls) return null;
+          const seeking = input === "left" || input === "right";
+          if (seeking && !playerNavigation && !remoteControls) return null;
           const stage = stageRef.current;
           if (!stage || stage.closest("[inert],[hidden],[data-layer-inactive]")) return null;
           wakeChrome();
