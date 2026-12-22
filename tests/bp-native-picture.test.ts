@@ -36,6 +36,8 @@ test("Big Picture installs, retries and edits native shader settings", async () 
     "@/lib/i18n": {},
     "@/lib/sports/consent": {},
     "@/lib/sfx": {},
+    "@/lib/theme": {},
+    "@/lib/theme-background": {},
     "./bp-safe-area": {},
   });
   const tweaks = new Map<string, string | null>();

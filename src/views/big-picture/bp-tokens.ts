@@ -635,6 +635,7 @@ export const BP_TOKENS = `
 [data-bp-root] [data-bp-chip][data-bp-focus="true"] {
   background: var(--color-ink);
   color: var(--color-canvas);
+  --service-logo-filter: brightness(0);
   /* The fill is the whole affordance, so the resting outline has to go with it.
      An unselected chip carries border-[var(--bp-edge)] from bp-library-chips,
      nothing here used to clear it, and the focused chip painted as an amber
