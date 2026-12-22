@@ -514,7 +514,11 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
     const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
-    await addAddonToNuvio(slot, { url: transportUrl, name: manifest.name || canonicalId });
+    await addAddonToNuvio(slot, {
+      url: transportUrl,
+      name: manifest.name || canonicalId,
+      manifest,
+    });
     window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
   } else {
     await pushToStremio(addon, "install", replacedUrls);
@@ -561,7 +565,11 @@ export async function installFromUrl(
     const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
-    synced = await addAddonToNuvio(slot, { url: parsed.url, name: manifest.name || id });
+    synced = await addAddonToNuvio(slot, {
+      url: parsed.url,
+      name: manifest.name || id,
+      manifest,
+    });
     window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);

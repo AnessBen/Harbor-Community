@@ -3153,6 +3153,27 @@ function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void 
   writeCacheBestEffort(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
 }
 
+const MANIFEST_RECHECK_MS = 60 * 60_000;
+const manifestCheckedAt = new Map<string, number>();
+
+/** Saved manifests load instantly; this looks for newer ones behind them. */
+async function recheckNuvioManifests(urls: string[]): Promise<void> {
+  const now = Date.now();
+  const due = urls.filter((url) => now - (manifestCheckedAt.get(url) ?? 0) >= MANIFEST_RECHECK_MS);
+  for (const url of due) manifestCheckedAt.set(url, now);
+  const changed = await Promise.all(
+    due.map(async (url) => {
+      const fresh = await fetchManifestAt(url).catch(() => null);
+      if (!fresh || JSON.stringify(fresh) === JSON.stringify(getCachedNuvioManifest(url)))
+        return false;
+      setCachedNuvioManifest(url, fresh);
+      return true;
+    }),
+  );
+  if (changed.some(Boolean) && typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent("harbor:addons-changed"));
+}
+
 /**
  * Resolves full Harbor Addon objects from Nuvio for the given profile.
  * Falls back to cache if network is unavailable or slow.
@@ -3183,10 +3204,12 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     const activeItems = items.filter((n) => n.enabled !== false);
     if (activeItems.length === 0) return [];
 
+    const reused: string[] = [];
     const addons: Addon[] = await Promise.all(
       activeItems.map(async (n): Promise<Addon> => {
         const cached = getCachedNuvioManifest(n.url);
         if (cached) {
+          reused.push(n.url);
           return {
             transportUrl: n.url,
             manifest: cached,
@@ -3201,6 +3224,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
           if (fetched) {
             manifest = fetched;
             setCachedNuvioManifest(n.url, fetched);
+            manifestCheckedAt.set(n.url, Date.now());
           }
         } catch {}
         return {
@@ -3211,6 +3235,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     );
 
     recordNuvioAddons(addons);
+    void recheckNuvioManifests(reused);
     return addons;
   })();
   const tracked = run.finally(() => {
@@ -3264,9 +3289,13 @@ export async function pushAddonsToNuvio(
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
-  item: { url: string; name?: string },
+  item: { url: string; name?: string; manifest?: Addon["manifest"] },
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
+  if (item.manifest) {
+    setCachedNuvioManifest(item.url, item.manifest);
+    manifestCheckedAt.set(item.url, Date.now());
+  }
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const current = readCachedNuvioAddons(slot);
   const existingIdx = current.findIndex((a) => a.url === item.url);
