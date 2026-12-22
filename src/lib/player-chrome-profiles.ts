@@ -66,10 +66,7 @@ function emptyDb(): ProfileDb {
 }
 
 function isValidIconDataUrl(s: unknown): s is string {
-  return (
-    typeof s === "string" &&
-    /^data:image\/(png|jpe?g|webp|gif|svg\+xml);(?:base64,|[^,]*,)/i.test(s)
-  );
+  return typeof s === "string" && /^data:image\/(png|jpe?g|webp|gif|svg\+xml)(?:;[^,]*)?,/i.test(s);
 }
 
 function baselineFor(theme: ThemeId): PlayerChromeConfig {

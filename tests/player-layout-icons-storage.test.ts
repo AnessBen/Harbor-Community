@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as chrome from "../src/lib/player-chrome.ts";
 import * as profiles from "../src/lib/player-chrome-profiles.ts";
+import { getIconPresets } from "../src/lib/player-icon-presets.ts";
 import { t } from "../src/lib/i18n/index.ts";
 import { quotaStorage, withStorage } from "./helpers/quota-storage.ts";
 
@@ -325,5 +326,14 @@ test("the size limit counts the stored list, so many copies of one big icon stil
     const config = withIcon({ back: BIG_ICON });
     for (let i = 1; i <= 15; i++)
       assert.equal(createProfile("default", `Copy ${i}`, config).ok, true, `copy ${i}`);
+  });
+});
+
+test("the built-in icon presets survive a save and reload", () => {
+  withStorage(quotaStorage([], STORE_CHARS), () => {
+    const { playing, paused } = getIconPresets("play-pause")[0]!.icons;
+    const customIcons = { "play-pause:playing": playing!, "play-pause:paused": paused! };
+    writePlayerChromeConfig("default", { ...readPlayerChromeConfig("default"), customIcons });
+    assert.deepEqual(readPlayerChromeConfig("default").customIcons, customIcons);
   });
 });
