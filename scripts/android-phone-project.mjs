@@ -34,6 +34,13 @@ export function preparePhone(env) {
     'android:name=".MainActivity"',
     'android:name=".MainActivity"\n            android:supportsPictureInPicture="${harborPip}"',
   );
+  // Android recreates the window for any change not listed here, which reloads
+  // the page. Foldables and the display size setting change the density.
+  patch(
+    "app/src/main/AndroidManifest.xml",
+    'android:configChanges="orientation|keyboardHidden|',
+    'android:configChanges="density|fontScale|navigation|layoutDirection|orientation|keyboardHidden|',
+  );
   patch(
     "app/build.gradle.kts",
     "defaultConfig {",

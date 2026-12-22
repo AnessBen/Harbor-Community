@@ -7,6 +7,8 @@ import { useSettings, type StreamingService } from "@/lib/settings";
 import { declineSportsConsent, resetSportsConsent } from "@/lib/sports/consent";
 import type { Settings } from "@/lib/settings/types";
 import { SFX } from "@/lib/sfx";
+import { getThemeById } from "@/lib/theme";
+import { nextBackgroundImage } from "@/lib/theme-background";
 import { bpOverscan, setBpOverscan, subscribeBpOverscan } from "./bp-safe-area";
 
 type Commit = (controlId: string, value: string) => void;
@@ -91,6 +93,18 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         update({ instantPlay: on });
         return;
       }
+      if (id === "theme") {
+        const { theme } = settings;
+        const backgroundImage = nextBackgroundImage(
+          theme.backgroundImage,
+          getThemeById(theme.preset),
+          getThemeById(value),
+        );
+        update({
+          theme: { ...theme, preset: value as Settings["theme"]["preset"], backgroundImage },
+        });
+        return;
+      }
       if (id === "homeMode") {
         update({ homeMode: value as Settings["homeMode"] });
         return;
@@ -124,7 +138,7 @@ export function useBpSettingsWriter(): BpSettingsWriter {
       }
       if (id === "autoStart") update({ bigPictureAutoStart: on });
     },
-    [settings.preferredSubLangs, toggleStreaming, update],
+    [settings.preferredSubLangs, settings.theme, toggleStreaming, update],
   );
 
   const auditionSound = useCallback((value: string) => {

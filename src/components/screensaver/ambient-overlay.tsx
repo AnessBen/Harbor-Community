@@ -160,10 +160,10 @@ export function AmbientOverlay({
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-10">
         <ScreensaverBrand />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-8 p-12">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 p-12 max-sm:p-8">
         <ScreensaverClockFace time={time} date={date} />
         {!deep && current && (
-          <div className="mb-2 flex max-w-[46%] flex-col items-end text-end">
+          <div className="mb-2 flex max-w-[46%] flex-col items-end text-end max-sm:max-w-full max-sm:items-start max-sm:text-start">
             {current.sub && (
               <span className="text-[13px] font-semibold uppercase tracking-[0.2em] text-white/65 drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]">
                 {current.sub}

@@ -96,6 +96,27 @@ function PicturePreview({ overscan, t }: { overscan: number; t: BpT }) {
   );
 }
 
+// Drawn from the live theme variables, so it always shows what is applied.
+function ThemePreview() {
+  return (
+    <Screen>
+      <div className="flex h-full flex-col justify-end gap-[5%] bg-canvas p-[6%]">
+        <span className="h-[9%] w-[38%] rounded-full bg-ink" />
+        <span className="h-[5%] w-[56%] rounded-full bg-ink-subtle" />
+        <span className="h-[13%] w-[18%] rounded-[var(--bp-r-md)] bg-accent" />
+        <span className="flex h-[36%] gap-[2.5%]">
+          {["bg-elevated", "bg-raised", "bg-elevated", "bg-raised"].map((tone, i) => (
+            <span
+              key={i}
+              className={`flex-1 rounded-[var(--bp-r-md)] border border-edge-soft ${tone}`}
+            />
+          ))}
+        </span>
+      </div>
+    </Screen>
+  );
+}
+
 function SubtitlePreview({ s, t }: { s: Settings; t: BpT }) {
   const marks = s.preferredSubLangs.map(flagSrc).filter((v): v is string => v !== null);
   return (
@@ -278,6 +299,7 @@ export function BpSettingsPane({
       )}
       {cat === "subtitles" && <SubtitlePreview s={s} t={t} />}
       {cat === "home" && <HomePreview mode={s.homeMode} />}
+      {cat === "theme" && <ThemePreview />}
       {cat === "services" && <ServicesPreview s={s} t={t} />}
 
       {cat === "language" && language && (

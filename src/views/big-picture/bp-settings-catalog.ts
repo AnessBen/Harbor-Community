@@ -7,6 +7,9 @@ import type { StreamingService } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
 import { ALL_LANGUAGE_NAMES } from "@/lib/subtitles/language";
 import { mediaServerConnections } from "@/lib/media-server/connections";
+import { getThemeById } from "@/lib/theme";
+import { getCustomThemes } from "@/lib/custom-themes";
+import { TV_BUILTIN_THEME_IDS } from "@/views/settings/tv-panel/model-lists";
 
 export type BpCatId =
   | "picture"
@@ -14,6 +17,7 @@ export type BpCatId =
   | "subtitles"
   | "playback"
   | "home"
+  | "theme"
   | "services"
   | "setup"
   | "interface"
@@ -52,6 +56,7 @@ export const BP_CAT_IDS: readonly BpCatId[] = [
   "subtitles",
   "playback",
   "home",
+  "theme",
   "services",
   "setup",
   "interface",
@@ -123,6 +128,18 @@ export function bpSubLangItems(s: Settings): BpMultiItem[] {
     const at = s.preferredSubLangs.indexOf(lang);
     return { value: lang, label: lang, on: at >= 0, rank: at + 1 };
   });
+}
+
+function themeOptions(t: BpT, current: string): BpOption[] {
+  const ids = new Set([...TV_BUILTIN_THEME_IDS, ...getCustomThemes().map((theme) => theme.id)]);
+  // A theme picked in Standard can be one this screen does not offer. Without a
+  // cell of its own, trying another here would lose the way back to it.
+  ids.add(current);
+  return [...ids].map((id) => ({ value: id, label: bpThemeName(t, id) }));
+}
+
+function bpThemeName(t: BpT, id: string): string {
+  return t(getThemeById(id)?.name ?? "Custom");
 }
 
 export function bpServiceItems(s: Settings): BpMultiItem[] {
@@ -347,6 +364,19 @@ export function bpSettingsControls(
     ];
   }
 
+  if (id === "theme") {
+    return [
+      {
+        kind: "options",
+        id: "theme",
+        label: t("Theme"),
+        value: s.theme.preset,
+        options: themeOptions(t, s.theme.preset),
+        columns: 2 as const,
+      },
+    ];
+  }
+
   if (id === "services") {
     return [
       {
@@ -428,6 +458,7 @@ export function bpSettingsCategories(
     subtitles: t("Subtitles"),
     playback: t("Playback"),
     home: t("Home"),
+    theme: t("Theme"),
     services: t("Your services"),
     setup: t("Setup"),
     interface: t("Interface"),
@@ -442,6 +473,7 @@ export function bpSettingsCategories(
     subtitles: subLang ? `${subLang} / ${s.subFontSize}px` : t("Off"),
     playback: `${s.playerEngine === "auto" ? t("Auto") : s.playerEngine === "mpv" ? "mpv" : "HTML5"}`,
     home: s.homeMode === "harbor" ? t("Harbor") : t("Classic"),
+    theme: bpThemeName(t, s.theme.preset),
     services: t("{n} on", { n: services }),
     setup: connected.length > 0 ? connected.join(", ") : t("None"),
     interface: bpSoundLabel(t, s.bigPictureSound),

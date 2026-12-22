@@ -485,10 +485,15 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   }
 
   [data-mobile-chrome] .music-navigation > [role="tablist"] {
-    flex: 0 0 100%;
+    flex: 1 1 0;
     gap: clamp(12px, 5vw, 24px);
-    overflow-x: auto;
+    overflow: auto hidden;
     scrollbar-width: none;
+  }
+
+  /* One button fits beside the tabs. For you has several, so they get a row. */
+  [data-mobile-chrome] .music-navigation:has(> :nth-child(3)) > [role="tablist"] {
+    flex-basis: 100%;
   }
 
   [data-mobile-chrome] .music-navigation [role="tab"] {
@@ -1419,4 +1424,9 @@ html[data-harbor-phone-layout] [data-social-panel] > div:first-child button {
 
 html[data-harbor-phone-layout] [data-social-panel] > div:first-child {
   flex-wrap: wrap;
+}
+
+/* Android's WebView ignores scrollbar-width, and a phone never needs the bars. */
+html[data-harbor-phone-layout] ::-webkit-scrollbar {
+  display: none;
 }

@@ -47,7 +47,7 @@ export function ScreensaverClockFace({
         {date}
       </span>
       <span
-        className={`mt-1 text-[92px] font-light leading-none tabular-nums drop-shadow-[0_6px_28px_rgba(0,0,0,0.75)] ${timeClassName}`}
+        className={`mt-1 whitespace-nowrap text-[clamp(64px,19vw,92px)] font-light leading-none tabular-nums drop-shadow-[0_6px_28px_rgba(0,0,0,0.75)] ${timeClassName}`}
       >
         {time}
       </span>
