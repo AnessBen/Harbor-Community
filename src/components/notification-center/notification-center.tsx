@@ -14,12 +14,15 @@ import { openPartyInvites } from "@/lib/social/party-invite-store";
 import { useT } from "@/lib/i18n";
 import { FeedRow, NotificationDetail, RequestRow } from "./notification-rows";
 import { useOptionalGameAccess } from "@/views/games/game-access";
+import type { NewEpisode } from "@/lib/new-episodes";
+import { useViewActions } from "@/lib/view";
 import { sourceAlertGame } from "@/lib/games/source-alerts";
 import { NotificationPreferences } from "./notification-preferences";
 
 export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {}) {
   const nc = useNotificationCenter();
   const games = useOptionalGameAccess();
+  const { openMeta } = useViewActions();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<CenterNotif | null>(null);
@@ -78,6 +81,20 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
         games.navigate({ game });
         return;
       }
+    }
+    if (notif.kind === "new-episode") {
+      const episode = notif.data?.episode as NewEpisode;
+      setOpen(false);
+      openMeta(
+        {
+          id: episode.seriesId,
+          type: "series",
+          name: episode.seriesName,
+          poster: episode.poster ?? undefined,
+        },
+        { episodeHint: { season: episode.season, episode: episode.episode } },
+      );
+      return;
     }
     if (notif.kind === "diagnostics-request") {
       setOpen(false);
