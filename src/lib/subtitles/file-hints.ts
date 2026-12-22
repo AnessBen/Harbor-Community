@@ -6,18 +6,39 @@ function positiveBytes(value: unknown): number | null {
 
 /** The addon's OpenSubtitles hash and the played file's size; a hash is kept only with its own size. */
 export function playbackFileHints(
-  stream: { behaviorHints?: { videoHash?: unknown; videoSize?: unknown } | null },
-  resolved: { filesize?: number | null; fileIdentity?: { sizeBytes?: number | null } | null },
-): { videoHash: string | null; videoSize: number | null } {
-  const declaredSize = positiveBytes(stream.behaviorHints?.videoSize);
-  const resolvedSize =
-    positiveBytes(resolved.filesize) ?? positiveBytes(resolved.fileIdentity?.sizeBytes);
-  const rawHash = stream.behaviorHints?.videoHash;
+  stream: {
+    behaviorHints?: {
+      videoHash?: unknown;
+      videoSize?: unknown;
+      videoSizeRounded?: unknown;
+      filename?: unknown;
+      filenameBuilt?: unknown;
+    } | null;
+  },
+  resolved: {
+    filename?: string | null;
+    filesize?: number | null;
+    fileIdentity?: { sizeBytes?: number | null } | null;
+  },
+): { videoHash: string | null; videoSize: number | null; filenameBuilt?: true } {
+  const hints = stream.behaviorHints;
+  const hintedSize = positiveBytes(hints?.videoSize);
+  const roundedSize = hints?.videoSizeRounded === true ? hintedSize : null;
+  const declaredSize = roundedSize == null ? hintedSize : null;
+  const linkSize = positiveBytes(resolved.filesize);
+  // A direct link repeats the declared size, so a rounded one comes back as the link's.
+  const exactLinkSize = linkSize != null && linkSize === roundedSize ? null : linkSize;
+  const resolvedSize = exactLinkSize ?? positiveBytes(resolved.fileIdentity?.sizeBytes);
+  const rawHash = hints?.videoHash;
   const hash = typeof rawHash === "string" && OPENSUBTITLES_HASH_RX.test(rawHash) ? rawHash : null;
   const sameFile = declaredSize != null && (resolvedSize == null || resolvedSize === declaredSize);
+  const filenameBuilt =
+    hints?.filenameBuilt === true &&
+    (resolved.filename == null || resolved.filename === hints.filename);
   return {
     videoHash: hash && sameFile ? hash : null,
     videoSize: resolvedSize ?? declaredSize,
+    ...(filenameBuilt ? { filenameBuilt } : {}),
   };
 }
 

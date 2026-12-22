@@ -66,6 +66,10 @@ export type Stream = {
     videoSize?: number;
     filename?: string;
     fileName?: string;
+    /** `filename` was built by Harbor for its own parser; it is not a file's name. */
+    filenameBuilt?: boolean;
+    /** `videoSize` was converted, for example from "1.4 GB"; it is not a file's exact size. */
+    videoSizeRounded?: boolean;
     countryWhitelist?: string[];
     notWebReady?: boolean;
     proxyHeaders?: ProxyHeaders;

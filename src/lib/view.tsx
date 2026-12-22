@@ -153,6 +153,8 @@ export type PlayerStreamRef = {
   fileIdentity?: import("./streams/selection").FileIdentity;
   /** Exact media filename selected after local/torrent/debrid resolution. */
   resolvedFilename?: string | null;
+  /** `resolvedFilename` was built by Harbor for a plugin stream, so subtitle providers don't get it. */
+  filenameBuilt?: boolean;
   infoHash?: string | null;
   fileIdx?: number | null;
   addonId?: string | null;

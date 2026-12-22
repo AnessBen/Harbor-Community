@@ -93,6 +93,133 @@ test("subtitle providers get the playing file's real name, never one built from 
   );
 });
 
+test("a placeholder or segment name in the URL is not sent as the file's name", () => {
+  for (const name of [
+    "video.mkv",
+    "stream.mp4",
+    "Movie.mp4",
+    "index.ts",
+    "seg-001.ts",
+    "segment12.ts",
+    "chunk_7.ts",
+    "hls.ts",
+    "hls-001.ts",
+    "init.mp4",
+    "proxy.mp4",
+  ]) {
+    assert.equal(
+      subtitleStreamFilename({ url: `https://cdn.example.test/a/${name}?t=1` }),
+      undefined,
+    );
+  }
+  assert.equal(
+    subtitleStreamFilename({
+      historyUrl: "https://addon.example.test/play/video.mp4",
+      url: "https://cdn.example.test/Dune.Part.Two.2024.2160p.mkv",
+    }),
+    "Dune.Part.Two.2024.2160p.mkv",
+    "a placeholder must not hide the real name on the other URL",
+  );
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/Stream.of.Life.2010.mkv" }),
+    "Stream.of.Life.2010.mkv",
+  );
+});
+
+test("an encoded URL is decoded before its last part is read", () => {
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/dir%2FMovie.2024.1080p.mkv" }),
+    "Movie.2024.1080p.mkv",
+  );
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/Dune%202021%2Emkv?token=1" }),
+    "Dune 2021.mkv",
+  );
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/100%.Wolf.2020.mkv" }),
+    "100%.Wolf.2020.mkv",
+  );
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/100%/Dune%202021.mkv" }),
+    "Dune 2021.mkv",
+    "a stray percent sign in a folder must not leave the name encoded",
+  );
+});
+
+test("a numbered or quality-only placeholder is not sent as the file's name", () => {
+  for (const name of [
+    "1.mkv",
+    "00001.ts",
+    "1080p.mp4",
+    "video-1080p.mp4",
+    "video_hd.mp4",
+    "stream_1.mp4",
+    "main.mp4",
+    "source.mp4",
+    "playback.mp4",
+    "seg-001-v1-a1.ts",
+    ".mkv",
+  ]) {
+    assert.equal(
+      subtitleStreamFilename({ url: `https://cdn.example.test/a/${name}` }),
+      undefined,
+      name,
+    );
+  }
+  for (const name of ["1917.2019.1080p.mkv", "Movie.43.2013.mkv", "Source.Code.2011.mkv"]) {
+    assert.equal(subtitleStreamFilename({ url: `https://cdn.example.test/a/${name}` }), name);
+  }
+});
+
+test("a placeholder the resolver returns is skipped like one in the URL", () => {
+  for (const resolvedFilename of ["video.mkv", "1080p", "master.m3u8", "Season 1/01.mkv"]) {
+    const streamRef = { resolvedFilename };
+    assert.equal(
+      subtitleStreamFilename({ url: "https://addon.example.test/play/abc", streamRef }),
+      undefined,
+      resolvedFilename,
+    );
+    assert.equal(
+      subtitleStreamFilename({
+        url: "https://cdn.example.test/Dune.Part.Two.2024.2160p.mkv",
+        streamRef,
+      }),
+      "Dune.Part.Two.2024.2160p.mkv",
+    );
+  }
+  for (const resolvedFilename of [
+    "1917.2019",
+    "1917.x265",
+    "1917.HDR",
+    "Master.HEVC",
+    "Dune.Part.Two.2024.2160p.WEB-DL",
+  ]) {
+    assert.equal(
+      subtitleStreamFilename({
+        url: "https://addon.example.test/play/abc",
+        streamRef: { resolvedFilename },
+      }),
+      resolvedFilename,
+      "a release name without an extension is still a real name",
+    );
+  }
+});
+
+test("a stray percent sign in the name does not leave the rest encoded", () => {
+  assert.equal(
+    subtitleStreamFilename({ url: "https://cdn.example.test/dir%2F100%.Wolf%202020.mkv" }),
+    "100%.Wolf 2020.mkv",
+  );
+});
+
+test("a host is never read as a file name", () => {
+  assert.equal(subtitleStreamFilename({ url: "https://watch.example.mov?token=1" }), undefined);
+  assert.equal(
+    subtitleStreamFilename({ url: "file:///D:/Shows/Show.S01E03.mkv" }),
+    "Show.S01E03.mkv",
+  );
+});
+
 test("debrid playback retains the resolver-selected episode filename", () => {
   const picker = readFileSync(
     new URL("../src/views/play-picker/use-pick-handler.ts", import.meta.url),

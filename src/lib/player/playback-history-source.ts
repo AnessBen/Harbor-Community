@@ -261,6 +261,7 @@ export function persistablePlaybackSource(src: PlayerSrc): Omit<PlayerSrc, "cont
           streamRef: {
             ...fields(src.streamRef, [
               "resolvedFilename",
+              "filenameBuilt",
               "infoHash",
               "fileIdx",
               "addonId",

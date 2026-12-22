@@ -212,29 +212,51 @@ export function subtitleStreamDescriptor(
 const FILE_URL_EXTENSION_RX =
   /\.(?:mkv|mp4|m4v|mov|avi|wmv|webm|ts|m2ts|mts|mpg|mpeg|flv|ogv|3gp|vob|divx|rmvb)$/i;
 
+const PLAYLIST_EXTENSION_RX = /\.(?:m3u8|mpd)$/i;
+
+/** Names a server gives any file or stream segment, so they say nothing about the release. */
+const PLACEHOLDER_STEM_RX =
+  /^(?:(?:video|stream|movie|file|media|play|playback|playlist|index|main|master|source|download|output|hls|init|proxy)(?:[-_]?(?:\d+[pk]?|[fu]?hd|sd))?|\d+[pk]?|(?:seg|segment|chunk|frag|fragment)\d*(?:[-_][a-z]*\d+)*)?$/i;
+
+const URL_ORIGIN_RX = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;
+
 function lastPathPart(path: string): string {
   return path.split(/[\\/]/).pop()?.trim() ?? "";
 }
 
+/** Decodes each run of escapes on its own, so a stray percent sign leaves the rest readable. */
+function decoded(part: string): string {
+  return part.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+function releaseName(name: string): string | undefined {
+  // Only real extensions come off: "1917.x265" is a release name, not a numbered file.
+  const stem = name.replace(FILE_URL_EXTENSION_RX, "").replace(PLAYLIST_EXTENSION_RX, "");
+  return PLACEHOLDER_STEM_RX.test(stem) ? undefined : name;
+}
+
 function videoNameFromUrl(url: string | null | undefined): string | undefined {
-  const last = lastPathPart(url?.split(/[?#]/, 1)[0] ?? "");
-  if (!FILE_URL_EXTENSION_RX.test(last)) return undefined;
-  try {
-    return decodeURIComponent(last).trim() || undefined;
-  } catch {
-    return last || undefined;
-  }
+  const path = (url ?? "").replace(URL_ORIGIN_RX, "").split(/[?#]/, 1)[0];
+  const last = lastPathPart(decoded(path));
+  return FILE_URL_EXTENSION_RX.test(last) ? releaseName(last) : undefined;
 }
 
 /** The playing file's real name for subtitle providers, which treat it as the exact release; never built from labels. */
 export function subtitleStreamFilename(src: {
   url?: string | null;
   historyUrl?: string | null;
-  streamRef?: { resolvedFilename?: string | null } | null;
+  streamRef?: { resolvedFilename?: string | null; filenameBuilt?: boolean } | null;
 }): string | undefined {
+  const resolved = src.streamRef?.filenameBuilt ? null : src.streamRef?.resolvedFilename;
   return (
-    lastPathPart(src.streamRef?.resolvedFilename ?? "") ||
-    videoNameFromUrl(src.historyUrl) ||
+    releaseName(lastPathPart(resolved ?? "")) ??
+    videoNameFromUrl(src.historyUrl) ??
     videoNameFromUrl(src.url)
   );
 }
