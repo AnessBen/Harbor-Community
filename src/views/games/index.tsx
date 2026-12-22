@@ -103,6 +103,7 @@ import "./games-loading.css";
 import "./game-explore-polish.css";
 
 import { deferredGameView, GameVisited } from "./game-deferred";
+import { hideMissingBundledArt } from "./bundled-artwork";
 
 const ModsWorkspace = deferredGameView(async () => ({
   default: (await import("./mods-workspace")).ModsWorkspace,
@@ -897,7 +898,11 @@ function GamesViewContent({
           profile={profileId}
           active={active}
         >
-          <div ref={workspace} className={`games-workspace${libraryContext ? " is-library" : ""}`}>
+          <div
+            ref={workspace}
+            className={`games-workspace${libraryContext ? " is-library" : ""}`}
+            onErrorCapture={hideMissingBundledArt}
+          >
             <GameLibrarySidebar
               harborNavigationOpen={harborNavigationOpen}
               onHarborNavigationChange={onHarborNavigationChange}
