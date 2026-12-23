@@ -500,6 +500,9 @@ export function parseStoredSettings(raw: string | null): {
       _hoverPreviewOnByDefault: true,
       showPosterFriendRatings: parsed.showPosterFriendRatings !== false,
       searchTmdbTopMatch: parsed.searchTmdbTopMatch !== false,
+      phoneNavOrder: Array.isArray(parsed.phoneNavOrder)
+        ? parsed.phoneNavOrder.filter((id) => typeof id === "string")
+        : [],
       metadataAddonOrder: Array.isArray(parsed.metadataAddonOrder)
         ? [
             ...new Set(

@@ -51,11 +51,39 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
 .mobile-desktop-tab {
   display: flex;
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 40px;
   align-items: center;
   justify-content: center;
   border-radius: 13px;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The open tab takes the width its name needs; the other icons share the rest. */
+.mobile-desktop-tab:has([data-active]) {
+  flex: 0 1 auto;
+}
+
+.mobile-desktop-tab-chip {
+  display: flex;
+  height: 40px;
+  min-width: 0;
+  align-items: center;
+  padding-inline: 8px;
+  border-radius: 13px;
+  color: var(--color-ink-subtle);
+  transition:
+    background-color 200ms ease,
+    transform 200ms ease;
+}
+
+.mobile-desktop-tab:active .mobile-desktop-tab-chip {
+  transform: scale(0.95);
+}
+
+.mobile-desktop-tab-chip[data-active] {
+  padding-inline: 11px 13px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 .mobile-desktop-tab-icon {
@@ -71,6 +99,37 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   height: 24px;
 }
 
+.mobile-desktop-tab-label {
+  display: none;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  padding-inline-start: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mobile-desktop-tab-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-desktop-tab-label > svg {
+  flex: none;
+  opacity: 0.7;
+}
+
+[data-active] > .mobile-desktop-tab-label {
+  display: flex;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-active] > .mobile-desktop-tab-label {
+    animation: harbor-detail-fade 200ms ease-out backwards;
+  }
+}
+
 .mobile-desktop-tab:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
@@ -84,7 +143,7 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-desktop-tab > span {
+  .mobile-desktop-tab-chip {
     transition: none;
   }
 }
@@ -190,6 +249,83 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   min-height: 48px;
   margin: 6px 3px 3px;
   background: color-mix(in oklab, var(--color-ink) 8%, transparent);
+}
+
+.mobile-desktop-order-heading {
+  display: flex;
+  min-height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 14px 8px;
+  color: var(--color-ink-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mobile-desktop-order-heading > button {
+  min-height: 36px;
+  padding-inline: 8px;
+  color: var(--color-accent);
+}
+
+.mobile-desktop-order-row {
+  display: grid;
+  min-height: 48px;
+  flex: none;
+  grid-template-columns: 28px minmax(0, 1fr) 40px 40px;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 14px 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mobile-desktop-order-row > button {
+  display: grid;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--color-ink-muted);
+}
+
+.mobile-desktop-order-row > button:active {
+  background: var(--color-raised);
+}
+
+.mobile-desktop-order-row > button:disabled {
+  opacity: 0.25;
+}
+
+/* A phone held sideways has little height, so the bar moves into the header. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-harbor-phone-nav] {
+    --harbor-phone-nav-height: env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-desktop-tabs {
+    --dock-size: 48px;
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(64px + env(safe-area-inset-top, 0px));
+    padding-block: env(safe-area-inset-top, 0px) 0;
+  }
+
+  .mobile-desktop-dock {
+    max-width: min(420px, 100vw - 340px);
+  }
+}
+
+.mobile-desktop-menu[data-below][open] {
+  justify-content: flex-start;
+}
+
+.mobile-desktop-menu[data-below] .mobile-desktop-menu-strip {
+  flex-direction: column-reverse;
+}
+
+.mobile-desktop-menu[data-below] .mobile-desktop-menu-close {
+  margin: 3px 3px 6px;
 }
 
 html[data-harbor-phone-layout] [data-episode-list-row] {
@@ -349,6 +485,22 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
 
 [data-mobile-chrome] :is([data-music-dock], [data-music-dock-reveal]) {
   bottom: calc(var(--harbor-viewport-bottom, 0px) + var(--harbor-phone-nav-height)) !important;
+}
+
+/* The song's cover and name matter more here. The full player, which shows
+   both itself, swaps them for the other controls. */
+@media (max-width: 480px) {
+  [data-mobile-chrome] [data-music-dock]:not([data-expanded]) [data-dock-roomy],
+  [data-mobile-chrome]
+    [data-music-dock][data-expanded]
+    .music-dock-track
+    > :not([data-music-dock-art]) {
+    display: none;
+  }
+
+  [data-mobile-chrome] .music-now-playing {
+    padding-block: 16px 12px;
+  }
 }
 
 @media (max-width: 600px) {

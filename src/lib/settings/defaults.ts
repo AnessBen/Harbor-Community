@@ -533,6 +533,7 @@ export const DEFAULT: Settings = {
   cwSources: { library: true, trakt: false, simkl: false, local: true, publicmetadb: false },
   cwClearProviderProgress: false,
   showPlaylistsTab: false,
+  phoneNavOrder: [],
   skipProfileScreen: false,
   profilePromptInterval: "launch",
   defaultProfileId: "",

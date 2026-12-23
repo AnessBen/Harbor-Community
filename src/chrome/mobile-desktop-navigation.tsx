@@ -1,14 +1,33 @@
 import { useSettings } from "@/lib/settings";
 import { enterBigPicture } from "@/lib/big-picture";
 import { flushSync } from "react-dom";
-import { ArrowLeft, Gamepad2, Menu, Play, Search, Tv, X } from "lucide-react";
-import { useCallback, useLayoutEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+  Gamepad2,
+  Menu,
+  Play,
+  Search,
+  Tv,
+  X,
+} from "lucide-react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { ProfileAvatar } from "@/chrome/account-menu/account-menu-parts";
 import { useSidebarNavigation } from "@/chrome/context-page-navigation";
 import { AvatarImage } from "@/components/avatar-image";
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { HarborMark } from "@/components/icons/harbor-mark";
-import { MobileTabBarSurface, MobileTabHighlight } from "@/components/mobile-tab-bar-surface";
+import { MobileTabBarSurface } from "@/components/mobile-tab-bar-surface";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useAuth } from "@/lib/auth";
 import { pushBackHandler } from "@/lib/back-intercept";
@@ -19,10 +38,34 @@ import { useSearchActions } from "@/lib/search-context";
 import { useDmUnreadBadgeCount } from "@/lib/social/dm-store";
 import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { useView, type View } from "@/lib/view";
+import { movePhoneSection, splitPhoneNavigation } from "./navigation-policy";
 import "./mobile-desktop-navigation.css";
 
 const tabClass = "mobile-desktop-tab";
 const tileClass = "mobile-desktop-menu-item";
+
+/** One place in the bar. The open one also shows its name, so the bar says where you are. */
+function TabChip({
+  active,
+  label,
+  trailing,
+  children,
+}: {
+  active: boolean;
+  label: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span className="mobile-desktop-tab-chip" data-active={active ? "" : undefined}>
+      <span className="mobile-desktop-tab-icon">{children}</span>
+      <span className="mobile-desktop-tab-label" aria-hidden>
+        <span>{label}</span>
+        {trailing}
+      </span>
+    </span>
+  );
+}
 
 export function MobileDesktopNavigation({
   preloadView,
@@ -40,7 +83,7 @@ export function MobileDesktopNavigation({
   const { setOpen: setSearchOpen } = useSearchActions();
   const { user } = useAuth();
   const { activeProfile } = useProfiles();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const author = useSyncExternalStore(subscribeAuthor, currentAuthor);
   const dmUnread = useDmUnreadBadgeCount();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -53,23 +96,17 @@ export function MobileDesktopNavigation({
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuSelection, setMenuSelection] = useState<View | null>(null);
   const [pendingPin, setPendingPin] = useState<View | null>(null);
-  const contentTabs = [
-    { id: kid ? "kids" : "home", label: kid ? "nav.kids" : "Watch", Icon: Tv },
-    { id: "manga", label: "nav.manga" },
-    { id: "ebook", label: "Books" },
-    { id: "music", label: "nav.music" },
-  ].flatMap((tab) => {
-    const entry = entries.find(({ item }) => item.id === tab.id);
-    return entry ? [{ ...tab, ...entry }] : [];
-  });
-
-  const menuEntries = entries.filter(
-    ({ item }) =>
-      item.id !== "games" &&
-      (locked || item.id !== "settings") &&
-      !contentTabs.some((tab) => tab.item.id === item.id),
+  const [reordering, setReordering] = useState(false);
+  const sections = splitPhoneNavigation(
+    entries.filter(({ item }) => item.id !== "games" && item.id !== "settings"),
+    settings.phoneNavOrder,
   );
-  const menuPageOpen = menuEntries.some(({ item }) => item.view === view);
+  const settingsEntry = locked ? entries.filter(({ item }) => item.id === "settings") : [];
+  const contentTabs = kid ? entries.filter(({ item }) => item.id === "kids") : sections.bar;
+  const menuEntries = (kid ? [] : sections.more).concat(settingsEntry);
+  const current = menuEntries.find(({ item }) => item.view === view);
+  const canReorder = !kid && !locked;
+  const shownIds = sections.bar.concat(sections.more).map(({ item }) => item.id);
 
   const closeMenu = useCallback((afterClose?: () => void) => {
     const panel = dialog.current;
@@ -110,11 +147,16 @@ export function MobileDesktopNavigation({
       const rect = trigger.getBoundingClientRect();
       const width = Math.min(260, window.innerWidth - 32);
       const height = trigger.offsetHeight;
-      const bottom = rect.top + (rect.height + height) / 2;
+      // Sideways the bar sits at the top, so the menu opens downward from it.
+      const below = rect.top < window.innerHeight / 2;
+      const top = rect.top + (rect.height - height) / 2;
+      const bottom = top + height;
+      panel.toggleAttribute("data-below", below);
       panel.style.left = `${Math.max(16, rect.right - width)}px`;
-      panel.style.bottom = `${window.innerHeight - bottom}px`;
+      panel.style.top = below ? `${top}px` : "auto";
+      panel.style.bottom = below ? "auto" : `${window.innerHeight - bottom}px`;
       panel.style.width = `${width}px`;
-      panel.style.maxHeight = `${Math.max(height, bottom - 12)}px`;
+      panel.style.maxHeight = `${Math.max(height, (below ? window.innerHeight - top : bottom) - 12)}px`;
     };
     position();
     menuClosing.current = false;
@@ -217,37 +259,39 @@ export function MobileDesktopNavigation({
       </header>
       <nav className="mobile-desktop-tabs" aria-label={t("Navigation")}>
         <MobileTabBarSurface className="mobile-desktop-dock">
-          {contentTabs.map(({ item, label, Icon, gated }) => (
+          {contentTabs.map(({ item, gated }) => (
             <button
               key={item.id}
               type="button"
               className={tabClass}
-              aria-label={t(label)}
-              title={t(label)}
+              aria-label={t(item.label)}
+              title={t(item.label)}
               aria-current={view === item.view ? "page" : undefined}
               onClick={() => navigate(item.view, gated)}
             >
-              <MobileTabHighlight active={view === item.view}>
-                <span className="mobile-desktop-tab-icon" aria-hidden>
-                  {Icon ? <Icon size={22} strokeWidth={2.1} /> : item.render(view === item.view)}
-                </span>
-              </MobileTabHighlight>
+              <TabChip active={view === item.view} label={t(item.label)}>
+                {item.render(view === item.view)}
+              </TabChip>
             </button>
           ))}
           <button
             type="button"
             ref={menuButton}
             className={tabClass}
-            aria-label={t("More")}
+            aria-label={current ? `${t("More")}, ${t(current.item.label)}` : t("More")}
             title={t("More")}
             aria-controls={dialogId}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
           >
-            <MobileTabHighlight active={menuPageOpen}>
-              <Menu size={28} strokeWidth={2.1} aria-hidden />
-            </MobileTabHighlight>
+            <TabChip
+              active={!!current}
+              label={current ? t(current.item.label) : t("More")}
+              trailing={<ChevronUp size={14} strokeWidth={2.4} />}
+            >
+              {current ? current.item.render(true) : <Menu size={26} strokeWidth={2.1} />}
+            </TabChip>
           </button>
           {!locked && (
             <button
@@ -258,7 +302,7 @@ export function MobileDesktopNavigation({
               aria-current={view === "settings" ? "page" : undefined}
               onClick={() => navigate("settings")}
             >
-              <MobileTabHighlight active={view === "settings"}>
+              <TabChip active={view === "settings"} label={t("You")}>
                 <span className="relative grid size-7 shrink-0 place-items-center">
                   {author && !kid ? (
                     <AvatarImage src={author.avatar} className="size-7 rounded-full object-cover" />
@@ -274,7 +318,7 @@ export function MobileDesktopNavigation({
                     <DmUnreadBadge count={dmUnread} className="absolute -end-2 -top-1" />
                   )}
                 </span>
-              </MobileTabHighlight>
+              </TabChip>
             </button>
           )}
         </MobileTabBarSurface>
@@ -287,6 +331,7 @@ export function MobileDesktopNavigation({
         onClose={() => {
           menuClosing.current = false;
           setMenuSelection(null);
+          setReordering(false);
           setMenuOpen(false);
         }}
         onCancel={(event) => {
@@ -300,7 +345,21 @@ export function MobileDesktopNavigation({
         {menuOpen && (
           <div className="mobile-desktop-menu-strip">
             <div className="mobile-desktop-menu-content">
-              {menuEntries.map(({ item, gated }) => (
+              {reordering && (
+                <PhoneNavOrder
+                  bar={sections.bar}
+                  more={sections.more}
+                  onMove={(id, by) =>
+                    update({
+                      phoneNavOrder: movePhoneSection(shownIds, settings.phoneNavOrder, id, by),
+                    })
+                  }
+                  onReset={
+                    settings.phoneNavOrder.length ? () => update({ phoneNavOrder: [] }) : undefined
+                  }
+                />
+              )}
+              {(reordering ? [] : menuEntries).map(({ item, gated }) => (
                 <button
                   key={item.id}
                   type="button"
@@ -317,7 +376,7 @@ export function MobileDesktopNavigation({
                   <span>{t(item.label)}</span>
                 </button>
               ))}
-              {!kid && !locked && settings.bigPictureButton && (
+              {!reordering && !kid && !locked && settings.bigPictureButton && (
                 <button
                   type="button"
                   className={tileClass}
@@ -327,10 +386,16 @@ export function MobileDesktopNavigation({
                   <span>{t("Big Picture")}</span>
                 </button>
               )}
-              {!kid && !locked && (
+              {!reordering && !kid && !locked && (
                 <button type="button" className={tileClass} onClick={() => closeMenu(openRemote)}>
                   <Gamepad2 size={26} />
                   <span>{t("Remote")}</span>
+                </button>
+              )}
+              {!reordering && canReorder && (
+                <button type="button" className={tileClass} onClick={() => setReordering(true)}>
+                  <ArrowUpDown size={24} aria-hidden />
+                  <span>{t("Reorder")}</span>
                 </button>
               )}
               {kid && (
@@ -388,6 +453,67 @@ export function MobileDesktopNavigation({
           verify={unlock}
         />
       )}
+    </>
+  );
+}
+
+type PhoneSection = ReturnType<typeof useSidebarNavigation>["entries"][number];
+
+function PhoneNavOrder({
+  bar,
+  more,
+  onMove,
+  onReset,
+}: {
+  bar: PhoneSection[];
+  more: PhoneSection[];
+  onMove: (id: string, by: 1 | -1) => void;
+  onReset?: () => void;
+}) {
+  const t = useT();
+  const last = bar.length + more.length - 1;
+  const row = ({ item }: PhoneSection, index: number) => {
+    const name = t(item.label);
+    return (
+      <div key={item.id} className="mobile-desktop-order-row">
+        <span className="grid size-7 shrink-0 place-items-center" aria-hidden>
+          {item.render(false)}
+        </span>
+        <span className="min-w-0 truncate">{name}</span>
+        <button
+          type="button"
+          aria-label={t("Move {name} up", { name })}
+          disabled={index === 0}
+          onClick={() => onMove(item.id, -1)}
+        >
+          <ChevronUp size={20} aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label={t("Move {name} down", { name })}
+          disabled={index === last}
+          onClick={() => onMove(item.id, 1)}
+        >
+          <ChevronDown size={20} aria-hidden />
+        </button>
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="mobile-desktop-order-heading">
+        <span>{t("Bottom bar")}</span>
+        {onReset && (
+          <button type="button" onClick={onReset}>
+            {t("Reset")}
+          </button>
+        )}
+      </div>
+      {bar.map(row)}
+      <div className="mobile-desktop-order-heading">
+        <span>{t("More")}</span>
+      </div>
+      {more.map((entry, index) => row(entry, bar.length + index))}
     </>
   );
 }

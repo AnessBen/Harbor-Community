@@ -678,6 +678,8 @@ export type Settings = {
   /** Dismissing a CW card also deletes its saved playback progress on connected providers. */
   cwClearProviderProgress: boolean;
   showPlaylistsTab: boolean;
+  /** Section ids for the phone bar and then its More menu. Empty keeps the default bar. */
+  phoneNavOrder: string[];
   skipProfileScreen: boolean;
   profilePromptInterval: "launch" | "15m" | "30m" | "never";
   defaultProfileId: string;
