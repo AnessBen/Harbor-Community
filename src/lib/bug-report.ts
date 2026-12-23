@@ -69,8 +69,11 @@ function push(msg: string, src?: string) {
 }
 
 // Scrubbed on read: the buffer is only read when a report is built, so capture stays free.
-export function getRecentErrors(secrets: readonly string[] = collectRedactionValues()) {
-  return ERR_BUFFER.map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
+export function getRecentErrors(
+  secrets: readonly string[] = collectRedactionValues(),
+  limit = MAX_ERRORS,
+) {
+  return ERR_BUFFER.slice(-limit).map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
 }
 
 export async function collectDiagnostics(opts: {
@@ -107,6 +110,7 @@ export async function collectDiagnostics(opts: {
   const viewport =
     typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "";
 
+  const secrets = collectRedactionValues();
   let mpvProbe: Diagnostics["mpvProbe"] = null;
   try {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
@@ -115,7 +119,7 @@ export async function collectDiagnostics(opts: {
       mpvProbe = {
         available: probe.available,
         version: probe.version,
-        error: probe.error ? scrubClient(probe.error) : null,
+        error: probe.error ? scrubClient(probe.error, secrets) : null,
       };
     }
   } catch {}
@@ -129,7 +133,7 @@ export async function collectDiagnostics(opts: {
     locale: typeof navigator !== "undefined" ? navigator.language : "",
     flags: opts,
     mpvProbe,
-    recentErrors: getRecentErrors().slice(-20),
+    recentErrors: getRecentErrors(secrets, 20),
   };
 }
 
@@ -177,7 +181,7 @@ export async function submitErrorReport(args: {
       code: args.code,
       title,
       detail: args.detail ? scrubClient(args.detail, secrets) : null,
-      recentErrors: getRecentErrors(secrets).slice(-20),
+      recentErrors: getRecentErrors(secrets, 20),
     }),
   );
   const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });

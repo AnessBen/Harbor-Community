@@ -1851,7 +1851,9 @@ const catalog: Record<string, string> = {
   "Share an icon pack": "Compartir un paquete de iconos",
   "Share diagnostics": "Compartir diagnósticos",
   "Needs Share watch activity on and a public profile.":
-    "Requiere activar Compartir actividad de visualización y un perfil público.",
+    "Requiere activar «Compartir actividad de visualización» y un perfil público.",
+  "Save your profile to apply the Share watch activity change.":
+    "Guarda tu perfil para aplicar el cambio de «Compartir actividad de visualización».",
   "Share live watching status": "Compartir estado de visualización en vivo",
   "Share watch activity": "Compartir actividad de visualización",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":

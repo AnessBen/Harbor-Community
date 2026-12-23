@@ -1139,7 +1139,9 @@ const audit: Record<string, string> = {
   "Settings, Harbor Relay, then": "Pengaturan, Harbor Relay, lalu",
   "Settings, Harbor Relay, then {kbd}.": "Pengaturan, Harbor Relay, lalu {kbd}.",
   "Needs Share watch activity on and a public profile.":
-    "Memerlukan Bagikan aktivitas tontonan aktif dan profil publik.",
+    'Memerlukan "Bagikan aktivitas menonton" aktif dan profil publik.',
+  "Save your profile to apply the Share watch activity change.":
+    'Simpan profil Anda untuk menerapkan perubahan "Bagikan aktivitas menonton".',
   "Share live watching status": "Bagikan status menonton secara real-time",
   "Shared collections from across Harbor will show up here soon.":
     "Koleksi yang dibagikan dari seluruh Harbor akan segera muncul di sini.",

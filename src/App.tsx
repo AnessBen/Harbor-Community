@@ -864,7 +864,7 @@ function StatsSyncRunner() {
   const { activeId } = useProfiles();
   const sharing = useSharesWatchActivity();
   useEffect(() => {
-    if (!authToken()) return;
+    if (!authToken() || !sharing) return;
     const pid = activeId ?? "default";
     let last = 0;
     let alive = true;
@@ -885,11 +885,7 @@ function StatsSyncRunner() {
       window.clearInterval(every);
       window.removeEventListener("focus", onFocus);
     };
-  }, [authKey, activeId]);
-  useEffect(() => {
-    if (sharing && authToken())
-      syncProfileStats(authKey, listMangaProgress(activeId ?? "default").length).catch(() => {});
-  }, [sharing, authKey, activeId]);
+  }, [authKey, activeId, sharing]);
   return null;
 }
 

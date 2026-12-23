@@ -3724,6 +3724,8 @@ const uiFallback: Record<string, string> = {
   "Share live watching status": "Share live watching status",
   "Needs Share watch activity on and a public profile.":
     "Needs Share watch activity on and a public profile.",
+  "Save your profile to apply the Share watch activity change.":
+    "Save your profile to apply the Share watch activity change.",
   "Show your Simkl card": "Show your Simkl card",
   "Show your Letterboxd card": "Show your Letterboxd card",
   "A–Z": "A–Z",
