@@ -50,6 +50,17 @@ function hideIpv6(run: string): string {
   return out.join(":");
 }
 
+const NAME_PART = String.raw`[^\\/\s"':;,=<>|()\[\]{}]+`;
+const NAME_WORD = `${NAME_PART}(?:'${NAME_PART})*`;
+
+/** Words after a space join the name only if `end` follows them, so `/Users/alex to docs/x` reads as one name. */
+function userFolder(root: string, end: string): Rule {
+  return [
+    new RegExp(`(${root})${NAME_WORD}(?: +${NAME_WORD}){0,4}(${end})`, "gi"),
+    (_m, before, after) => `${before}<user>${after}`,
+  ];
+}
+
 // Port of log_privacy.rs `scrub` (vectors in tests/backend-privacy.test.ts), plus app frames and code names.
 const RULES: Rule[] = [
   [
@@ -75,11 +86,10 @@ const RULES: Rule[] = [
     (_m, key, sep) => `${key}${sep}${REDACTED}`,
   ],
   [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g, "<email>"],
-  // A name with spaces counts only when a separator or closing quote ends it, so plain text after a path stays.
-  [
-    /([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)[^\\/\s"']+(?: [^\\/\s"':;,<>|]+){1,3}([\\/"])/gi,
-    (_m, root, end) => `${root}<user>${end}`,
-  ],
+  // `/Users/` also covers `C:/Users/`; Linux user names have no spaces, so `/home/` needs only the rule below.
+  userFolder(String.raw`[A-Za-z]:\\+Users\\+`, String.raw`\\`),
+  userFolder("/Users/+", "/"),
+  userFolder(String.raw`["'](?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/)`, `["']`),
   [/([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)([^\\/\s"']+)/gi, (_m, root) => `${root}<user>`],
   [
     /([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)((?:(?!%2F|%5C)[^\\/\s"'])+)/gi,
@@ -110,12 +120,9 @@ const RULES: Rule[] = [
   ],
 ];
 
-/** safeFetch's web proxy path, also when doubled slashes, capitals or %-escapes spell it another way. */
-function isProxyPath(pathname: string): boolean {
-  const plain = pathname.replace(/%([2-7][0-9a-f])/gi, (_m, hex: string) =>
-    String.fromCharCode(Number.parseInt(hex, 16)),
-  );
-  return /^\/+api-proxy\//i.test(plain);
+/** No app file needs a %-escape, so an escaped path is cut too: it could spell `/api-proxy/` another way. */
+function isAppFile(pathname: string): boolean {
+  return !pathname.includes("%") && !/\/api-proxy[/;\\]/i.test(pathname);
 }
 
 function scrubUrl(raw: string, origins: readonly string[]): { text: string; kept: boolean } {
@@ -127,7 +134,7 @@ function scrubUrl(raw: string, origins: readonly string[]): { text: string; kept
     const origin =
       parsed.protocol === "tauri:" ? `tauri://${parsed.host}` : parsed.origin.toLowerCase();
     // safeFetch's web proxy puts a third-party host and its path (tokens included) under the app origin.
-    if (origins.includes(origin) && !isProxyPath(parsed.pathname))
+    if (origins.includes(origin) && isAppFile(parsed.pathname))
       return { text: `${origin}${parsed.pathname}${frame}`, kept: true };
     if (!parsed.host) return { text: REDACTED, kept: false };
     return { text: `${parsed.protocol}//${parsed.host}/${REDACTED}`, kept: false };

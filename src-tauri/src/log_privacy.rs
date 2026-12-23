@@ -15,7 +15,7 @@ struct ScrubRules {
     storage_key: Regex,
     key_value: Regex,
     email: Regex,
-    spaced_user_path: Regex,
+    user_folders: [Regex; 3],
     user_path: Regex,
     encoded_user_path: Regex,
     ip_addr: Regex,
@@ -23,6 +23,13 @@ struct ScrubRules {
     path_seg: Regex,
     base64_token: Regex,
     long_token: Regex,
+}
+
+/// Words after a space join the name only if `end` follows them, so `/Users/alex to docs/x` reads as one name.
+fn user_folder(root: &str, end: &str) -> Regex {
+    let part = r#"[^\\/\s"':;,=<>|()\[\]{}]+"#;
+    let word = format!("{part}(?:'{part})*");
+    Regex::new(&format!("(?i)({root}){word}(?: +{word}){{0,4}}({end})")).unwrap()
 }
 
 fn rules() -> &'static ScrubRules {
@@ -52,11 +59,15 @@ fn rules() -> &'static ScrubRules {
         )
         .unwrap(),
         email: Regex::new(r"(?i)[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}").unwrap(),
-        // A name with spaces counts only when a separator or closing quote ends it, so plain text after a path stays.
-        spaced_user_path: Regex::new(
-            r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)[^\\/\s"']+(?: [^\\/\s"':;,<>|]+){1,3}([\\/"])"#,
-        )
-        .unwrap(),
+        // `/Users/` also covers `C:/Users/`; Linux user names have no spaces, so `/home/` needs only `user_path`.
+        user_folders: [
+            user_folder(r"[A-Za-z]:\\+Users\\+", r"\\"),
+            user_folder("/Users/+", "/"),
+            user_folder(
+                r#"["'](?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/)"#,
+                r#"["']"#,
+            ),
+        ],
         user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\\/\s"']+)"#)
             .unwrap(),
         encoded_user_path: Regex::new(
@@ -140,12 +151,14 @@ pub fn scrub(text: &str) -> String {
     let step4 = r.key_value.replace_all(&step3, |c: &regex::Captures| {
         format!("{}{}{}", &c[1], &c[2], REDACTED)
     });
-    let step5 = r.email.replace_all(&step4, "<email>");
-    let step5 = r
-        .spaced_user_path
-        .replace_all(&step5, |c: &regex::Captures| {
-            format!("{}<user>{}", &c[1], &c[2])
-        });
+    let mut step5 = r.email.replace_all(&step4, "<email>").into_owned();
+    for folder in &r.user_folders {
+        step5 = folder
+            .replace_all(&step5, |c: &regex::Captures| {
+                format!("{}<user>{}", &c[1], &c[2])
+            })
+            .into_owned();
+    }
     let step6 = r
         .user_path
         .replace_all(&step5, |c: &regex::Captures| format!("{}<user>", &c[1]));
@@ -351,6 +364,7 @@ mod tests {
             ("connect 2001:db8::1: refused", "connect <ip>: refused"),
             ("peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"),
             ("peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"),
+            ("peer 2001:db8::1:2:3:4:5:6 refused", "peer <ip>:6 refused"),
         ] {
             assert_eq!(scrub(input), expected, "{input}");
         }
@@ -371,6 +385,85 @@ mod tests {
                 "from /home/alex and /home/sam",
                 "from /home/<user> and /home/<user>",
             ),
+            (
+                r"open c:\users\Ana Maria de Souza\x.log",
+                r"open c:\users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\John  Doe\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r#"open "C:\Users\John Doe" failed"#,
+                r#"open "C:\Users\<user>" failed"#,
+            ),
+            (
+                r"open 'C:\Users\John Doe' failed",
+                r"open 'C:\Users\<user>' failed",
+            ),
+            (
+                r#"user=/home/alex status="ok""#,
+                r#"user=/home/<user> status="ok""#,
+            ),
+            (
+                r#"{"msg":"open /home/alex failed"}"#,
+                r#"{"msg":"open /home/<user> failed"}"#,
+            ),
+            (
+                "path=/home/alex, other=/home/bob",
+                "path=/home/<user> other=/home/<user>",
+            ),
+            (
+                "path=/home/alex; other=/home/bob",
+                "path=/home/<user> other=/home/<user>",
+            ),
+            (
+                "read /home/alex: Input/output error",
+                "read /home/<user> Input/output error",
+            ),
+            (
+                "read /home/alex, see docs/x",
+                "read /home/<user> see docs/x",
+            ),
+            ("[/home/alex] loading a/b", "[/home/<user> loading a/b"),
+            (
+                r"open C:\Users\Pat O'Brien\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\O'Brien\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\One Two Three Four Five\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r#"dir=C:\Users\alex mode="rw""#,
+                r#"dir=C:\Users\<user> mode="rw""#,
+            ),
+            (
+                "dir=/Users/alex other=/Users/sam",
+                "dir=/Users/<user> other=/Users/<user>",
+            ),
+            (
+                r"copy C:\Users\alex from docs/x",
+                r"copy C:\Users\<user> from docs/x",
+            ),
+            (
+                "read /home/alex Input/output error",
+                "read /home/<user> Input/output error",
+            ),
+            (
+                "read /Users/alex: Input/output error",
+                "read /Users/<user> Input/output error",
+            ),
+            ("[/Users/alex] loading a/b", "[/Users/<user> loading a/b"),
+            (
+                "read /Users/alex, see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            ("'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"),
         ] {
             assert_eq!(scrub(input), expected, "{input}");
             assert_eq!(scrub(expected), expected, "{expected}");
@@ -381,6 +474,7 @@ mod tests {
             "abc::def::add done",
             "mac aa:bb:cc:dd:ee:ff",
             "took 1:02:03:04",
+            "span ab:cd::12345 done",
         ] {
             assert_eq!(scrub(kept), kept);
         }

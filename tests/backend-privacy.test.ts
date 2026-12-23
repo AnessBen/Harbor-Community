@@ -219,6 +219,7 @@ test("scrubber finds every IPv6 form with three or more colons", async () => {
     ["connect 2001:db8::1: refused", "connect <ip>: refused"],
     ["peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"],
     ["peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"],
+    ["peer 2001:db8::1:2:3:4:5:6 refused", "peer <ip>:6 refused"],
   ]) {
     assert.equal(scrubText(input), expected);
   }
@@ -230,6 +231,7 @@ test("scrubber finds every IPv6 form with three or more colons", async () => {
     "abc::def::add done",
     "mac aa:bb:cc:dd:ee:ff",
     "took 1:02:03:04",
+    "span ab:cd::12345 done",
   ]) {
     assert.equal(scrubText(kept), kept);
   }
@@ -242,6 +244,28 @@ test("scrubber hides a user folder whose name has spaces", async () => {
     ["open /Users/Mary Ann Smith/Movies/a.mkv", "open /Users/<user>/Movies/a.mkv"],
     ["copy C:\\Users\\alex to D:\\backup", "copy C:\\Users\\<user> to D:\\backup"],
     ["from /home/alex and /home/sam", "from /home/<user> and /home/<user>"],
+    ["open c:\\users\\Ana Maria de Souza\\x.log", "open c:\\users\\<user>\\x.log"],
+    ["open C:\\Users\\John  Doe\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ['open "C:\\Users\\John Doe" failed', 'open "C:\\Users\\<user>" failed'],
+    ["open 'C:\\Users\\John Doe' failed", "open 'C:\\Users\\<user>' failed"],
+    ['user=/home/alex status="ok"', 'user=/home/<user> status="ok"'],
+    ['{"msg":"open /home/alex failed"}', '{"msg":"open /home/<user> failed"}'],
+    ["path=/home/alex, other=/home/bob", "path=/home/<user> other=/home/<user>"],
+    ["path=/home/alex; other=/home/bob", "path=/home/<user> other=/home/<user>"],
+    ["read /home/alex: Input/output error", "read /home/<user> Input/output error"],
+    ["read /home/alex, see docs/x", "read /home/<user> see docs/x"],
+    ["[/home/alex] loading a/b", "[/home/<user> loading a/b"],
+    ["open C:\\Users\\Pat O'Brien\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ["open C:\\Users\\O'Brien\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ["open C:\\Users\\One Two Three Four Five\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ['dir=C:\\Users\\alex mode="rw"', 'dir=C:\\Users\\<user> mode="rw"'],
+    ["dir=/Users/alex other=/Users/sam", "dir=/Users/<user> other=/Users/<user>"],
+    ["copy C:\\Users\\alex from docs/x", "copy C:\\Users\\<user> from docs/x"],
+    ["read /home/alex Input/output error", "read /home/<user> Input/output error"],
+    ["read /Users/alex: Input/output error", "read /Users/<user> Input/output error"],
+    ["[/Users/alex] loading a/b", "[/Users/<user> loading a/b"],
+    ["read /Users/alex, see docs/x", "read /Users/<user> see docs/x"],
+    ["'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"],
   ]) {
     assert.equal(scrubText(input), expected);
     assert.equal(scrubText(expected), expected);
@@ -256,6 +280,11 @@ test("scrubber cuts proxied addresses under the app origin however the path is s
     "/API-Proxy/",
     "/%61pi-proxy/",
     "/api-proxy%2F",
+    "/%2e%2fapi-proxy/",
+    "/foo/%2e%2e%2fapi-proxy/",
+    "/%2561pi-proxy/",
+    "/api-proxy%5c",
+    "/api-proxy;x=1/",
   ]) {
     assert.equal(
       scrubText(`http://tauri.localhost${path}addon.example/secret12345/x`),
@@ -263,8 +292,9 @@ test("scrubber cuts proxied addresses under the app origin however the path is s
       path,
     );
   }
-  const own = "http://tauri.localhost/assets/api-proxy-Dk2Lm.js:1:2";
-  assert.equal(scrubText(own), own);
+  for (const own of ["/assets/api-proxy-Dk2Lm.js:1:2", "/api-proxy-notes/a.js:1:2"]) {
+    assert.equal(scrubText(`http://tauri.localhost${own}`), `http://tauri.localhost${own}`);
+  }
 });
 
 test("scrubber work grows linearly with input size", async () => {
@@ -300,7 +330,7 @@ test("redaction values include every secret-store string, longest first", async 
   store.set("harbor.prefs", JSON.stringify({ mpvToken: "abcd1234" }));
   store.set("harbor.prefs2", JSON.stringify({ mpvToken: "abcd1234efgh" }));
   const values = collectRedactionValues();
-  for (const secret of ["a1b2c3d4", "tvviewer9", "abcd1234efgh"]) {
+  for (const secret of ["a1b2c3d4", "tvviewer9", "abcd1234", "abcd1234efgh"]) {
     assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
   }
   assert.ok(!values.includes("http://iptv.example:8080"), "a server URL stays readable for triage");
@@ -325,14 +355,16 @@ test("redaction values include short and all-digit secrets", async () => {
     "harbor.plugin.secret.v1.demo.pin": "987654321",
     "harbor.lastfm.v1": "1234567890",
   };
+  const quoted = "harbor.plugin.secret.v1.demo.quoted";
   for (const [key, value] of Object.entries(secrets)) store.set(key, value);
+  store.set(quoted, JSON.stringify("pass word 1"));
   try {
     const values = collectRedactionValues();
-    for (const secret of Object.values(secrets)) {
+    for (const secret of [...Object.values(secrets), "pass word 1"]) {
       assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
     }
   } finally {
-    for (const key of Object.keys(secrets)) store.delete(key);
+    for (const key of [...Object.keys(secrets), quoted]) store.delete(key);
   }
 });
 
