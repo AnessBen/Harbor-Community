@@ -1,10 +1,9 @@
 import { ExternalLink, Link2, Settings2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import letterboxdLogo from "@/assets/addon-logos/letterboxd.png";
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { openLinkOut } from "@/lib/social/link-out";
-import { socialPatch } from "@/lib/social/client";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { compactNumber } from "./profile-bits";
 import type { LetterboxdPublished, LetterboxdPublishedList } from "./profile-types";
@@ -17,20 +16,6 @@ const MAX_LISTS = 4;
 
 function profileUrlFor(username: string): string {
   return `https://letterboxd.com/${encodeURIComponent(username)}/`;
-}
-
-function normalize(p: LetterboxdPublished): LetterboxdPublished {
-  const lists = (Array.isArray(p.lists) ? p.lists : [])
-    .filter((l): l is LetterboxdPublishedList => !!l && typeof l.name === "string")
-    .slice(0, MAX_LISTS);
-  return {
-    username: p.username ?? null,
-    displayName: p.displayName ?? null,
-    profileUrl: p.profileUrl ?? null,
-    listCount: Number.isFinite(p.listCount) ? p.listCount : lists.length,
-    filmCount: Number.isFinite(p.filmCount) ? p.filmCount : 0,
-    lists,
-  };
 }
 
 function LetterboxdMark({ size }: { size: number }) {
@@ -60,12 +45,10 @@ function Identity({
   displayName,
   username,
   profileUrl,
-  isOwner,
 }: {
   displayName: string | null;
   username: string | null;
   profileUrl: string | null;
-  isOwner: boolean;
 }) {
   const t = useT();
   const name = displayName || username || "";
@@ -84,7 +67,7 @@ function Identity({
       <LetterboxdMark size={54} />
       <span className="min-w-0 flex-1">
         <span className="block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">
-          {isOwner ? t("Connected") : t("On Letterboxd")}
+          {t("Connected")}
         </span>
         <span className="mt-0.5 block truncate font-display text-[19px] leading-tight text-ink">
           {name}
@@ -116,7 +99,7 @@ function ListRow({ list }: { list: LetterboxdPublishedList }) {
   );
 }
 
-function Body({ data, isOwner }: { data: LetterboxdPublished; isOwner: boolean }) {
+function Body({ data }: { data: LetterboxdPublished }) {
   const t = useT();
   const { openSettings } = useView();
   return (
@@ -125,7 +108,6 @@ function Body({ data, isOwner }: { data: LetterboxdPublished; isOwner: boolean }
         displayName={data.displayName}
         username={data.username}
         profileUrl={data.profileUrl}
-        isOwner={isOwner}
       />
       <div className="space-y-2 px-4 py-4">
         <div className="grid grid-cols-2 gap-2">
@@ -139,15 +121,13 @@ function Body({ data, isOwner }: { data: LetterboxdPublished; isOwner: boolean }
             {t("No Letterboxd lists shared yet")}
           </p>
         )}
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => openSettings("letterboxd")}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-edge-soft text-[13px] font-medium text-ink-subtle transition-colors hover:border-edge hover:text-ink active:scale-[0.98]"
-          >
-            <Settings2 size={14} strokeWidth={2.2} /> {t("Manage connection")}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => openSettings("letterboxd")}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-edge-soft text-[13px] font-medium text-ink-subtle transition-colors hover:border-edge hover:text-ink active:scale-[0.98]"
+        >
+          <Settings2 size={14} strokeWidth={2.2} /> {t("Manage connection")}
+        </button>
       </div>
     </>
   );
@@ -170,21 +150,14 @@ function Shell({ hideTitle, children }: { hideTitle?: boolean; children: React.R
   );
 }
 
-export function LetterboxdCard({
-  isOwner,
-  hideTitle,
-  published,
-}: {
-  isOwner: boolean;
-  hideTitle?: boolean;
-  published?: LetterboxdPublished | null;
-}) {
+/** Built from the local Letterboxd session for the profile owner; nothing is uploaded. */
+export function LetterboxdCard({ hideTitle }: { hideTitle?: boolean }) {
   const t = useT();
   const { openSettings } = useView();
   const lb = useLetterboxd();
 
   const local = useMemo<LetterboxdPublished | null>(() => {
-    if (!isOwner || !lb.isActive) return null;
+    if (!lb.isActive) return null;
     const username = (lb.session?.username || lb.username || "").trim();
     if (!username) return null;
     const refs = lb.session?.lists?.length ? lb.session.lists : lb.listRefs;
@@ -200,25 +173,7 @@ export function LetterboxdCard({
         ...(r.filmCount != null ? { filmCount: r.filmCount } : {}),
       })),
     };
-  }, [isOwner, lb.isActive, lb.username, lb.session, lb.listRefs]);
-
-  const pushedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!isOwner) return;
-    const key = JSON.stringify(local);
-    if (key === pushedRef.current) return;
-    pushedRef.current = key;
-    void socialPatch("/social/me/profile", { letterboxd: local }).catch(() => {});
-  }, [isOwner, local]);
-
-  if (!isOwner) {
-    if (!published || (!published.username && !published.displayName)) return null;
-    return (
-      <Shell hideTitle={hideTitle}>
-        <Body data={normalize(published)} isOwner={false} />
-      </Shell>
-    );
-  }
+  }, [lb.isActive, lb.username, lb.session, lb.listRefs]);
 
   if (!local) {
     return (
@@ -242,7 +197,7 @@ export function LetterboxdCard({
 
   return (
     <Shell hideTitle={hideTitle}>
-      <Body data={local} isOwner />
+      <Body data={local} />
     </Shell>
   );
 }

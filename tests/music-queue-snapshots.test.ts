@@ -11,6 +11,8 @@ import {
   getMusicTransport,
   setMusicPriorityNext,
   resetMusicOrder,
+  musicLeaveTrack,
+  musicPrevious,
 } from "../src/lib/music/transport";
 import {
   markManuallyQueued,
@@ -66,4 +68,17 @@ test("transport snapshot preserves repeat, shuffle, play next and manually queue
   assert.deepEqual(musicUpcoming(queue, 0, 4), next);
   assert.equal(queueInsertIndex(queue, 0), 2);
   assert.equal(queueTrackKey(musicAdvance(queue, 0, true)!), queueTrackKey(queue[2]));
+});
+
+test("leaving a song through the transport marks it heard and keeps it in Previous", () => {
+  const queue = ["a", "b", "c", "d"].map(song);
+  resetMusicOrder();
+  if (!getMusicTransport().shuffle) toggleMusicShuffle();
+  while (getMusicTransport().repeat !== "off") cycleMusicRepeat();
+  const [first, second, last] = musicUpcoming(queue, 0, 3);
+  musicLeaveTrack(queue, 0);
+  const index = queue.indexOf(last);
+  // The jump left "a", so only the two songs it skipped come back.
+  assert.deepEqual(musicUpcoming(queue, index, 3), [first, second]);
+  assert.equal(musicPrevious(queue, index), queue[0]);
 });

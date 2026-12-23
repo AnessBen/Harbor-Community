@@ -132,11 +132,10 @@ const profileFill: Record<string, string> = {
   "No status": "Kein Status",
   "No such captain": "Diesen Kapitän gibt es nicht",
   "Nothing tracked on Simkl yet": "Noch nichts auf Simkl erfasst",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Standardmäßig deaktiviert. Zeigt allen Besuchern deines Profils deinen Letterboxd-Namen, deine Listen und deine Filmanzahl. Die Verbindung selbst verwaltest du unter Einstellungen, Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Standardmäßig deaktiviert. Zeigt deinen Letterboxd-Namen, deine Listen und deine Filmanzahl in deinem Profil. Nur du kannst sie sehen. Die Verbindung selbst verwaltest du unter Einstellungen, Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Standardmäßig deaktiviert. Zeigt allen Besuchern deines Profils deinen Simkl-Avatar, deinen Namen und deine Wiedergabestatistiken. Die Verbindung selbst verwaltest du unter Einstellungen, Simkl.",
-  "On Letterboxd": "Auf Letterboxd",
   "On Simkl": "Auf Simkl",
   "Online now": "Jetzt online",
   "Open @{handle} profile": "Profil von @{handle} öffnen",
