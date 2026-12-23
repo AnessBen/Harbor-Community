@@ -383,6 +383,71 @@ test("a frame that never answers is dropped after a few tries so the rest load",
   }
 });
 
+test("a repeated hover cannot refund a dead target forever", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const originalWindow = globalThis.window;
+  Object.assign(globalThis, { window: { crypto: globalThis.crypto } });
+  const requested: number[] = [];
+  const handlers = new Map<number, number>();
+  mockIPC((command, args) => {
+    if (command === "plugin:event|listen") {
+      handlers.set(args.handler as number, args.handler as number);
+      return args.handler;
+    }
+    if (command === "plugin:event|unlisten") {
+      handlers.delete(args.eventId as number);
+      return;
+    }
+    if (command === "plugin:event|emit") {
+      for (const handler of handlers.values()) {
+        window.__TAURI_INTERNALS__.runCallback(handler, { payload: args.payload });
+      }
+      return;
+    }
+    if (command === "thumbs_set_url") return "refund-session";
+    if (command === "thumbs_get") {
+      requested.push(args.timeSec as number);
+      return null;
+    }
+  });
+  const flush = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    await trickplaySetUrl("refund");
+    trickplayRequestFrames([10, 60]);
+    await flush();
+    assert.deepEqual(requested, [10]);
+
+    // Hover before the timeout, then leave: this should not reset the attempt budget.
+    setSeekHovering(true);
+    await flush();
+    setSeekHovering(false);
+    await flush();
+    assert.deepEqual(requested, [10, 10]);
+
+    for (let i = 0; i < 8; i++) {
+      t.mock.timers.tick(6000);
+      await flush();
+      setSeekHovering(true);
+      await flush();
+      setSeekHovering(false);
+      await flush();
+    }
+
+    const deadAttempts = requested.filter((time) => time === 10).length;
+    assert.ok(deadAttempts <= 4, `dead target should be bounded, got ${deadAttempts} attempts`);
+    assert.ok(requested.includes(60), "a dead target must not block the queue forever");
+  } finally {
+    setSeekHovering(false);
+    t.mock.timers.reset();
+    await trickplayStop();
+    clearMocks();
+    Object.assign(globalThis, { window: originalWindow });
+  }
+});
+
 test("cancelling queued frame requests stops the rest of the grid", async () => {
   const originalWindow = globalThis.window;
   Object.assign(globalThis, { window: { crypto: globalThis.crypto } });

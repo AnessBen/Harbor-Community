@@ -169,6 +169,8 @@ let requestStop: (() => void) | null = null;
 let requestTimer: ReturnType<typeof setTimeout> | null = null;
 let seekWatchStop: (() => void) | null = null;
 let requestAttempts = new Map<number, number>();
+// A seek-bar hover can pause an in-flight grid request; refund that pause once per bucket so a dead target still hits the cap.
+let requestRefunded = new Set<number>();
 
 function stopActiveRequest(): void {
   requestStop?.();
@@ -186,6 +188,7 @@ function stopSeekWatch(): void {
 function clearRequests(): void {
   requestQueue = [];
   requestAttempts.clear();
+  requestRefunded.clear();
   stopActiveRequest();
   stopSeekWatch();
 }
@@ -202,7 +205,10 @@ export function trickplayCancelRequests(): void {
 function pauseForSeekHover(): void {
   if (requestBucket == null) return;
   const attempts = requestAttempts.get(requestBucket);
-  if (attempts != null) requestAttempts.set(requestBucket, Math.max(0, attempts - 1));
+  if (attempts != null && !requestRefunded.has(requestBucket)) {
+    requestAttempts.set(requestBucket, Math.max(0, attempts - 1));
+    requestRefunded.add(requestBucket);
+  }
   requestQueue.unshift(requestBucket);
   stopActiveRequest();
 }
@@ -232,6 +238,7 @@ function pumpRequests(): void {
     const attempts = (requestAttempts.get(bucket) ?? 0) + 1;
     if (attempts > MAX_REQUEST_ATTEMPTS) {
       requestAttempts.delete(bucket);
+      requestRefunded.delete(bucket);
       continue;
     }
     requestAttempts.set(bucket, attempts);
@@ -251,6 +258,7 @@ function pumpRequests(): void {
         requestQueue.unshift(active);
       } else if (active != null) {
         requestAttempts.delete(active);
+        requestRefunded.delete(active);
       }
       if (requestQueue.length === 0 && requestBucket == null) stopSeekWatch();
       pumpRequests();
