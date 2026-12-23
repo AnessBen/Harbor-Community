@@ -778,7 +778,6 @@ const sweepF: Record<string, string> = {
   "View on Letterboxd": "在 Letterboxd 上查看",
   "View Series": "查看剧集",
   "Viewer avatars": "观众头像",
-  Viewport: "视口",
   Villain: "反派",
   "Violence & Gore": "暴力与血腥",
   visible: "显示",

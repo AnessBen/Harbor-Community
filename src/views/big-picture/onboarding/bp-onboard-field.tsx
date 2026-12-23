@@ -13,7 +13,7 @@ const FIELD_SCOPE = { ...BP_ROW_FLUSH, containIntrinsicSize: "auto 96px" } as co
  * decides when a draft becomes a saved value.
  *
  * Trap: submitFocusedText() blurs and fires dispatchTvNav("down"), so whatever
- * sits directly below a field is where a phone "Done" lands.
+ * sits directly below a field is where a phone submit (Enter/Search or voice) lands.
  */
 export function BpOnboardField({
   label,
