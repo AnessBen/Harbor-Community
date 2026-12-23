@@ -453,9 +453,11 @@ test("library resolution counts every saved title it checks", async () => {
   assert.ok(counts.every(([, total]) => total === 3));
 });
 
-test("library anime dates follow the exact second-season AniList schedule", async () => {
+test("library anime dates follow the exact second-season AniList schedule", async (t) => {
   // Provider IDs and dates are synthetic fixtures, not live release metadata.
   const correctAt = Date.parse("2026-11-21T13:30:00.000Z");
+  // The calendar drops episodes older than 31 days, so the clock stays at the fixture's date.
+  t.mock.timers.enable({ apis: ["Date"], now: correctAt });
   const api = load({
     "./providers/anizip": {
       aniZipByAnilist: async () => null,

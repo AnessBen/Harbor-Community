@@ -49,7 +49,6 @@ export type ProfileWatching = {
   posterUrl?: string;
   partySize?: number;
   paused?: boolean;
-  startedAt?: number;
   positionSec?: number;
   positionAt?: number;
   durationSec?: number;
@@ -91,7 +90,6 @@ export type ProfileSummary = {
     music?: FavoriteMedia[];
   };
   simkl?: SimklPublished | null;
-  letterboxd?: LetterboxdPublished | null;
   socials?: ResolvedSocial[];
   audioUrl?: string;
   minecraftName?: string;
