@@ -913,8 +913,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Görünümünü kontrol etmek için Harbor’ın hata sayfasını örnek bir hatayla açar.",
   "Jump through video 0-9": "Videoda atla 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Videonun o onda birine atlamak için 0-9’a basın (0 başlangıç, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın ya da kapatmak için Delete’e basın.",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Videonun o onda birine atlamak için 0-9’a basın (0 10. saniye, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın.",
   "Write a chat message": "Sohbet mesajı yaz",
   "Open the watch-party chat box (in a Together room).":
     "Birlikte izleme sohbet kutusunu açar (Together odasında).",

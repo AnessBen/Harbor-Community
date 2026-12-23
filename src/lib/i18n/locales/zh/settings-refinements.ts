@@ -850,8 +850,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "用示例错误打开 Harbor 的错误页，查看其外观。",
   "Jump through video 0-9": "视频跳转 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "按 0-9 跳到视频的对应十分之一处（0 为开头，5 为中间）。修改时，按住想用的修饰键再按任意数字，或按 Delete 关闭。",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "按 0-9 跳到视频的对应十分之一处（0 为第 10 秒，5 为中间）。修改时，按住想用的修饰键再按任意数字。",
   "Write a chat message": "写聊天消息",
   "Open the watch-party chat box (in a Together room).":
     "打开一起看的聊天框（在 Together 房间中）。",

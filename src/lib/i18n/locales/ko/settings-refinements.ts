@@ -893,8 +893,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "예시 오류로 Harbor 오류 페이지를 열어 모양을 확인합니다.",
   "Jump through video 0-9": "영상 이동 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 처음, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르고, 끄려면 Delete를 누르세요.",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 10초 지점, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르세요.",
   "Write a chat message": "채팅 메시지 쓰기",
   "Open the watch-party chat box (in a Together room).":
     "함께 보기 채팅 상자를 엽니다(Together 방에서).",

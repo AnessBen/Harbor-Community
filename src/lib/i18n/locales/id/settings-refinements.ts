@@ -909,8 +909,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Buka halaman galat Harbor dengan galat contoh untuk melihat tampilannya.",
   "Jump through video 0-9": "Lompat dalam video 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Tekan 0-9 untuk melompat ke sepersepuluh video tersebut (0 adalah awal, 5 tengah). Untuk mengubahnya, tekan angka apa saja dengan pengubah yang diinginkan, atau Delete untuk mematikannya.",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Tekan 0-9 untuk melompat ke sepersepuluh video tersebut (0 adalah 10 detik, 5 tengah). Untuk mengubahnya, tekan angka apa saja dengan pengubah yang diinginkan.",
   "Write a chat message": "Tulis pesan obrolan",
   "Open the watch-party chat box (in a Together room).":
     "Buka kotak obrolan nonton bareng (di ruang Together).",

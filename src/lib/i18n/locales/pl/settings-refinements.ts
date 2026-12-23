@@ -912,8 +912,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Otwiera stronę błędu Harbor z przykładowym błędem, aby sprawdzić jej wygląd.",
   "Jump through video 0-9": "Skok w filmie 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Naciśnij 0-9, aby przejść do tej dziesiątej części filmu (0 to początek, 5 środek). Aby zmienić, naciśnij dowolną cyfrę z wybranym modyfikatorem lub Delete, aby wyłączyć.",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Naciśnij 0-9, aby przejść do tej dziesiątej części filmu (0 to 10 sekund, 5 środek). Aby zmienić, naciśnij dowolną cyfrę z wybranym modyfikatorem.",
   "Write a chat message": "Napisz wiadomość na czacie",
   "Open the watch-party chat box (in a Together room).":
     "Otwiera pole czatu wspólnego oglądania (w pokoju Together).",

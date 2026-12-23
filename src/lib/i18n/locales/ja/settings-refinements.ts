@@ -907,8 +907,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "サンプルのエラーで Harbor のエラーページを開き、表示を確認します。",
   "Jump through video 0-9": "動画内ジャンプ 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は先頭、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押すか、Delete でオフにします。",
+  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は10秒地点、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押します。",
   "Write a chat message": "チャットメッセージを書く",
   "Open the watch-party chat box (in a Together room).":
     "ウォッチパーティーのチャット欄を開きます（Together ルーム内）。",

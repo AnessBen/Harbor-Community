@@ -456,7 +456,7 @@ export const HOTKEYS: HotkeyDef[] = [
     group: "Seeking",
     label: "Jump through video 0-9",
     description:
-      "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.",
+      "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.",
     defaultBinding: "none",
   },
   {
