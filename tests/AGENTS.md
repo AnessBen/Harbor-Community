@@ -6,7 +6,6 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 
 - The glob covers the top level only: a test in a subfolder never runs. `tests/helpers/` and `tests/fixtures/` are support folders; `tests/_*.ts` are stubs (`_localstorage-stub.ts`, `_indexeddb-stub.ts`) that install a global only if missing, so import them before the module under test reads `localStorage` or `indexedDB`.
 - Name a new file after the family it joins (`player-*`, `cw-*`, `games-*`, `music-*`, `hotkey-*`, `settings-*`, ...).
-- Two colocated tests sit outside the glob (`src/lib/providers/tmdb/*.test.ts`) and run only when named.
 
 ## Harnesses
 
