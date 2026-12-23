@@ -12,6 +12,7 @@ export function posterTitle(
 ) {
   return (
     <div
+      data-poster-title
       className="flex min-h-9 flex-col justify-end"
       style={!kids && reserveFriendRow ? { height: posterTitleHeight(scale) } : undefined}
     >

@@ -63,6 +63,14 @@ export function MobileDesktopNavigation({
     return entry ? [{ ...tab, ...entry }] : [];
   });
 
+  const menuEntries = entries.filter(
+    ({ item }) =>
+      item.id !== "games" &&
+      (locked || item.id !== "settings") &&
+      !contentTabs.some((tab) => tab.item.id === item.id),
+  );
+  const menuPageOpen = menuEntries.some(({ item }) => item.view === view);
+
   const closeMenu = useCallback((afterClose?: () => void) => {
     const panel = dialog.current;
     if (!panel?.open) {
@@ -237,7 +245,7 @@ export function MobileDesktopNavigation({
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
           >
-            <MobileTabHighlight active={false}>
+            <MobileTabHighlight active={menuPageOpen}>
               <Menu size={28} strokeWidth={2.1} aria-hidden />
             </MobileTabHighlight>
           </button>
@@ -292,30 +300,23 @@ export function MobileDesktopNavigation({
         {menuOpen && (
           <div className="mobile-desktop-menu-strip">
             <div className="mobile-desktop-menu-content">
-              {entries
-                .filter(
-                  ({ item }) =>
-                    item.id !== "games" &&
-                    (locked || item.id !== "settings") &&
-                    !contentTabs.some((tab) => tab.item.id === item.id),
-                )
-                .map(({ item, gated }) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={tileClass}
-                    aria-label={t(item.label)}
-                    title={t(item.label)}
-                    aria-current={view === item.view ? "page" : undefined}
-                    data-selected={(menuSelection ?? view) === item.view ? "" : undefined}
-                    onClick={() => navigate(item.view, gated)}
-                  >
-                    <span className="grid size-7 shrink-0 place-items-center" aria-hidden>
-                      {item.render((menuSelection ?? view) === item.view)}
-                    </span>
-                    <span>{t(item.label)}</span>
-                  </button>
-                ))}
+              {menuEntries.map(({ item, gated }) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={tileClass}
+                  aria-label={t(item.label)}
+                  title={t(item.label)}
+                  aria-current={view === item.view ? "page" : undefined}
+                  data-selected={(menuSelection ?? view) === item.view ? "" : undefined}
+                  onClick={() => navigate(item.view, gated)}
+                >
+                  <span className="grid size-7 shrink-0 place-items-center" aria-hidden>
+                    {item.render((menuSelection ?? view) === item.view)}
+                  </span>
+                  <span>{t(item.label)}</span>
+                </button>
+              ))}
               {!kid && !locked && settings.bigPictureButton && (
                 <button
                   type="button"

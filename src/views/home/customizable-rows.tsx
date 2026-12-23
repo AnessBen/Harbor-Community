@@ -314,7 +314,7 @@ const CustomizableRow = memo(function CustomizableRow(
   } = props;
   const mobilePreview = isMobilePhoneLayout();
   const compactLookahead = mobilePreview && isAndroid() && !editMode;
-  const posterRow = usePosterRow(mobilePreview ? 98 : undefined);
+  const posterRow = usePosterRow();
   const view = useRowView(props)(row);
   if (!view) return null;
   const { hidden, metas, title, addonLabel, viewAll, ranked } = view;

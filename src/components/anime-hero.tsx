@@ -1,6 +1,6 @@
 import { Check, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useArtFallback } from "./anime-hero-art-fallback";
 import { NavArrow } from "@/components/nav-arrow";
 import { PopIcon } from "@/components/pop-icon";
@@ -29,6 +29,7 @@ import { FeedShelf } from "./feed-shelf";
 
 const ROTATE_MS = 14000;
 const FADE_MS = 700;
+const SWIPE_PX = 40;
 
 export function AnimeHero({
   slides,
@@ -50,6 +51,7 @@ export function AnimeHero({
   const [inView, setInView] = useState(true);
   const visible = usePageVisible();
   const [savedTick, setSavedTick] = useState(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const n = slides.length;
   const windowIdx = useMemo(() => heroSlideIndices(n, active, isTvBuild() ? 1 : 3), [active, n]);
   const windowSlides = useMemo(() => windowIdx.map((i) => slides[i]), [slides, windowIdx]);
@@ -113,6 +115,21 @@ export function AnimeHero({
 
   const next = () => setActive((i) => (i + 1) % slides.length);
   const prev = () => setActive((i) => (i - 1 + slides.length) % slides.length);
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches.length === 1 ? e.touches[0] : null;
+    touchStart.current = touch && { x: touch.clientX, y: touch.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || slides.length < 2) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    if (dx < 0 !== rtl) next();
+    else prev();
+  };
 
   return (
     <section
@@ -140,6 +157,9 @@ export function AnimeHero({
 
       <div
         data-anime-hero-copy
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => (touchStart.current = null)}
         className="relative z-10 flex min-h-[520px] items-end px-20 pt-24 pb-10"
       >
         <div
@@ -208,14 +228,14 @@ export function AnimeHero({
             onClick={prev}
             label={t("Previous")}
             size={38}
-            className="absolute start-2 top-1/2 z-30 h-14 w-14 -translate-y-1/2 opacity-25 transition-opacity group-hover:opacity-100"
+            className="harbor-anime-hero-arrow absolute start-2 top-1/2 z-30 h-14 w-14 -translate-y-1/2 opacity-25 transition-opacity group-hover:opacity-100"
           />
           <NavArrow
             dir="right"
             onClick={next}
             label={t("Next")}
             size={38}
-            className="absolute end-2 top-1/2 z-30 h-14 w-14 -translate-y-1/2 opacity-25 transition-opacity group-hover:opacity-100"
+            className="harbor-anime-hero-arrow absolute end-2 top-1/2 z-30 h-14 w-14 -translate-y-1/2 opacity-25 transition-opacity group-hover:opacity-100"
           />
         </>
       )}

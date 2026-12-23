@@ -492,7 +492,9 @@ export function Discover({ active = true }: { active?: boolean }) {
                 <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
                   <FeaturedBanner items={featReady ? shownFeatured : []} />
                 </div>
-                <div className="absolute end-0 bottom-4 z-10">{customizeBar}</div>
+                <div data-hero-customize className="absolute end-0 bottom-4 z-10">
+                  {customizeBar}
+                </div>
               </div>
             ) : (
               <div className="flex justify-end">{customizeBar}</div>

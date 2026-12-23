@@ -330,7 +330,7 @@ export function Shows({ active = true }: { active?: boolean }) {
           <PageMast />
           <div className="relative">
             <PeekHero slides={shownHero} />
-            <div className="absolute bottom-3 end-3 z-20">
+            <div data-hero-customize className="absolute bottom-3 end-3 z-20">
               <CatalogCustomizeBar
                 editMode={pageRows.editMode}
                 hasChanges={hasPageRowChanges(pageRows.custom)}

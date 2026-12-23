@@ -131,11 +131,14 @@ function holdsPosterCards(children: React.ReactNode): boolean {
   return (first.props as { kids?: boolean; meta?: { type?: string } }).kids !== true;
 }
 
+// Three posters fit a 360 px phone. Desktop minimums leave one or two.
+const PHONE_POSTER_MIN = 95;
+
 export function usePosterRow(min = 144, kids = false): { min: number; shape: RowShape } {
   const { settings } = useSettings();
   return settings.rowCardStyle === "tv" && !kids
     ? { min: TV_CARD_MIN, shape: "landscape" }
-    : { min, shape: "portrait" };
+    : { min: isMobilePhoneLayout() ? Math.min(min, PHONE_POSTER_MIN) : min, shape: "portrait" };
 }
 
 // A theme can give the track columns of its own. Without a fixed width nobody can say what it shows.

@@ -131,7 +131,10 @@ export function CollectionsView() {
 
   return (
     <main ref={scrollRef} className="absolute inset-0 z-30 overflow-y-auto bg-canvas">
-      <div className="mx-auto flex w-full max-w-[1700px] flex-col px-12 pb-24">
+      <div
+        data-collections-page
+        className="mx-auto flex w-full max-w-[1700px] flex-col px-12 pb-24"
+      >
         <div data-tv-chrome-offset className="flex items-center gap-5 pt-24">
           {!layoutHasGlobalBack() && (
             <button
@@ -153,7 +156,7 @@ export function CollectionsView() {
         </div>
 
         <div ref={stickySentinelRef} aria-hidden className="h-px" />
-        <div className="sticky top-24 z-40 mt-8">
+        <div data-collections-filter className="sticky top-24 z-40 mt-8">
           <div
             className={`flex flex-wrap items-center gap-3 transition-all duration-300 ${
               stuck
@@ -192,7 +195,7 @@ export function CollectionsView() {
               )}
             </div>
             {!searchActive && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div data-collections-categories className="flex flex-wrap items-center gap-1.5">
                 {["All", ...COLLECTION_CATEGORIES].map((c) => (
                   <button
                     key={c}

@@ -450,7 +450,7 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     padding-inline: 0;
   }
 
-  [data-home-page] .harbor-row-shell {
+  [data-mobile-chrome] .harbor-row-shell {
     gap: 10px;
     padding-inline-start: 0;
   }
@@ -529,6 +529,15 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     padding-block: 24px;
   }
 
+  /* The banner swipes instead; the arrows would sit on the picks below it. */
+  [data-mobile-chrome] .harbor-anime-hero-arrow {
+    display: none;
+  }
+
+  [data-mobile-chrome] [data-anime-hero-copy] {
+    touch-action: pan-y;
+  }
+
   [data-mobile-chrome] [data-anime-hero-copy] > div {
     min-width: 0;
   }
@@ -543,15 +552,111 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   }
 
   [data-mobile-page="anime"] .harbor-layer-active > main,
+  [data-mobile-page="catalogs"] .harbor-layer-active > main,
   [data-mobile-page="discover"] .harbor-layer-active > main,
   [data-mobile-page="movies"] .harbor-layer-active > main > div:not([data-cinema-hero]),
   [data-mobile-page="shows"] .harbor-layer-active > main > div {
     padding-inline: 16px;
   }
 
+  [data-mobile-chrome] .harbor-layer-active > main.pt-28,
+  [data-mobile-chrome] .harbor-layer-active > main > .pt-28 {
+    padding-top: calc(76px + env(safe-area-inset-top, 0px));
+  }
+
   [data-mobile-page="shows"] .harbor-layer-active > main > div {
     gap: 24px;
-    padding-top: 84px;
+    padding-top: calc(84px + env(safe-area-inset-top, 0px));
+  }
+
+  [data-mobile-page="movies"] .harbor-layer-active > main > div:not([data-cinema-hero]) {
+    gap: 24px;
+    padding-top: 12px;
+  }
+
+  /* Desktop floats this over a corner of the hero. */
+  [data-mobile-chrome] [data-hero-customize] {
+    position: static;
+    margin-top: 12px;
+  }
+
+  [data-mobile-chrome] [data-poster-title] {
+    justify-content: flex-start;
+  }
+
+  [data-mobile-chrome] [data-episodes-toolbar] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  [data-mobile-chrome] [data-episodes-toolbar] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  [data-mobile-chrome] [data-community-tabs] {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  [data-mobile-chrome] [data-community-tabs] :is(div, button) {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  [data-mobile-chrome] [data-collections-page] {
+    padding-inline: 16px;
+  }
+
+  [data-mobile-chrome] [data-collections-page] > [data-tv-chrome-offset] {
+    padding-top: calc(80px + env(safe-area-inset-top, 0px));
+  }
+
+  [data-mobile-chrome] [data-collections-page] .grid {
+    gap: 12px;
+  }
+
+  [data-mobile-chrome] [data-collections-filter] {
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    margin-top: 20px;
+  }
+
+  [data-mobile-chrome] [data-collections-filter] > div {
+    padding-inline: 0;
+  }
+
+  [data-mobile-chrome] [data-collections-filter] .max-w-md {
+    padding-inline: 2px;
+  }
+
+  [data-mobile-chrome] [data-collections-categories] {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 1px 2px;
+  }
+
+  [data-mobile-chrome] [data-collections-categories] > button {
+    min-height: 36px;
+    flex-shrink: 0;
+  }
+
+  /* Three title lines have to clear the badge above them. */
+  [data-mobile-chrome] [data-collection-card] {
+    aspect-ratio: 4 / 3;
+  }
+
+  [data-mobile-chrome] [data-collection-card] h3 {
+    inset-inline: 12px;
+    bottom: 12px;
+    font-size: 17px;
+  }
+
+  [data-mobile-chrome] [data-collection-card] > span {
+    inset-inline-start: 10px;
+    top: 10px;
   }
 
   [data-mobile-page="manga"] .harbor-layer-active > main:not(.media-start-scroll) {
@@ -694,7 +799,19 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   }
 
   [data-mobile-page="addons"] .harbor-layer-active > main > header > div > div.flex-1 > div {
-    flex-basis: min(100%, 160px);
+    flex-basis: min(100%, 140px);
+  }
+
+  [data-mobile-page="addons"] .harbor-layer-active > main > header nav {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  [data-mobile-page="addons"] .harbor-layer-active > main > header nav button {
+    flex-shrink: 0;
+    padding-inline: 14px;
+    white-space: nowrap;
   }
 
   [data-mobile-chrome] .harbor-hero-bleed {
@@ -766,7 +883,12 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     position: relative;
     min-width: 0;
     width: 100%;
-    padding: 100px 16px 24px;
+    padding: calc(80px + env(safe-area-inset-top, 0px)) 16px 24px;
+  }
+
+  /* The logo is out of flow, so without its height it rises under the header. */
+  [data-mobile-chrome] [data-detail-copy] [data-harbor-hero-title] {
+    min-height: 84px;
   }
 
   [data-mobile-chrome] [data-detail-pills] {
@@ -790,7 +912,9 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   }
 
   [data-mobile-chrome] [data-detail-content] {
+    gap: 40px;
     padding-inline: 16px;
+    padding-top: 20px;
   }
 
   [data-mobile-chrome] .harbor-lazy-cull {
@@ -820,8 +944,33 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   }
 }
 
+/* A phone on its side is shorter than the desktop hero's minimum height. */
+@media (min-width: 601px) and (max-height: 500px) {
+  [data-mobile-chrome] [data-detail-hero] {
+    display: flex;
+    height: auto;
+    min-height: 100dvh;
+    align-items: flex-end;
+  }
+
+  [data-mobile-chrome] [data-detail-copy] {
+    position: relative;
+    width: 100%;
+    padding-top: calc(80px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--harbor-phone-nav-height) + 12px);
+  }
+
+  [data-mobile-chrome] [data-detail-copy] [data-harbor-hero-title] {
+    min-height: 84px;
+  }
+
+  [data-mobile-chrome] [data-detail-copy] [data-harbor-hero-title] img {
+    max-height: 84px;
+  }
+}
+
 @media (max-width: 600px) and (pointer: coarse) {
-  [data-mobile-chrome] [data-home-page] [data-row-edge] {
+  [data-mobile-chrome] [data-row-edge] {
     display: none;
   }
 }
@@ -864,6 +1013,11 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   flex: 0 0 auto;
   padding: 0 16px 10px;
   background: var(--color-canvas);
+}
+
+/* Keyboard hints for the search field: a phone types as soon as it is tapped. */
+[data-mobile-settings] .hset-tools [id="settings-search-mode"] {
+  display: none;
 }
 
 [data-mobile-settings="index"] .hset-rail {

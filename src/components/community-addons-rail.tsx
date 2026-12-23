@@ -114,7 +114,7 @@ export function CommunityAddonsRail({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div data-community-tabs className="flex items-center gap-2">
           <TabBar value={sortMode} onChange={setSortMode} />
           <button
             type="button"
