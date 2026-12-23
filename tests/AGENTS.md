@@ -16,7 +16,7 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 ## Writing tests
 
 - Run the code: a real import through the loader, or a harness for hooks and modules with awkward imports. Don't add new `readFileSync` + regex checks on TypeScript source.
-- Never assert on real elapsed time; files run in parallel. Use `t.mock.timers` or pass a fake `setTimeout`. When the code under test compares a fixture's fixed date with now, pin the clock too (`t.mock.timers.enable({ apis: ["Date"], now })`), or the test starts failing once that date passes.
+- Never assert on real elapsed time; files run in parallel. Use `t.mock.timers` or pass a fake `setTimeout`. When the code under test compares a fixture's fixed date with now, pin the clock too (`t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-01") })`), or the test starts failing once that date passes.
 - Never pin UI wording; assert translation keys, roles, props and calls.
 - Prove a new test can fail: break the code it covers, see it go red, restore.
 - `hotkey-bindings.test.ts` checks every pair of live default bindings, so a new default key must not collide.
