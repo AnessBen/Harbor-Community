@@ -27,6 +27,29 @@ function isCodeName(value: string, offset: number, whole: string): boolean {
   return after[0] === "'" && PROPERTY_BEFORE.test(before);
 }
 
+function isIpv6(groups: string[]): boolean {
+  if (!groups.every((group) => /^[0-9a-f]{0,4}$/i.test(group))) return false;
+  const text = groups.join(":");
+  const gap = text.indexOf("::");
+  if (gap < 0) return groups.length === 8 && groups.every(Boolean);
+  const oneGap = text.lastIndexOf("::") === gap;
+  return oneGap && !/^:[^:]|[^:]:$/.test(text) && groups.filter(Boolean).length <= 7;
+}
+
+/** Replaces each address in a colon run, so a label before it (`peer:2001:db8::1`) or a colon after it stays. */
+function hideIpv6(run: string): string {
+  const groups = run.split(":");
+  const out: string[] = [];
+  for (let at = 0; at < groups.length;) {
+    // An address splits into at most 9 groups; fewer than 4 could be a time or a module path.
+    let size = Math.min(9, groups.length - at);
+    while (size >= 4 && !isIpv6(groups.slice(at, at + size))) size -= 1;
+    out.push(size >= 4 ? "<ip>" : groups[at]);
+    at += size >= 4 ? size : 1;
+  }
+  return out.join(":");
+}
+
 // Port of log_privacy.rs `scrub` (vectors in tests/backend-privacy.test.ts), plus app frames and code names.
 const RULES: Rule[] = [
   [
@@ -52,16 +75,18 @@ const RULES: Rule[] = [
     (_m, key, sep) => `${key}${sep}${REDACTED}`,
   ],
   [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g, "<email>"],
+  // A name with spaces counts only when a separator or closing quote ends it, so plain text after a path stays.
+  [
+    /([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)[^\\/\s"']+(?: [^\\/\s"':;,<>|]+){1,3}([\\/"])/gi,
+    (_m, root, end) => `${root}<user>${end}`,
+  ],
   [/([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)([^\\/\s"']+)/gi, (_m, root) => `${root}<user>`],
   [
     /([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)((?:(?!%2F|%5C)[^\\/\s"'])+)/gi,
     (_m, root) => `${root}<user>`,
   ],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<ip>"],
-  [
-    /\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b|\b(?=(?:[0-9A-Fa-f]*:){3})(?:[0-9A-Fa-f]{1,4}:){1,6}:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4}\b/g,
-    "<ip>",
-  ],
+  [/(?<![\w:])\w*(?::\w*){3,}/g, hideIpv6],
   // Base64 (also `_` for base64url) before path segments, unlike Rust, so `/` inside a token cannot leave its head.
   [
     /[A-Za-z0-9+/_]{32,}={0,2}/g,
@@ -85,6 +110,14 @@ const RULES: Rule[] = [
   ],
 ];
 
+/** safeFetch's web proxy path, also when doubled slashes, capitals or %-escapes spell it another way. */
+function isProxyPath(pathname: string): boolean {
+  const plain = pathname.replace(/%([2-7][0-9a-f])/gi, (_m, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+  return /^\/+api-proxy\//i.test(plain);
+}
+
 function scrubUrl(raw: string, origins: readonly string[]): { text: string; kept: boolean } {
   const suffix = FRAME_SUFFIX.exec(raw);
   const frame = suffix && HAS_PATH.test(raw.slice(0, suffix.index)) ? suffix[0] : "";
@@ -94,7 +127,7 @@ function scrubUrl(raw: string, origins: readonly string[]): { text: string; kept
     const origin =
       parsed.protocol === "tauri:" ? `tauri://${parsed.host}` : parsed.origin.toLowerCase();
     // safeFetch's web proxy puts a third-party host and its path (tokens included) under the app origin.
-    if (origins.includes(origin) && !parsed.pathname.startsWith("/api-proxy/"))
+    if (origins.includes(origin) && !isProxyPath(parsed.pathname))
       return { text: `${origin}${parsed.pathname}${frame}`, kept: true };
     if (!parsed.host) return { text: REDACTED, kept: false };
     return { text: `${parsed.protocol}//${parsed.host}/${REDACTED}`, kept: false };

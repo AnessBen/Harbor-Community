@@ -208,6 +208,65 @@ test("scrubber covers IPv6, encoded user folders and letter-only tokens", async 
   }
 });
 
+test("scrubber finds every IPv6 form with three or more colons", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, expected] of [
+    ["http://[::ffff:192.0.2.128]:8080/api", "http://[<ip>]:8080/[REDACTED]"],
+    ["connect to [::ffff:c000:280]:8080 failed", "connect to [<ip>]:8080 failed"],
+    ["peer 2001:db8:: refused", "peer <ip> refused"],
+    ["peer ::1:2:3:4 refused", "peer <ip> refused"],
+    ["peer:2001:db8:85a3::8a2e:370:7334 refused", "peer:<ip> refused"],
+    ["connect 2001:db8::1: refused", "connect <ip>: refused"],
+    ["peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"],
+    ["peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"],
+  ]) {
+    assert.equal(scrubText(input), expected);
+  }
+  for (const kept of [
+    "[12:34:56] [harbor::cast] renderer ready",
+    "a::b and ::1-like text stays",
+    "harbor::add:12:5 and std::fmt::Debug",
+    "cast::add::12 done",
+    "abc::def::add done",
+    "mac aa:bb:cc:dd:ee:ff",
+    "took 1:02:03:04",
+  ]) {
+    assert.equal(scrubText(kept), kept);
+  }
+});
+
+test("scrubber hides a user folder whose name has spaces", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, expected] of [
+    ["open C:\\Users\\John Doe\\AppData\\x.log", "open C:\\Users\\<user>\\AppData\\x.log"],
+    ["open /Users/Mary Ann Smith/Movies/a.mkv", "open /Users/<user>/Movies/a.mkv"],
+    ["copy C:\\Users\\alex to D:\\backup", "copy C:\\Users\\<user> to D:\\backup"],
+    ["from /home/alex and /home/sam", "from /home/<user> and /home/<user>"],
+  ]) {
+    assert.equal(scrubText(input), expected);
+    assert.equal(scrubText(expected), expected);
+  }
+});
+
+test("scrubber cuts proxied addresses under the app origin however the path is spelled", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const path of [
+    "/api-proxy/",
+    "//api-proxy/",
+    "/API-Proxy/",
+    "/%61pi-proxy/",
+    "/api-proxy%2F",
+  ]) {
+    assert.equal(
+      scrubText(`http://tauri.localhost${path}addon.example/secret12345/x`),
+      "http://tauri.localhost/[REDACTED]",
+      path,
+    );
+  }
+  const own = "http://tauri.localhost/assets/api-proxy-Dk2Lm.js:1:2";
+  assert.equal(scrubText(own), own);
+});
+
 test("scrubber work grows linearly with input size", async () => {
   const { scrubText } = await import("../src/lib/diagnostics/scrub");
   const line = JSON.stringify({ infoHash: "a".repeat(20) + "0123456789abcdef0123", note: "x." });
@@ -256,6 +315,24 @@ test("redaction values include every secret-store string, longest first", async 
     "harbor.prefs2",
   ]) {
     store.delete(key);
+  }
+});
+
+test("redaction values include short and all-digit secrets", async () => {
+  const { collectRedactionValues } = await import("../src/lib/diagnostics/collect-runtime");
+  const secrets = {
+    "harbor.plugin.secret.v1.demo.key": "abc1234567",
+    "harbor.plugin.secret.v1.demo.pin": "987654321",
+    "harbor.lastfm.v1": "1234567890",
+  };
+  for (const [key, value] of Object.entries(secrets)) store.set(key, value);
+  try {
+    const values = collectRedactionValues();
+    for (const secret of Object.values(secrets)) {
+      assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
+    }
+  } finally {
+    for (const key of Object.keys(secrets)) store.delete(key);
   }
 });
 

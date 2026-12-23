@@ -15,6 +15,7 @@ struct ScrubRules {
     storage_key: Regex,
     key_value: Regex,
     email: Regex,
+    spaced_user_path: Regex,
     user_path: Regex,
     encoded_user_path: Regex,
     ip_addr: Regex,
@@ -51,6 +52,11 @@ fn rules() -> &'static ScrubRules {
         )
         .unwrap(),
         email: Regex::new(r"(?i)[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}").unwrap(),
+        // A name with spaces counts only when a separator or closing quote ends it, so plain text after a path stays.
+        spaced_user_path: Regex::new(
+            r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)[^\\/\s"']+(?: [^\\/\s"':;,<>|]+){1,3}([\\/"])"#,
+        )
+        .unwrap(),
         user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\\/\s"']+)"#)
             .unwrap(),
         encoded_user_path: Regex::new(
@@ -58,12 +64,32 @@ fn rules() -> &'static ScrubRules {
         )
         .unwrap(),
         ip_addr: Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap(),
-        // No look-around in the regex crate: take any 3+ colon run, then keep only what parses as an address.
-        ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,7}").unwrap(),
+        // Any run with 3+ colons; hide_ipv6 replaces only the parts that parse as an address.
+        ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,}").unwrap(),
         path_seg: Regex::new(r"(/)([A-Za-z0-9_+=\-]{12,})").unwrap(),
         base64_token: Regex::new(r"[A-Za-z0-9+/]{32,}={0,2}").unwrap(),
         long_token: Regex::new(r"[A-Za-z0-9_\-]{20,}").unwrap(),
     })
+}
+
+/// Replaces each address in a colon run, so a label before it (`peer:2001:db8::1`) or a colon after it stays.
+fn hide_ipv6(run: &str) -> String {
+    let groups: Vec<&str> = run.split(':').collect();
+    let mut out: Vec<&str> = Vec::new();
+    let mut at = 0;
+    while at < groups.len() {
+        // An address splits into at most 9 groups; fewer than 4 could be a time or a module path.
+        let longest = (groups.len() - at).min(9);
+        let size = (4..=longest).rev().find(|size| {
+            groups[at..at + size]
+                .join(":")
+                .parse::<std::net::Ipv6Addr>()
+                .is_ok()
+        });
+        out.push(if size.is_some() { "<ip>" } else { groups[at] });
+        at += size.unwrap_or(1);
+    }
+    out.join(":")
 }
 
 pub fn scrub(text: &str) -> String {
@@ -115,6 +141,11 @@ pub fn scrub(text: &str) -> String {
         format!("{}{}{}", &c[1], &c[2], REDACTED)
     });
     let step5 = r.email.replace_all(&step4, "<email>");
+    let step5 = r
+        .spaced_user_path
+        .replace_all(&step5, |c: &regex::Captures| {
+            format!("{}<user>{}", &c[1], &c[2])
+        });
     let step6 = r
         .user_path
         .replace_all(&step5, |c: &regex::Captures| format!("{}<user>", &c[1]));
@@ -132,14 +163,9 @@ pub fn scrub(text: &str) -> String {
             format!("{}<user>{}", &c[1], &name[end..])
         });
     let step7 = r.ip_addr.replace_all(&step6, "<ip>");
-    let step7 = r.ipv6_candidate.replace_all(&step7, |c: &regex::Captures| {
-        let value = &c[0];
-        if value.parse::<std::net::Ipv6Addr>().is_ok() {
-            "<ip>".to_owned()
-        } else {
-            value.to_owned()
-        }
-    });
+    let step7 = r
+        .ipv6_candidate
+        .replace_all(&step7, |c: &regex::Captures| hide_ipv6(&c[0]));
     let step8 = r.path_seg.replace_all(&step7, |c: &regex::Captures| {
         format!("{}{}", &c[1], REDACTED)
     });
@@ -300,6 +326,61 @@ mod tests {
             "[12:34:56] [harbor::cast] renderer ready",
             "a::b and ::1-like text stays",
             "dropped frames: 3",
+        ] {
+            assert_eq!(scrub(kept), kept);
+        }
+    }
+
+    #[test]
+    fn finds_every_ipv6_form_and_user_folders_with_spaces_like_the_frontend() {
+        for (input, expected) in [
+            (
+                "http://[::ffff:192.0.2.128]:8080/api",
+                "http://[<ip>]:8080/[REDACTED]",
+            ),
+            (
+                "connect to [::ffff:c000:280]:8080 failed",
+                "connect to [<ip>]:8080 failed",
+            ),
+            ("peer 2001:db8:: refused", "peer <ip> refused"),
+            ("peer ::1:2:3:4 refused", "peer <ip> refused"),
+            (
+                "peer:2001:db8:85a3::8a2e:370:7334 refused",
+                "peer:<ip> refused",
+            ),
+            ("connect 2001:db8::1: refused", "connect <ip>: refused"),
+            ("peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"),
+            ("peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"),
+        ] {
+            assert_eq!(scrub(input), expected, "{input}");
+        }
+        for (input, expected) in [
+            (
+                r"open C:\Users\John Doe\AppData\x.log",
+                r"open C:\Users\<user>\AppData\x.log",
+            ),
+            (
+                "open /Users/Mary Ann Smith/Movies/a.mkv",
+                "open /Users/<user>/Movies/a.mkv",
+            ),
+            (
+                r"copy C:\Users\alex to D:\backup",
+                r"copy C:\Users\<user> to D:\backup",
+            ),
+            (
+                "from /home/alex and /home/sam",
+                "from /home/<user> and /home/<user>",
+            ),
+        ] {
+            assert_eq!(scrub(input), expected, "{input}");
+            assert_eq!(scrub(expected), expected, "{expected}");
+        }
+        for kept in [
+            "harbor::add:12:5 and std::fmt::Debug",
+            "cast::add::12 done",
+            "abc::def::add done",
+            "mac aa:bb:cc:dd:ee:ff",
+            "took 1:02:03:04",
         ] {
             assert_eq!(scrub(kept), kept);
         }
