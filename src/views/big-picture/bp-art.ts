@@ -135,10 +135,9 @@ function pickTier(tiers: ReadonlyArray<readonly [number, string]>, want: number)
 
 export type BpArtBox = { min: number; vw: number; max: number };
 
-// The dial. Desktop and Steam Deck read Big Picture ~1.25x larger than the
-// authored ten-foot floor; the Android television keeps the floor untouched. The
-// css side lives in bp-tokens as --bp-up under [data-bp-root]:not([data-bp-tv])
-// @media (min-height:800px). bpBoxUpscale below is the JS mirror of that gate, so
+// The dial. Any canvas 800px or taller reads Big Picture ~1.25x larger than the
+// authored ten-foot floor; the 607px Android television keeps the floor untouched.
+// The css side lives in bp-tokens as --bp-up under @media (min-height:800px). bpBoxUpscale below is the JS mirror of that gate, so
 // keep this number in step with --bp-up in bp-tokens.
 export const BP_UP = 1;
 

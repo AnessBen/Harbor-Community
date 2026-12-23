@@ -370,3 +370,83 @@ test("page entry skips parked controls and avoids measuring the rest of the cata
   assert.equal(document.activeElement, parent);
   assert.equal(reads.has(tail), false);
 });
+
+test("a TV remote reaches the page's Play button from the sidebar, the top bar and back up", (t) => {
+  const { window } = new JSDOM(
+    `<html data-harbor-webos><body>
+      <nav data-harbor-sidebar><button id="movies">Movies</button></nav>
+      <header><div data-harbor-topbar-content><button id="back">Back</button><button id="search">Search</button></div></header>
+      <div data-layer-inactive><button id="home" data-tv-initial-focus>Play</button></div>
+      <main><button id="customize">Customize layout</button><section id="hero"><button id="play" data-tv-initial-focus>Play</button></section>
+      <button id="row">First row</button></main></body></html>`,
+  );
+  const { document } = window;
+  for (const key of [
+    "window",
+    "document",
+    "HTMLElement",
+    "HTMLInputElement",
+    "HTMLTextAreaElement",
+  ]) {
+    const prior = globalThis[key];
+    globalThis[key] = window[key];
+    t.after(() => {
+      globalThis[key] = prior;
+    });
+  }
+  const at = {
+    movies: [10, 300, 200, 50],
+    back: [300, 20, 80, 40],
+    search: [700, 20, 500, 40],
+    play: [320, 700, 120, 48],
+    row: [240, 1000, 1600, 300],
+    customize: [1700, 820, 150, 30],
+    home: [320, 700, 120, 48],
+  };
+  for (const [id, box] of Object.entries(at)) {
+    const el = document.getElementById(id);
+    el.getBoundingClientRect = () => new window.DOMRect(...box);
+    el.getClientRects = () => [el.getBoundingClientRect()];
+    el.scrollIntoView = () => {};
+  }
+  const go = (from, dir) => {
+    document.getElementById(from).focus();
+    moveFocus(dir);
+    return document.activeElement.id;
+  };
+  assert.equal(go("movies", "right"), "play");
+  assert.equal(go("search", "down"), "play");
+
+  // Inside a hero zone, Down never climbs back to the top bar and Up can reach it.
+  document.getElementById("hero").setAttribute("data-tv-hero-zone", "");
+  assert.notEqual(go("play", "down"), "back");
+  assert.equal(go("play", "up"), "back");
+  assert.equal(go("back", "up"), "back");
+
+  // With the page scrolled, the floating bar is nearer than the hero, but comes after it.
+  at.play[1] = -60;
+  at.customize[1] = -40;
+  at.row[1] = 300;
+  assert.equal(go("row", "up"), "customize");
+  document.getElementById("customize").hidden = true;
+  assert.equal(go("row", "up"), "play");
+  document.getElementById("customize").hidden = false;
+  // A banner above the hero leads to the bar, not down into the hero.
+  at.customize[1] = 100;
+  at.play[1] = 700;
+  assert.ok(["back", "search"].includes(go("customize", "up")));
+  at.customize[1] = 820;
+  at.row[1] = 1000;
+
+  // Opening a title focuses its own Play, not the one on the page kept behind it.
+  document.activeElement.blur();
+  focusTvPageDefault();
+  assert.equal(document.activeElement.id, "play");
+  document.activeElement.blur();
+  moveFocus("down");
+  assert.equal(document.activeElement.id, "play");
+
+  // Once the hero has scrolled away, the sidebar enters whatever is on screen.
+  at.play[1] = -400;
+  assert.notEqual(go("movies", "right"), "play");
+});

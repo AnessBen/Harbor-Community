@@ -86,10 +86,16 @@ export function BpAwardsRow({
             style={{ width: "clamp(150px, 12.5vw, 244px)" }}
           >
             <BpAwardMark type={g.type} size="clamp(56px, 7.2vh, 106px)" />
-            <span className="line-clamp-2 text-[clamp(11.5px,1.55vh,17.5px)] font-semibold leading-tight text-ink">
+            <span
+              data-bp-cell-name
+              className="line-clamp-2 text-[clamp(11.5px,1.55vh,17.5px)] font-semibold leading-tight text-ink"
+            >
               {AWARD_CATALOG[g.type]?.title ?? g.type}
             </span>
-            <span className="text-[clamp(10px,1.3vh,14.5px)] font-medium tabular-nums text-ink-subtle">
+            <span
+              data-bp-cell-sub
+              className="text-[clamp(10px,1.3vh,14.5px)] font-medium tabular-nums text-ink-subtle"
+            >
               {g.wins > 0
                 ? t(g.wins === 1 ? "{n} win" : "{n} wins", { n: g.wins })
                 : t(g.nominations === 1 ? "{n} nom" : "{n} nominations", { n: g.nominations })}

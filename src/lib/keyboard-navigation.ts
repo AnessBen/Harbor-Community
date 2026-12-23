@@ -394,22 +394,42 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
   });
 }
 
+function isOutermostControl(el: HTMLElement, root: ParentNode): boolean {
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+    if (p.matches(SELECTOR) && isVisible(p)) return false;
+  }
+  return true;
+}
+
 // A page needs just one control on entry. Check explicit defaults first
 // and keep the same outermost-control rule as getFocusable without asking
 // Blink to lay out every offscreen shelf.
 function initialPageTarget(root: ParentNode, contentOnly = false) {
   const eligible = (el: HTMLElement) => {
     if ((contentOnly && zoneOf(el) !== "content") || !isVisible(el)) return false;
-    for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
-      if (p.matches(SELECTOR) && isVisible(p)) return false;
-    }
-    return true;
+    return isOutermostControl(el, root);
   };
   for (const el of root.querySelectorAll<HTMLElement>("[data-tv-initial-focus]")) {
     if (el.matches(SELECTOR) && eligible(el)) return el;
   }
   for (const el of root.querySelectorAll<HTMLElement>(SELECTOR)) {
     if (eligible(el)) return el;
+  }
+  return null;
+}
+
+function isInPageTopbar(el: HTMLElement): boolean {
+  return !!el.closest("[data-harbor-topbar-content]");
+}
+
+/** The page's main control. Pages kept mounted behind this one mark theirs too. */
+function pagePrimary(root: ParentNode, onScreen = false): HTMLElement | null {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-tv-initial-focus]")) {
+    if (!el.matches(SELECTOR) || isInNav(el) || !isVisible(el) || !isOutermostControl(el, root))
+      continue;
+    if (!onScreen) return el;
+    const r = measure(el);
+    if (r.bottom > 0 && r.top < window.innerHeight) return el;
   }
   return null;
 }
@@ -639,8 +659,8 @@ export function focusTvPageDefault(): void {
     if (first) focusElement(first);
     return;
   }
-  const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
-  if (marked && isVisible(marked)) {
+  const marked = pagePrimary(document);
+  if (marked) {
     focusElement(marked);
     return;
   }
@@ -1150,6 +1170,27 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
   const scroll = dir === "left" || dir === "right" ? "nearest" : "center";
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 
+  // The bar is the top of the page, so Up has nowhere left to go.
+  if (active && dir === "up" && isTvBuild() && isInPageTopbar(active)) return;
+
+  // The search pill sits far from a page's Play button, so distance alone sends the
+  // remote to search on the way in and past the hero on the way down.
+  if (
+    active &&
+    isTvBuild() &&
+    ((horizontalDir && isInSidebar(active)) || (dir === "down" && isInPageTopbar(active)))
+  ) {
+    const primary = pagePrimary(root, true);
+    if (
+      primary &&
+      (!horizontalDir || isTargetInHorizontalDirection(active, primary, horizontalDir))
+    ) {
+      SFX.navigate(dir, getSoundType(primary));
+      focusElement(primary, "nearest");
+      return;
+    }
+  }
+
   if (active && (dir === "up" || dir === "down")) {
     const adjacent =
       adjacentShelf(active, dir, root) ??
@@ -1263,8 +1304,8 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
   if (!active || !all.includes(active)) {
     // Prefer page primary CTA over DOM-order (avoids sidebar collapse).
     if (zone === "content") {
-      const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
-      if (marked && isVisible(marked) && all.includes(marked)) {
+      const marked = pagePrimary(root);
+      if (marked) {
         focusElement(marked, "center");
         return;
       }
@@ -1285,8 +1326,9 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
   }
 
   if (zone === "hero" && (dir === "up" || dir === "down")) {
+    const src = getRect(active);
     if (dir === "down") {
-      const contentItems = inZone("content");
+      const contentItems = inZone("content").filter((el) => getRect(el).cy > src.cy);
       const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
@@ -1295,7 +1337,10 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       }
     }
     if (dir === "up") {
-      const topItems = visible().filter(isInTopChrome);
+      const chrome = visible().filter(isInTopChrome);
+      const topItems = chrome.length
+        ? chrome
+        : inZone("content").filter((el) => getRect(el).cy < src.cy);
       if (topItems.length > 0) {
         const target = findClosestByX(active, topItems) ?? topItems[0];
         if (target) {
@@ -1327,7 +1372,9 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     }
   }
 
-  const best = findBest(active, all, dir);
+  // The bar floats over a scrolled page and would always be the nearest thing above.
+  const pastTopbar = dir === "up" && zone === "content" && isTvBuild();
+  const best = findBest(active, pastTopbar ? all.filter((el) => !isInPageTopbar(el)) : all, dir);
   if (best) {
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);
@@ -1339,7 +1386,8 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
 
   // Content with nowhere above → enter hero (if present) or the top chrome strip.
   if (dir === "up" && zone === "content") {
-    const heroItems = inZone("hero");
+    const top = getRect(active).cy;
+    const heroItems = inZone("hero").filter((el) => getRect(el).cy < top);
     if (heroItems.length > 0) {
       const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
       if (target) {
@@ -1348,7 +1396,8 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
         return;
       }
     }
-    const topItems = visible().filter(isInTopChrome);
+    const chrome = visible().filter(isInTopChrome);
+    const topItems = chrome.length || !pastTopbar ? chrome : all.filter(isInPageTopbar);
     const target =
       findBest(active, topItems, "up") ?? findClosestByX(active, topItems) ?? topItems[0];
     if (target) {

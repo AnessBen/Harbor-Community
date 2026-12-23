@@ -183,6 +183,7 @@ export function AnimeHero({
           <div data-harbor-hero-actions className="mt-1 flex items-center gap-3">
             <button
               type="button"
+              data-tv-initial-focus
               onClick={() => openMeta(current)}
               className="flex h-12 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-canvas transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
             >

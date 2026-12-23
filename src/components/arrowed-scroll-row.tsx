@@ -154,6 +154,7 @@ function Arrow({
   const direction = rtl ? (side === "left" ? "right" : "left") : side;
   return (
     <NavArrow
+      scrollsRow
       dir={direction}
       onClick={onClick}
       label={t(direction === "left" ? "Scroll left" : "Scroll right")}

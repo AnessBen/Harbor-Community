@@ -397,7 +397,7 @@ export function BpDiscover({ onSelect }: { onSelect: (m: Meta) => void }) {
           key={band?.key}
           className="flex flex-col gap-[clamp(3px,0.5vh,8px)] [animation:bp-rise_var(--bp-dur)_var(--bp-ease)_backwards] motion-reduce:[animation:none]"
         >
-          <span className="text-[clamp(9.5px,1.25vh,14px)] font-bold uppercase tracking-[0.2em] text-ink-subtle">
+          <span className="text-[clamp(9.5px,1.5vh,17px)] font-bold uppercase tracking-[0.2em] text-ink-subtle">
             {band?.eyebrow ?? t("Discover")}
           </span>
           <h1 className="font-display text-[clamp(24px,4.2vh,58px)] font-semibold leading-[1.03] tracking-[-0.02em] text-ink">

@@ -200,9 +200,9 @@ export const BP_TOKENS = `
 }
 
 /* At 1080p a full-height poster and its focus ring must clear the hint bar. */
-[data-harbor-webos] [data-bp-root][data-bp-tv] [data-bp-home-hero],
-[data-harbor-webos] [data-bp-root][data-bp-tv] [data-bp-page-hero] {
-  --bp-hero-give: clamp(56px, calc(50vh - 428px), 112px);
+[data-harbor-tv] [data-bp-root][data-bp-tv] [data-bp-home-hero],
+[data-harbor-tv] [data-bp-root][data-bp-tv] [data-bp-page-hero] {
+  --bp-hero-give: clamp(56px, calc(50vh - 408px), 132px);
 }
 
 /* The line clamp sets display even on the logo's hidden fallback. */
@@ -210,28 +210,27 @@ export const BP_TOKENS = `
   display: none !important;
 }
 
-[data-harbor-webos] [data-bp-root] [data-bp-anime-hero] {
+[data-harbor-tv] [data-bp-root] [data-bp-anime-hero] {
   max-height: max(374px, 54vh);
 }
 
 /* ==========================================================================
-   NON-TV UPSCALE. Desktop and Steam Deck read Big Picture ~1.25x larger than
-   the authored ten-foot floor, while the 1080x607 Android television is left
-   exactly as it was.
+   TALL CANVAS UPSCALE. Anything laid out 800px or taller reads Big Picture ~1.25x
+   larger than the authored ten-foot floor: desktop, Steam Deck, and the webOS and
+   Android TV apps, which both lay out at 1920x1080. The 1080x607 television from
+   index-tv.html is left exactly as it was.
 
-   Two guards, and each excludes that television on its own, so it can never take
-   a rule in this block: it carries [data-bp-tv] (so :not([data-bp-tv]) fails)
-   AND it is 607px tall (so min-height:800px fails). The height guard also spares
-   a short desktop window, which falls back to the floor rather than inheriting a
-   raised one. Every value here is the element's OWN authored clamp multiplied by
+   The height guard alone excludes that television, and a short desktop window
+   with it. The few rules that keep :not([data-bp-tv]) change hero heights, which
+   the television sizes itself through --bp-hero-give. Every value here is the element's OWN authored clamp multiplied by
    --bp-up, so the clamp-audit norms are untouched and there is exactly ONE dial:
-   change --bp-up and the whole non-TV surface rescales. Card, grid, portrait and
+   change --bp-up and the whole tall surface rescales. Card, grid, portrait and
    continue-watching widths are inline styles a stylesheet cannot reach; they read
    the same var through bpBoxCss / bp-grid, and their art buckets read BP_UP in
    bp-art. Keep that number in step with --bp-up here. No backticks below, the
    whole sheet is a template literal. */
 @media (min-height: 800px) {
-  [data-bp-root]:not([data-bp-tv]) {
+  :root [data-bp-root] {
     --bp-up: 1.3;
 
     /* Chrome heights, row rhythm and the hoisted heading/gap tokens, each the
@@ -267,29 +266,29 @@ export const BP_TOKENS = `
   [data-bp-root]:not([data-bp-tv]) [data-bp-home-hero] [data-bp-hero-box] {
     height: calc(clamp(260px, 34vh, 380px) - var(--bp-hero-give, 0px));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-tab-icon] > * {
+  :root [data-bp-root] [data-bp-tab-icon] > * {
     height: calc(26px * var(--bp-up));
     width: calc(26px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-title] {
+  :root [data-bp-root] [data-bp-hero-title] {
     font-size: calc(clamp(30px, 4.7vh, 44px) * var(--bp-up));
     max-width: calc(min(36vw, 410px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-logo] {
+  :root [data-bp-root] [data-bp-hero-logo] {
     max-height: clamp(104px, 16.2vh, 188px);
     max-width: min(32vw, 380px);
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-mark] {
+  :root [data-bp-root] [data-bp-hero-mark] {
     height: calc(clamp(19px, 3.2vh, 29px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-meta] {
+  :root [data-bp-root] [data-bp-hero-meta] {
     font-size: calc(clamp(13.4px, 1.45vh, 17px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-desc] {
+  :root [data-bp-root] [data-bp-hero-desc] {
     font-size: calc(clamp(14.2px, 1.7vh, 20px) * var(--bp-up));
     max-width: calc(min(36vw, 410px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-desc-anime] {
+  :root [data-bp-root] [data-bp-hero-desc-anime] {
     font-size: calc(clamp(15px, 1.7vh, 26px) * var(--bp-up));
     max-width: calc(min(36vw, 410px) * var(--bp-up));
   }
@@ -303,28 +302,40 @@ export const BP_TOKENS = `
     max-width: min(40vw, 480px);
   }
 
+  /* The shared awards corner sits 40px from the edge, outside the gutter that
+     every row and heading keeps, and right on top of the rail's See all. */
+  :root [data-bp-root] [data-bp-hero-box] .harbor-awards-corner {
+    inset-inline-end: var(--bp-gutter);
+    bottom: 60px;
+    transform: scale(var(--bp-up));
+    transform-origin: 100% 100%;
+  }
+  :root[dir="rtl"] [data-bp-root] [data-bp-hero-box] .harbor-awards-corner {
+    transform-origin: 0% 100%;
+  }
+
   /* The anime hero facts are fixed px baked at the television floor, not clamps,
      so they scale with a literal multiply. The MAL mark and the Sub/Dub check
      ride inside them. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-facts] {
+  :root [data-bp-root] [data-bp-anime-facts] {
     height: calc(20px * var(--bp-up));
     font-size: calc(13.4px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-facts] svg {
+  :root [data-bp-root] [data-bp-anime-facts] svg {
     height: calc(13px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-pill-top] {
-    height: calc(20px * var(--bp-up));
-    font-size: calc(9.8px * var(--bp-up));
+  :root [data-bp-root] [data-bp-anime-pill-top] {
+    height: calc(21px * var(--bp-up));
+    font-size: calc(11.4px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-pill-grey] {
+  :root [data-bp-root] [data-bp-anime-pill-grey] {
     height: calc(19px * var(--bp-up));
-    font-size: calc(10.7px * var(--bp-up));
+    font-size: calc(11.6px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-avail] {
+  :root [data-bp-root] [data-bp-anime-avail] {
     font-size: calc(12.5px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-anime-avail] svg {
+  :root [data-bp-root] [data-bp-anime-avail] svg {
     height: calc(13px * var(--bp-up));
     width: calc(13px * var(--bp-up));
   }
@@ -337,109 +348,113 @@ export const BP_TOKENS = `
      a mistake. The award mark is MetaAwardsCorner, shared with other heroes, so
      its base sizes must not move: it is scaled in place on the detail instance
      alone, from its own bottom-end corner so the anchor does not shift. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-detail-logo] {
+  :root [data-bp-root] [data-bp-detail-logo] {
     max-height: clamp(120px, 18vh, 196px);
     max-width: min(32vw, 420px);
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-detail-tagline] {
+  :root [data-bp-root] [data-bp-detail-tagline] {
     font-size: calc(13.4px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-detail-synopsis] {
+  :root [data-bp-root] [data-bp-detail-synopsis] {
     font-size: calc(clamp(13px, 1.85vh, 22px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-detail-awards] > div {
+  :root [data-bp-root] [data-bp-detail-awards] > div {
     transform: scale(var(--bp-up));
     transform-origin: 100% 100%;
   }
-  [dir="rtl"] [data-bp-root]:not([data-bp-tv]) [data-bp-detail-awards] > div {
+  :root[dir="rtl"] [data-bp-root] [data-bp-detail-awards] > div {
     transform-origin: 0% 100%;
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-primary] {
+  :root [data-bp-root] [data-bp-action-primary] {
     font-size: calc(13.4px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-primary] svg {
+  :root [data-bp-root] [data-bp-action-primary] svg {
     width: calc(14px * var(--bp-up));
     height: calc(14px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-icon] svg {
+  :root [data-bp-root] [data-bp-action-icon] svg {
     width: calc(20px * var(--bp-up));
     height: calc(20px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-icon] img {
+  :root [data-bp-root] [data-bp-action-icon] img {
     width: calc(20px * var(--bp-up));
     height: calc(20px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-icon] > span {
+  :root [data-bp-root] [data-bp-action-icon] > span {
     font-size: calc(13.4px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-action-hint] {
+  :root [data-bp-root] [data-bp-action-hint] {
     font-size: calc(12.5px * var(--bp-up));
   }
 
   /* Home rails. Card widths already track --bp-up through bpBoxCss; these are the
      texts that ride inside or beside them. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-row-see-all] {
+  :root [data-bp-root] [data-bp-row-see-all] {
     font-size: calc(clamp(15px, 1.9vh, 22px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-tile-title] {
+  :root [data-bp-root] [data-bp-tile-title] {
     font-size: calc(clamp(10.5px, 1.4vh, 16px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cw-pad] {
+  :root [data-bp-root] [data-bp-cw-pad] {
     padding: calc(clamp(11px, 1.3vw, 20px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cw-title] {
+  :root [data-bp-root] [data-bp-cw-title] {
     font-size: calc(clamp(14px, 1.98vh, 23px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cw-logo] {
+  :root [data-bp-root] [data-bp-cw-logo] {
     max-height: calc(clamp(24px, 3.8vh, 52px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cw-pill] {
+  :root [data-bp-root] [data-bp-cw-pill] {
     font-size: calc(clamp(10.5px, 1.4vh, 16px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-result-title] {
+  :root [data-bp-root] [data-bp-result-title] {
     font-size: calc(clamp(13px, 1.85vh, 22px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-result-logo] {
+  :root [data-bp-root] [data-bp-result-logo] {
     max-height: calc(clamp(26px, 3.4vh, 48px) * var(--bp-up));
   }
 
   /* Detail, person and collection. The cells grow through bpBoxCss, so their
      inner text moves with them, and the headers sit beside a portrait or poster
      that has already grown. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cell-name] {
+  :root [data-bp-root] [data-bp-cell-name] {
     font-size: calc(clamp(11.5px, 1.55vh, 17.5px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cell-sub] {
+  /* A portrait cell is too narrow for a full name at the desktop size. */
+  :root [data-bp-root][data-bp-tv] [data-bp-cell-name] {
+    font-size: calc(clamp(11.5px, 1.55vh, 17.5px) * 1.1);
+  }
+  :root [data-bp-root] [data-bp-cell-sub] {
     font-size: calc(clamp(10px, 1.3vh, 14.5px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cell-meta] {
+  :root [data-bp-root] [data-bp-cell-meta] {
     font-size: calc(clamp(12px, 1.6vh, 18px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-cell-rank] {
+  :root [data-bp-root] [data-bp-cell-rank] {
     font-size: calc(clamp(9.5px, 1.2vh, 13px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-eyebrow] {
+  :root [data-bp-root] [data-bp-eyebrow] {
     font-size: calc(clamp(11px, 1.5vh, 17px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-person-name] {
+  :root [data-bp-root] [data-bp-person-name] {
     font-size: calc(clamp(26px, 4.6vh, 64px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-person-facts] {
+  :root [data-bp-root] [data-bp-person-facts] {
     font-size: calc(clamp(12px, 1.7vh, 20px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-person-bio] {
+  :root [data-bp-root] [data-bp-person-bio] {
     font-size: calc(clamp(13px, 1.85vh, 22px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-coll-title] {
+  :root [data-bp-root] [data-bp-coll-title] {
     font-size: calc(clamp(24px, 4.4vh, 54px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-coll-meta] {
+  :root [data-bp-root] [data-bp-coll-meta] {
     font-size: calc(clamp(11.5px, 1.55vh, 18px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-coll-overview] {
+  :root [data-bp-root] [data-bp-coll-overview] {
     font-size: calc(clamp(12.5px, 1.75vh, 20px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-filter-chip] {
+  :root [data-bp-root] [data-bp-filter-chip] {
     height: calc(clamp(44px, 4.8vh, 58px) * var(--bp-up));
     font-size: calc(clamp(12.5px, 1.78vh, 20px) * var(--bp-up));
   }
@@ -449,37 +464,37 @@ export const BP_TOKENS = `
      fill on see-alls and filter chips is not caught. The brand mark and wordmark
      are reached structurally because HarborMark forwards only className: the
      first child of the brand column is the mark, the second is the wordmark. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-top-bar] .col-start-1 > :first-child {
+  :root [data-bp-root] [data-bp-top-bar] .col-start-1 > :first-child {
     height: calc(clamp(28px, 3.4vh, 44px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-top-bar] .col-start-1 > svg:first-child {
+  :root [data-bp-root] [data-bp-top-bar] .col-start-1 > svg:first-child {
     width: calc(clamp(28px, 3.4vh, 44px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-top-bar] .col-start-1 > :nth-child(2) {
+  :root [data-bp-root] [data-bp-top-bar] .col-start-1 > :nth-child(2) {
     height: calc(clamp(22px, 2.7vh, 36px) * var(--bp-up));
     font-size: calc(clamp(24px, 3vh, 40px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-clock] {
+  :root [data-bp-root] [data-bp-clock] {
     font-size: calc(clamp(14px, 1.9vh, 22px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-top-bar] [data-bp-chip] {
+  :root [data-bp-root] [data-bp-top-bar] [data-bp-chip] {
     height: calc(clamp(44px, 5vh, 58px) * var(--bp-up));
     font-size: calc(clamp(15px, 1.6vh, 17px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-tab-icon] {
+  :root [data-bp-root] [data-bp-tab-icon] {
     height: calc(26px * var(--bp-up));
     width: calc(26px * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-tab-icon] > svg {
+  :root [data-bp-root] [data-bp-tab-icon] > svg {
     height: 100%;
     width: 100%;
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hint-chip] {
+  :root [data-bp-root] [data-bp-hint-chip] {
     height: calc(clamp(22px, 2.5vh, 28px) * var(--bp-up));
     min-width: calc(clamp(22px, 2.5vh, 28px) * var(--bp-up));
     font-size: calc(clamp(13.4px, 1.5vh, 18px) * var(--bp-up));
   }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hint-label] {
+  :root [data-bp-root] [data-bp-hint-label] {
     font-size: calc(clamp(13.4px, 1.5vh, 18px) * var(--bp-up));
   }
 }

@@ -187,7 +187,9 @@ export function BpLiveSetup({
                   <span className="text-[clamp(19px,2.5vh,24px)] font-semibold text-ink">
                     {t(k.label)}
                   </span>
-                  <span className="text-[clamp(15px,1.9vh,18px)] font-medium leading-snug text-ink-subtle">
+                  <span
+                    className={`text-[clamp(15px,1.9vh,22px)] font-medium leading-snug ${on ? "text-ink-muted" : "text-ink-subtle"}`}
+                  >
                     {t(k.sub)}
                   </span>
                 </button>

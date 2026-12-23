@@ -372,6 +372,7 @@ function CinemaSlide({
           )}
           <div data-harbor-hero-actions className="mt-2 flex items-center gap-3">
             <button
+              data-tv-initial-focus
               onClick={() =>
                 openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay })
               }

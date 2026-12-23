@@ -105,7 +105,7 @@ export function BpCategoryRow({
           <span className="truncate text-[color:inherit] text-[clamp(15px,2.1vh,21px)] font-bold leading-tight">
             {label}
           </span>
-          <span className="truncate text-[color:inherit] text-[clamp(11px,1.5vh,15px)] font-medium leading-tight opacity-65">
+          <span className="truncate text-[color:inherit] text-[clamp(11px,1.65vh,18px)] font-medium leading-tight opacity-65">
             {summary}
           </span>
         </span>
@@ -295,7 +295,7 @@ export function BpPushRow({
           <span className="truncate text-[color:inherit] text-[clamp(14px,2vh,20px)] font-bold leading-tight">
             {label}
           </span>
-          <span className="truncate text-[color:inherit] text-[clamp(11px,1.5vh,15px)] font-medium leading-tight opacity-65">
+          <span className="truncate text-[color:inherit] text-[clamp(11px,1.65vh,18px)] font-medium leading-tight opacity-65">
             {detail}
           </span>
         </span>

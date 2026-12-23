@@ -160,6 +160,7 @@ export function FeedHero({
           <div className="harbor-feed-actions mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
               type="button"
+              data-tv-initial-focus
               onClick={() =>
                 openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay })
               }

@@ -1536,6 +1536,7 @@ function EdgeArrow({
             onClick={onClick}
             aria-label={label}
             tabIndex={visible ? 0 : -1}
+            data-tv-skip="true"
             className="flex h-full w-full items-center justify-center rounded-full bg-transparent text-ink outline-none"
           >
             {side === "left" ? (

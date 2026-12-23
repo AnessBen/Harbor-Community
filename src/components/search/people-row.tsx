@@ -156,6 +156,7 @@ function ArrowButton({
   const t = useT();
   return (
     <NavArrow
+      scrollsRow
       dir={side}
       onClick={onClick}
       label={t(side === "left" ? "Scroll left" : "Scroll right")}
