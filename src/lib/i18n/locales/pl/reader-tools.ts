@@ -1,4 +1,35 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Zbyt wiele żądań. Poczekaj przed ponowną próbą.",
+  "manga.reader.invalidImage": "Serwer zwrócił nieprawidłowy obraz.",
+  "manga.reader.timeout": "Upłynął limit czasu pobierania obrazu. Spróbuj ponownie.",
+  "manga.reader.decodeFailed": "Harbor nie mógł zdekodować obrazu.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Ulepsza obsługiwane strony lokalnie i zapisuje wynik w pamięci podręcznej. Kolor strony jest wykrywany automatycznie.",
+  "Adaptive enhancement": "Adaptacyjne ulepszanie",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Dostosowuje się do gęstości pikseli ekranu i miękkości obrazu. Ręczne modele pozostają dostępne w trybie książki i na pilocie w telefonie.",
+  "Black & white": "Czarno-białe",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Strony kolorowe i monochromatyczne o łagodnym cieniowaniu korzystają z Fast, aby zachować rysunek.",
+  "Download missing models in Manga Shaders settings.":
+    "Pobierz brakujące modele w ustawieniach shaderów mangi.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Oryginalna ilustracja testowa w porównaniu z rzeczywistym wynikiem modelu 2× w tym samym kadrze. Podgląd modelu nie zmienia ustawień czytania.",
+  "Sample artwork": "Przykładowa ilustracja",
+  "Preview model": "Podgląd modelu",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Pobierz Fast w sekcji Pobieranie modeli, aby włączyć skalowanie mangi.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Wybierz model dla czarno-białych stron. Strony kolorowe korzystają z modelu Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Pobierz MangaJaNai w sekcji Pobieranie modeli, aby go użyć.",
+  "Lightweight upscaling": "Lekkie skalowanie",
+  "Preserves linework and screentones": "Zachowuje linie i rastry",
+  "Model downloads": "Pobieranie modeli",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast jest używany dla obu typów stron oraz gdy inny model jest niedostępny.",
+  "Download behavior": "Zachowanie pobierania",
+  "Cache and storage": "Pamięć podręczna i miejsce na dane",
   "Read privately": "Czytaj prywatnie",
   "Private reading": "Prywatne czytanie",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
@@ -37,6 +68,25 @@ const readerTools: Record<string, string> = {
   "Previous track": "Poprzedni utwór",
   "Next track": "Następny utwór",
   "Music volume": "Głośność muzyki",
+  "Night reading": "Czytanie nocne",
+  "Page brightness": "Jasność strony",
+  "Color warmth": "Ciepło kolorów",
+  "Invert colors": "Odwróć kolory",
+  "Start time": "Godzina rozpoczęcia",
+  "End time": "Godzina zakończenia",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Zmieniają się tylko wyświetlane strony. Pobrane i zapisane w pamięci podręcznej obrazy pozostają bez zmian.",
+  "Toggle night reading while reading manga.": "Przełącz czytanie nocne podczas czytania mangi.",
+  "Reading status": "Stan czytania",
+  "Caught up": "Na bieżąco",
+  "Mark as completed": "Oznacz jako ukończone",
+  "Mark as reading": "Oznacz jako czytane",
+  "Completed manga": "Ukończone mangi",
+  "Chapter read": "Rozdział przeczytany",
+  "Mark read up to here": "Oznacz jako przeczytane do tego miejsca",
+  "HDR white limit for upscaled pages (nits)":
+    "Limit jasności bieli HDR dla powiększonych stron (nity)",
+  "Applies even when night reading is off.": "Działa również po wyłączeniu trybu nocnego.",
 };
 
 export default readerTools;

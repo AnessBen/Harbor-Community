@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Moon, ShieldCheck, X } from "lucide-react";
+import { useNightReading } from "@/lib/manga/use-night-reading";
+import { NightReadingSettings } from "@/views/manga/manga-reader/night-reading-settings";
 import { readingScope, canReplayReadingPosition } from "@/lib/remote/manga-devices";
 import { viewportReadingPosition } from "@/lib/manga/reading-position";
 import { useT } from "@/lib/i18n";
@@ -20,7 +22,6 @@ import {
 } from "@/lib/manga/spread-layout";
 import { useReaderFullscreen } from "./hooks/use-reader-fullscreen";
 import { useReaderWakeLock } from "./hooks/use-reader-wake-lock";
-import { ReaderWakeButton } from "./reader-wake-button";
 import { RemoteUpscaleControl } from "./remote-upscale-control";
 import { AutoScrollControl } from "@/views/manga/manga-reader/auto-scroll-control";
 import { useAutoScrollState, useAutoPageTurn } from "@/lib/manga/use-auto-scroll";
@@ -48,11 +49,13 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
     m ? mapDesktopMode(m.mode) : loadLocalMode("strip"),
   );
   const [chromeHidden, setChromeHidden] = useState(false);
+  const night = useNightReading("harbor.localreader.nightReading.v1");
+  const [nightOpen, setNightOpen] = useState(false);
   const { fullscreen, toggleFullscreen, exitFullscreen } = useReaderFullscreen(
     Boolean(m?.open),
     setChromeHidden,
   );
-  const wake = useReaderWakeLock(Boolean(m?.open));
+  useReaderWakeLock(Boolean(m?.open));
   const autoScroll = useAutoScrollState("harbor.localreader.autoScroll.v1");
   const [showPreview, setShowPreview] = useState(loadStripPreview);
   const [localZoom, setLocalZoomState] = useState(() => (mode === "book" ? 1 : loadLocalZoom()));
@@ -222,7 +225,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
         ? page === last.page
           ? last.frac
           : 0
-        : Math.max(0, Math.min(1, Math.round(scroll * 1000) / 1000));
+        : Math.max(0, Math.min(1, Math.round(scroll * 100000) / 100000));
     const v = vel == null || !Number.isFinite(vel) ? 0 : Math.round(vel * 100000) / 100000;
     if (page === last.page && frac === last.frac && performance.now() - last.at < 200) return;
     reportRef.current = { scope, page, frac, at: performance.now() };
@@ -361,6 +364,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
   return (
     <div
       ref={rootRef}
+      style={night.style}
       onPointerDownCapture={(e) => {
         if (mode === "book" && (e.target as Element).closest(".harbor-flipbook")) {
           bookIntent.current = true;
@@ -388,6 +392,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
             key={scope + mode}
             pages={pages}
             enhancedUrls={enhancedUrls}
+            stripSegments={m.upscaledStripSegments}
             cropBorders={m.display?.cropBorders}
             initialPage={page}
             initialFraction={
@@ -505,7 +510,6 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
           onNext={() => jumpChapter(m.nextChapterIndex ?? chapterIndex + 1)}
           extra={
             <>
-              <ReaderWakeButton wake={wake} />
               {m.display && (
                 <button
                   type="button"
@@ -525,10 +529,50 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
               )}
             </>
           }
-          options={<RemoteUpscaleControl compact />}
+          options={
+            <div className="flex items-center justify-center gap-2">
+              <RemoteUpscaleControl compact />
+              <button
+                type="button"
+                aria-label={t("Night reading")}
+                aria-expanded={nightOpen}
+                onClick={() => setNightOpen((v) => !v)}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-elevated/80 ring-1 ring-edge-soft ${night.active ? "text-accent" : "text-ink-muted"}`}
+              >
+                <Moon size={19} />
+              </button>
+            </div>
+          }
         />
       </div>
 
+      {nightOpen && !chromeHidden && (
+        <div
+          className="absolute inset-0 z-40 flex items-end justify-center bg-black/40 p-4"
+          onClick={() => setNightOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label={t("Night reading")}
+            aria-modal="true"
+            className="w-full max-w-md max-h-[85%] overflow-y-auto rounded-3xl border border-edge-soft bg-raised p-5 shadow-xl"
+            style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                aria-label={t("Close")}
+                onClick={() => setNightOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-full bg-elevated text-ink-muted"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <NightReadingSettings night={night} />
+          </div>
+        </div>
+      )}
       {(!chromeHidden || autoScroll.state.running) && !waiting && (
         <div
           className="absolute start-4 z-30"

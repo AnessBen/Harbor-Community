@@ -19,9 +19,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import {
-  DIGIT_GROUP_OFF,
+  HOTKEY_OFF,
   effectiveBinding,
   formatHotkeyBinding,
+  showsHotkeyInTooltip,
   type HotkeyId,
 } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
@@ -517,7 +518,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   }, [showMarks]);
   const binding = effectiveBinding("playerJumpDigits", settings.hotkeys ?? {});
   const range =
-    binding && binding !== DIGIT_GROUP_OFF ? formatHotkeyBinding("playerJumpDigits", binding) : "";
+    binding && binding !== HOTKEY_OFF ? formatHotkeyBinding("playerJumpDigits", binding) : "";
   const keyFor = (d: number) => (range ? range.replace("0-9", String(d)) : String(d));
   const { Button, iconSize } = ctx;
   return (
@@ -531,7 +532,9 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
         label={
           <span className="inline-flex items-center gap-2">
             <span>{t("Jump through video 0-9")}</span>
-            {range && <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />}
+            {range && showsHotkeyInTooltip(settings, "playerJumpDigits") && (
+              <KeyChips keys={[keyFor(0), keyFor(9)]} tone="tip" />
+            )}
           </span>
         }
         hidden={open}

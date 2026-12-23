@@ -32,7 +32,6 @@ import { useHistoryBackGuard } from "./use-history-guard";
 import { clampZoom, type TurnDir } from "./gesture-math";
 import { useReaderFullscreen } from "../manga-read/hooks/use-reader-fullscreen";
 import { useReaderWakeLock } from "../manga-read/hooks/use-reader-wake-lock";
-import { ReaderWakeButton } from "../manga-read/reader-wake-button";
 import { MusicMiniPlayer } from "./music-mini-player";
 import { PrecisionTouchpad } from "./precision-touchpad";
 import { AutoScrollControl } from "@/views/manga/manga-reader/auto-scroll-control";
@@ -194,7 +193,7 @@ export function MangaRemote({
     Boolean(m?.open) && active,
     setChromeHidden,
   );
-  const wake = useReaderWakeLock(Boolean(m?.open) && active);
+  useReaderWakeLock(Boolean(m?.open) && active);
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef(0);
   const [zoomFlash, setZoomFlash] = useState(false);
@@ -301,7 +300,7 @@ export function MangaRemote({
         ? page === last.page
           ? last.frac
           : 0.5
-        : Math.max(0, Math.min(1, Math.round(scroll * 1000) / 1000));
+        : Math.max(0, Math.min(1, Math.round(scroll * 100000) / 100000));
     const v = vel == null || !Number.isFinite(vel) ? 0 : Math.round(vel * 100000) / 100000;
     if (page === last.page && frac === last.frac) return;
     feedState.current = { page, frac, t: performance.now(), seq: m?.seq ?? -1 };
@@ -562,6 +561,7 @@ export function MangaRemote({
           layout={layout}
           pageUrls={feedUrls}
           enhancedUrls={m.upscaledPageUrls}
+          stripSegments={m.upscaledStripSegments}
           downloadPages={downloadPages}
           renderDownloadButton={renderDownloadButton}
           cropBorders={m.display?.cropBorders}
@@ -681,6 +681,7 @@ export function MangaRemote({
         </div>
 
         <div
+          hidden={!m.canZoom && !m.autoScroll && !snapshot.music}
           inert={chromeHidden}
           className={`absolute start-4 z-30 ${chromeCls}`}
           style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }}
@@ -701,7 +702,7 @@ export function MangaRemote({
             ) : (
               <ChevronUp size={20} strokeWidth={2.4} />
             )}
-            {(wake.enabled || m.autoScroll?.running || snapshot.music?.phase === "playing") && (
+            {(m.autoScroll?.running || snapshot.music?.phase === "playing") && (
               <span
                 aria-hidden="true"
                 className="absolute end-1 top-1 h-2 w-2 rounded-full bg-accent ring-2 ring-elevated"
@@ -714,7 +715,6 @@ export function MangaRemote({
               aria-label={t("Reader tools")}
               className="absolute bottom-full start-0 mb-2 flex flex-col items-start gap-2 rounded-full bg-canvas/80 p-1 ring-1 ring-edge-soft/50"
             >
-              <ReaderWakeButton wake={wake} />
               {m.canZoom && (
                 <button
                   type="button"

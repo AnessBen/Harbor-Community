@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import {
-  DIGIT_GROUP_OFF,
   effectiveBinding,
   formatHotkeyBinding,
+  isBindingSet,
+  showsHotkeyInTooltip,
   type HotkeyId,
 } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 
-function useHotkeyCombos(ids: HotkeyId[]): string[] {
+function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
+    if (omitHiddenTooltips && !showsHotkeyInTooltip(settings, id)) return [];
     const binding = effectiveBinding(id, settings.hotkeys ?? {});
-    return binding && binding !== DIGIT_GROUP_OFF ? [formatHotkeyBinding(id, binding)] : [];
+    return isBindingSet(binding) ? [formatHotkeyBinding(id, binding)] : [];
   });
 }
 
@@ -25,7 +27,8 @@ export function KeyChips({
   keys?: string[];
   tone?: "menu" | "tip";
 }) {
-  const combos = [...useHotkeyCombos(ids), ...keys];
+  // A tip is a tooltip, so its keys follow the tooltip settings; menu chips always show.
+  const combos = [...useHotkeyCombos(ids, tone === "tip"), ...keys];
   if (!combos.length) return null;
   const chip =
     tone === "tip"
@@ -51,11 +54,12 @@ export function KeyChips({
 }
 
 function HotkeyTip({ label, ids }: { label: string; ids: HotkeyId[] }) {
-  if (!useHotkeyCombos(ids).length) return <>{label}</>;
+  const combos = useHotkeyCombos(ids, true);
+  if (!combos.length) return <>{label}</>;
   return (
     <span className="inline-flex items-center gap-2">
       <span>{label}</span>
-      <KeyChips ids={ids} tone="tip" />
+      <KeyChips keys={combos} tone="tip" />
     </span>
   );
 }

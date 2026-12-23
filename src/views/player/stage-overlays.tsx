@@ -56,6 +56,7 @@ export const StageOverlays = memo(function StageOverlays({
   onSubDelay,
   onEnterSync,
   chromeVisible,
+  avoidTopLock = false,
 }: {
   snap: PlayerSnapshot;
   engine: "html5" | "mpv";
@@ -89,6 +90,7 @@ export const StageOverlays = memo(function StageOverlays({
   onSubDelay: (sec: number) => void;
   onEnterSync?: () => void;
   chromeVisible: boolean;
+  avoidTopLock?: boolean;
 }) {
   const t = useT();
   const captionsPopout = useCaptionsPopoutOpen();
@@ -153,18 +155,21 @@ export const StageOverlays = memo(function StageOverlays({
           state={{ ...volumeIndicator, visible: showVolumeIndicator }}
           allowBoost={engine === "mpv"}
           position={volumeHudPosition}
+          avoidTopLock={avoidTopLock}
         />
       )}
       {!holdSpeedActive && !pipMode && (
         <ActionIndicator
           state={{ ...actionIndicator, visible: showActionIndicator }}
           position={volumeHudPosition}
+          avoidTopLock={avoidTopLock}
         />
       )}
       {!holdSpeedActive && !pipMode && (
         <SpeedIndicator
           state={{ ...speedIndicator, visible: showSpeedIndicator }}
           position={speedHudPosition}
+          avoidTopLock={avoidTopLock}
         />
       )}
       {subDropToast && !pipMode && (

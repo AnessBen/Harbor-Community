@@ -1,5 +1,6 @@
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
+import episodeHeatmap from "./ja/episode-heatmap";
 import reviews from "./ja/reviews";
 import playOrders from "./ja/play-orders";
 import pickerModern from "./ja/picker-modern";
@@ -73,6 +74,7 @@ import gameCompanion from "./ja/game-companion";
 import gameWow from "./ja/game-wow";
 import gameSearch from "./ja/game-search";
 import mediaStart from "./ja/media-start";
+import christmas from "./ja/christmas";
 import spooktober from "./ja/spooktober";
 import listenTogether from "./ja/listen-together";
 import music from "./ja/music";
@@ -137,6 +139,7 @@ const ja: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "再生開始時に年齢区分と内容に関する注意を表示します。",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "ゲーム",
@@ -300,6 +303,7 @@ const ja: Record<string, string> = {
   "games.cache.price": "現在の価格はSteamで確認してください。",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

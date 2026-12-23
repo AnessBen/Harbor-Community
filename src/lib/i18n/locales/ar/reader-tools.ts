@@ -1,4 +1,34 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "طلبات كثيرة جدًا. انتظر قبل إعادة المحاولة.",
+  "manga.reader.invalidImage": "أعاد الخادم صورة غير صالحة.",
+  "manga.reader.timeout": "انتهت مهلة طلب الصورة. حاول مرة أخرى.",
+  "manga.reader.decodeFailed": "تعذّر على Harbor فك ترميز الصورة.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "يحسّن الصفحات المناسبة محليًا ويخزّن النتيجة مؤقتًا. يتم اكتشاف ألوان الصفحة تلقائيًا.",
+  "Adaptive enhancement": "تحسين تكيفي",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "يتكيف مع كثافة بكسلات الشاشة ونعومة الصفحة. تبقى النماذج اليدوية متاحة لوضع الكتاب والتحكم عن بُعد بالهاتف.",
+  "Black & white": "أبيض وأسود",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "تستخدم الصفحات الملونة والصفحات أحادية اللون ذات التظليل الناعم نموذج Fast للحفاظ على الرسم.",
+  "Download missing models in Manga Shaders settings.":
+    "نزّل النماذج الناقصة من إعدادات Manga Shaders.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "مقارنة الرسم التجريبي الأصلي بنتيجة النموذج الفعلية بتكبير 2× وبنفس الإطار. لا تغيّر معاينة النموذج إعدادات القراءة.",
+  "Sample artwork": "رسم تجريبي",
+  "Preview model": "معاينة النموذج",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "نزّل Fast من تنزيلات النماذج لتفعيل تكبير المانغا.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "اختر نموذج الصفحات بالأبيض والأسود. تستخدم الصفحات الملونة نموذج Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.": "نزّل MangaJaNai من تنزيلات النماذج لاستخدامه.",
+  "Lightweight upscaling": "تكبير خفيف",
+  "Preserves linework and screentones": "يحافظ على الخطوط وأنماط التظليل النقطية",
+  "Model downloads": "تنزيلات النماذج",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "يُستخدم Fast لكلا نوعي الصفحات وعند عدم توفر نموذج آخر.",
+  "Download behavior": "سلوك التنزيل",
+  "Cache and storage": "ذاكرة التخزين المؤقت والتخزين",
   "Read privately": "اقرأ بخصوصية",
   "Private reading": "قراءة خاصة",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
@@ -37,6 +67,24 @@ const readerTools: Record<string, string> = {
   "Previous track": "المقطع السابق",
   "Next track": "المقطع التالي",
   "Music volume": "مستوى صوت الموسيقى",
+  "Night reading": "القراءة الليلية",
+  "Page brightness": "سطوع الصفحة",
+  "Color warmth": "دفء الألوان",
+  "Invert colors": "عكس الألوان",
+  "Start time": "وقت البدء",
+  "End time": "وقت الانتهاء",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "تتغير الصفحات المعروضة فقط. تبقى التنزيلات والصور المخزنة مؤقتًا كما هي.",
+  "Toggle night reading while reading manga.": "تبديل القراءة الليلية أثناء قراءة المانغا.",
+  "Reading status": "حالة القراءة",
+  "Caught up": "قرأت حتى آخر فصل",
+  "Mark as completed": "تحديد كمكتمل",
+  "Mark as reading": "تحديد كقيد القراءة",
+  "Completed manga": "مانغا مكتملة",
+  "Chapter read": "تمت قراءة الفصل",
+  "Mark read up to here": "تحديد ما حتى هنا كمقروء",
+  "HDR white limit for upscaled pages (nits)": "حد سطوع الأبيض في HDR للصفحات المكبّرة (نت)",
+  "Applies even when night reading is off.": "يسري حتى عند إيقاف القراءة الليلية.",
 };
 
 export default readerTools;

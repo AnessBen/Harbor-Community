@@ -1,4 +1,35 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi.",
+  "manga.reader.invalidImage": "Server mengembalikan gambar yang tidak valid.",
+  "manga.reader.timeout": "Waktu permintaan gambar habis. Coba lagi.",
+  "manga.reader.decodeFailed": "Harbor tidak dapat mendekode gambar.",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
+  "Adaptive enhancement": "Peningkatan adaptif",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Menyesuaikan dengan kepadatan piksel layar dan kelembutan gambar halaman. Model manual tetap tersedia dalam mode buku dan kendali jarak jauh ponsel.",
+  "Black & white": "Hitam putih",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Halaman berwarna dan monokrom dengan arsiran halus menggunakan Fast untuk mempertahankan ilustrasi.",
+  "Download missing models in Manga Shaders settings.":
+    "Unduh model yang belum tersedia di pengaturan shader manga.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Ilustrasi uji asli dibandingkan dengan keluaran model 2× yang sebenarnya dengan bingkai sama. Pratinjau model tidak mengubah pengaturan baca.",
+  "Sample artwork": "Contoh ilustrasi",
+  "Preview model": "Pratinjau model",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Unduh Fast di Unduhan model untuk mengaktifkan peningkatan resolusi manga.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Pilih model untuk halaman hitam putih. Halaman berwarna menggunakan model Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Unduh MangaJaNai di Unduhan model untuk menggunakannya.",
+  "Lightweight upscaling": "Peningkatan resolusi ringan",
+  "Preserves linework and screentones": "Mempertahankan garis dan screentone",
+  "Model downloads": "Unduhan model",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast digunakan untuk kedua jenis halaman dan ketika model lain tidak tersedia.",
+  "Download behavior": "Perilaku unduhan",
+  "Cache and storage": "Cache dan penyimpanan",
   "Read privately": "Baca secara pribadi",
   "Private reading": "Membaca pribadi",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
@@ -37,6 +68,25 @@ const readerTools: Record<string, string> = {
   "Previous track": "Trek sebelumnya",
   "Next track": "Trek berikutnya",
   "Music volume": "Volume musik",
+  "Night reading": "Baca malam",
+  "Page brightness": "Kecerahan halaman",
+  "Color warmth": "Kehangatan warna",
+  "Invert colors": "Balik warna",
+  "Start time": "Waktu mulai",
+  "End time": "Waktu selesai",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Hanya halaman yang ditampilkan yang berubah. Unduhan dan gambar cache tetap asli.",
+  "Toggle night reading while reading manga.": "Alihkan mode baca malam saat membaca manga.",
+  "Reading status": "Status baca",
+  "Caught up": "Sudah sampai bab terbaru",
+  "Mark as completed": "Tandai selesai",
+  "Mark as reading": "Tandai sedang dibaca",
+  "Completed manga": "Manga selesai",
+  "Chapter read": "Bab telah dibaca",
+  "Mark read up to here": "Tandai sudah dibaca sampai di sini",
+  "HDR white limit for upscaled pages (nits)":
+    "Batas putih HDR untuk halaman yang diperbesar (nit)",
+  "Applies even when night reading is off.": "Tetap berlaku saat mode baca malam dinonaktifkan.",
 };
 
 export default readerTools;

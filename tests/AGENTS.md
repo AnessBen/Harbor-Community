@@ -6,8 +6,7 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 
 - The glob covers the top level only: a test in a subfolder never runs. `tests/helpers/` and `tests/fixtures/` are support folders; `tests/_*.ts` are stubs (`_localstorage-stub.ts`, `_indexeddb-stub.ts`) that install a global only if missing, so import them before the module under test reads `localStorage` or `indexedDB`.
 - Name a new file after the family it joins (`player-*`, `cw-*`, `games-*`, `music-*`, `hotkey-*`, `settings-*`, ...).
-- Two colocated tests sit outside the glob (`src/lib/providers/tmdb/*.test.ts`) and run only when named, as do `tests/music/*.test.mjs`.
-- Python tests never run in `pnpm test` or on PRs. `app-build.yml` runs the four `tests/test_macos_*.py`; `tauri-build.yml` runs those plus `test_unrar_cpu_detection.py`. `tests/test_moonshine_worker.py` and `scripts/test-extensions-module*.py` / `test-music-module-ipc.py` run in no workflow.
+- Python tests in `tests/` (`test_*.py`) are not part of `pnpm test`: `ci.yml` runs them on every PR. `scripts/test-extensions-module*.py` and `scripts/test-music-module-ipc.py` run in no workflow.
 
 ## Harnesses
 

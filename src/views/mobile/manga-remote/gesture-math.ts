@@ -25,6 +25,13 @@ export function readingDir(dx: number, rtl: boolean): TurnDir {
   return (rtl ? dx > 0 : dx < 0) ? "next" : "prev";
 }
 
+/** Same physical tap zones as the desktop single/double-page reader. */
+export function tapTurnDirection(fraction: number, rtl: boolean): TurnDir | null {
+  if (fraction < 0.35) return rtl ? "next" : "prev";
+  if (fraction > 0.65) return rtl ? "prev" : "next";
+  return null;
+}
+
 export function clampZoom(z: number): number {
   return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
 }

@@ -1,5 +1,6 @@
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
+import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
@@ -72,6 +73,7 @@ import gameCompanion from "./vi/game-companion";
 import gameWow from "./vi/game-wow";
 import gameSearch from "./vi/game-search";
 import mediaStart from "./vi/media-start";
+import christmas from "./vi/christmas";
 import spooktober from "./vi/spooktober";
 import listenTogether from "./vi/listen-together";
 import music from "./vi/music";
@@ -138,6 +140,7 @@ const vi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",
@@ -298,6 +301,7 @@ const vi: Record<string, string> = {
   "games.cache.price": "Mở Steam để xem giá hiện tại.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

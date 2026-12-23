@@ -26,7 +26,7 @@ const song = (id: string, artist = "Artist"): MusicTrack => ({
   durationSeconds: 180,
   durationLabel: "3:00",
 });
-function fixture() {
+function fixture(allowVideo = false) {
   const queue = Array.from({ length: 41 }, (_, i) => song(String(i)));
   let state = { current: queue[0] as MusicTrack | null, queue, phase: "playing", enabled: true };
   let now = 0,
@@ -37,6 +37,7 @@ function fixture() {
   const c = new RecommendationContinuation({
     snapshot: () => state,
     remaining: () => remaining,
+    allowVideo: () => allowVideo,
     recommendations: () => {
       count++;
       return new Promise((yes, no) => {
@@ -485,4 +486,71 @@ test("actual player individual edits preserve generated ownership and Clear Queu
   assert.equal(await lateRefill, false);
   assert.equal(controller.request(true), null);
   assert.deepEqual(state.queue, [seed, next]);
+});
+
+test("video radio continues with unique video requests, respecting cancellation and repeat", async () => {
+  const f = fixture(true);
+  f.at(36);
+  const current = { ...f.get().current!, mediaKind: "video" as const };
+  f.update({ current, queue: f.get().queue.map((t) => (t.id === current.id ? current : t)) });
+  const work = f.c.request()!;
+  assert.ok(work);
+  await tick();
+  const next = { ...song("new-video"), mediaKind: "video" as const, videoSearch: true };
+  f.resolve([current, next, next]);
+  assert.equal(await work, true);
+  assert.equal(f.get().queue.at(-1), next);
+  f.at(f.get().queue.length - 1);
+  f.update({ enabled: false });
+  assert.equal(f.c.request(true), null);
+  const normal = fixture();
+  normal.at(40);
+  normal.update({ current: { ...normal.get().current!, mediaKind: "video" } });
+  assert.equal(normal.c.request(), null);
+});
+
+/** Run the real playQueuedMusic against stand-ins, so a lost leave() call fails here. */
+function playQueuedFixture() {
+  const source = readFileSync(new URL("../src/lib/music/player.ts", import.meta.url), "utf8");
+  const tree = ts.createSourceFile("player.ts", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "playQueuedMusic",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const queue = ["a", "b", "c", "d"].map((id) => song(id));
+  const calls: string[] = [];
+  const scope = {
+    state: { queue, queueIndex: 1 },
+    recommendationContinuation: {},
+    pendingRecommendationEnd: 1,
+    queueTrackKey,
+    musicLeaveTrack: (list: MusicTrack[], index: number) => calls.push(`leave ${list[index].id}`),
+    playMusic: async (
+      track: MusicTrack,
+      _queue: MusicTrack[],
+      _failed?: Set<string>,
+      continuing = false,
+    ) => {
+      calls.push(`play ${track.id}${continuing ? " continuing" : ""}`);
+    },
+  };
+  const exports: { playQueuedMusic?: (track: MusicTrack, queue: MusicTrack[]) => Promise<void> } =
+    {};
+  new Function(...Object.keys(scope), "exports", code)(...Object.values(scope), exports);
+  return { queue, calls, playQueued: exports.playQueuedMusic! };
+}
+
+test("a row picked inside a generated queue leaves the playing song before it plays", async () => {
+  const { queue, calls, playQueued } = playQueuedFixture();
+  await playQueued(queue[3], [...queue]);
+  assert.deepEqual(calls, ["leave b", "play d continuing"]);
+});
+
+test("picking the playing row, or a row from another queue, leaves nothing", async () => {
+  const { queue, calls, playQueued } = playQueuedFixture();
+  await playQueued(queue[1], [...queue]);
+  await playQueued(queue[3], [queue[3]]);
+  assert.deepEqual(calls, ["play b continuing", "play d"]);
 });

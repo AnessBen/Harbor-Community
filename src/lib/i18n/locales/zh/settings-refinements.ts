@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "锁定控件",
+  "Change these in Settings.": "可在设置中更改。",
+  "Hide shortcut in tooltip": "在工具提示中隐藏快捷键",
+  "Show shortcut in tooltip": "在工具提示中显示快捷键",
+  "Show player shortcuts in tooltips": "在播放器工具提示中显示快捷键",
+  "Display player shortcuts in tooltips throughout the player.":
+    "在播放器各处的工具提示中显示快捷键。",
   "Prefer IMDb IDs for anime": "动漫优先使用 IMDb ID",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "有经过验证的映射时，使用 IMDb ID 搜索动漫播放源。否则使用常规动漫 ID。",
@@ -480,6 +487,9 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "正在保存{name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "在 SUBDL 搜索多种语言的字幕。需要 API 密钥。",
+  "Wyzie API key": "Wyzie API 密钥",
+  "Paste your Wyzie API key": "粘贴 Wyzie API 密钥",
+  "Wyzie returns nothing until a key is saved here.": "在此保存密钥前，Wyzie 不会返回结果。",
   "Search the Subsource community database. Requires an API key.":
     "搜索 Subsource 社区数据库。需要 API 密钥。",
   "Secondary copy sits here": "这里显示次要文字",

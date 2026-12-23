@@ -4,11 +4,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   HOTKEYS,
+  HOTKEY_OFF,
   bindingsOverlap,
   effectiveBinding,
   eventToBinding,
   eventToUnshiftedBinding,
   findHotkeyMatch,
+  formatBindingForDisplay,
+  isBindingSet,
   sharesKeys,
 } from "../src/lib/hotkeys.ts";
 
@@ -95,4 +98,41 @@ test("no two default bindings collide where both are live", () => {
     }
   }
   assert.deepEqual(clashes, []);
+});
+
+test("removed hotkeys are treated as unset for display", () => {
+  assert.equal(formatBindingForDisplay(HOTKEY_OFF), "—");
+  assert.equal(formatBindingForDisplay(""), "—");
+  assert.equal(isBindingSet(HOTKEY_OFF), false);
+  assert.equal(isBindingSet(""), false);
+  assert.equal(isBindingSet("ctrl+l"), true);
+  assert.equal(
+    formatBindingForDisplay(
+      effectiveBinding("globalSearchFocus", { globalSearchFocus: HOTKEY_OFF }),
+    ),
+    "—",
+  );
+  assert.equal(
+    isBindingSet(effectiveBinding("globalSearchFocus", { globalSearchFocus: HOTKEY_OFF })),
+    false,
+  );
+});
+
+test("a tooltip shows a key only while the switch is on and the action is not hidden", async () => {
+  const { showsHotkeyInTooltip } = await import("../src/lib/hotkeys");
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: true }, "playerScreenLock"),
+    true,
+  );
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: false }, "playerScreenLock"),
+    false,
+  );
+  assert.equal(
+    showsHotkeyInTooltip(
+      { playerHotkeyTooltipsEnabled: true, playerHotkeyTooltipHidden: ["playerScreenLock"] },
+      "playerScreenLock",
+    ),
+    false,
+  );
 });

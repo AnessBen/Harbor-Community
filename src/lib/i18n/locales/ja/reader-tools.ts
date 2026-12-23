@@ -1,4 +1,35 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "リクエストが多すぎます。しばらく待ってから再試行してください。",
+  "manga.reader.invalidImage": "サーバーから無効な画像が返されました。",
+  "manga.reader.timeout": "画像の取得がタイムアウトしました。再試行してください。",
+  "manga.reader.decodeFailed": "Harbor が画像をデコードできませんでした。",
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "対象ページをローカルで高画質化し、結果をキャッシュします。ページの色は自動で判定されます。",
+  "Adaptive enhancement": "適応型高画質化",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "画面の画素密度とページのぼけ具合に合わせて調整します。ブックモードとスマートフォンのリモコンでは手動モデルを引き続き使用できます。",
+  "Black & white": "白黒",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "カラーや滑らかな陰影のモノクロページには、原画を維持するため Fast を使用します。",
+  "Download missing models in Manga Shaders settings.":
+    "漫画シェーダーの設定から未取得のモデルをダウンロードしてください。",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "元のテストイラストと、同じ構図で実際に2倍に拡大したモデルの出力を比較します。プレビューは閲覧設定を変更しません。",
+  "Sample artwork": "サンプルイラスト",
+  "Preview model": "プレビューモデル",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "漫画のアップスケーリングを有効にするには、モデルのダウンロードで Fast を取得してください。",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "白黒ページ用のモデルを選択します。 カラーページには Fast 2x モデルを使用します。",
+  "Download MangaJaNai in Model downloads to use it.":
+    "MangaJaNai を使用するには、モデルのダウンロードで取得してください。",
+  "Lightweight upscaling": "軽量アップスケーリング",
+  "Preserves linework and screentones": "線画とスクリーントーンを維持",
+  "Model downloads": "モデルのダウンロード",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast は両方のページタイプに対応し、他のモデルが利用できない場合にも使用されます。",
+  "Download behavior": "ダウンロード時の動作",
+  "Cache and storage": "キャッシュとストレージ",
   "Read privately": "プライベートで読む",
   "Private reading": "プライベート読書",
   "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
@@ -37,6 +68,24 @@ const readerTools: Record<string, string> = {
   "Previous track": "前の曲",
   "Next track": "次の曲",
   "Music volume": "音楽の音量",
+  "Night reading": "夜間読書",
+  "Page brightness": "ページの明るさ",
+  "Color warmth": "色の暖かさ",
+  "Invert colors": "色を反転",
+  "Start time": "開始時刻",
+  "End time": "終了時刻",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "表示されるページだけが変わります。ダウンロードとキャッシュ画像は元のままです。",
+  "Toggle night reading while reading manga.": "漫画の読書中に夜間読書を切り替えます。",
+  "Reading status": "読書状況",
+  "Caught up": "最新話まで読了",
+  "Mark as completed": "読了済みにする",
+  "Mark as reading": "読書中にする",
+  "Completed manga": "読了済みの漫画",
+  "Chapter read": "既読の話",
+  "Mark read up to here": "ここまで既読にする",
+  "HDR white limit for upscaled pages (nits)": "高解像度化したページの HDR 白レベル上限（ニト）",
+  "Applies even when night reading is off.": "夜間読書モードがオフでも適用されます。",
 };
 
 export default readerTools;

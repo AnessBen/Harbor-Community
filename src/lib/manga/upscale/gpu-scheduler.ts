@@ -5,6 +5,18 @@ import { ModelJobQueue } from "./model-job-queue";
 export const gpuJobs = new ModelJobQueue();
 
 export type WorkPriority = boolean | (() => boolean);
+const visibleDemands = new Set<() => boolean>();
+export function registerVisibleUpscaleDemand(pending: () => boolean): () => void {
+  visibleDemands.add(pending);
+  gpuJobs.wake();
+  return () => {
+    visibleDemands.delete(pending);
+    gpuJobs.wake();
+  };
+}
+export function hasVisibleUpscaleDemand(): boolean {
+  return [...visibleDemands].some((pending) => pending());
+}
 
 /** Duplicate requests can promote a queued preload when its page becomes visible.
  * Cancellation belongs to the consumers, not just the first caller. */
@@ -51,7 +63,9 @@ export function observeUpscalePressure(): () => void {
     busy = false,
     scrollUntil = 0;
   const update = () =>
-    gpuJobs.setBackgroundPaused(document.hidden || busy || performance.now() < scrollUntil);
+    gpuJobs.setBackgroundPaused(
+      document.hidden || busy || hasVisibleUpscaleDemand() || performance.now() < scrollUntil,
+    );
   const frame = (now: number) => {
     if (previous && !document.hidden) busy = pressure.sample(now - previous);
     previous = now;

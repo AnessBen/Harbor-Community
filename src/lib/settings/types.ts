@@ -155,6 +155,7 @@ export type Settings = {
   tvCardOptions: TvCardOptions;
   accountProvider: AccountProvider;
   spooktoberBanner: "disabled" | "small" | "below-hero" | undefined;
+  christmasBanner: "disabled" | "small" | "below-hero" | undefined;
   soundTheme: "none" | "glass" | "modern" | "retro" | "cinematic";
   sfxVolume: number;
   playerVolumeSfx: boolean;
@@ -438,6 +439,7 @@ export type Settings = {
   playerSmartStepDown: Record<string, number>;
   mangaUpscaleEnabled: boolean;
   mangaUpscaleQuality: "fast" | "best";
+  mangaAdaptiveEnhancement: boolean;
   mangaUpscaleAutoDownload: boolean;
   mangaPreUpscaleDownloads: boolean;
   mangaKeepUpscaledOnly: boolean;
@@ -563,6 +565,8 @@ export type Settings = {
   aiWebSource: "jina" | "keenable";
   keenableKey: string;
   playerD3d11Flip: boolean;
+  /** One-time reset of the old default-on compatibility mode. */
+  _lineFreeOptInV1: boolean;
   mpvExtraOptions: string;
   mpvInputConf: string;
   customGlslShaders: CustomFileItem[];
@@ -630,6 +634,7 @@ export type Settings = {
    */
   playerHdrAuto: boolean;
   opensubtitlesApiKey: string;
+  wyzieApiKey: string;
   theIntroDbKey: string;
   jimakuToken: string;
   subdlApiKey: string;
@@ -808,6 +813,8 @@ export type Settings = {
     renamed: Record<string, string>;
   };
   hotkeys: Record<string, string>;
+  playerHotkeyTooltipHidden: string[];
+  playerHotkeyTooltipsEnabled: boolean;
   animeFavoriteGenres: number[];
   animeExcludeOrigins: string[];
   animeHideWatchedPicks: boolean;
