@@ -131,8 +131,8 @@ const profileFill: Record<string, string> = {
   "No such captain": "Aucun capitaine de ce nom",
   "not in your library": "absent de votre bibliothèque",
   "Nothing tracked on Simkl yet": "Rien de suivi sur Simkl pour le moment",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Désactivé par défaut. Affiche votre nom Letterboxd, vos listes et votre nombre de films sur votre profil à tous ses visiteurs. Gérez la connexion elle-même dans Paramètres, Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Désactivé par défaut. Affiche votre nom Letterboxd, vos listes et votre nombre de films sur votre profil. Ils ne sont visibles que par vous. Gérez la connexion elle-même dans Paramètres, Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Désactivé par défaut. Affiche votre avatar, votre nom et vos statistiques de visionnage Simkl sur votre profil à tous ses visiteurs. Gérez la connexion elle-même dans Paramètres, Simkl.",
   "On Simkl": "Sur Simkl",

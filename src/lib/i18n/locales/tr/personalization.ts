@@ -89,8 +89,8 @@ const personalization: Record<string, string> = {
   "Off (use CPU)": "Kapalı (CPU'yu kullan)",
   "Off by default, so your controller only drives Harbor while it is the focused window. Leave it off if you play games with the same controller.":
     "Varsayılan olarak kapalıdır; böylece kumandanız Harbor'ı yalnızca odaktaki pencere olduğunda kontrol eder. Aynı kumandayla oyun oynuyorsanız kapalı bırakın.",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Varsayılan olarak kapalıdır. Profilinizi ziyaret eden herkese Letterboxd adınızı, listelerinizi ve film sayılarınızı gösterir. Bağlantıyı Ayarlar'daki Letterboxd bölümünden yönetebilirsiniz.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Varsayılan olarak kapalıdır. Profilinizde Letterboxd adınızı, listelerinizi ve film sayılarınızı gösterir. Bunları yalnızca siz görebilirsiniz. Bağlantıyı Ayarlar'daki Letterboxd bölümünden yönetebilirsiniz.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Varsayılan olarak kapalıdır. Profilinizi ziyaret eden herkese Simkl avatarınızı, adınızı ve izleme istatistiklerinizi gösterir. Bağlantıyı Ayarlar'daki Simkl bölümünden yönetebilirsiniz.",
   "Off keeps your font, background, and canvas as a private preview.":

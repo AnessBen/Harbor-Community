@@ -1106,7 +1106,7 @@ export function ProfileSettings({
                         </div>
                         <div className="mt-0.5 text-[12.5px] leading-relaxed text-ink-subtle">
                           {t(
-                            "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.",
+                            "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.",
                           )}
                         </div>
                       </div>

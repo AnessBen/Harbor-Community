@@ -971,8 +971,8 @@ const catalogMO: Record<string, string> = {
     "डिफ़ॉल्ट रूप से बंद। विज़िटर को देखने दें कि आप क्या देखते रहे हैं",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "डिफ़ॉल्ट रूप से बंद। आप अभी जो देख रहे हैं या अपनी वॉच पार्टी को अपनी प्रोफ़ाइल पर दिखाएँ। तुरंत लागू होता है",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आने वाला कोई भी व्यक्ति आपका Letterboxd नाम, सूचियाँ और फ़िल्मों की गिनती देख सकता है। कनेक्शन को सेटिंग्स में Letterboxd के तहत प्रबंधित करें।",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आपका Letterboxd नाम, सूचियाँ और फ़िल्मों की गिनती दिखती है। इन्हें सिर्फ़ आप देख सकते हैं। कनेक्शन को सेटिंग्स में Letterboxd के तहत प्रबंधित करें।",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आने वाला कोई भी व्यक्ति आपका Simkl अवतार, नाम और देखने के आँकड़े देख सकता है। कनेक्शन को सेटिंग्स में Simkl के तहत प्रबंधित करें।",
   "Off keeps your font, background, and canvas as a private preview.":
