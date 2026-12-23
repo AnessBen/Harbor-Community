@@ -125,16 +125,32 @@ export class MusicQueueOrder {
     }
     for (let step = 1; step <= order.length && out.length < count; step += 1) {
       const position = at + step;
-      if (position >= order.length && modes.repeat !== "all") break;
+      // Past the end, repeat all reads the next lap; otherwise the walk wraps once for unheard tracks.
       const key =
-        position >= order.length
+        position >= order.length && modes.repeat === "all"
           ? this.lapAfter(order, random)[position - order.length]
-          : order[position];
+          : order[position % order.length];
       if (key === currentKey || (modes.repeat === "off" && this.visited.has(key))) continue;
       const track = byKey.get(key);
       if (track && !out.some((item) => queueTrackKey(item) === key)) out.push(track);
     }
     return out;
+  }
+
+  /** A hand-picked jump leaves this track: it counts as heard and Previous can return to it. */
+  leave(queue: MusicTrack[], index: number): void {
+    const track = queue[index];
+    if (!track) return;
+    const key = queueTrackKey(track);
+    this.visited.add(key);
+    this.pushHistory(key);
+    this.forward = [];
+  }
+
+  // Saved queues persist the history, so it stays bounded.
+  private pushHistory(key: string) {
+    this.history.push(key);
+    if (this.history.length > 500) this.history.shift();
   }
 
   /** Where the back button would land, without consuming the history that answers it. */
@@ -173,10 +189,7 @@ export class MusicQueueOrder {
     if (!queue.length) return null;
     if (auto && modes.repeat === "one") return current ?? null;
     const remember = (next: MusicTrack | null) => {
-      if (next && current) {
-        this.history.push(queueTrackKey(current));
-        if (this.history.length > 500) this.history.shift();
-      }
+      if (next && current) this.pushHistory(queueTrackKey(current));
       return next;
     };
     if (current) this.visited.add(queueTrackKey(current));
@@ -202,8 +215,7 @@ export class MusicQueueOrder {
     const at = order.indexOf(currentKey);
     for (let step = 1; step <= order.length; step += 1) {
       const position = at + step;
-      if (position >= order.length && modes.repeat !== "all") break;
-      if (position >= order.length) {
+      if (position >= order.length && modes.repeat === "all") {
         const lap = this.lapAfter(order, random);
         const head = lap.find((key) => key !== currentKey && byKey.has(key));
         if (!head) break;
@@ -212,7 +224,7 @@ export class MusicQueueOrder {
         if (currentKey) this.visited.add(currentKey);
         return remember(byKey.get(head)!);
       }
-      const key = order[position];
+      const key = order[position % order.length];
       if (key === currentKey) continue;
       const track = byKey.get(key);
       if (!track) continue;

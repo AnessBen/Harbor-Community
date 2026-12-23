@@ -72,6 +72,7 @@ import {
   musicPrevious,
   musicUpcoming,
   musicPriorityNext,
+  musicLeaveTrack,
   subscribeTransport,
   resetMusicOrder,
   setMusicPriorityNext,
@@ -1324,6 +1325,10 @@ export function playQueuedMusic(track: MusicTrack, queue: MusicTrack[]): Promise
     queue.every((item, i) => queueTrackKey(item) === queueTrackKey(state.queue[i]))
   ) {
     pendingRecommendationEnd = null;
+    const current = state.queue[state.queueIndex];
+    if (current && queueTrackKey(current) !== queueTrackKey(track)) {
+      musicLeaveTrack(state.queue, state.queueIndex);
+    }
     return playMusic(track, state.queue, new Set(), true);
   }
   return playMusic(track, queue);
