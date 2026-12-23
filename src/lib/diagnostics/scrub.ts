@@ -89,8 +89,12 @@ const RULES: Rule[] = [
   // `/Users/` also covers `C:/Users/`; Linux user names have no spaces, so `/home/` needs only the rule below.
   userFolder(String.raw`[A-Za-z]:\\+Users\\+`, String.raw`\\`),
   userFolder("/Users/+", "/"),
-  userFolder(String.raw`["'](?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/)`, `["']`),
-  [/([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)([^\\/\s"']+)/gi, (_m, root) => `${root}<user>`],
+  userFolder(String.raw`"(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)`, '"'),
+  userFolder(String.raw`'(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)`, "'"),
+  [
+    /([A-Za-z]:[\\/]+Users[\\/]+|\/Users\/+|\/home\/+)([^\\/\s"']+)/gi,
+    (_m, root) => `${root}<user>`,
+  ],
   [
     /([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)((?:(?!%2F|%5C)[^\\/\s"'])+)/gi,
     (_m, root) => `${root}<user>`,

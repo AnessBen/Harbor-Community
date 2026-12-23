@@ -15,7 +15,7 @@ struct ScrubRules {
     storage_key: Regex,
     key_value: Regex,
     email: Regex,
-    user_folders: [Regex; 3],
+    user_folders: [Regex; 4],
     user_path: Regex,
     encoded_user_path: Regex,
     ip_addr: Regex,
@@ -63,12 +63,10 @@ fn rules() -> &'static ScrubRules {
         user_folders: [
             user_folder(r"[A-Za-z]:\\+Users\\+", r"\\"),
             user_folder("/Users/+", "/"),
-            user_folder(
-                r#"["'](?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/)"#,
-                r#"["']"#,
-            ),
+            user_folder(r#""(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)"#, "\""),
+            user_folder(r"'(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)", "'"),
         ],
-        user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\\/\s"']+)"#)
+        user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/+|/home/+)([^\\/\s"']+)"#)
             .unwrap(),
         encoded_user_path: Regex::new(
             r#"(?i)([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)([^\\/\s"']+)"#,
@@ -463,7 +461,35 @@ mod tests {
                 "read /Users/alex, see docs/x",
                 "read /Users/<user> see docs/x",
             ),
+            (
+                "read /Users/alex; see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            (
+                "read /Users/alex| see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            (
+                r#"open "C:\Users\Pat O'Brien failed"#,
+                r#"open "C:\Users\<user> O'Brien failed"#,
+            ),
+            (
+                r#"open "C:\Users\Pat O'Brien" failed"#,
+                r#"open "C:\Users\<user>" failed"#,
+            ),
+            (
+                r#"open "/Users/Mary Ann" failed"#,
+                r#"open "/Users/<user>" failed"#,
+            ),
+            (
+                "open '/Users//Mary Ann' failed",
+                "open '/Users//<user>' failed",
+            ),
+            ("open /Users//Mary Ann/x.log", "open /Users//<user>/x.log"),
+            ("open /Users//alex failed", "open /Users//<user> failed"),
+            ("open /home//alex failed", "open /home//<user> failed"),
             ("'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"),
+            ("'/Users/alex' to docs/x", "'/Users/<user>' to docs/x"),
         ] {
             assert_eq!(scrub(input), expected, "{input}");
             assert_eq!(scrub(expected), expected, "{expected}");

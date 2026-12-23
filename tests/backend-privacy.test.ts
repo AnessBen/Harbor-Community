@@ -265,7 +265,17 @@ test("scrubber hides a user folder whose name has spaces", async () => {
     ["read /Users/alex: Input/output error", "read /Users/<user> Input/output error"],
     ["[/Users/alex] loading a/b", "[/Users/<user> loading a/b"],
     ["read /Users/alex, see docs/x", "read /Users/<user> see docs/x"],
+    ["read /Users/alex; see docs/x", "read /Users/<user> see docs/x"],
+    ["read /Users/alex| see docs/x", "read /Users/<user> see docs/x"],
+    ["open \"C:\\Users\\Pat O'Brien failed", "open \"C:\\Users\\<user> O'Brien failed"],
+    ['open "C:\\Users\\Pat O\'Brien" failed', 'open "C:\\Users\\<user>" failed'],
+    ['open "/Users/Mary Ann" failed', 'open "/Users/<user>" failed'],
+    ["open '/Users//Mary Ann' failed", "open '/Users//<user>' failed"],
+    ["open /Users//Mary Ann/x.log", "open /Users//<user>/x.log"],
+    ["open /Users//alex failed", "open /Users//<user> failed"],
+    ["open /home//alex failed", "open /home//<user> failed"],
     ["'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"],
+    ["'/Users/alex' to docs/x", "'/Users/<user>' to docs/x"],
   ]) {
     assert.equal(scrubText(input), expected);
     assert.equal(scrubText(expected), expected);
@@ -292,6 +302,11 @@ test("scrubber cuts proxied addresses under the app origin however the path is s
       path,
     );
   }
+  // Only http URLs turn a backslash into a slash; tauri: ones keep it.
+  assert.equal(
+    scrubText("tauri://localhost/api-proxy\\addon.example/secret12345/x"),
+    "tauri://localhost/[REDACTED]",
+  );
   for (const own of ["/assets/api-proxy-Dk2Lm.js:1:2", "/api-proxy-notes/a.js:1:2"]) {
     assert.equal(scrubText(`http://tauri.localhost${own}`), `http://tauri.localhost${own}`);
   }
