@@ -46,7 +46,6 @@ test("latest.json follows the Tauri v2 static format with inline signatures and 
     assert.equal(manifest.pub_date, "2026-12-01T10:00:00Z");
     assert.deepEqual(Object.keys(manifest.platforms).sort(), [
       "darwin-aarch64",
-      "darwin-x86_64",
       "linux-aarch64",
       "linux-x86_64",
       "windows-x86_64",

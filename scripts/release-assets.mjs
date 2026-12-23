@@ -10,7 +10,6 @@ const base = `https://github.com/${repo}/releases/download/${encodeURIComponent(
 const ROWS = [
   ["Windows (x64)", "Harbor Shipyard installer", /^harbor-shipyard-v.+-windows\.exe$/],
   ["macOS (Apple silicon)", "Disk image", /_macos-apple-silicon-aarch64\.dmg$/],
-  ["macOS (Intel)", "Disk image", /_macos-intel-x64\.dmg$/],
   ["Linux (x86_64)", "AppImage", /_amd64\.AppImage$/],
   ["Linux (x86_64)", "Debian package", /_amd64\.deb$/],
   ["Linux (arm64)", "AppImage", /_aarch64\.AppImage$/],
