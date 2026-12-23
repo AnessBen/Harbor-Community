@@ -51,6 +51,21 @@ export type SimklProfileStats = {
   lastWatchedAt: string | null;
 };
 
+const HOUR_MS = 3_600_000;
+
+/** The last-watched time a profile publishes, cut to the hour. */
+export function publishedLastWatched(iso: string | null): string | null {
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? new Date(Math.floor(ms / HOUR_MS) * HOUR_MS).toISOString() : null;
+}
+
+/** A published time is only exact to the hour, so a visitor's card reads it as at least an hour ago. */
+export function visitorLastWatched(iso: string | null, now = Date.now()): string | null {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  return new Date(Math.min(ms, now - HOUR_MS)).toISOString();
+}
+
 export type SimklProfileStatsResult =
   | { ok: true; stats: SimklProfileStats }
   | { ok: false; reason: "not-connected" | "indeterminate" };

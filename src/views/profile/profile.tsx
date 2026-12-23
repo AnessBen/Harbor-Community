@@ -533,19 +533,9 @@ export function ProfileView({
                     published={summary.simkl}
                   />
                 ) : null}
-                {summary.isOwner && settings.showLetterboxdCard ? (
-                  <LetterboxdCard
-                    isOwner
-                    hideTitle={c.hideCardTitles}
-                    published={summary.letterboxd}
-                  />
-                ) : !summary.isOwner && summary.letterboxd ? (
-                  <LetterboxdCard
-                    isOwner={false}
-                    hideTitle={c.hideCardTitles}
-                    published={summary.letterboxd}
-                  />
-                ) : null}
+                {summary.isOwner && settings.showLetterboxdCard && (
+                  <LetterboxdCard hideTitle={c.hideCardTitles} />
+                )}
                 <FriendsPanel
                   friends={summary.isOwner || summary.friendsPublic ? friends : []}
                   onOpen={onOpenProfile}

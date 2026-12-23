@@ -690,8 +690,8 @@ const catalog: Record<string, string> = {
     "Nonaktif secara default. Izinkan pengunjung melihat apa yang telah Anda tonton",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "Nonaktif secara default. Tampilkan apa yang sedang Anda tonton atau pesta menonton Anda di profil. Berlaku seketika",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Nonaktif secara default. Menampilkan nama, daftar, dan jumlah film Letterboxd Anda di profil kepada semua pengunjung. Kelola koneksinya di Pengaturan, Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Nonaktif secara default. Menampilkan nama, daftar, dan jumlah film Letterboxd Anda di profil. Hanya Anda yang dapat melihatnya. Kelola koneksinya di Pengaturan, Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Nonaktif secara default. Menampilkan avatar, nama, dan statistik tontonan Simkl Anda di profil kepada semua pengunjung. Kelola koneksinya di Pengaturan, Simkl.",
   "Off keeps your font, background, and canvas as a private preview.":
@@ -713,7 +713,6 @@ const catalog: Record<string, string> = {
     "Di Cloudflare, klik {b1}, lalu cari {b2} dan klik {b3}.",
   "On Edge": "Di Edge",
   "On Hold": "Ditunda",
-  "On Letterboxd": "Di Letterboxd",
   "On Shelf": "Di Rak",
   "On Simkl": "Di Simkl",
   "On Stremio-Addons": "Di Stremio-Addons",
