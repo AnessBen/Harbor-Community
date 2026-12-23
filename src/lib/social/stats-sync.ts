@@ -20,7 +20,7 @@ export async function pushStats(
   minutesWatched?: number | null,
 ): Promise<void> {
   if (!authToken() || !sharesWatchActivity()) return;
-  const body: Record<string, number | boolean> = {};
+  const body: Record<string, number> = {};
   if (typeof watched === "number" && watched >= 0) body.watched = watched;
   if (typeof mangaRead === "number" && mangaRead >= 0) body.mangaRead = mangaRead;
   if (typeof moviesWatched === "number" && moviesWatched >= 0) body.moviesWatched = moviesWatched;
@@ -29,7 +29,6 @@ export async function pushStats(
   if (typeof minutesWatched === "number" && minutesWatched >= 0)
     body.minutesWatched = minutesWatched;
   if (!Object.keys(body).length) return;
-  body.authoritative = true;
   try {
     await socialPost("/social/u/me/stats", body);
   } catch {
