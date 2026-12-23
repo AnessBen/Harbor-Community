@@ -135,11 +135,11 @@ export function MediaGallery({
   const setPoster = useCallback(
     (url: string) => {
       if (pinnedPoster === url) {
-        clearTitlePoster(metaId);
+        if (!clearTitlePoster(metaId)) return flash(t("Could not save changes."));
         flash(t("Poster reset to default"));
         return;
       }
-      setTitlePoster(metaId, url);
+      if (!setTitlePoster(metaId, url)) return flash(t("Could not save changes."));
       flash(t("Set as show poster"));
     },
     [metaId, pinnedPoster, flash],

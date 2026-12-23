@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Сменить постер",
+  "poster.confirm": "Подтвердить",
+  "poster.restore": "Вернуть исходный",
+  "poster.empty": "Других постеров нет",
   "artwork.title": "Изображения загрузки и запуска",
   "artwork.hint": "Используйте анимацию Lottie, GIF или изображение. До 8 МБ.",
   "artwork.loading": "Анимация загрузки",

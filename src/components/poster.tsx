@@ -281,6 +281,10 @@ export function usePosterChain(
   }, [src]);
   return {
     src,
+    defaultSrc:
+      src === pinned
+        ? candidates.find((url) => url !== pinned && !failedRef.current.has(url))
+        : src,
     onError,
     backdrop,
   };

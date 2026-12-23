@@ -525,7 +525,17 @@ const PosterCard = memo(function PosterCard({
           ? openMangaTarget(meta)
           : openMeta(meta, isAnimeCardId ? { exact: true } : undefined)
       }
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta, membership })}
+      onContextMenu={(e) =>
+        openContextMenu(e, {
+          kind: "meta",
+          meta,
+          membership,
+          posterForPicker:
+            posterSrc === pinnedPoster
+              ? posterCandidates.find((candidate) => candidate !== pinnedPoster)
+              : posterSrc,
+        })
+      }
       onFocus={(e) => {
         expandingCard.onFocus();
         if (activeCustom || inCardHover !== "none") setHasPeeked(true);

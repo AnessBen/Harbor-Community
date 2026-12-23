@@ -67,6 +67,7 @@ function AnimeRowItem({ hit, onOpen }: { hit: AnimeHit; onOpen: (hit: AnimeHit) 
       onContextMenu={(event) =>
         open(event, {
           kind: "meta",
+          posterForPicker: poster.defaultSrc,
           meta: {
             id: animeHitMetaId(hit),
             type: "anime",

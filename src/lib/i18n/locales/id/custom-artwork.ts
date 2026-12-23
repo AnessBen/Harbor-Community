@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Ubah poster",
+  "poster.confirm": "Konfirmasi perubahan",
+  "poster.restore": "Pulihkan bawaan",
+  "poster.empty": "Tidak ada poster alternatif",
   "artwork.title": "Gambar pemuatan dan pembukaan",
   "artwork.hint": "Gunakan animasi Lottie, GIF, atau gambar. Maksimal 8 MB.",
   "artwork.loading": "Animasi pemuatan",

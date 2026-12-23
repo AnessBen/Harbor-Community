@@ -194,6 +194,7 @@ function harness() {
       usePageContextTarget: ({ includePlayer = false } = {}) =>
         player && !includePlayer ? null : page,
     },
+    "./context-menu/poster-picker": { PosterPicker: () => null },
     "./context-menu/use-manual-download": {
       useManualDownload: () => ({ beginManualDownload: empty, manualDownloadDialog: null }),
     },
@@ -365,6 +366,7 @@ test("rendered movie menu has no toolbar, image/sharing/waiting tools, or orphan
     });
     assert.deepEqual(h.labels(), [
       "View details",
+      "poster.change",
       "Download",
       "Save to library",
       "Add to favorites",
