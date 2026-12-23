@@ -89,7 +89,7 @@ function load(overrides: Record<string, unknown> = {}): Api {
   return exports as Api;
 }
 
-// The library calendar keeps only the last 31 days, so fixtures use the middle of the current month in any time zone.
+// The library calendar drops episodes over 31 days old; behind UTC the 1st can be that old on the 31st, so fixtures avoid it.
 const now = new Date();
 const CURRENT_YEAR = now.getFullYear();
 const CURRENT_MONTH = now.getMonth();
