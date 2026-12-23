@@ -5,6 +5,7 @@ One crate, `harbor` (lib `harbor_lib`). `extensions-module/` and `music-module/`
 ## Commands
 
 - Desktop commands are listed in `src/lib.rs` (`tauri::generate_handler!` inside `desktop_invoke_handler`, which also rejects `games_*` and music commands when those features are off). Android has its own builder and list in `src/mobile.rs` (`generate_handler!` at line 80) and inherits nothing, so add a command to each list that needs it.
+- Android music (`src/music/phone.rs`) compiles the desktop library, search and connector modules; only its state and `music_play_track` differ. The phone libmpv has no FFmpeg audio filters, and setting one silences the file.
 - Modules that also build for Android must not reach a desktop-only tauri API (window setters, `tauri::menu`, `tauri::tray`); see the comment at the top of `src/lib.rs`.
 - In `Cargo.toml`, `[target.'cfg(desktop)'.dependencies]` silently matches nothing. Spell out `cfg(not(any(target_os = "android", target_os = "ios")))`.
 - `build.rs` branches on `CARGO_CFG_TARGET_OS`. Linux panics without libmpv; a macOS release build panics without the staged libmpv closure (`HARBOR_MACOS_LIB_DIR`, from `scripts/macos-bundle-libmpv.py`).

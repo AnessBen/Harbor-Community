@@ -1,5 +1,6 @@
 use super::super::db::MusicDb;
-use super::super::{MusicState, MusicStream, MusicTrack};
+use super::super::connector;
+use super::super::{MusicSourceCandidate, MusicState, MusicStream, MusicTrack};
 use std::future::Future;
 #[cfg(test)]
 use std::time::Duration;
@@ -7,6 +8,37 @@ use std::time::Duration;
 #[cfg(test)]
 use super::super::stream_probe::expiry_status;
 use super::super::stream_probe::{probe_stream, StreamHealth};
+
+#[tauri::command]
+pub fn music_health(state: tauri::State<'_, MusicState>) -> Vec<connector::ConnectorHealthInfo> {
+    state.registry.health()
+}
+
+#[tauri::command]
+pub async fn music_source_candidates(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, MusicState>,
+    track: MusicTrack,
+    connector: Option<String>,
+) -> Result<Vec<MusicSourceCandidate>, String> {
+    let only = connector
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty());
+    let candidates = match only {
+        Some(connector_id) => {
+            state
+                .registry
+                .candidates_for(&app, &track, connector_id)
+                .await?
+        }
+        None => state.registry.candidates(&app, &track).await,
+    };
+    for candidate in &candidates {
+        state.db.upsert_track(&candidate.track)?;
+    }
+    Ok(candidates)
+}
 
 #[tauri::command]
 pub async fn music_search(
@@ -61,7 +93,7 @@ where
     Ok(stream)
 }
 
-pub(super) async fn resolve_track(
+pub(in super::super) async fn resolve_track(
     app: &tauri::AppHandle,
     state: &MusicState,
     track: &MusicTrack,
@@ -354,8 +386,11 @@ pub async fn music_prewarm_track(
     state: tauri::State<'_, MusicState>,
     track: MusicTrack,
 ) -> Result<bool, String> {
+    #[cfg(desktop)]
     use super::super::connectors::youtube_music::extraction_cooldown::{prewarm_blocked, restriction};
+    #[cfg(desktop)]
     let youtube = track.connector_id.as_deref().unwrap_or("youtube") == "youtube";
+    #[cfg(desktop)]
     if youtube {
         if let Some(error) = prewarm_blocked() {
             return Err(error);
@@ -363,6 +398,7 @@ pub async fn music_prewarm_track(
     }
     match resolve_track(&app, state.inner(), &track).await {
         Ok(_) => Ok(true),
+        #[cfg(desktop)]
         Err(error) if youtube && restriction(&error).is_some() => Err(error),
         Err(_) => Ok(false),
     }

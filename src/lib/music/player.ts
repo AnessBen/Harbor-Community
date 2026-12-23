@@ -78,7 +78,7 @@ import {
   setMusicPriorityNext,
 } from "./transport";
 import { invoke as nativeInvoke } from "@tauri-apps/api/core";
-import { androidMusicCommand, listenAndroidMusic } from "./android-engine";
+import { ANDROID_MUSIC_CONTROL, androidMusicCommand, listenAndroidMusic } from "./android-engine";
 import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
 import {
@@ -565,7 +565,7 @@ export function initializeMusic(): Promise<void> {
     readCheckpointFromDb().catch(() => null),
   ])
     .then(([bootstrap, stored]) => {
-      if (!androidMpv) clearLegacyMigration(migration);
+      clearLegacyMigration(migration);
       const closedByUser = musicPlayerWasClosed();
       let mirrored: MusicCheckpoint | null = null;
       try {
@@ -2433,6 +2433,13 @@ subscribeMusicSpeakerState(() => {
     if (speaker.errorKey) publish({ phase: "error", error: speaker.errorKey });
   }
 });
+
+if (androidMpv) {
+  window.addEventListener(ANDROID_MUSIC_CONTROL, (event) => {
+    if ((event as CustomEvent<string>).detail === "next") nextMusic();
+    else previousMusic();
+  });
+}
 
 if (typeof navigator !== "undefined" && "mediaSession" in navigator && !isWindowsDesktop()) {
   navigator.mediaSession.setActionHandler("play", () => {

@@ -3,6 +3,9 @@ import { activeProfileId } from "@/lib/active-profile-id";
 import { ANDROID_MPV_STATE, androidCommand, type AndroidState } from "@/lib/player/android-mpv";
 import type { MusicTrack } from "./types";
 
+/** Previous and next from the notification, lock screen, headset or car. */
+export const ANDROID_MUSIC_CONTROL = "harbor:music-control";
+
 let session = "";
 let loaded = false;
 export function listenAndroidMusic(
@@ -30,42 +33,41 @@ export function listenAndroidMusic(
   });
 }
 
-type Library = { likedTracks: MusicTrack[]; recents: MusicTrack[]; queue: MusicTrack[] };
-function library(command: string, args: Record<string, unknown>) {
+type SavedLibrary = { likedTracks?: MusicTrack[]; recents?: MusicTrack[]; queue?: MusicTrack[] };
+type Migration = {
+  likedIds: string[] | null;
+  recents: MusicTrack[] | null;
+  queue: MusicTrack[] | null;
+};
+
+/** Earlier phone versions kept the library in the page. Hand it to the database once. */
+async function openLibrary<T>(args: Record<string, unknown>): Promise<T> {
   const key = "harbor.android.music." + activeProfileId();
-  const data: Library = JSON.parse(localStorage.getItem(key) ?? "null") ?? {
-    likedTracks: [],
-    recents: [],
-    queue: [],
-  };
-  if (command === "music_db_init") return { ...data, likedIds: data.likedTracks.map((t) => t.id) };
-  const track = args.track as MusicTrack;
-  if (command === "music_set_queue") data.queue = args.tracks as MusicTrack[];
-  if (command === "music_add_recent")
-    data.recents = [track, ...data.recents.filter((t) => t.id !== track.id)].slice(0, 50);
-  if (command === "music_set_liked") {
-    data.likedTracks = data.likedTracks.filter((t) => t.id !== track.id);
-    if (args.liked) data.likedTracks.unshift(track);
+  let saved: SavedLibrary | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    /* An unreadable old library must not block the new one. */
   }
-  localStorage.setItem(
-    key,
-    JSON.stringify(data, (name, value) =>
-      name === "playbackUrl" ||
-      (name === "artwork" && typeof value === "string" && value.includes("?"))
-        ? ""
-        : value,
-    ),
-  );
+  if (!saved) return invoke<T>("music_db_init", args);
+  const migration: Migration = {
+    likedIds: null,
+    recents: saved.recents ?? null,
+    queue: saved.queue ?? null,
+  };
+  await invoke("music_db_init", { ...args, migration });
+  // Likes are stamped as they are saved, so the newest goes last.
+  for (const track of [...(saved.likedTracks ?? [])].reverse())
+    await invoke("music_set_liked", { track, liked: true });
+  localStorage.removeItem(key);
+  return invoke<T>("music_db_init", { ...args, migration: null });
 }
 
 export async function androidMusicCommand<T>(cmd: string, args: InvokeArgs = {}): Promise<T> {
   const values = args as Record<string, unknown>;
   switch (cmd) {
     case "music_db_init":
-    case "music_set_queue":
-    case "music_add_recent":
-    case "music_set_liked":
-      return library(cmd, values) as T;
+      return openLibrary<T>(values);
     case "music_play_track":
       session = crypto.randomUUID();
       loaded = false;

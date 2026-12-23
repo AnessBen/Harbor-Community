@@ -33,7 +33,7 @@ class HarborBackgroundService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             return Notification.Builder(context, channel)
                 .setContentTitle(title).setContentText(text)
-                .setSmallIcon(context.applicationInfo.icon)
+                .setSmallIcon(R.drawable.harbor_status)
                 .setContentIntent(pending).setOngoing(ongoing).setAutoCancel(!ongoing).build()
         }
 

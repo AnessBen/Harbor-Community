@@ -1,3 +1,4 @@
+import { musicVideosAvailable } from "@/lib/music/phone-limits";
 import { usesAndroidMpv, isMobileDesktopPreview, isWeb, isWebOsTv } from "@/lib/platform";
 import { MusicPreview } from "./music/music-preview";
 import { HoverTooltip } from "@/components/hover-tooltip";
@@ -1348,21 +1349,22 @@ function MusicViewContent({ active }: { active: boolean }) {
   // YouTube Music's own shelves sit together above the video discovery instead of in the
   // page's extras tail, where they were buried behind every Harbor row.
   bands.push(...ytMusicBands(context, youtubeRows));
-  bands.push({
-    key: "music:videos",
-    title: t("music.now.videos"),
-    catalog: true,
-    render: () => (
-      <MusicVideoDiscovery
-        controlsInHeader
-        active={active}
-        query={
-          player.recents[0]?.artist ? `${player.recents[0].artist} music videos` : "music videos"
-        }
-        onWatch={openVideo}
-      />
-    ),
-  });
+  if (musicVideosAvailable)
+    bands.push({
+      key: "music:videos",
+      title: t("music.now.videos"),
+      catalog: true,
+      render: () => (
+        <MusicVideoDiscovery
+          controlsInHeader
+          active={active}
+          query={
+            player.recents[0]?.artist ? `${player.recents[0].artist} music videos` : "music videos"
+          }
+          onWatch={openVideo}
+        />
+      ),
+    });
   if (player.likedTracks.length || player.queue.length) bands.push(personal.queue);
   if (data.homeStatus !== "ready" || slots.stations.length) bands.push(...catalog.stations);
   bands.push({
@@ -1737,7 +1739,9 @@ function MusicViewContent({ active }: { active: boolean }) {
                   )}
                   {visibleTab === "sources" ? (
                     <>
-                      {usesAndroidMpv() && <AndroidSources />}
+                      {usesAndroidMpv() && (
+                        <AndroidSources local={sourceRequest?.focusId === "local"} />
+                      )}
                       <MusicConnections
                         key={sourceRequest?.focusId ?? "all"}
                         focusId={sourceRequest?.focusId}

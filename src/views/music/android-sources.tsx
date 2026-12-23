@@ -162,12 +162,16 @@ function ProviderLinks({ source }: { source: LinkSource }) {
   );
 }
 
-export default function AndroidSources() {
+export default function AndroidSources({ local = false }: { local?: boolean }) {
   const t = useT();
   return (
     <div className="space-y-3">
       {(["local", "Spotify", "YouTube Music"] as const).map((source) => (
-        <details key={source} className="rounded-2xl bg-elevated p-4">
+        <details
+          key={source}
+          open={(source === "local" && local) || undefined}
+          className="rounded-2xl bg-elevated p-4"
+        >
           <summary className="font-semibold">
             {source === "local" ? t("On this device") : source}
           </summary>

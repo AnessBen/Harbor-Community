@@ -1,3 +1,4 @@
+import { usesAndroidMpv } from "@/lib/platform";
 import { MusicQueueSnapshotsButton } from "./music-queue-snapshots";
 import {
   type FormEvent,
@@ -424,18 +425,20 @@ export function MusicLibrary({
               <FolderOpen size={28} aria-hidden="true" />
             </button>
           </HoverTooltip>
-          <HoverTooltip label={t("music.m3u.import")} align="center">
-            <button
-              type="button"
-              className="music-library-icon-action"
-              aria-label={t("music.m3u.import")}
-              aria-busy={working}
-              disabled={working}
-              onClick={importM3u}
-            >
-              <FileUp size={28} aria-hidden="true" />
-            </button>
-          </HoverTooltip>
+          {!usesAndroidMpv() && (
+            <HoverTooltip label={t("music.m3u.import")} align="center">
+              <button
+                type="button"
+                className="music-library-icon-action"
+                aria-label={t("music.m3u.import")}
+                aria-busy={working}
+                disabled={working}
+                onClick={importM3u}
+              >
+                <FileUp size={28} aria-hidden="true" />
+              </button>
+            </HoverTooltip>
+          )}
           <HoverTooltip label={t("music.linked.import")} align="center">
             <button
               type="button"

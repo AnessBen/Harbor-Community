@@ -159,6 +159,60 @@ pub fn run() {
             #[cfg(all(target_os = "android", feature = "phone"))]
             crate::music::music_station_tracks,
             #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_artist_catalog,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_library_rows,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_source_candidates,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_resolve_stream,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_prewarm_track,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_db_init,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_audio_settings_get,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_audio_settings_set,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_import_linked_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_sync_linked_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_unlink_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_catalog_playlist_tracks,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_set_liked,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_add_recent,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_set_queue,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_list_albums,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_list_artists,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_list_playlists,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_create_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_rename_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_delete_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_add_to_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_add_tracks_to_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_reorder_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::music_remove_from_playlist,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::trace::music_playback_startup_timeout,
+            #[cfg(all(target_os = "android", feature = "phone"))]
+            crate::music::trace::music_playback_diagnostics,
+            #[cfg(all(target_os = "android", feature = "phone"))]
             crate::dlna::lan_ip,
             #[cfg(not(all(target_os = "android", feature = "phone")))]
             lan_ip,

@@ -1,4 +1,3 @@
-#[cfg(desktop)]
 pub mod catalog;
 pub mod jellyfin;
 #[cfg(desktop)]
@@ -9,14 +8,14 @@ pub mod subsonic;
 #[cfg(desktop)]
 pub mod youtube_music;
 
-#[cfg(desktop)]
 use super::registry::ConnectorRegistry;
 
-#[cfg(desktop)]
 pub fn register(registry: &ConnectorRegistry) -> Result<(), String> {
+    #[cfg(desktop)]
     registry.register(Box::new(youtube_music::YouTubeMusicConnector::new()))?;
     registry.register(Box::new(soundcloud::SoundCloudConnector::new()))?;
     registry.register(Box::new(catalog::CatalogConnector::new()))?;
+    #[cfg(desktop)]
     registry.register(Box::new(local::LocalConnector::new()))?;
     registry.register(Box::new(subsonic::SubsonicConnector::new()))?;
     registry.register(Box::new(jellyfin::JellyfinConnector::new()))?;

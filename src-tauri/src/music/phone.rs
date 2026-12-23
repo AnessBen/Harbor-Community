@@ -1,171 +1,159 @@
-// The shared desktop connector API also includes video, diagnostics and library editing.
+//! Music on Android. The library, search and sources are the desktop modules; this file only adds
+//! the phone's state and playback through the Android player.
+
+// The shared connectors also cover video, diagnostics and library editing.
 #![allow(dead_code)]
-use serde_json::{json, Value};
-use std::collections::HashMap;
+use audio::MusicAudioSettings;
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri::{Manager, State};
 
-#[path = "connector.rs"]
+mod audio;
+mod catalog_commands;
+mod commands {
+    pub mod collection;
+    pub mod search;
+}
 mod connector;
-#[path = "connectors/mod.rs"]
 mod connectors;
-#[path = "media.rs"]
+mod db;
+mod library;
+mod matching;
 mod media;
-#[path = "model.rs"]
+mod migrations;
 mod model;
-#[path = "mpv_errors.rs"]
 mod mpv_errors;
-#[path = "trace.rs"]
+mod registry;
+mod rows;
+mod session;
+mod store;
+mod stream_probe;
 pub(crate) mod trace;
-use connector::MusicConnector;
+
+pub use catalog_commands::*;
+pub use commands::{collection::*, search::*};
 use media::duration_label;
 pub use media::{MusicStream, MusicTrack, MusicVideoStream};
 pub use model::*;
-pub struct PhoneMusic(Vec<Box<dyn MusicConnector>>);
-impl PhoneMusic {
-    fn provider(&self, id: &str) -> Result<&dyn MusicConnector, String> {
-        self.0
-            .iter()
-            .find(|p| p.id() == id)
-            .map(|p| p.as_ref())
-            .ok_or_else(|| "Unknown music source".into())
-    }
+pub use session::*;
+
+pub struct MusicState {
+    db: db::MusicDb,
+    registry: registry::ConnectorRegistry,
+    audio: Mutex<MusicAudioSettings>,
+    audio_path: PathBuf,
+    session: Mutex<String>,
+}
+
+/// Artwork links can carry a media server's token, so the library stays in the folder Android
+/// leaves out of cloud backups.
+fn private_directory(data: PathBuf) -> PathBuf {
+    data.join("no_backup")
 }
 
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("phone-music")
         .setup(|app, _| {
-            app.manage(PhoneMusic(vec![
-                Box::new(connectors::jellyfin::JellyfinConnector::new()),
-                Box::new(connectors::plex::PlexConnector::new()),
-                Box::new(connectors::subsonic::SubsonicConnector::new()),
-                Box::new(connectors::soundcloud::SoundCloudConnector::new()),
-            ]));
+            let registry = registry::ConnectorRegistry::new();
+            connectors::register(&registry)?;
+            let data = app.path().app_data_dir()?;
+            let db = db::MusicDb::new();
+            db.initialize(&private_directory(data.clone()).join("music.db"))?;
+            let audio_path = data.join("music-audio.json");
+            let audio = std::fs::read(&audio_path)
+                .ok()
+                .and_then(|saved| serde_json::from_slice::<MusicAudioSettings>(&saved).ok())
+                .unwrap_or_default()
+                .normalized();
+            app.manage(MusicState {
+                db,
+                registry,
+                audio: Mutex::new(audio),
+                audio_path,
+                session: Mutex::default(),
+            });
             Ok(())
         })
         .build()
 }
 
-#[tauri::command]
-pub async fn music_connections(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-) -> Result<Vec<MusicConnection>, String> {
-    // Load persisted server sessions without fetching catalog rows.
-    for p in &state.0 {
-        p.restore_phone_session(&app).await;
+fn replay_gain(settings: &MusicAudioSettings) -> &str {
+    match settings.replay_gain.as_str() {
+        "off" => "no",
+        mode => mode,
     }
-    Ok(state.0.iter().map(|p| p.connection()).collect())
 }
 
-#[tauri::command]
-pub fn music_health(state: State<'_, PhoneMusic>) -> Vec<Value> {
+fn audio_settings(state: &MusicState) -> Result<MusicAudioSettings, String> {
     state
-        .0
-        .iter()
-        .map(|p| {
-            json!({
-                "id":p.id(),"name":p.name(),"health":p.health(),"searchable":p.searchable(),
-                "playable":p.playable(),"scrobbler":p.scrobbler()
-            })
-        })
-        .collect()
+        .audio
+        .lock()
+        .map(|settings| settings.clone())
+        .map_err(|_| "Music audio settings are unavailable".into())
 }
 
 #[tauri::command]
-pub async fn music_connect(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    id: String,
-    fields: HashMap<String, String>,
-) -> Result<MusicConnection, String> {
-    state.provider(&id)?.connect(&app, &fields).await
-}
-#[tauri::command]
-pub async fn music_disconnect(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    id: String,
-) -> Result<(), String> {
-    state.provider(&id)?.disconnect(&app).await
+pub fn music_audio_settings_get(
+    state: State<'_, MusicState>,
+) -> Result<MusicAudioSettings, String> {
+    audio_settings(state.inner())
 }
 
 #[tauri::command]
-pub async fn music_browse_connector(
+pub async fn music_audio_settings_set(
     app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    connector: String,
-) -> Result<Vec<MusicCatalogRow>, String> {
-    state.provider(&connector)?.browse_home(&app).await
-}
-#[tauri::command]
-pub async fn music_home_rows(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-) -> Result<Vec<MusicCatalogRow>, String> {
-    Ok(
-        futures_util::future::join_all(state.0.iter().map(|p| p.browse_home(&app)))
-            .await
-            .into_iter()
-            .flatten()
-            .flatten()
-            .collect(),
-    )
-}
-
-#[tauri::command]
-pub async fn music_search_typed(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    query: String,
-    limit: usize,
-    connector: Option<String>,
-) -> Result<MusicSearchResults, String> {
-    let provider = state.provider(connector.as_deref().unwrap_or("soundcloud"))?;
-    provider
-        .search_typed(&app, query.trim(), limit.min(100))
-        .await
-}
-#[tauri::command]
-pub async fn music_search(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    query: String,
-    limit: usize,
-    connector: Option<String>,
-) -> Result<Vec<MusicTrack>, String> {
-    Ok(music_search_typed(app, state, query, limit, connector)
-        .await?
-        .tracks)
-}
-
-#[tauri::command]
-pub async fn music_catalog_playlist_page(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    playlist: MusicPlaylistRef,
-    cursor: Option<String>,
-) -> Result<MusicCatalogPage, String> {
-    state
-        .provider(&playlist.connector_id)?
-        .playlist_page(&app, &playlist, cursor.as_deref())
-        .await
+    state: State<'_, MusicState>,
+    settings: MusicAudioSettings,
+) -> Result<MusicAudioSettings, String> {
+    let settings = settings.normalized();
+    let data = serde_json::to_vec(&settings).map_err(|error| error.to_string())?;
+    std::fs::write(&state.audio_path, data).map_err(|error| error.to_string())?;
+    *state
+        .audio
+        .lock()
+        .map_err(|_| "Music audio settings are unavailable")? = settings.clone();
+    let session = state
+        .session
+        .lock()
+        .map(|session| session.clone())
+        .unwrap_or_default();
+    let pitch = if settings.keep_pitch { "yes" } else { "no" };
+    for (action, value) in [
+        ("speed", settings.speed.to_string()),
+        ("audio-pitch-correction", pitch.to_string()),
+        ("replaygain", replay_gain(&settings).to_string()),
+    ] {
+        // Nothing may be playing. The next song starts with the saved settings either way.
+        let _ = crate::mobile::phone_player::play(
+            app.state(),
+            json!({"session": session, "action": action, "value": value}),
+        )
+        .await;
+    }
+    Ok(settings)
 }
 
 #[tauri::command]
 pub async fn music_play_track(
     app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
+    state: State<'_, MusicState>,
     mut track: MusicTrack,
     volume: f64,
     session: String,
 ) -> Result<(), String> {
+    let audio = audio_settings(state.inner())?;
     let id = track.connector_id.as_deref().ok_or("Missing source")?;
     let mut request = json!({
-        "session": session, "audioOnly": true, "volume": volume.clamp(0.0, 1.0) * 100.0,
-        "title": track.title, "artist": track.artist
+        "session": session, "audioOnly": true, "volume": audio.clamp_volume(volume) * 100.0,
+        "title": track.title, "artist": track.artist, "artwork": track.artwork,
+        "speed": audio.speed, "keepPitch": audio.keep_pitch,
+        "replayGain": replay_gain(&audio)
     });
+    *state.session.lock().map_err(|_| "Playback failed")? = session;
     if id == "radio" {
         request["url"] = json!(track.radio_url().await?);
+        request["live"] = json!(true);
     } else if id == "local" {
         let uri = track
             .source_id
@@ -174,9 +162,7 @@ pub async fn music_play_track(
         request["url"] = json!(uri);
     } else {
         track.playback_url = None;
-        let stream = state
-            .provider(id)?
-            .resolve(&app, &track)
+        let stream = resolve_track(&app, state.inner(), &track)
             .await
             .map_err(|_| "Playback failed")?;
         stream.request_headers()?;
@@ -185,52 +171,4 @@ pub async fn music_play_track(
     }
     crate::mobile::phone_player::play(app.state(), request).await?;
     Ok(())
-}
-
-#[tauri::command]
-pub async fn music_album_tracks(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    album: MusicAlbumRef,
-) -> Result<Vec<MusicTrack>, String> {
-    state
-        .provider(&album.connector_id)?
-        .album_tracks(&app, &album)
-        .await
-}
-
-#[tauri::command]
-pub async fn music_artist_top(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    artist: MusicArtistRef,
-) -> Result<Vec<MusicTrack>, String> {
-    state
-        .provider(&artist.connector_id)?
-        .artist_top(&app, &artist)
-        .await
-}
-
-#[tauri::command]
-pub async fn music_artist_rows(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    artist: MusicArtistRef,
-) -> Result<Vec<MusicCatalogRow>, String> {
-    state
-        .provider(&artist.connector_id)?
-        .artist_rows(&app, &artist)
-        .await
-}
-
-#[tauri::command]
-pub async fn music_station_tracks(
-    app: tauri::AppHandle,
-    state: State<'_, PhoneMusic>,
-    station: MusicStationRef,
-) -> Result<Vec<MusicTrack>, String> {
-    state
-        .provider(&station.connector_id)?
-        .station_tracks(&app, &station)
-        .await
 }

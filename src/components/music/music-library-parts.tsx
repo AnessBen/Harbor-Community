@@ -1,3 +1,4 @@
+import { usesAndroidMpv } from "@/lib/platform";
 import { useMusicSourceRequest, musicSourceRequestMatches } from "@/lib/music/source-request";
 import type { PlaylistView } from "@/lib/music/playlist-filters";
 import { MusicTrackRowsSkeleton } from "./music-skeletons";
@@ -752,17 +753,19 @@ export function PlaylistHeader({
             <Trash2 size={26} />
           </button>
         </HoverTooltip>
-        <HoverTooltip label={t("music.m3u.export")} side="top" align="center">
-          <button
-            type="button"
-            aria-label={t("music.m3u.export")}
-            disabled={working || busy || !playlist.tracks.length}
-            onClick={onExport}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
-          >
-            <FileDown size={26} />
-          </button>
-        </HoverTooltip>
+        {!usesAndroidMpv() && (
+          <HoverTooltip label={t("music.m3u.export")} side="top" align="center">
+            <button
+              type="button"
+              aria-label={t("music.m3u.export")}
+              disabled={working || busy || !playlist.tracks.length}
+              onClick={onExport}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+            >
+              <FileDown size={26} />
+            </button>
+          </HoverTooltip>
+        )}
       </div>
       {cloning && (
         <p className="music-playlist-build-status" role="status">

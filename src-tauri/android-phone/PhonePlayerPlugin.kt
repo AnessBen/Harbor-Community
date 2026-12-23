@@ -135,6 +135,7 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: WebView) {
         web = webView
+        HarborMusicService.onControl = { active?.press(it) }
         // Without these the page cannot ask for the 1920 pixel canvas the TV layout uses.
         webView.settings.useWideViewPort = true
         webView.settings.loadWithOverviewMode = true
@@ -204,6 +205,7 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
             val ticket = ++generation
             val previous = active
             previous?.close()
+            if (!args.optBoolean("audioOnly")) HarborMusicService.stop()
             captures.abort()
             Thread {
                 previous?.awaitRelease()
@@ -212,7 +214,9 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                     host.contentResolver.openFileDescriptor(Uri.parse(url), "r")
                 }.getOrNull() else null
                 host.runOnUiThread ready@{
-                    if (ticket != generation || (local && file == null) || host.isFinishing || host.isDestroyed || !host.hasWindowFocus()) {
+                    if (ticket != generation || (local && file == null) || host.isFinishing || host.isDestroyed ||
+                        // Music may move to its next song with Harbor in the background.
+                        !(host.hasWindowFocus() || (args.optBoolean("audioOnly") && HarborMusicService.active))) {
                         file?.close()
                         invoke.reject("Player no longer visible")
                         return@ready
@@ -250,7 +254,7 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
     override fun onResume(activity: AppCompatActivity) {
         active?.foreground()
     }
-    override fun onDestroy(activity: AppCompatActivity) { active?.close(); captures.destroy(); presence.destroy() }
+    override fun onDestroy(activity: AppCompatActivity) { active?.close(); HarborMusicService.stop(); captures.destroy(); presence.destroy() }
 }
 
 private object PhoneLog : MPVLib.LogObserver {
@@ -272,6 +276,7 @@ private class Playback(
     private val released = java.util.concurrent.CountDownLatch(1)
     private var video: SurfaceView? = null
     private val session = args.optString("session")
+    private val audioOnly = args.optBoolean("audioOnly")
     private var position = 0.0
     private var duration = 0.0
     private var loaded = false
@@ -287,18 +292,47 @@ private class Playback(
     private var closed = false
     private var failed = false
     private var finished = false
-    private val audioOnly = args.optBoolean("audioOnly")
     private val audio = host.getSystemService(AudioManager::class.java)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setContentType(if (audioOnly) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_MOVIE).build())
         .setOnAudioFocusChangeListener({ change ->
-            if (change < 0) pause()
+            if (change < 0) {
+                val playing = !closed && mpv.getPropertyBoolean("pause") != true
+                pause()
+                // A call or a spoken direction ends by itself, so music carries on after it.
+                resumeAfterFocus = audioOnly && playing && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            } else if (resumeAfterFocus && !closed) {
+                resumeAfterFocus = false
+                mpv.setPropertyBoolean("pause", false)
+                refresh()
+            }
         }, handler).build()
+    private var resumeAfterFocus = false
+    private val unplugged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) { pause(); refresh() }
+    }
+
+    private fun page(event: String) = web.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('harbor:music-control',{detail:'$event'}))", null)
 
     private val media = PhoneMediaSession(host, args.optString("title"), args.optString("artist"),
+        audioOnly, args.optString("artwork"),
         object : MediaSession.Callback() {
-            override fun onPlay() {
+            override fun onSkipToNext() = press("next")
+            override fun onSkipToPrevious() = press("previous")
+            override fun onPlay() = press("play")
+            override fun onPause() = press("pause")
+            override fun onSeekTo(pos: Long) = seek(pos)
+            override fun onRewind() = seek((position * 1000).toLong() - 10000)
+            override fun onFastForward() = seek((position * 1000).toLong() + 10000)
+        }, handler)
+
+    /** A system control: the notification, lock screen, headset or car. */
+    fun press(control: String) {
+        when (control) {
+            "next", "previous" -> if (audioOnly) page(control)
+            "play" -> {
                 if (closed || !loaded || (!audioOnly && !attached)) return
                 if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                     resumeWhenReady = false
@@ -306,20 +340,20 @@ private class Playback(
                     refresh()
                 }
             }
-            override fun onPause() {
+            "pause" -> {
                 if (closed) return
                 pause()
                 refresh()
             }
-            override fun onSeekTo(pos: Long) {
-                if (closed || !loaded || duration <= 0) return
-                val target = (pos / 1000.0).coerceIn(0.0, duration)
-                mpv.command(arrayOf("seek", target.toString(), "absolute+exact"))
-                refresh()
-            }
-            override fun onRewind() = onSeekTo((position * 1000).toLong() - 10000)
-            override fun onFastForward() = onSeekTo((position * 1000).toLong() + 10000)
-        }, handler)
+        }
+    }
+
+    private fun seek(millis: Long) {
+        if (closed || !loaded || duration <= 0) return
+        val target = (millis / 1000.0).coerceIn(0.0, duration)
+        mpv.command(arrayOf("seek", target.toString(), "absolute+exact"))
+        refresh()
+    }
 
     // Only apply portable playback options. The Android surface and app-owned files
     // must stay under the plugin's control, even with a synced desktop config.
@@ -390,10 +424,18 @@ private class Playback(
                 mpv.setOptionString("demuxer-readahead-secs", "1800")
                 mpv.setOptionString("cache-secs", "1800")
             }
-            args.optString("audioFilters").takeIf { it.isNotBlank() }?.let { mpv.setOptionString("af", it) }
             mpv.setOptionString("audio-device", androidAudioDevice(args.optString("audioDevice")))
         }
-        if (audioOnly) mpv.setOptionString("volume", args.optDouble("volume", 100.0).toString())
+        if (audioOnly) {
+            mpv.setOptionString("volume-max", "500")
+            mpv.setOptionString("volume", args.optDouble("volume", 100.0).toString())
+            mpv.setOptionString("speed", args.optDouble("speed", 1.0).toString())
+            mpv.setOptionString("audio-pitch-correction", if (args.optBoolean("keepPitch")) "yes" else "no")
+            mpv.setOptionString("replaygain", args.optString("replayGain", "no"))
+            androidx.core.content.ContextCompat.registerReceiver(host, unplugged,
+                android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         mpv.setOptionString("pause", if (!focused || args.optBoolean("paused")) "yes" else "no")
         val headers = args.optJSONObject("headers")
         headers?.keys()?.forEach { key ->
@@ -463,8 +505,9 @@ private class Playback(
         if (closed || (data.optString("session") != session && data.optString("action") != "audio-add")) return
         val value = data.optString("value")
         when (val action = data.optString("action")) {
-            "stop" -> close()
-            "audio-filters" -> mpv.command(arrayOf("af", "set", value))
+            "stop" -> { close(); if (audioOnly) HarborMusicService.stop() }
+            // This libmpv is built without FFmpeg's filters. Setting one leaves the file with no sound at all.
+            "audio-filters" -> {}
             "audio-device" -> mpv.setPropertyString("audio-device", androidAudioDevice(value))
             "sub-visibility" -> {
                 nativeSubs = value == "yes"
@@ -504,7 +547,7 @@ private class Playback(
             "sub-scale", "sub-font-size", "sub-pos", "sub-margin-x", "sub-margin-y", "sub-color",
             "sub-border-size", "sub-shadow-offset", "sub-ass-override", "sub-ass-force-margins",
             "hue", "deband-range", "deband-threshold", "deband-grain", "dither-size-fruit",
-            "audio-pitch-correction", "volume-normalize-downmix", "video-zoom", "video-pan-x", "video-pan-y",
+            "audio-pitch-correction", "volume-normalize-downmix", "video-zoom", "video-pan-x", "video-pan-y", "replaygain",
             "scale", "cscale", "dscale", "deband", "sigmoid-upscaling", "linear-downscaling",
             "correct-downscaling", "scale-antiring", "cscale-antiring", "dscale-antiring",
             "glsl-shader-opts", "deband-iterations", "deband-threshold", "deband-range", "deband-grain",
@@ -704,7 +747,7 @@ private class Playback(
     fun background() {
         if (closed) return
         inBackground = true
-        if (audioOnly) pause() else suspendVideo()
+        if (!audioOnly) suspendVideo()
     }
 
     fun foreground() {
@@ -746,12 +789,17 @@ private class Playback(
 
     fun pause() {
         resumeWhenReady = false
+        resumeAfterFocus = false
         if (!closed) mpv.setPropertyBoolean("pause", true)
     }
     fun close() {
         if (closed) return
         closed = true
         handler.removeCallbacksAndMessages(null)
+        if (audioOnly) {
+            runCatching { host.unregisterReceiver(unplugged) }
+            HarborMusicService.awaitNext()
+        }
         if (finished || failed) publish(if (failed) "error" else "ended")
         video?.let {
             it.holder.removeCallback(this)

@@ -32,7 +32,6 @@ pub use spotify::library::*;
 // Glob-import Tauri's generated command marker modules as well as the handlers.
 pub use spotify::soloist::*;
 
-use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use tauri::Manager;
@@ -40,41 +39,8 @@ use tauri::Manager;
 mod media;
 pub use media::{MusicStream, MusicTrack, MusicVideoStream};
 use media::duration_label;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicSourceCandidate {
-    connector_id: String,
-    connector_name: String,
-    health: connector::ConnectorHealth,
-    track: MusicTrack,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicMigration {
-    liked_ids: Option<Vec<String>>,
-    recents: Option<Vec<MusicTrack>>,
-    queue: Option<Vec<MusicTrack>>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicBootstrap {
-    liked_ids: Vec<String>,
-    liked_tracks: Vec<MusicTrack>,
-    recents: Vec<MusicTrack>,
-    queue: Vec<MusicTrack>,
-}
-
-fn bootstrap(database: &db::MusicDb) -> Result<MusicBootstrap, String> {
-    Ok(MusicBootstrap {
-        liked_ids: store::liked_ids(database)?,
-        liked_tracks: store::liked_tracks(database)?,
-        recents: store::recents(database)?,
-        queue: store::queue(database)?,
-    })
-}
+mod session;
+pub use session::*;
 
 const ACTIVE_NONE: u8 = 0;
 const ACTIVE_STREAM: u8 = 1;

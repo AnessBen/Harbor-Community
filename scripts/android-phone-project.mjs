@@ -146,6 +146,18 @@ android.sourceSets.getByName("main").java.apply`,
     '        <activity android:name=".DiscordCallback" android:enabled="${harborPip}" android:exported="true" android:noHistory="true" android:excludeFromRecents="true">\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="discord-1560796168663859263" />\n            </intent-filter>\n        </activity>\n        <activity-alias',
     'android:name=".DiscordCallback"',
   );
+  patch(
+    "app/src/main/AndroidManifest.xml",
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />',
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+  );
+  patch(
+    "app/src/main/AndroidManifest.xml",
+    '        <service android:name=".HarborBackgroundService"',
+    '        <service android:name=".HarborMusicService" android:exported="false"\n            android:enabled="${harborPip}" android:foregroundServiceType="mediaPlayback" />\n        <service android:name=".HarborBackgroundService"',
+    'android:name=".HarborMusicService"',
+  );
   // Build-type resources take precedence over Tauri's generated launcher artwork.
   patch(
     "app/src/main/AndroidManifest.xml",
