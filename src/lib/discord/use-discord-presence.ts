@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";
@@ -15,6 +15,7 @@ import {
   setBrowsePresence,
   setPartyPresence,
   setReadingPresence,
+  simklUrl,
   type BrowsePresence,
 } from "./presence";
 import { useActivityHint } from "./activity-hint";
@@ -43,8 +44,8 @@ const ANIME_AWARD_IMG: Record<string, string> = {
 };
 
 const STATIC_LABELS: Record<string, BrowsePresence> = {
-  home: { details: "Browsing Harbor" },
-  discover: { details: "Browsing Discover" },
+  home: { details: "Browsing home" },
+  discover: { details: "Discovering" },
   movies: { details: "Browsing movies" },
   shows: { details: "Browsing shows" },
   anime: { details: "Browsing anime" },
@@ -59,15 +60,41 @@ const STATIC_LABELS: Record<string, BrowsePresence> = {
   picker: { details: "Picking a stream" },
 };
 
+/** Shown while the app starts, before the first screen labels itself. */
+const LAUNCH_PRESENCE: BrowsePresence = { details: "Browsing content" };
+const LAUNCH_LABEL_MS = 2500;
+
+function imdbUrlFor(id: string | undefined): string | undefined {
+  const imdbId = id?.startsWith("tt") ? id.split(":")[0] : undefined;
+  return imdbId ? `https://www.imdb.com/title/${imdbId}/` : undefined;
+}
+
 function metaBrowse(m: Meta): BrowsePresence {
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
   const type = m.type === "series" ? "Series" : m.type === "movie" ? "Movie" : undefined;
   const state = [year, type].filter(Boolean).join(" · ") || undefined;
   return {
+    name: m.name,
     details: `Browsing ${m.name}`,
     state,
     largeImage: m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
+    imdbUrl: imdbUrlFor(m.id),
+    simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    rating: m.imdbRating,
+  };
+}
+
+function pickerBrowse(m: Meta): BrowsePresence {
+  const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
+  return {
+    name: m.name,
+    details: `Selecting a source for: ${m.name}`,
+    largeImage: m.poster ?? undefined,
+    largeText: year ? `${m.name} (${year})` : m.name,
+    imdbUrl: imdbUrlFor(m.id),
+    simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    rating: m.imdbRating,
   };
 }
 
@@ -91,11 +118,18 @@ function personBrowse(name: string, profilePath: string | null): BrowsePresence 
 
 export function useDiscordPresence(): void {
   const { settings } = useSettings();
-  const { topKind, service, meta, awardType, animeAwardSource, filter, personId } = useView();
+  const { topKind, service, meta, picker, awardType, animeAwardSource, filter, personId } =
+    useView();
   const hint = useActivityHint();
   const manga = useSyncExternalStore(subscribeMangaReading, getMangaReading, getMangaReading);
   const { snapshot } = useTogether();
   const relayUrl = settings.togetherRelayUrl;
+  const [launched, setLaunched] = useState(false);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setLaunched(true), LAUNCH_LABEL_MS);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     configureDiscord({
@@ -108,6 +142,10 @@ export function useDiscordPresence(): void {
       showPartyJoin: settings.discordShowPartyJoin,
       showMusic: settings.discordMusicPresence,
       hideMusicWhenPaused: settings.discordHideMusicWhenPaused,
+      showWebsiteButton: settings.discordShowWebsiteButton,
+      linkSite: settings.discordLinkSite,
+      showTitleLink: settings.discordShowLinkButton,
+      showEpisodeLink: settings.discordShowEpisodeLinkButton,
     });
   }, [
     settings.discordRichPresence,
@@ -119,6 +157,10 @@ export function useDiscordPresence(): void {
     settings.discordShowPartyJoin,
     settings.discordMusicPresence,
     settings.discordHideMusicWhenPaused,
+    settings.discordShowWebsiteButton,
+    settings.discordLinkSite,
+    settings.discordShowLinkButton,
+    settings.discordShowEpisodeLinkButton,
   ]);
 
   useEffect(() => startMusicPresence(), []);
@@ -129,12 +171,20 @@ export function useDiscordPresence(): void {
 
   useEffect(() => {
     if (topKind === "player") return;
+    if (!launched) {
+      setBrowsePresence(LAUNCH_PRESENCE);
+      return;
+    }
     if (hint) {
       setBrowsePresence(hint);
       return;
     }
     if (topKind === "meta" && meta) {
       setBrowsePresence(metaBrowse(meta));
+      return;
+    }
+    if (topKind === "picker" && picker?.meta) {
+      setBrowsePresence(pickerBrowse(picker.meta));
       return;
     }
     if (topKind === "service" && service) {
@@ -182,17 +232,19 @@ export function useDiscordPresence(): void {
         cancelled = true;
       };
     }
-    setBrowsePresence(STATIC_LABELS[topKind] ?? { details: "Browsing Harbor" });
+    setBrowsePresence(STATIC_LABELS[topKind] ?? LAUNCH_PRESENCE);
   }, [
     topKind,
     service,
     meta,
+    picker,
     awardType,
     animeAwardSource,
     filter,
     personId,
     settings.tmdbKey,
     hint,
+    launched,
   ]);
 
   useEffect(() => {

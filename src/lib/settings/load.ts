@@ -563,6 +563,10 @@ export function parseStoredSettings(raw: string | null): {
         ...parsed.cwSources,
       },
       cwClearProviderProgress: parsed.cwClearProviderProgress === true,
+      discordShowWebsiteButton: parsed.discordShowWebsiteButton !== false,
+      discordLinkSite: parsed.discordLinkSite === "simkl" ? "simkl" : "imdb",
+      discordShowLinkButton: parsed.discordShowLinkButton !== false,
+      discordShowEpisodeLinkButton: parsed.discordShowEpisodeLinkButton !== false,
       subProvidersEnabled: {
         ...DEFAULT.subProvidersEnabled,
         ...parsed.subProvidersEnabled,

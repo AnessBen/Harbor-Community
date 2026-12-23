@@ -1,7 +1,7 @@
 import harborDiscord from "@/assets/harbor-discord.svg";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { ROW_DESC, Section, ToggleRow } from "../shared";
+import { ROW_DESC, Section, Segmented, ToggleRow } from "../shared";
 import { PrivacyRow } from "../privacy-row";
 import { isTauri } from "../player-panel/internals";
 
@@ -87,6 +87,46 @@ function DiscordPresenceRow() {
               value={settings.discordShowTimestamp}
               onChange={(discordShowTimestamp) => update({ discordShowTimestamp })}
             />
+          )}
+          <ToggleRow
+            label={t("Harbor website button")}
+            sub={t("Add a button that opens the Harbor website.")}
+            value={settings.discordShowWebsiteButton}
+            onChange={(discordShowWebsiteButton) => update({ discordShowWebsiteButton })}
+          />
+          <Segmented
+            label={t("Open links on")}
+            sub={t("The site that the card's title and episode buttons open.")}
+            value={settings.discordLinkSite}
+            options={[
+              { value: "imdb", label: "IMDb" },
+              { value: "simkl", label: "SIMKL" },
+            ]}
+            onChange={(discordLinkSite) => update({ discordLinkSite })}
+          />
+          {!settings.discordHideTitle && (
+            <>
+              <ToggleRow
+                label={
+                  settings.discordLinkSite === "simkl" ? t("View on SIMKL") : t("View on IMDb")
+                }
+                sub={t("Add a button that opens the title on the site above.")}
+                value={settings.discordShowLinkButton}
+                onChange={(discordShowLinkButton) => update({ discordShowLinkButton })}
+              />
+              <ToggleRow
+                label={
+                  settings.discordLinkSite === "simkl"
+                    ? t("View Episode on SIMKL")
+                    : t("View Episode on IMDb")
+                }
+                sub={t("Add a button that opens the episode that plays on the site above.")}
+                value={settings.discordShowEpisodeLinkButton}
+                onChange={(discordShowEpisodeLinkButton) =>
+                  update({ discordShowEpisodeLinkButton })
+                }
+              />
+            </>
           )}
           <ToggleRow
             label={t("Show what you are listening to")}

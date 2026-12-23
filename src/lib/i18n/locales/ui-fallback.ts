@@ -4117,6 +4117,20 @@ const uiFallback: Record<string, string> = {
     "Display detailed playback metrics, GPU shader render timings, demuxer cache, and stream color pipelines when pressing I.",
   "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.":
     "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.",
+  "Harbor website button": "Harbor website button",
+  "Add a button that opens the Harbor website.": "Add a button that opens the Harbor website.",
+  "Open links on": "Open links on",
+  "The site that the card's title and episode buttons open.":
+    "The site that the card's title and episode buttons open.",
+  SIMKL: "SIMKL",
+  "View on IMDb": "View on IMDb",
+  "View on SIMKL": "View on SIMKL",
+  "View Episode on IMDb": "View Episode on IMDb",
+  "View Episode on SIMKL": "View Episode on SIMKL",
+  "Add a button that opens the title on the site above.":
+    "Add a button that opens the title on the site above.",
+  "Add a button that opens the episode that plays on the site above.":
+    "Add a button that opens the episode that plays on the site above.",
 };
 
 export default uiFallback;

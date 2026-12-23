@@ -58,6 +58,10 @@ function harness() {
     showPartyJoin: true,
     showMusic: true,
     hideMusicWhenPaused: true,
+    showWebsiteButton: true,
+    linkSite: "imdb",
+    showTitleLink: true,
+    showEpisodeLink: true,
   };
   const song = {
     title: "Blinding Lights",

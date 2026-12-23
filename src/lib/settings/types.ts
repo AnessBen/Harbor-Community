@@ -354,6 +354,14 @@ export type Settings = {
   discordShowPartyJoin: boolean;
   discordMusicPresence: boolean;
   discordHideMusicWhenPaused: boolean;
+  /** Add the Harbor website button to the Discord card. */
+  discordShowWebsiteButton: boolean;
+  /** Site the Discord card's buttons open. */
+  discordLinkSite: "imdb" | "simkl";
+  /** Add the "View on IMDb" / "View on SIMKL" button. */
+  discordShowLinkButton: boolean;
+  /** Add the "View Episode on IMDb" / "View Episode on SIMKL" button. */
+  discordShowEpisodeLinkButton: boolean;
   playerEngine: "auto" | "html5" | "mpv";
   /** Play in the user's own external mpv, with IPC to keep progress synced. */
   playerExternalMpv: boolean;

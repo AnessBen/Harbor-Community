@@ -7,9 +7,11 @@ const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in windo
 // Discord strips buttons that link to its own invites: discord.gg makes it
 // reject the whole activity (presence vanishes), discord.com/invite is dropped
 // silently. A community-invite button needs a redirect on a domain we own.
-const STATIC_BUTTONS = [{ label: "Harbor Website", url: "https://harborcommunity.site" }];
+const WEBSITE_BUTTON = { label: "Harbor Website", url: "https://harborcommunity.site" };
 /** How long a paused song keeps its presence before it clears. */
 const MUSIC_PAUSED_HIDE_MS = 3500;
+
+export type DiscordLinkSite = "imdb" | "simkl";
 
 type DiscordConfig = {
   enabled: boolean;
@@ -21,6 +23,10 @@ type DiscordConfig = {
   showPartyJoin: boolean;
   showMusic: boolean;
   hideMusicWhenPaused: boolean;
+  showWebsiteButton: boolean;
+  linkSite: DiscordLinkSite;
+  showTitleLink: boolean;
+  showEpisodeLink: boolean;
 };
 
 export type MusicPresence = {
@@ -44,6 +50,18 @@ export type PlaybackPresence = {
   posterUrl?: string;
   smallImageUrl?: string;
   year?: string | number;
+  season?: number;
+  episode?: number;
+  episodeTitle?: string;
+  episodeDescription?: string;
+  imdbUrl?: string;
+  episodeImdbUrl?: string;
+  /** SIMKL page for the title, used when the link site is SIMKL. */
+  simklUrl?: string;
+  /** SIMKL page for the episode itself, used when the link site is SIMKL. */
+  episodeSimklUrl?: string;
+  /** IMDb score of what plays: the episode's own when the season is known, else the title's. */
+  rating?: string | number;
   paused: boolean;
   positionSec: number;
   durationSec: number;
@@ -54,6 +72,14 @@ export type BrowsePresence = {
   state?: string;
   largeImage?: string;
   largeText?: string;
+  /** Overrides the activity name shown in Discord's "Watching <name>" status line. */
+  name?: string;
+  /** IMDb URL for a "View on IMDb" button. */
+  imdbUrl?: string;
+  /** SIMKL URL for a "View on SIMKL" button. */
+  simklUrl?: string;
+  /** IMDb score of the title on screen. */
+  rating?: string | number;
   /** Marks a manga hint so the presence can substitute a Discord-safe cover. */
   kind?: "manga";
   /** Manga id, used to disambiguate a common title's poster by author. */
@@ -76,6 +102,10 @@ let config: DiscordConfig = {
   showPartyJoin: true,
   showMusic: true,
   hideMusicWhenPaused: true,
+  showWebsiteButton: true,
+  linkSite: "imdb",
+  showTitleLink: true,
+  showEpisodeLink: true,
 };
 let playback: PlaybackPresence | null = null;
 let listenInvite: string | null = null;
@@ -109,9 +139,48 @@ type Base = { payload: Record<string, unknown>; key: string } | null;
 
 // Artwork is optional: the native side falls back to the Harbor Discord asset when no
 // poster is supplied, so a presence without an image still carries the logo.
+// Discord allows 128 characters per line. A longer line ends at a whole sentence or
+// word, so the card never shows a half word.
 function clipPresence(value: string, limit: number): string {
   const chars = Array.from(value);
-  return chars.length <= limit ? value : chars.slice(0, limit - 1).join("") + "\u2026";
+  if (chars.length <= limit) return value;
+  const head = chars.slice(0, limit).join("");
+  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (sentence + 1 >= Math.floor(limit * 0.6)) return head.slice(0, sentence + 1);
+  const space = head.lastIndexOf(" ");
+  const cut = space > 0 ? head.slice(0, space) : chars.slice(0, limit - 1).join("");
+  return `${cut.replace(/[\s,;:.\-\u2013\u2014]+$/u, "")}\u2026`;
+}
+
+function websiteButtons(): Array<{ label: string; url: string }> {
+  return config.showWebsiteButton ? [WEBSITE_BUTTON] : [];
+}
+
+function linkSiteName(): string {
+  return config.linkSite === "simkl" ? "SIMKL" : "IMDb";
+}
+
+/** The page the buttons open: the chosen site, or the other one when it has no link. */
+function linkSiteUrl(imdb: string | undefined, simkl: string | undefined): string | undefined {
+  return config.linkSite === "simkl" ? (simkl ?? imdb) : imdb;
+}
+
+/** SIMKL's redirect opens the title, or the episode when a season and number are given. */
+export function simklUrl(
+  imdbId: string | undefined,
+  season?: number,
+  episode?: number,
+): string | undefined {
+  if (!imdbId || !/^tt\d+$/.test(imdbId)) return undefined;
+  const base = `https://api.simkl.com/redirect?to=simkl&imdb=${imdbId}`;
+  return season != null && episode != null ? `${base}&season=${season}&episode=${episode}` : base;
+}
+
+/** Discord text for a score out of 10: an empty star below 5, a filled one from 5 up. */
+function ratingText(value: string | number | undefined): string | undefined {
+  const score = typeof value === "number" ? value : Number.parseFloat(value ?? "");
+  if (!Number.isFinite(score) || score <= 0 || score > 10) return undefined;
+  return `${score < 5 ? "\u2606" : "\u2605"} ${score.toFixed(1)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {
@@ -137,22 +206,79 @@ function computeBase(): Base {
     const nowSec = Math.floor(Date.now() / 1000);
     const remaining = playback.durationSec - playback.positionSec;
     const live = !playback.paused && playback.durationSec > 0 && remaining > 0;
-    const state = playback.paused
-      ? "Paused"
+    const hasEpisode = playback.season != null && playback.episode != null;
+    const epTitle = playback.episodeTitle?.trim() || undefined;
+    const epDescription = playback.episodeDescription?.trim() || undefined;
+    // The name owns the first line, and the score follows it: for an episode that is the
+    // episode's own score, so the description line stays pure text.
+    const rating = ratingText(playback.rating);
+    const nameLine = hasEpisode && epTitle ? epTitle : playback.title;
+    const details =
+      (rating
+        ? clipPresence(nameLine, 128 - Array.from(` \u00b7 ${rating}`).length) + ` \u00b7 ${rating}`
+        : clipPresence(nameLine, 128)) || playback.title;
+    // Episode playback never repeats the episode name here: the description is the second
+    // line, and the year is the quiet fallback. Other playback keeps its own subtitle.
+    const quietLine = hasEpisode
+      ? playback.year != null
+        ? String(playback.year)
+        : undefined
       : playback.subtitle || (playback.year != null ? String(playback.year) : undefined);
+    const stateBase = epDescription ? epDescription : playback.paused ? "Paused" : quietLine;
+    const state = stateBase ? clipPresence(stateBase, 128) : undefined;
+    // Discord's special season/episode indicator: for a Watching activity, a standalone
+    // "Season {s}, Episode {e}" in large_text makes Discord render the S{s}E{e} TV badge.
+    const titlePart =
+      playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
+    let largeText = clipPresence(titlePart, 128);
+    let smallText: string | undefined;
+    if (hasEpisode) {
+      largeText = `Season ${playback.season}, Episode ${playback.episode}`;
+      smallText = clipPresence(
+        `Season ${playback.season}, Episode ${playback.episode}${epTitle ? `: ${epTitle}` : ""}`,
+        128,
+      );
+    }
+    const titleHref = linkSiteUrl(playback.imdbUrl, playback.simklUrl);
+    const episodeHref = linkSiteUrl(playback.episodeImdbUrl, playback.episodeSimklUrl);
+    const site = linkSiteName();
+    const buttons: Array<{ label: string; url: string }> = [];
+    if (config.showTitleLink && titleHref && titleHref.length <= 512) {
+      buttons.push({ label: `View on ${site}`, url: titleHref });
+    }
+    if (
+      config.showEpisodeLink &&
+      episodeHref &&
+      episodeHref.length <= 512 &&
+      episodeHref !== titleHref
+    ) {
+      buttons.push({ label: `View Episode on ${site}`, url: episodeHref });
+    }
+    buttons.push(...websiteButtons());
     return {
       payload: {
-        details: playback.title,
+        // The show or movie name becomes Discord's "Watching <name>" status line.
+        name: clipPresence(playback.title, 128),
+        statusDisplayType: "name",
+        details,
         state,
         posterUrl: config.showPoster ? playback.posterUrl : undefined,
+        // Clicking the cover opens the show on IMDb; the small episode badge opens
+        // the episode itself.
+        largeUrl: titleHref,
         smallImageUrl: (config.showPoster && playback.smallImageUrl) || undefined,
-        largeText: playback.year != null ? `${playback.title} (${playback.year})` : playback.title,
+        smallUrl: playback.smallImageUrl ? episodeHref : undefined,
+        largeText,
+        smallText,
+        // While something plays, both buttons belong to IMDb; the website button would
+        // take the second slot and hide the episode link.
+        buttons: buttons.slice(0, 2),
         startTs:
           live && config.showTimestamp ? nowSec - Math.floor(playback.positionSec) : undefined,
         endTs: live && config.showTimestamp ? nowSec + Math.floor(remaining) : undefined,
         paused: playback.paused,
       },
-      key: `play:${playback.title}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${live ? "ts" : "nots"}`,
+      key: `play:${playback.title}|${details}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${titleHref ?? ""}|${episodeHref ?? ""}|${rating ?? ""}|${site}|${live ? "ts" : "nots"}`,
     };
   }
   // Keep the manga title first in Discord's collapsed Details display.
@@ -176,10 +302,10 @@ function computeBase(): Base {
     const artwork = config.showPoster ? music.artwork : undefined;
     const joinUrl = config.showPartyJoin && listenInvite;
     const buttons = joinUrl
-      ? [{ label: "Listen Along", url: joinUrl }, ...STATIC_BUTTONS]
+      ? [{ label: "Listen Along", url: joinUrl }, ...websiteButtons()]
       : music.trackUrl
-        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...STATIC_BUTTONS]
-        : STATIC_BUTTONS;
+        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...websiteButtons()]
+        : websiteButtons();
     const details = combinedDetails(title, music.title);
     const state = clipPresence(
       `${progress} | ${music.paused ? "Paused | " : ""}${music.artist}`,
@@ -244,10 +370,10 @@ function computeBase(): Base {
     const state = music.paused ? `Paused · ${music.artist}` : music.artist;
     const joinUrl = config.showPartyJoin && listenInvite;
     const buttons = joinUrl
-      ? [{ label: "Listen Along", url: joinUrl }, ...STATIC_BUTTONS]
+      ? [{ label: "Listen Along", url: joinUrl }, ...websiteButtons()]
       : music.trackUrl
-        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...STATIC_BUTTONS]
-        : STATIC_BUTTONS;
+        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...websiteButtons()]
+        : websiteButtons();
     return {
       payload: {
         details: music.title,
@@ -259,7 +385,7 @@ function computeBase(): Base {
         largeText: music.album && Array.from(music.album).length >= 2 ? music.album : undefined,
         // Asset URLs have a stricter 256-character limit than activity buttons.
         largeUrl: [music.albumUrl, music.trackUrl].find((url) => url && url.length <= 256),
-        smallUrl: STATIC_BUTTONS[0].url,
+        smallUrl: config.showWebsiteButton ? WEBSITE_BUTTON.url : undefined,
         startTs: live && config.showTimestamp ? musicStartTs : undefined,
         endTs: live && config.showTimestamp ? musicEndTs : undefined,
         activityType: "listening",
@@ -312,14 +438,28 @@ function computeBase(): Base {
         ? mangaDiscordCover(browse.largeImage, largeText, browse.id)
         : browse.largeImage
       : undefined;
+    const titleHref = linkSiteUrl(browse.imdbUrl, browse.simklUrl);
+    const buttons: Array<{ label: string; url: string }> = [];
+    if (config.showTitleLink && titleHref && titleHref.length <= 512) {
+      buttons.push({ label: `View on ${linkSiteName()}`, url: titleHref });
+    }
+    buttons.push(...websiteButtons());
+    const rating = ratingText(browse.rating);
+    const state = [browse.state, rating].filter(Boolean).join(" \u00b7 ");
     return {
       payload: {
-        details,
-        state: browse.state,
+        // With no name, Discord shows the app name ("Watching Harbor") in the status line.
+        name: browse.name ? clipPresence(browse.name, 128) : undefined,
+        statusDisplayType: "name",
+        details: clipPresence(details, 128),
+        state: state ? clipPresence(state, 128) : undefined,
         posterUrl: poster,
-        largeText,
+        // Clicking the poster opens the title on IMDb.
+        largeUrl: titleHref,
+        largeText: largeText ? clipPresence(largeText, 128) : undefined,
+        buttons: buttons.slice(0, 2),
       },
-      key: `browse:${browse.details ?? ""}|${browse.state ?? ""}|${poster ?? ""}`,
+      key: `browse:${browse.name ?? ""}|${browse.details ?? ""}|${browse.state ?? ""}|${rating ?? ""}|${poster ?? ""}|${titleHref ?? ""}|${browse.largeText ?? ""}`,
     };
   }
   if (party) {
@@ -346,8 +486,8 @@ function compute(): Computed {
     payload.state = context ?? "In the lobby";
     payload.buttons =
       party.joinUrl && config.showPartyJoin
-        ? [{ label: "Join the Watch Party", url: party.joinUrl }, ...STATIC_BUTTONS]
-        : STATIC_BUTTONS;
+        ? [{ label: "Join the Watch Party", url: party.joinUrl }, ...websiteButtons()]
+        : websiteButtons();
     const live = typeof payload.startTs === "number";
     return {
       payload,
@@ -355,7 +495,7 @@ function compute(): Computed {
     };
   }
   if (!base) return { payload: null, key: "clear" };
-  return { payload: { buttons: STATIC_BUTTONS, ...base.payload }, key: base.key };
+  return { payload: { buttons: websiteButtons(), ...base.payload }, key: base.key };
 }
 
 function flush(): void {
