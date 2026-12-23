@@ -759,6 +759,22 @@ test("the Simkl card publishes its last-watched time cut to the hour", async () 
     { ...snap!, stats: kept },
   );
   assert.equal(switched?.stats, null, "another Simkl account's counts are not republished");
+  const exact = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "ann",
+    { ...snap!, stats },
+  );
+  assert.equal(
+    exact?.stats?.lastWatchedAt,
+    "2026-12-08T17:00:00.000Z",
+    "an exact time published before is cut to the hour when kept",
+  );
+  const unnamed = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    null,
+    { ...snap!, username: null, stats: kept },
+  );
+  assert.equal(unnamed?.stats, null, "without a username the counts may be another account's");
 });
 
 test("the owner's Simkl card keeps the published counts when its stats call fails", async () => {
