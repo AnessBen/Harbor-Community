@@ -18,6 +18,10 @@ function failedRecently(failures: Map<string, number>, id: string): boolean {
   return (failures.get(id) ?? 0) > Date.now();
 }
 
+function saveIds(key: string, cache: Map<string, string | null>) {
+  localStorage.setItem(key, JSON.stringify(Object.fromEntries([...cache].filter(([, id]) => id))));
+}
+
 function loadImdbCache() {
   if (imdbLoaded) return;
   imdbLoaded = true;
@@ -37,7 +41,7 @@ function persistImdbSoon() {
   if (imdbSaveTimer) clearTimeout(imdbSaveTimer);
   imdbSaveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(IMDB_CACHE_KEY, JSON.stringify(Object.fromEntries(imdbCache)));
+      saveIds(IMDB_CACHE_KEY, imdbCache);
     } catch {
       /* ignore */
     }
@@ -136,7 +140,7 @@ function persistTmdbSoon() {
   if (tmdbSaveTimer) clearTimeout(tmdbSaveTimer);
   tmdbSaveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(TMDB_CACHE_KEY, JSON.stringify(Object.fromEntries(tmdbCache)));
+      saveIds(TMDB_CACHE_KEY, tmdbCache);
     } catch {
       /* ignore */
     }

@@ -118,5 +118,10 @@ for (const d of directions) {
     assert.equal(d.cached(app, d.id), null);
     assert.equal(await d.lookup(app, d.id), null);
     assert.equal(requests, 1);
+    assert.deepEqual(
+      JSON.parse(localStorage.getItem(d.storageKey) ?? "{}"),
+      {},
+      "the next start would not trust it, so it is not saved",
+    );
   });
 }
