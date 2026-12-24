@@ -54,6 +54,7 @@ export function ReaderBar({
   chapters,
   index,
   onJumpChapter,
+  onChapterMenuOpenChange,
   fullscreen,
   onToggleFullscreen,
   onOpenSettings,
@@ -70,6 +71,7 @@ export function ReaderBar({
   chapters: MangaChapter[];
   index: number;
   onJumpChapter: (i: number) => void;
+  onChapterMenuOpenChange?: (open: boolean) => void;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
@@ -103,7 +105,12 @@ export function ReaderBar({
 
       <div className="flex flex-1" data-tauri-drag-region />
 
-      <ChapterMenu chapters={chapters} index={index} onJump={onJumpChapter} />
+      <ChapterMenu
+        chapters={chapters}
+        index={index}
+        onJump={onJumpChapter}
+        onOpenChange={onChapterMenuOpenChange}
+      />
 
       <div className="flex flex-1" data-tauri-drag-region />
 
@@ -200,16 +207,24 @@ function ChapterMenu({
   chapters,
   index,
   onJump,
+  onOpenChange,
 }: {
   chapters: MangaChapter[];
   index: number;
   onJump: (i: number) => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    onOpenChange?.(true);
+    return () => onOpenChange?.(false);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) {
