@@ -11,6 +11,7 @@ import * as searchQuery from "../src/lib/subtitles/search-query";
 import * as language from "../src/lib/subtitles/language";
 import * as providerLabel from "../src/lib/subtitles/provider-label";
 import * as searchCache from "../src/lib/subtitles/search-cache";
+import * as resultRows from "../src/lib/subtitles/result-rows";
 import type { SearchOptions } from "../src/lib/subtitles/search";
 import type { SubResult, SubSearchQuery } from "../src/lib/subtitles/types";
 
@@ -75,6 +76,7 @@ async function panel() {
         ),
     },
     "@/lib/subtitles/search-cache": searchCache,
+    "@/lib/subtitles/result-rows": resultRows,
     "./title-suggest": { TargetBar: none, TitleSuggestDropdown: none },
   };
   const source = readFileSync(
@@ -164,6 +166,67 @@ test("the open search panel keeps its rows while it searches again with the file
   } finally {
     await p.dispose();
   }
+});
+
+const hashed = { ...playing, videoHash: "0123456789abcdef", videoSize: 700_000_000 };
+
+test("a hash that arrives during the first search lets it finish into the list", async () => {
+  contextStore.publishSubtitleContext(playing);
+  const p = await panel();
+  try {
+    await React.act(async () => p.calls[0].opts.onPartial?.([row("a")], 2));
+    assert.deepEqual(p.shown(), ["a"]);
+    await React.act(async () => contextStore.publishSubtitleContext(hashed));
+    await p.flush();
+    assert.equal(p.calls.length, 1, "the running search is not replaced");
+    await React.act(async () => p.calls[0].opts.onPartial?.([row("a"), row("b")], 1));
+    assert.deepEqual(p.shown(), ["a", "b"]);
+
+    p.calls[0].resolve([row("a"), row("b"), row("c"), row("d")]);
+    await p.flush();
+    assert.deepEqual(p.shown(), ["a", "b", "c", "d"]);
+    assert.equal(p.calls.length, 2, "the search with the hash follows it");
+    assert.equal(p.calls[1].query.videoHash, hashed.videoHash);
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("a background search never takes rows off the list", async () => {
+  for (const [found, expected] of [
+    [[], ["a", "b"]],
+    [
+      ["b", "c"],
+      ["b", "c", "a"],
+    ],
+  ]) {
+    contextStore.publishSubtitleContext(playing);
+    const p = await panel();
+    try {
+      p.calls[0].resolve([row("a"), row("b")]);
+      await p.flush();
+      await React.act(async () => contextStore.publishSubtitleContext(hashed));
+      await p.flush();
+      await React.act(async () => p.calls[1].opts.onPartial?.([], 1));
+      p.calls[1].resolve(found.map(row));
+      await p.flush();
+      assert.deepEqual(p.shown(), expected);
+      assert.doesNotMatch(document.body.textContent ?? "", /Still searching/);
+    } finally {
+      await p.dispose();
+    }
+  }
+});
+
+test("a waiting background search is dropped when the panel closes", async () => {
+  contextStore.publishSubtitleContext(playing);
+  const p = await panel();
+  await React.act(async () => p.calls[0].opts.onPartial?.([row("a")], 1));
+  await React.act(async () => contextStore.publishSubtitleContext(hashed));
+  await p.dispose();
+  p.calls[0].resolve([row("a")]);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  assert.equal(p.calls.length, 1);
 });
 
 test("a search for another title still starts from an empty list", async () => {

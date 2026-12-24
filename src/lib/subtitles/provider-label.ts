@@ -225,7 +225,7 @@ const UUID_RX = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 const GENERATED_PART_RX =
   /^(?:[0-9a-f]{16,}|[a-z0-9]{40,}|(?=[a-z0-9]{24})[a-z]*(?:\d+[a-z]+){3,}\d*)$/i;
 
-/** Ids and tokens say nothing about the release, and a token must not reach the subtitle addons. */
+/** Ids and tokens say nothing about the release. A token must also never reach the subtitle addons. */
 function isOpaqueStem(stem: string): boolean {
   if (UUID_RX.test(stem)) return true;
   return stem

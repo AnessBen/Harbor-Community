@@ -33,6 +33,7 @@ import {
   type SubtitleSearchCacheEntry,
   type SubtitleSearchCacheScope,
 } from "@/lib/subtitles/search-cache";
+import { mergeSubtitleRows } from "@/lib/subtitles/result-rows";
 import { TargetBar, TitleSuggestDropdown } from "./title-suggest";
 
 type TitleTarget = {
@@ -141,6 +142,8 @@ export function SearchSection(
   const lastAutoSearchKey = useRef<string | null>(null);
   const lastAutoTitleKey = useRef<string | null>(null);
   const searchSeq = useRef(0);
+  const refineSeq = useRef(0);
+  const activeSearch = useRef<Promise<unknown>>(Promise.resolve());
   const coordsTouchedRef = useRef(false);
   const [pendingSources, setPendingSources] = useState(0);
   const resultStreamHints = useMemo<StreamHints>(
@@ -238,8 +241,29 @@ export function SearchSection(
     };
   }, [authKey]);
 
-  // `keepRows` searches in the background and swaps the list in once, so the rows being read stay put.
-  const run = async (tgt: TitleTarget, keepRows = false) => {
+  useEffect(
+    () => () => {
+      refineSeq.current += 1;
+    },
+    [],
+  );
+
+  const run = (tgt: TitleTarget, keepRows = false) => {
+    const search = runSearch(tgt, keepRows);
+    activeSearch.current = search.catch(() => {});
+    return search;
+  };
+
+  /** Searches again once the running search is done, unless another one or a closed panel made it pointless. */
+  const refine = async (tgt: TitleTarget) => {
+    const seq = searchSeq.current;
+    const turn = ++refineSeq.current;
+    await activeSearch.current;
+    if (seq === searchSeq.current && turn === refineSeq.current) await run(tgt, true);
+  };
+
+  // `keepRows` searches in the background and merges the list in once, so the rows being read stay put.
+  const runSearch = async (tgt: TitleTarget, keepRows: boolean) => {
     const seq = ++searchSeq.current;
     if (!keepRows) {
       setLoading(true);
@@ -286,8 +310,9 @@ export function SearchSection(
         setResults(partial);
         if (partial.length > 0) setLoading(false);
       };
-      const r = await searchSubtitles(searchQuery, searchOpts);
+      const found = await searchSubtitles(searchQuery, searchOpts);
       if (seq !== searchSeq.current) return;
+      const r = keepRows ? mergeSubtitleRows(found, shownRowsRef.current ?? []) : found;
       setResults(r);
       if (subtitleSearchResultsMayBeCached(scope, r)) {
         searchCache.set(cacheKeyFor(tgt, playing?.filename), {
@@ -342,7 +367,7 @@ export function SearchSection(
       setResults(cached);
       return;
     }
-    void run(target, fileDetailsOnly);
+    void (fileDetailsOnly ? refine(target) : run(target));
   }, [addons, addonsLoading, target, playingTarget, playbackContext, settings]);
 
   useEffect(() => {
