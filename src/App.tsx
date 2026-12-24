@@ -10,7 +10,7 @@ import { loadGamesStyles } from "@/lib/games-styles";
 import { HarborLoader } from "@/components/harbor-loader";
 import { GameRouteLoading } from "@/views/games/game-route-loading";
 import { onBackButtonPress } from "@tauri-apps/api/app";
-import { hasBackHandlers, subscribeBackHandlers } from "@/lib/back-intercept";
+import { hasBackHandlers } from "@/lib/back-intercept";
 import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { SportsAccessGate } from "@/views/sports/access-gate";
@@ -33,7 +33,7 @@ import { lazyView as lazy, preloadableView } from "@/lib/lazy-view";
 import { sceneHomeEnabled, supportsSceneTheme, SuspendScene } from "@/lib/scene/scene-page";
 import { StandardHome } from "@/views/home/standard-home";
 import { startIdleAway } from "@/lib/social/idle-away";
-import { requestAppBack } from "@/lib/app-back";
+import { hasInPageBack, requestAppBack, subscribeInPageBack } from "@/lib/app-back";
 import { FloatingBack } from "@/chrome/floating-back";
 import { ensureStaticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { ensureCuratedLogos } from "@/lib/curated-logos";
@@ -1239,7 +1239,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
       listener = undefined;
     };
     const sync = () => {
-      if (!bpBack && !searchOpen && !canGoBack && !hasBackHandlers()) return stop();
+      // Tabs such as Manga keep their own pages, which are not in the view stack.
+      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack()) return stop();
       listener ??= onBackButtonPress(() => {
         if (bpBack) void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
         else if (searchOpen) setSearchOpen(false);
@@ -1248,7 +1249,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       void listener.catch(() => {});
     };
     sync();
-    const unsubscribe = subscribeBackHandlers(sync);
+    const unsubscribe = subscribeInPageBack(sync);
     return () => {
       unsubscribe();
       stop();

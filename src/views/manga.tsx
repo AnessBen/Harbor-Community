@@ -8,6 +8,7 @@ import { LazyMount } from "@/components/lazy-mount";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { useScrollMemory, useView } from "@/lib/view";
+import { consumeBack } from "@/lib/back-intercept";
 import { useLocalBackCapability } from "@/lib/use-local-back-capability";
 import {
   activeMangaSource,
@@ -166,6 +167,8 @@ export function MangaView() {
       const m = modeRef.current;
       if (m.screen === "browse") return;
       e.preventDefault();
+      // An open menu or panel over the page closes first.
+      if (consumeBack()) return;
       if (m.screen === "reader") setMode({ screen: "detail", mangaId: m.mangaId });
       else if ((m.screen === "downloads" || m.screen === "browse-extension") && m.from)
         setMode({ screen: "detail", mangaId: m.from });

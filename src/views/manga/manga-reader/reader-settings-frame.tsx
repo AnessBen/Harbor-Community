@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { pushBackHandler } from "@/lib/back-intercept";
 
 export type ReaderSettingsCategory<T extends string> = {
   id: T;
@@ -42,8 +43,15 @@ export function ReaderSettingsFrame<T extends string>({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setClosing(true);
     };
+    const removeBack = pushBackHandler(() => {
+      setClosing(true);
+      return true;
+    });
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      removeBack();
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   const visible = shown && !closing;
@@ -52,9 +60,9 @@ export function ReaderSettingsFrame<T extends string>({
       <div
         aria-hidden
         onClick={() => setClosing(true)}
-        className={`fixed inset-0 z-[87] bg-black/45 backdrop-blur-[2px] transition-opacity duration-200 ease-out ${visible ? "opacity-100" : "opacity-0"}`}
+        className={`fixed inset-0 z-[93] bg-black/45 backdrop-blur-[2px] transition-opacity duration-200 ease-out ${visible ? "opacity-100" : "opacity-0"}`}
       />
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 top-4 z-[88] flex flex-col items-center justify-end px-4 max-sm:px-2 [@media(max-height:560px)]:bottom-3">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 top-4 z-[94] flex flex-col items-center justify-end px-4 max-sm:px-2 [@media(max-height:560px)]:bottom-3">
         <div
           dir={direction}
           data-reader-panel

@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useReaderChrome } from "../src/views/manga/manga-reader/hooks/use-reader-chrome";
+import { consumeBack, hasBackHandlers } from "../src/lib/back-intercept";
 import { ReaderBar } from "../src/views/manga/manga-reader/reader-bar";
 
 function Fixture() {
@@ -88,6 +89,14 @@ test("the reader bars stay up while the chapter list is open", async (t) => {
     assert.equal(shown(), true);
     await wait(2700);
     assert.equal(shown(), false, "the bars hide again after the list closes");
+
+    assert.equal(hasBackHandlers(), false);
+    await act(async () =>
+      doc.querySelector<HTMLButtonElement>("[data-manga-reader-chapters] > button")!.click(),
+    );
+    await act(async () => assert.equal(consumeBack(), true));
+    assert.equal(doc.querySelector("[data-manga-reader-chapter-menu]"), null, "Back closes it");
+    assert.equal(hasBackHandlers(), false);
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of prior) {

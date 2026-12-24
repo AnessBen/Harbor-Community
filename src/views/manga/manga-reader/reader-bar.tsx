@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Tooltip } from "@/views/detail/tooltip";
+import { pushBackHandler } from "@/lib/back-intercept";
 import { t, useT } from "@/lib/i18n";
 import { listMangaSources } from "@/lib/manga/sources";
 import {
@@ -241,10 +242,15 @@ function ChapterMenu({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const removeBack = pushBackHandler(() => {
+      setOpen(false);
+      return true;
+    });
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(raf);
+      removeBack();
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };

@@ -1,3 +1,5 @@
+import { hasBackHandlers, subscribeBackHandlers } from "./back-intercept";
+
 /** Keep the visible command and the actual side-button path equivalent. */
 export function requestAppBack(
   canGoBack: boolean,
@@ -30,5 +32,18 @@ export function subscribeLocalBackCapability(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+  };
+}
+
+/** Whether an open panel or a page inside the current tab would answer Back. */
+export function hasInPageBack(): boolean {
+  return hasBackHandlers() || hasLocalBackCapability();
+}
+export function subscribeInPageBack(listener: () => void): () => void {
+  const stopHandlers = subscribeBackHandlers(listener);
+  const stopLocal = subscribeLocalBackCapability(listener);
+  return () => {
+    stopHandlers();
+    stopLocal();
   };
 }

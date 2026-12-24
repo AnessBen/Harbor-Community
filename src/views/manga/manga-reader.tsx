@@ -2180,7 +2180,7 @@ export function MangaReader({
         />
       )}
 
-      {!persistenceDisabled && controlsVisible && !loading && !failed && (
+      {!persistenceDisabled && controlsVisible && !chapterMenuOpen && !loading && !failed && (
         <button
           type="button"
           onClick={() => setBookmarksOpen((v) => !v)}
@@ -2192,18 +2192,23 @@ export function MangaReader({
         </button>
       )}
 
-      {!disableMangaPersistence && controlsVisible && !loading && !failed && effMode === "long" && (
-        <button
-          type="button"
-          onClick={() => patchPrefs({ enablePageDownload: !prefs.enablePageDownload })}
-          onMouseDown={(e) => e.preventDefault()}
-          className={`absolute end-6 top-[124px] z-[92] grid h-11 w-11 place-items-center rounded-full bg-canvas/85 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5)] backdrop-blur-md transition duration-150 hover:text-accent active:scale-90 ${prefs.enablePageDownload ? "text-accent" : "text-ink-muted"}`}
-          aria-label={t("Download page")}
-          aria-pressed={prefs.enablePageDownload}
-        >
-          <Download size={19} />
-        </button>
-      )}
+      {!disableMangaPersistence &&
+        controlsVisible &&
+        !chapterMenuOpen &&
+        !loading &&
+        !failed &&
+        effMode === "long" && (
+          <button
+            type="button"
+            onClick={() => patchPrefs({ enablePageDownload: !prefs.enablePageDownload })}
+            onMouseDown={(e) => e.preventDefault()}
+            className={`absolute end-6 top-[124px] z-[92] grid h-11 w-11 place-items-center rounded-full bg-canvas/85 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5)] backdrop-blur-md transition duration-150 hover:text-accent active:scale-90 ${prefs.enablePageDownload ? "text-accent" : "text-ink-muted"}`}
+            aria-label={t("Download page")}
+            aria-pressed={prefs.enablePageDownload}
+          >
+            <Download size={19} />
+          </button>
+        )}
 
       {!privateReading && bookmarksOpen && (
         <BookmarksPanel
