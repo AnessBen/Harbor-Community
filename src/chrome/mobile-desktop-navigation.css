@@ -877,6 +877,14 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     min-width: 0;
   }
 
+  @media (max-width: 400px) {
+    html[data-harbor-phone-layout]
+      [data-manga-reader-bar]
+      button[aria-label]:not([data-manga-reader-chapters] *) {
+      width: clamp(28px, 9vw, 34px);
+    }
+  }
+
   html[data-harbor-phone-layout] [data-manga-reader-chapters] {
     min-width: 0;
     flex: 0 1 auto;
