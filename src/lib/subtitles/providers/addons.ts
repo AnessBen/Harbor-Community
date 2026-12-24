@@ -128,6 +128,7 @@ function isEnough(rows: RawAddonSub[], addonBase: string, langs: string[]): bool
 
 /** How long plain rows wait for the file-matched answer once they are in. */
 export const HINTED_GRACE_MS = 3_000;
+const OTHER_IDS_GRACE_MS = 3_000;
 
 async function callOne(
   addon: Addon,
@@ -237,35 +238,32 @@ export async function searchAddons(
         .slice(0, 3);
       const langs = q.langs ?? [];
       const base = transportBase(addon.transportUrl);
-      const found: RawAddonSub[] = [];
-      const fallback: RawAddonSub[] = [];
-      const keepFallback = (rows: RawAddonSub[]) => {
-        fallback.push(...rows);
-      };
-      const deadline = Date.now() + timeoutMs;
-      const result = (await withSubtitleTimeout<RawAddonSub[] | null>(
-        (async () => {
-          for (const candidate of alternatives) {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) break;
-            const subtitles = await callOne(
-              addon,
-              type,
-              candidate,
-              extra,
-              langs,
-              remaining,
-              keepFallback,
-              plainFallback,
-            );
-            found.push(...subtitles);
-            if (isEnough(subtitles, base, langs)) return found;
-          }
-          return null;
-        })(),
-        timeoutMs,
-        null,
-      )) ?? [...found, ...fallback];
+      const result: RawAddonSub[] = [];
+      let deadline = Date.now() + timeoutMs;
+      for (const candidate of alternatives) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const arrived: RawAddonSub[] = [];
+        const reply = await withSubtitleTimeout<RawAddonSub[] | null>(
+          callOne(
+            addon,
+            type,
+            candidate,
+            extra,
+            langs,
+            remaining,
+            (rows) => arrived.push(...rows),
+            plainFallback,
+          ),
+          remaining,
+          null,
+        );
+        result.push(...(reply ?? arrived));
+        if (isEnough(result, base, langs)) break;
+        // Rows the user can load are held back only OTHER_IDS_GRACE_MS for ids that may have their language.
+        if (result.some((row) => isUsable(row, base)))
+          deadline = Math.min(deadline, Date.now() + OTHER_IDS_GRACE_MS);
+      }
       dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
       return result;
     }),
