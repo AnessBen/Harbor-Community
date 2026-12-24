@@ -5,7 +5,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { t } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
-import { imageLangPriority } from "@/lib/providers/tmdb/tmdb-image-lang";
+import { imageLangRank } from "@/lib/providers/tmdb/tmdb-image-lang";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
 import { fetchMovieAssets } from "@/lib/providers/tmdb/tmdb-images";
 import { ModalShell, useModalExit } from "../modal-shell";
@@ -23,13 +23,21 @@ async function posterUrls(meta: Meta, key: string, signal: AbortSignal) {
   const images = await fetchMovieAssets(key, source.id, source.language);
   signal.throwIfAborted();
   if (!images) throw new Error("Poster request failed");
-  const primary = imageLangPriority()[0] ?? source.language?.split("-")[0]?.toLowerCase() ?? null;
-  return [...(images.posters ?? [])]
+  // Rank each language once, even when a title has hundreds of posters.
+  const ranks = new Map<string | null, number>();
+  function rank(language?: string | null) {
+    const iso = language ?? null;
+    const cached = ranks.get(iso);
+    if (cached !== undefined) return cached;
+    const value = imageLangRank(iso, source?.language);
+    ranks.set(iso, value);
+    return value;
+  }
+  return (images.posters ?? [])
     .filter((p) => p.file_path)
     .sort(
       (a, b) =>
-        Number(b.iso_639_1 === primary) - Number(a.iso_639_1 === primary) ||
-        (b.vote_average ?? 0) - (a.vote_average ?? 0),
+        rank(b.iso_639_1) - rank(a.iso_639_1) || (b.vote_average ?? 0) - (a.vote_average ?? 0),
     )
     .map((p) => IMG + "/w342" + p.file_path);
 }
@@ -158,22 +166,17 @@ export function PosterPicker({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    if (!message) return;
+    if (!message || saving) return;
     const timer = setTimeout(() => setMessage(""), 2500);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [message, saving]);
   async function download(url: string, index: number) {
     setSaving(true);
     setMessage(t("Downloading..."));
     try {
-      const slug =
-        meta.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") || "media";
       const result = await saveImageToDisk(
         rendition(url, "original"),
-        slug + "-poster-" + (index + 1),
+        (meta.name.trim() || "media") + "-poster-" + (index + 1),
       );
       setMessage(result.saved ? t("Saved to disk") : "");
     } catch {
@@ -229,7 +232,6 @@ export function PosterPicker({
       <div
         ref={grid}
         className="mx-3 grid max-h-[394px] min-h-0 grid-cols-3 gap-3 overflow-y-auto overscroll-contain p-2 [@media(min-height:840px)]:max-h-[595px]"
-        data-tv-nav-zone="poster-picker"
       >
         {options.map((url, i) => (
           <div key={url} data-poster={url} className="group relative aspect-[2/3]">
@@ -274,11 +276,11 @@ export function PosterPicker({
         ))}
         {(loadFailed || !urls || options.length < 2) && (
           <p role="status" className="col-span-3 py-4 text-center text-sm text-ink-muted">
-            {loadFailed || failed.size > 0
-              ? t("Could not load image.")
-              : urls
-                ? t("poster.empty")
-                : t("Loading…")}
+            {!urls && !loadFailed
+              ? t("Loading…")
+              : loadFailed || failed.size > 0
+                ? t("Could not load image.")
+                : t("poster.empty")}
           </p>
         )}
       </div>

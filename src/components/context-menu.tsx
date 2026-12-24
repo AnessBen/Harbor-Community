@@ -594,7 +594,16 @@ export function ContextMenu() {
         />,
       );
     }
-    if (organizedMedia && !isPlayer && !episodeScope) {
+    // Details replaces unresolved Simkl IDs. Never pin artwork to a temporary key.
+    if (
+      organizedMedia &&
+      !isPlayer &&
+      !episodeScope &&
+      !state.target.hidePosterPicker &&
+      !meta.id.startsWith("simkl:") &&
+      appSettings.tmdbKey?.trim() &&
+      !appSettings.addonOnlyMetadata
+    ) {
       items.push(
         <Item
           key="poster-picker"

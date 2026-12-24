@@ -992,6 +992,7 @@ export const ContinueCard = memo(function ContinueCard({
   const onCardContext = (e: React.MouseEvent) =>
     openContextMenu(e, {
       kind: "meta",
+      hidePosterPicker: true,
       meta,
       isValid: commands.isValid,
       watchScope: item.type === "series" ? "episode" : "title",

@@ -47,6 +47,7 @@ export type ContextMenuTarget = ContentContext & {
         kind: "meta";
         meta: Meta;
         posterForPicker?: string;
+        hidePosterPicker?: boolean;
         membership?: MembershipContext;
         primary?: ActionSource;
         extra?: ActionSource;
