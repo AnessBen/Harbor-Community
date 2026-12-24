@@ -67,6 +67,13 @@ export function fetchFromServer(
   return isTauri ? safeFetchBytes(url, init, timeoutMs, undefined, true) : fetch(url, init);
 }
 
+// A router or NAS page also answers with 200, but not with a JSON object.
+export async function isStreamServerReply(res: Response): Promise<boolean> {
+  if (!res.ok) return false;
+  const body: unknown = await res.json().catch(() => null);
+  return !!body && typeof body === "object";
+}
+
 let probeCache: { ok: boolean; at: number; base: string } | null = null;
 
 export type CastServerStatus = {
@@ -155,8 +162,8 @@ async function httpProbe(force: boolean, base: string): Promise<boolean> {
       { method: "GET", signal: ctrl.signal },
       PROBE_TIMEOUT_MS,
     );
+    const ok = await isStreamServerReply(res);
     window.clearTimeout(timer);
-    const ok = res.ok;
     if (ok) probeCache = { ok, at: Date.now(), base };
     else probeCache = null;
     return ok;

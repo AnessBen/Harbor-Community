@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { t as tr } from "@/lib/i18n";
 import { useT } from "@/lib/i18n";
-import { fetchFromServer } from "@/lib/stremio-server";
+import { fetchFromServer, isStreamServerReply } from "@/lib/stremio-server";
 import { Section, ToggleRow } from "../shared";
 import { ROW_ACTION, ROW_DESC, SettingGroup, SettingRow } from "../kit";
 import { BADGE_BASE } from "./choice";
@@ -38,7 +38,7 @@ async function probeServer(url: string): Promise<TestResult> {
       { method: "GET", signal: ctrl.signal },
       TEST_TIMEOUT_MS,
     );
-    if (!res.ok)
+    if (!(await isStreamServerReply(res)))
       return {
         ok: false,
         message: tr("The server answered with status {status}. Is that a streaming server?", {
