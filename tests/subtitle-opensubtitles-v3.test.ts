@@ -143,6 +143,43 @@ test("a late plain reply is kept when the grace would run past the search deadli
   );
 });
 
+for (const [name, hashReply, expected] of [
+  ["a 404", () => new Response("", { status: 404 }), ["os3:plain"]],
+  ["an empty list", () => Response.json({ subtitles: [] }), ["os3:plain"]],
+  [
+    "one row",
+    () => Response.json({ subtitles: [{ ...liveRow, id: "h", url: "https://subs.test/h.srt" }] }),
+    ["os3:h", "os3:plain"],
+  ],
+] as const) {
+  test(`a quick hash reply with ${name} waits for slow plain rows`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    const plainRow = { ...liveRow, id: "plain" };
+    t.mock.method(
+      globalThis,
+      "fetch",
+      (url: string) =>
+        new Promise<Response>((resolve) =>
+          url === hashedUrl
+            ? setTimeout(() => resolve(hashReply()), 200)
+            : setTimeout(() => resolve(Response.json({ subtitles: [plainRow] })), 3_500),
+        ),
+    );
+    let rows: Awaited<ReturnType<typeof searchOpenSubtitlesV3>> | null = null;
+    void searchOpenSubtitlesV3(hashed).then((r) => {
+      rows = r;
+    });
+    for (let ms = 0; ms < 4_000 && rows == null; ms += 100) {
+      t.mock.timers.tick(100);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    }
+    assert.deepEqual(
+      rows?.map((r) => r.id),
+      expected,
+    );
+  });
+}
+
 test("without the plain fallback OpenSubtitles gets only the request with the hash", async (t) => {
   const urls: string[] = [];
   t.mock.method(globalThis, "fetch", reply(urls));
