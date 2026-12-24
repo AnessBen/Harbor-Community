@@ -18,6 +18,7 @@ import { Tooltip } from "@/views/detail/tooltip";
 import { pushBackHandler } from "@/lib/back-intercept";
 import { t, useT } from "@/lib/i18n";
 import { listMangaSources } from "@/lib/manga/sources";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import {
   chapterSourceOf,
   loadChapterSource,
@@ -173,7 +174,7 @@ export function ReaderBar({
           <Moon size={19} />
         </button>
       </Tooltip>
-      <PhoneRemoteButton />
+      {!isMobilePhoneLayout() && <PhoneRemoteButton />}
       <Tooltip label={fullscreen ? t("Exit fullscreen") : t("Fullscreen")} side="bottom">
         <button
           type="button"

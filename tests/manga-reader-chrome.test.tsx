@@ -65,6 +65,7 @@ test("the reader bars stay up while the chapter list is open", async (t) => {
   try {
     await act(async () => root.render(<Fixture />));
     assert.equal(shown(), true);
+    assert.ok(doc.querySelector('[aria-label="Control from your phone"]'));
 
     await wait(2000);
     await act(async () =>
