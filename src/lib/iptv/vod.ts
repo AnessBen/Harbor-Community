@@ -41,11 +41,14 @@ export function isExternalPlaylistId(id: string): boolean {
   return id.startsWith("iptv:") || id.startsWith("vod:");
 }
 
+// Marks count as letters: in Hindi or Thai they alone can tell two titles apart.
 function norm(s: string): string {
-  return s
+  const key = s
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
+  return key || s.trim();
 }
 
 function numberFallbackEpisodes(episodes: VodEpisode[]): void {
