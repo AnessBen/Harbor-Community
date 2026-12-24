@@ -265,6 +265,89 @@ test("a filename match that comes after the grace loses to the bare rows", async
   );
 });
 
+const rowsIn = (langs: Record<string, string>) =>
+  Response.json({
+    subtitles: Object.entries(langs).map(([label, lang]) => ({
+      id: label,
+      url: `https://cdn.example.test/${label}.srt`,
+      lang,
+      label,
+    })),
+  });
+
+test("a file-matched reply without the user's language is joined by the plain rows", async (t) => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", (url: string) => {
+    requests.push(url);
+    return Promise.resolve(
+      url.includes("filename=")
+        ? rowsIn({ matched: "spa", both: "ger" })
+        : rowsIn({ both: "ger", plain: "ara" }),
+    );
+  });
+  const rows = await searchSubtitles(query, options);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(rows.map((row) => row.label).sort(), ["both", "matched", "plain"]);
+});
+
+test("a file-matched reply in the user's language needs no plain request", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(rowsIn({ other: "spa", matched: "ara" })),
+  );
+  assert.equal((await searchSubtitles(query, options)).length, 2);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("without a preferred language any file-matched reply is enough", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(rowsIn({ matched: "spa" })),
+  );
+  await searchSubtitles({ ...query, langs: [] }, { ...options, preferredLangs: [] });
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+for (const delay of [0, 6_000]) {
+  test(`file-matched rows after ${delay} ms survive a plain request that never answers`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    t.mock.method(globalThis, "fetch", (url: string) =>
+      url.includes("filename=")
+        ? new Promise<Response>((resolve) =>
+            setTimeout(() => resolve(rowsIn({ matched: "spa" })), delay),
+          )
+        : new Promise(() => {}),
+    );
+    const search = searchSubtitles(query, options);
+    for (let ms = 0; ms < 16_000; ms += 500) {
+      t.mock.timers.tick(500);
+      await flush();
+    }
+    assert.deepEqual(
+      (await search).map((row) => row.label),
+      ["matched"],
+    );
+  });
+}
+
+test("a late file-matched reply without the user's language keeps the plain rows", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (url: string) =>
+      new Promise<Response>((resolve) => {
+        const hinted = url.includes("filename=");
+        const body = hinted ? rowsIn({ matched: "spa" }) : rowsIn({ plain: "ara" });
+        setTimeout(() => resolve(body), hinted ? 6_000 : 500);
+      }),
+  );
+  const search = searchSubtitles(query, options);
+  for (let ms = 0; ms < 8_000; ms += 500) {
+    t.mock.timers.tick(500);
+    await flush();
+  }
+  assert.deepEqual((await search).map((row) => row.label).sort(), ["matched", "plain"]);
+});
+
 test("a search without the plain fallback sends each addon only the request with file details", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const fetch = t.mock.method(globalThis, "fetch", () => new Promise(() => {}));

@@ -4,7 +4,7 @@ import { isLocalNetworkUrl } from "@/lib/local-network";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { dlog } from "@/lib/debug";
 import type { SubResult, SubSearchQuery } from "../types";
-import { isPlausibleLang, normalizeLang } from "../language";
+import { isPlausibleLang, langScore, normalizeLang } from "../language";
 import { withSubtitleTimeout } from "../autoload";
 import {
   classifyProviderSubtitleMetadata,
@@ -124,6 +124,7 @@ async function callOne(
   type: string,
   id: string,
   extra: string,
+  langs: string[],
   timeoutMs: number,
   keepFallback: (rows: RawAddonSub[]) => void,
   plainFallback: boolean,
@@ -136,6 +137,8 @@ async function callOne(
   // DNS-rebinding guard.
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
   const startedAt = Date.now();
+  // A hash or name can narrow the reply to other languages, so only rows the user can read stand alone.
+  const enough = (rows: RawAddonSub[]) => rows.some((row) => langScore(row.lang, langs) >= 0);
   try {
     if (!extra) {
       return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
@@ -145,19 +148,20 @@ async function callOne(
     if (!plainFallback) return await hinted;
     const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
-    if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
+    if (enough(early) || Date.now() - startedAt >= timeoutMs) return early;
 
     // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which wins whenever it comes first.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
+    void hinted.then(keepFallback);
     void bare.then(keepFallback);
     return await Promise.race([
-      hinted.then((rows) => (rows.length > 0 ? rows : bare)),
+      hinted.then(async (rows) => (enough(rows) ? rows : [...rows, ...(await bare)])),
       bare.then((rows) =>
         rows.length > 0
           ? withSubtitleTimeout(
-              hinted.then((matched) => (matched.length > 0 ? matched : rows)),
+              hinted.then((matched) => (enough(matched) ? matched : [...matched, ...rows])),
               HINTED_GRACE_MS,
               rows,
             )
@@ -239,6 +243,7 @@ export async function searchAddons(
                 type,
                 candidate,
                 extra,
+                q.langs ?? [],
                 remaining,
                 keepFallback,
                 plainFallback,
