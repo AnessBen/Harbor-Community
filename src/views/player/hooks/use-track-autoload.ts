@@ -436,11 +436,24 @@ export function useTrackAutoload(params: {
         langs,
       });
       const movieHashStageKey = `${key}|moviehash`;
+      // Every provider gets the source's own hash in the first search, so hashing that file again finds nothing new.
       const shouldResolveMovieHash =
-        canResolveVideoHash(src) && !autoSubStagesRef.current.has(movieHashStageKey);
+        !declaresVideoHash(src) &&
+        canResolveVideoHash(src) &&
+        !autoSubStagesRef.current.has(movieHashStageKey);
       if (shouldResolveMovieHash) autoSubStagesRef.current.add(movieHashStageKey);
-      const movieHashPromise = shouldResolveMovieHash ? resolveVideoHash(src) : null;
-      if (movieHashPromise) movieHashRef.current = { url: src.url, result: movieHashPromise };
+      const movieHashPromise = shouldResolveMovieHash
+        ? resolveVideoHash(src, HASH_TIMEOUT_MS)
+        : null;
+      if (movieHashPromise) {
+        movieHashRef.current = { url: src.url, result: movieHashPromise };
+        // Published at once, so a panel opened while the first search still runs already sends it.
+        void movieHashPromise.then((file) => {
+          if (!file.videoHash || !isActive()) return;
+          if (movieHashRef.current?.url === src.url) movieHashRef.current.value = file;
+          publishContext(file);
+        });
+      }
       const b = bridgeRef.current;
       if (!b || !isActive()) {
         console.warn("[subs/autoload] no bridge ready, skipping");
@@ -540,8 +553,11 @@ export function useTrackAutoload(params: {
         const bridge = bridgeRef.current;
         if (!bridge || !isActive()) return 0;
         const staged = movieHashRef.current?.url === src.url ? movieHashRef.current.result : null;
-        const known = staged ? await staged : {};
-        const movieHash = known.videoHash ? known : await resolveVideoHash(src);
+        const known = staged ? await raceTimeout(staged, REFRESH_HASH_TIMEOUT_MS) : {};
+        const movieHash =
+          known == null || known.videoHash || declaresVideoHash(src)
+            ? known
+            : await resolveVideoHash(src, REFRESH_HASH_TIMEOUT_MS);
         if (!isActive()) return 0;
         const skipUrls = new Set(
           (snapRef.current.subtitleTracks ?? []).map((t) => t.url ?? "").filter(Boolean),
@@ -561,7 +577,8 @@ export function useTrackAutoload(params: {
       };
       setRefreshReady(true);
       setInitialSearches((count) => count + 1);
-      const firstFound = new Set<string>();
+      const loadedUrls = new Set<string>();
+      const passedOverUrls = new Set<string>();
       try {
         const res = await fetchSubtitlesIntoPlayer({
           ...base,
@@ -569,7 +586,8 @@ export function useTrackAutoload(params: {
           shouldAutoSelect,
           isActive,
         });
-        for (const url of res.foundUrls) firstFound.add(url);
+        for (const url of res.addedUrls) loadedUrls.add(url);
+        for (const url of res.foundUrls) if (!loadedUrls.has(url)) passedOverUrls.add(url);
         if (isActive() && res.selected) autoSubSourceRef.current = res.selected.url;
         if (isActive()) setGenerated(res.generated);
         console.info(`[subs/autoload] unified stage found ${res.found}, added ${res.added} tracks`);
@@ -586,20 +604,14 @@ export function useTrackAutoload(params: {
           .then(async ({ videoHash, videoSize }) => {
             if (!videoHash || !isActive()) return;
             console.info("[subs/autoload] moviehash ready", { videoSize });
-            if (movieHashRef.current?.url === src.url) {
-              movieHashRef.current.value = { videoHash, videoSize };
-            }
-            publishContext({ videoHash, videoSize });
             const bridge = bridgeRef.current;
             if (!bridge) return;
-            // Rows the first search already found were added or passed over; only new matches load.
             const skipUrls = new Set([
-              ...firstFound,
+              ...loadedUrls,
               ...(snapRef.current.subtitleTracks ?? [])
                 .map((track) => track.url ?? "")
                 .filter(Boolean),
             ]);
-            const anotherHash = videoHash.toLowerCase() !== streamFile.videoHash?.toLowerCase();
             setInitialSearches((count) => count + 1);
             try {
               const result = await fetchSubtitlesIntoPlayer({
@@ -608,16 +620,16 @@ export function useTrackAutoload(params: {
                 videoHash,
                 videoSize,
                 providers: {
-                  // OpenSubtitles and addons got the source's own hash in the first search; ask again only for another one.
-                  opensubtitles: anotherHash && enabled.opensubtitles !== false,
+                  opensubtitles: enabled.opensubtitles !== false,
                   wyzie: false,
-                  addons: anotherHash,
+                  addons: true,
                   extras: "hash-only",
                 },
                 // The first search already sent addons and OpenSubtitles the plain request.
                 plainAddonFallback: false,
                 shouldAutoSelect: shouldAutoSelectLateHash,
                 skipUrls,
+                passedOverUrls,
                 isActive,
               });
               if (isActive() && result.selected) {
@@ -1271,12 +1283,22 @@ function canResolveVideoHash(src: PlayerSrc): boolean {
   return !!src.url && !src.url.startsWith("blob:") && !isLoopback(src.url);
 }
 
+function declaresVideoHash(src: PlayerSrc): boolean {
+  return !!src.streamRef?.videoHash && !!src.streamRef.videoSize;
+}
+
+/** The hash stage waits for the first search anyway, so a slow server gets this long. */
+const HASH_TIMEOUT_MS = 8_000;
+/** Someone pressed refresh and is waiting. */
+const REFRESH_HASH_TIMEOUT_MS = 1_800;
+
 function raceTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 }
 
 async function resolveVideoHash(
   src: PlayerSrc,
+  timeoutMs: number,
 ): Promise<{ videoHash?: string; videoSize?: number }> {
   if (!canResolveVideoHash(src)) return {};
   try {
@@ -1287,7 +1309,7 @@ async function resolveVideoHash(
         // Only the played file's exact size may seed the hash; a torrent's whole-pack size would not.
         size: src.streamRef?.videoSize ?? undefined,
       }),
-      1800,
+      timeoutMs,
     );
     if (mh?.hash) return { videoHash: mh.hash, videoSize: mh.size };
   } catch {

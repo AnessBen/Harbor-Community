@@ -484,6 +484,47 @@ test("a search reports every subtitle it found, added or not", async () => {
   );
 });
 
+test("a subtitle passed over earlier loads only once it is known to match the file", async () => {
+  const loaded: SubResult = { ...fallback, id: "loaded", url: "https://subs.test/loaded.srt" };
+  const matched: SubResult = { ...secondAligned, hash: "moviehash" };
+  const calls: Array<{ url: string; select: boolean }> = [];
+  const rows = [top, fallback, { ...loaded, hash: "moviehash" as const }, matched];
+  const result = await fetchSubtitlesIntoPlayer(
+    {
+      bridge: {
+        addSubtitle: async (url, _lang, _title, select, metadata) => {
+          calls.push({ url: metadata?.originalUrl ?? url, select: select === true });
+          return true;
+        },
+      } as never,
+      src: {
+        url: "https://media.test/episode.mkv",
+        meta: { id: "tt123", type: "series", name: "Show" },
+      } as never,
+      settings: { subProvidersEnabled: {} } as never,
+      addons: [],
+      langs: ["en"],
+      searchImdbId: "tt123",
+      candidateIds: ["tt123:1:1"],
+      durationSec: 120,
+      isActive: () => true,
+      shouldAutoSelect: () => true,
+      skipUrls: new Set([loaded.url]),
+      passedOverUrls: new Set(rows.map((row) => row.url)),
+    },
+    {
+      search: async (_query, opts) => {
+        opts.onPartial?.(rows, 0);
+        return rows;
+      },
+      prepare: async (input: SubtitlePreparationInput) => prepared(input.url),
+    },
+  );
+  assert.deepEqual(calls, [{ url: matched.url, select: true }]);
+  assert.deepEqual(result.addedUrls, [matched.url]);
+  assert.equal(result.foundUrls.length, 4);
+});
+
 test("a known hash still searches Podnapisi when SubDL and SubSource are off", async () => {
   let extra: { enabled?: Record<string, boolean> } | undefined;
   await fetchSubtitlesIntoPlayer(
