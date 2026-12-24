@@ -2,13 +2,21 @@ import { useEffect, useState } from "react";
 import { lruSet } from "../../cache";
 import { get } from "./tmdb-client";
 
+const FAILED_LOOKUP_MS = 60_000;
+
 const IMDB_CACHE_MAX = 3000;
 const IMDB_CACHE_KEY = "harbor.tmdb.imdb.v1";
 const imdbCache = new Map<string, string | null>();
+const imdbFailedUntil = new Map<string, number>();
 const inflightImdb = new Map<string, Promise<string | null>>();
 const imdbSubs = new Map<string, Set<() => void>>();
 let imdbLoaded = false;
 let imdbSaveTimer: number | null = null;
+
+// A failed request counts as "no id" only for a while, so posters stop waiting but the title is asked again.
+function failedRecently(failures: Map<string, number>, id: string): boolean {
+  return (failures.get(id) ?? 0) > Date.now();
+}
 
 function loadImdbCache() {
   if (imdbLoaded) return;
@@ -17,7 +25,8 @@ function loadImdbCache() {
     const raw = localStorage.getItem(IMDB_CACHE_KEY);
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, string | null>;
-      for (const [k, v] of Object.entries(obj)) imdbCache.set(k, v);
+      // A saved null may be a failed request, so only real ids are trusted across starts.
+      for (const [k, v] of Object.entries(obj)) if (v) imdbCache.set(k, v);
     }
   } catch {
     /* ignore */
@@ -44,7 +53,8 @@ export function tmdbImdbCached(metaId?: string): string | null | undefined {
   if (metaId.startsWith("tt")) return metaId;
   if (!metaId.startsWith("tmdb:")) return undefined;
   loadImdbCache();
-  return imdbCache.has(metaId) ? (imdbCache.get(metaId) ?? null) : undefined;
+  if (imdbCache.has(metaId)) return imdbCache.get(metaId) ?? null;
+  return failedRecently(imdbFailedUntil, metaId) ? null : undefined;
 }
 
 export function subscribeTmdbImdb(metaId: string, fn: () => void): () => void {
@@ -80,10 +90,16 @@ export async function tmdbImdbId(key: string, metaId: string): Promise<string | 
   const [, kind, id] = match;
   loadImdbCache();
   if (imdbCache.has(metaId)) return imdbCache.get(metaId) ?? null;
+  if (failedRecently(imdbFailedUntil, metaId)) return null;
   if (inflightImdb.has(metaId)) return inflightImdb.get(metaId)!;
   const p = (async () => {
     const data = await get<{ imdb_id?: string | null }>(key, `${kind}/${id}/external_ids`);
-    const imdb = data?.imdb_id && data.imdb_id.startsWith("tt") ? data.imdb_id : null;
+    if (!data) {
+      lruSet(imdbFailedUntil, metaId, Date.now() + FAILED_LOOKUP_MS, IMDB_CACHE_MAX);
+      notifyImdb(metaId);
+      return null;
+    }
+    const imdb = data.imdb_id && data.imdb_id.startsWith("tt") ? data.imdb_id : null;
     lruSet(imdbCache, metaId, imdb, IMDB_CACHE_MAX);
     persistImdbSoon();
     notifyImdb(metaId);
@@ -96,6 +112,7 @@ export async function tmdbImdbId(key: string, metaId: string): Promise<string | 
 const TMDB_CACHE_MAX = 3000;
 const TMDB_CACHE_KEY = "harbor.imdb.tmdb.v1";
 const tmdbCache = new Map<string, string | null>();
+const tmdbFailedUntil = new Map<string, number>();
 const inflightTmdb = new Map<string, Promise<string | null>>();
 const tmdbSubs = new Map<string, Set<() => void>>();
 let tmdbLoaded = false;
@@ -108,7 +125,7 @@ function loadTmdbCache() {
     const raw = localStorage.getItem(TMDB_CACHE_KEY);
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, string | null>;
-      for (const [k, v] of Object.entries(obj)) tmdbCache.set(k, v);
+      for (const [k, v] of Object.entries(obj)) if (v) tmdbCache.set(k, v);
     }
   } catch {
     /* ignore */
@@ -149,7 +166,8 @@ export function rememberTmdbImdbPair(tmdbId: string, imdbId: string): void {
 export function tmdbFromImdbCached(imdbId?: string): string | null | undefined {
   if (!imdbId || !imdbId.startsWith("tt")) return undefined;
   loadTmdbCache();
-  return tmdbCache.has(imdbId) ? (tmdbCache.get(imdbId) ?? null) : undefined;
+  if (tmdbCache.has(imdbId)) return tmdbCache.get(imdbId) ?? null;
+  return failedRecently(tmdbFailedUntil, imdbId) ? null : undefined;
 }
 
 export function subscribeImdbTmdb(imdbId: string, fn: () => void): () => void {
@@ -185,14 +203,20 @@ export async function tmdbIdFromImdb(
   if (!imdbId.startsWith("tt") || !key) return null;
   loadTmdbCache();
   if (tmdbCache.has(imdbId)) return tmdbCache.get(imdbId) ?? null;
+  if (failedRecently(tmdbFailedUntil, imdbId)) return null;
   if (inflightTmdb.has(imdbId)) return inflightTmdb.get(imdbId)!;
   const p = (async () => {
     const data = await get<{
       movie_results?: { id: number }[];
       tv_results?: { id: number }[];
     }>(key, `find/${imdbId}`, { external_source: "imdb_id" });
-    const movie = data?.movie_results?.[0]?.id;
-    const tv = data?.tv_results?.[0]?.id;
+    if (!data) {
+      lruSet(tmdbFailedUntil, imdbId, Date.now() + FAILED_LOOKUP_MS, TMDB_CACHE_MAX);
+      notifyTmdb(imdbId);
+      return null;
+    }
+    const movie = data.movie_results?.[0]?.id;
+    const tv = data.tv_results?.[0]?.id;
     let resolved: string | null = null;
     if (type === "series" && tv) resolved = `tmdb:tv:${tv}`;
     else if (type === "movie" && movie) resolved = `tmdb:movie:${movie}`;
