@@ -93,8 +93,15 @@ else
     bsdtar -xf "$R/tools/dex-tools/dex-tools-v2.4.zip" -C "$R/tools/dex-tools/.extract"
     cp "$R/tools/dex-tools/.extract"/dex-tools-v2.4/lib/*.jar "$DEXLIB"/
     rm -rf "$R/tools/dex-tools/.extract"
+  elif command -v tar >/dev/null 2>&1; then
+    # Windows ships bsdtar as tar.exe (System32), which also reads zip archives.
+    rm -rf "$R/tools/dex-tools/.extract"
+    mkdir -p "$R/tools/dex-tools/.extract"
+    tar -xf "$R/tools/dex-tools/dex-tools-v2.4.zip" -C "$R/tools/dex-tools/.extract"
+    cp "$R/tools/dex-tools/.extract"/dex-tools-v2.4/lib/*.jar "$DEXLIB"/
+    rm -rf "$R/tools/dex-tools/.extract"
   else
-    echo "FAILED no unzip or bsdtar to extract dex-tools with"
+    echo "FAILED no unzip, bsdtar or tar to extract dex-tools with"
     exit 1
   fi
   rm -f "$R/tools/dex-tools/dex-tools-v2.4.zip"
