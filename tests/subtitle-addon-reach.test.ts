@@ -365,6 +365,90 @@ test("a late file-matched reply without the user's language keeps the plain rows
   assert.deepEqual((await search).map((row) => row.label).sort(), ["matched", "plain"]);
 });
 
+const animeQuery = {
+  ...query,
+  imdbId: null,
+  candidateIds: ["kitsu:100:1", "tt123:1:1"],
+  season: 1,
+  episode: 1,
+};
+const animeOptions = {
+  ...options,
+  addons: [
+    {
+      ...subtitleAddon("anime"),
+      manifest: { ...subtitleAddon("anime").manifest, types: ["series"] },
+    },
+  ],
+};
+const labels = (rows: { label?: string }[]) => rows.map((row) => row.label).sort();
+
+test("an id without the user's language is followed by the title's other ids", async (t) => {
+  for (const filename of [query.filename, undefined]) {
+    const requests: string[] = [];
+    const fetch = t.mock.method(globalThis, "fetch", (url: string) => {
+      requests.push(url);
+      return Promise.resolve(
+        url.includes("kitsu") ? rowsIn({ spanish: "spa" }) : rowsIn({ arabic: "ara" }),
+      );
+    });
+    const rows = await searchSubtitles({ ...animeQuery, filename }, animeOptions);
+    assert.deepEqual(labels(rows), ["arabic", "spanish"]);
+    assert.match(requests.at(-1) ?? "", /tt123:1:1|tt123%3A1%3A1/);
+    fetch.mock.restore();
+  }
+});
+
+test("an id with the user's language is the only one asked", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(rowsIn({ arabic: "ara" })),
+  );
+  assert.deepEqual(labels(await searchSubtitles(animeQuery, animeOptions)), ["arabic"]);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("an id whose rows cannot be loaded is followed by the title's other ids", async (t) => {
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    Promise.resolve(
+      url.includes("kitsu")
+        ? Response.json({ subtitles: [{ id: "broken", url: "javascript:alert(1)", lang: "ara" }] })
+        : rowsIn({ arabic: "ara" }),
+    ),
+  );
+  assert.deepEqual(labels(await searchSubtitles(animeQuery, animeOptions)), ["arabic"]);
+});
+
+test("rows of the first id survive when the other id has none or never answers", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  for (const other of [() => Promise.resolve(rowsIn({})), () => new Promise(() => {})]) {
+    const fetch = t.mock.method(globalThis, "fetch", (url: string) =>
+      url.includes("kitsu") ? Promise.resolve(rowsIn({ spanish: "spa" })) : other(),
+    );
+    const search = searchSubtitles(animeQuery, animeOptions);
+    for (let ms = 0; ms < 16_000; ms += 500) {
+      await flush();
+      t.mock.timers.tick(500);
+    }
+    assert.deepEqual(labels(await search), ["spanish"]);
+    fetch.mock.restore();
+  }
+});
+
+test("the deadline keeps the user's language that the other id has already returned", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: string) => {
+    if (url.includes("kitsu")) return Promise.resolve(rowsIn({ spanish: "spa" }));
+    if (url.includes("filename=")) return new Promise(() => {});
+    return new Promise((resolve) => setTimeout(() => resolve(rowsIn({ arabic: "ara" })), 2_000));
+  });
+  const search = searchSubtitles(animeQuery, { ...animeOptions, timeoutMs: 6_000 });
+  for (let ms = 0; ms < 6_000; ms += 500) {
+    await flush();
+    t.mock.timers.tick(500);
+  }
+  assert.deepEqual(labels(await search), ["arabic", "spanish"]);
+});
+
 test("a search without the plain fallback sends each addon only the request with file details", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const fetch = t.mock.method(globalThis, "fetch", () => new Promise(() => {}));

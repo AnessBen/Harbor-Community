@@ -121,6 +121,11 @@ function isUsable(row: RawAddonSub, addonBase: string): boolean {
   return isLocalAddonSubtitleUrl(row.url, addonBase) || isSafeProviderSubtitleUrl(row.url);
 }
 
+/** A hash, a name or one of several ids can narrow a reply to other languages, so only rows the user can read count. */
+function isEnough(rows: RawAddonSub[], addonBase: string, langs: string[]): boolean {
+  return rows.some((row) => isUsable(row, addonBase) && langScore(row.lang, langs) >= 0);
+}
+
 /** How long plain rows wait for the file-matched answer once they are in. */
 export const HINTED_GRACE_MS = 3_000;
 
@@ -142,9 +147,7 @@ async function callOne(
   // DNS-rebinding guard.
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
   const startedAt = Date.now();
-  // A hash or name can narrow the reply to other languages, so only rows the user can read stand alone.
-  const enough = (rows: RawAddonSub[]) =>
-    rows.some((row) => isUsable(row, base) && langScore(row.lang, langs) >= 0);
+  const enough = (rows: RawAddonSub[]) => isEnough(rows, base, langs);
   try {
     if (!extra) {
       return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
@@ -221,8 +224,7 @@ export async function searchAddons(
   const extra = extraSegment(q);
   const settled = await Promise.all(
     targets.map(async ({ addon, id }) => {
-      // Broad manifests often accept Kitsu even though the server only indexes
-      // IMDb. An empty first response must not hide the mapped episode fallback.
+      // Broad manifests often accept Kitsu ids their server has little or nothing for, so the mapped episode is asked too.
       const alternatives = [...new Set([id, ...(q.candidateIds ?? [])])]
         .filter(
           (candidate) => candidate === id || addonAccepts(addon, "subtitles", type, candidate),
@@ -233,34 +235,37 @@ export async function searchAddons(
             (b === id ? -1 : b.startsWith("tt") ? 0 : 1),
         )
         .slice(0, 3);
-      let fallback: RawAddonSub[] = [];
+      const langs = q.langs ?? [];
+      const base = transportBase(addon.transportUrl);
+      const found: RawAddonSub[] = [];
+      const fallback: RawAddonSub[] = [];
       const keepFallback = (rows: RawAddonSub[]) => {
-        if (fallback.length === 0) fallback = rows;
+        fallback.push(...rows);
       };
       const deadline = Date.now() + timeoutMs;
-      const result =
-        (await withSubtitleTimeout<RawAddonSub[] | null>(
-          (async () => {
-            for (const candidate of alternatives) {
-              const remaining = deadline - Date.now();
-              if (remaining <= 0) break;
-              const subtitles = await callOne(
-                addon,
-                type,
-                candidate,
-                extra,
-                q.langs ?? [],
-                remaining,
-                keepFallback,
-                plainFallback,
-              );
-              if (subtitles.length > 0) return subtitles;
-            }
-            return [];
-          })(),
-          timeoutMs,
-          null,
-        )) ?? fallback;
+      const result = (await withSubtitleTimeout<RawAddonSub[] | null>(
+        (async () => {
+          for (const candidate of alternatives) {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) break;
+            const subtitles = await callOne(
+              addon,
+              type,
+              candidate,
+              extra,
+              langs,
+              remaining,
+              keepFallback,
+              plainFallback,
+            );
+            found.push(...subtitles);
+            if (isEnough(subtitles, base, langs)) return found;
+          }
+          return null;
+        })(),
+        timeoutMs,
+        null,
+      )) ?? [...found, ...fallback];
       dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
       return result;
     }),
