@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { SubtitlePreparationError, prepareSubtitle } from "@/lib/subtitles/prepare";
+import {
+  SubtitlePreparationError,
+  prepareSubtitle,
+  subtitleFailureDetail,
+} from "@/lib/subtitles/prepare";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import { takePreparedSubtitle } from "@/lib/subtitles/prepared-registry";
 import { markLimitReached } from "@/lib/subtitles/limit-signal";
@@ -107,6 +111,12 @@ type MpvEvent =
   | { event: "playback-restart" }
   | { event: "file-loaded" }
   | { event: string; [k: string]: unknown };
+
+// The player log is what people export when a subtitle will not load.
+function logSubtitleFailure(error: unknown): void {
+  const line = `harbor: subtitle not added: ${subtitleFailureDetail(error)}`;
+  void invoke("mpv_command", { cmd: ["print-text", line] }).catch(() => {});
+}
 
 type ExternalSubtitleMetadata = {
   url: string;
@@ -423,6 +433,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           console.warn("[mpv] seed subtitle preparation failed", {
             error: error instanceof Error ? error.name : "unknown",
           });
+          logSubtitleFailure(error);
           continue;
         }
       }
@@ -1953,6 +1964,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         console.warn("[mpv] subtitle preparation failed", {
           error: e instanceof Error ? e.name : "unknown",
         });
+        logSubtitleFailure(e);
         preparedCleanup?.();
         if (/status 429/.test(message)) {
           markLimitReached(url);
