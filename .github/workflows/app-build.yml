@@ -136,3 +136,13 @@ jobs:
       - name: Build app without installers
         if: matrix.platform.name != 'macOS'
         run: pnpm tauri build --no-bundle
+
+      - name: Upload built binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-${{ matrix.platform.name }}
+          path: |
+            src-tauri/target/release/harbor
+            src-tauri/target/release/harbor.exe
+            src-tauri/target/${{ matrix.platform.target }}/release/harbor
+          if-no-files-found: warn
