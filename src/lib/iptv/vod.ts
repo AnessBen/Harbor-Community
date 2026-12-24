@@ -51,6 +51,18 @@ function norm(s: string): string {
   return key || s.trim();
 }
 
+const LATIN_TITLE_RX = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+$/u;
+
+/** Saved progress is stored under this id, where an accented Latin letter reads as a dash ("am-lie"). */
+function seriesSlug(show: string, taken: Set<string>): string {
+  const ascii = show
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  const slugs = LATIN_TITLE_RX.test(show) && ascii ? [ascii, norm(show)] : [norm(show)];
+  return slugs.find((slug) => !taken.has(slug)) ?? show;
+}
+
 function numberFallbackEpisodes(episodes: VodEpisode[]): void {
   const fallback = episodes.filter((e) => e.episode === 0);
   if (fallback.length === 0) return;
@@ -70,6 +82,7 @@ export function buildVodLibrary(
 
   for (const pl of playlists) {
     const plName = names.get(pl.id) ?? pl.name;
+    const slugs = new Set<string>();
     for (const ch of pl.channels) {
       const kind = classifyChannel(ch);
       if (kind === "live") continue;
@@ -98,10 +111,10 @@ export function buildVodLibrary(
       const key = xtreamSeriesId ? `${pl.id}|xtream:${xtreamSeriesId}` : `${pl.id}|${norm(show)}`;
       let series = seriesMap.get(key);
       if (!series) {
+        const slug = xtreamSeriesId || seriesSlug(show, slugs);
+        slugs.add(slug);
         series = {
-          id: xtreamSeriesId
-            ? `vod:series:${pl.id}:${xtreamSeriesId}`
-            : `vod:series:${pl.id}:${norm(show)}`,
+          id: `vod:series:${pl.id}:${slug}`,
           title: show,
           logo: ch.logo,
           group: ch.group,
