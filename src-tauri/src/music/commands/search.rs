@@ -386,11 +386,8 @@ pub async fn music_prewarm_track(
     state: tauri::State<'_, MusicState>,
     track: MusicTrack,
 ) -> Result<bool, String> {
-    #[cfg(desktop)]
     use super::super::connectors::youtube_music::extraction_cooldown::{prewarm_blocked, restriction};
-    #[cfg(desktop)]
     let youtube = track.connector_id.as_deref().unwrap_or("youtube") == "youtube";
-    #[cfg(desktop)]
     if youtube {
         if let Some(error) = prewarm_blocked() {
             return Err(error);
@@ -398,7 +395,6 @@ pub async fn music_prewarm_track(
     }
     match resolve_track(&app, state.inner(), &track).await {
         Ok(_) => Ok(true),
-        #[cfg(desktop)]
         Err(error) if youtube && restriction(&error).is_some() => Err(error),
         Err(_) => Ok(false),
     }

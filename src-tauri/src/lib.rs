@@ -92,7 +92,7 @@ mod discord_rp;
 mod display_fit;
 #[cfg(windows)]
 mod window_placement;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os = "android", feature = "phone")))]
 mod ytdlp_update;
 #[cfg(all(desktop, feature = "music"))]
 mod dj_deck;

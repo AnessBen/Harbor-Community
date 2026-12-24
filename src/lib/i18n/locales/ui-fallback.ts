@@ -17,8 +17,6 @@ const uiFallback: Record<string, string> = {
   Password: "Password",
   "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.":
     "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.",
-  "Paste a YouTube Music song or playlist link. Some videos only play on YouTube.":
-    "Paste a YouTube Music song or playlist link. Some videos only play on YouTube.",
   Search: "Search",
   "Search for a song to start listening.": "Search for a song to start listening.",
   "Server URL": "Server URL",

@@ -2,8 +2,11 @@ import { usesAndroidMpv } from "@/lib/platform";
 
 const phone = usesAndroidMpv();
 
-/** Music videos resolve through yt-dlp, which phones do not have. */
+/** The phone player has no music video view. */
 export const musicVideosAvailable = !phone;
+
+/** Signing in borrows a session from the desktop YouTube Music window. */
+export const youtubeSignInAvailable = !phone;
 
 /** The levels and visualizer read the desktop engine's sound meter. */
 export const soundMeterAvailable = !phone;

@@ -8,6 +8,8 @@ import struct
 import sys
 import zipfile
 
+# Zip files under library names. See prepare-android-python.py.
+ARCHIVES = {"libharbor_pystdlib.so", "libharbor_ytdlp.so"}
 SUPPORTED_ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
 MACHINES = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86": (1, 3), "x86_64": (2, 62)}
 
@@ -46,6 +48,8 @@ def main(path, required, zipalign, media=False):
             abi = parts[1]
             abis.add(abi)
             libraries.setdefault(parts[2], set()).add(abi)
+            if parts[2] in ARCHIVES:
+                continue
             page = 16384 if abi in {"arm64-v8a", "x86_64"} else 4096
             try:
                 blob = archive.read(name)

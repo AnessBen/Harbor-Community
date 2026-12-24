@@ -174,6 +174,18 @@ android.sourceSets.getByName("main").java.apply`,
     }
     buildTypes {`,
   );
+  // yt-dlp and the Python that runs it. TV builds have no music player.
+  patch(
+    "app/build.gradle.kts",
+    `    if (System.getenv("HARBOR_PHONE") == "1") {
+        for (variant in listOf("debug", "release")) {`,
+    `    if (System.getenv("HARBOR_PHONE") == "1" && System.getenv("HARBOR_TV") != "1") {
+        sourceSets.getByName("main").jniLibs.srcDir("../../../android-python")
+        packaging.jniLibs.keepDebugSymbols.addAll(listOf("**/libharbor_py*.so", "**/libharbor_ytdlp.so"))
+    }
+    if (System.getenv("HARBOR_PHONE") == "1") {
+        for (variant in listOf("debug", "release")) {`,
+  );
 }
 
 export function prepareAndroidMedia(env, abi) {
@@ -181,13 +193,17 @@ export function prepareAndroidMedia(env, abi) {
   if (!env.NDK_HOME && sdk) env.NDK_HOME = join(sdk, "ndk", "27.1.12297006");
   if (!env.NDK_HOME || !existsSync(join(env.NDK_HOME, "build/cmake/android.toolchain.cmake")))
     throw Error("Set NDK_HOME to your Android NDK");
-  const tools = spawnSync(
-    process.platform === "win32" ? "python" : "python3",
-    ["scripts/prepare-android-tools.py", abi === "aarch64" ? "arm64-v8a" : abi],
-    { env, stdio: "inherit" },
-  );
-  if (tools.error) throw tools.error;
-  if (tools.status !== 0) throw Error("Could not prepare Android FFmpeg");
+  const stage = (script, name) => {
+    const result = spawnSync(
+      process.platform === "win32" ? "python" : "python3",
+      [script, abi === "aarch64" ? "arm64-v8a" : abi],
+      { env, stdio: "inherit" },
+    );
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw Error("Could not prepare Android " + name);
+  };
+  stage("scripts/prepare-android-tools.py", "FFmpeg");
+  if (env.HARBOR_TV !== "1") stage("scripts/prepare-android-python.py", "yt-dlp");
 
   return prepareWhisper(env, abi);
 }

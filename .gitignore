@@ -148,5 +148,6 @@ src-tauri/resources/music-module/
 /run_dev.ps1
 /run_harbor_debug.bat
 /src-tauri/android-tools/
+/src-tauri/android-python/
 /src-tauri/android-mpv/
 /src-tauri/android-discord/

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { playMusic } from "@/lib/music/player";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { musicEmbed, type LinkSource } from "@/lib/music/phone-sources";
+import { spotifyEmbed } from "@/lib/music/phone-sources";
 import { Play, Plus, ExternalLink } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
@@ -93,26 +93,23 @@ const field =
 const primary =
   "inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-ink text-canvas px-5 font-semibold disabled:opacity-50";
 
-function ProviderLinks({ source }: { source: LinkSource }) {
+function SpotifyLinks() {
   const t = useT();
   const [input, setInput] = useState("");
   const [embed, setEmbed] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const spotify = source === "Spotify";
   return (
     <div className="grid gap-4">
       <p className="text-sm leading-6 text-ink-muted">
-        {spotify
-          ? t(
-              "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.",
-            )
-          : t("Paste a YouTube Music song or playlist link. Some videos only play on YouTube.")}
+        {t(
+          "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.",
+        )}
       </p>
       <form
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          const url = musicEmbed(source, input);
+          const url = spotifyEmbed(input);
           setEmbed(url);
           setError(url ? "" : t("Check the link and try again."));
         }}
@@ -122,7 +119,7 @@ function ProviderLinks({ source }: { source: LinkSource }) {
           required
           type="url"
           aria-label={t("Link")}
-          placeholder={spotify ? "https://open.spotify.com/…" : "https://music.youtube.com/…"}
+          placeholder="https://open.spotify.com/…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -135,9 +132,9 @@ function ProviderLinks({ source }: { source: LinkSource }) {
       {embed && (
         <iframe
           className="w-full rounded-2xl"
-          height={spotify ? 352 : 240}
-          title={source}
-          referrerPolicy={spotify ? "no-referrer" : "strict-origin-when-cross-origin"}
+          height={352}
+          title="Spotify"
+          referrerPolicy="no-referrer"
           src={embed}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
@@ -147,16 +144,14 @@ function ProviderLinks({ source }: { source: LinkSource }) {
         className="flex items-center justify-center gap-2 min-h-12 text-ink-muted"
         onClick={() =>
           void openUrl(
-            embed && musicEmbed(source, input) === embed
+            embed && spotifyEmbed(input) === embed
               ? input.trim()
-              : spotify
-                ? "https://open.spotify.com/search"
-                : "https://music.youtube.com/",
+              : "https://open.spotify.com/search",
           ).catch(() => setError(t("Could not open link.")))
         }
       >
         <ExternalLink size={16} />
-        {source}
+        Spotify
       </button>
     </div>
   );
@@ -166,7 +161,7 @@ export default function AndroidSources({ local = false }: { local?: boolean }) {
   const t = useT();
   return (
     <div className="space-y-3">
-      {(["local", "Spotify", "YouTube Music"] as const).map((source) => (
+      {(["local", "Spotify"] as const).map((source) => (
         <details
           key={source}
           open={(source === "local" && local) || undefined}
@@ -175,9 +170,7 @@ export default function AndroidSources({ local = false }: { local?: boolean }) {
           <summary className="font-semibold">
             {source === "local" ? t("On this device") : source}
           </summary>
-          <div className="mt-4">
-            {source === "local" ? <LocalMusic /> : <ProviderLinks source={source} />}
-          </div>
+          <div className="mt-4">{source === "local" ? <LocalMusic /> : <SpotifyLinks />}</div>
         </details>
       ))}
     </div>
