@@ -570,6 +570,7 @@ export type Settings = {
   playerD3d11Flip: boolean;
   /** One-time reset of the old default-on compatibility mode. */
   _lineFreeOptInV1: boolean;
+  _networkSwitchesV1: boolean;
   mpvExtraOptions: string;
   mpvInputConf: string;
   customGlslShaders: CustomFileItem[];

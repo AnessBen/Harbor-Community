@@ -9,7 +9,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "与已配对设备共享 P2P 引擎",
   "devices.engine": "P2P 播放",
   "devices.autoEngine": "需要时自动选择",
-  "devices.network": "Harbor Web 和已配对设备共用一个连接。",
+  "Connect with other devices": "与其他设备连接",
+  "Pairing, remote control and playing through another device.":
+    "配对、远程控制以及通过其他设备播放。",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "允许你 Wi-Fi 上的任何设备以网页形式打开此 Harbor。",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "将此 Harbor 与同一 Wi-Fi 上的手机、电视和其他电脑连接。",
   "nav.devices": "你的设备",
   "devices.pairOutward": "要远程控制 Harbor，请在此发起与手机或电脑的配对。",
   "devices.local": "此设备",

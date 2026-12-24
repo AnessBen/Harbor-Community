@@ -10628,7 +10628,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["android", "background", "notifications", "recording", "alerts"],
   },
   {
-    label: "Serve Harbor on your network",
+    label: "Connect with other devices",
+    section: "remotes",
+    anchorTitle: "Harbor on other devices",
+    keywords: ["pair", "pairing", "remote control", "network", "lan", "play on"],
+  },
+  {
+    label: "Harbor in a browser",
     section: "remotes",
     anchorTitle: "Harbor on other devices",
     keywords: [

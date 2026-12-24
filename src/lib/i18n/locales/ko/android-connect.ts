@@ -9,7 +9,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "페어링된 기기와 P2P 엔진 공유",
   "devices.engine": "P2P 재생",
   "devices.autoEngine": "필요할 때 자동 선택",
-  "devices.network": "Harbor Web과 페어링된 기기에 연결 하나를 사용합니다.",
+  "Connect with other devices": "다른 기기와 연결",
+  "Pairing, remote control and playing through another device.":
+    "페어링, 원격 제어, 다른 기기를 통한 재생.",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "Wi-Fi에 있는 모든 기기에서 이 Harbor를 웹페이지로 열 수 있습니다.",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "이 Harbor를 같은 Wi-Fi에 있는 휴대전화, TV, 다른 컴퓨터와 연결하세요.",
   "nav.devices": "내 기기",
   "devices.pairOutward":
     "Harbor를 원격으로 제어하려면 여기에서 휴대폰이나 컴퓨터와 페어링을 시작하세요.",

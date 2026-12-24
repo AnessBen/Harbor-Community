@@ -388,7 +388,11 @@ export function SettingsProvider({
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     const shouldServe = settings.serveWebUi || settings.remoteControlEnabled;
     void import("@tauri-apps/api/core").then(({ invoke }) => {
-      if (shouldServe) invoke("web_serve_start").catch(() => {});
+      if (shouldServe)
+        invoke("web_serve_start", {
+          webApp: settings.serveWebUi,
+          remote: settings.remoteControlEnabled,
+        }).catch(() => {});
       else invoke("web_serve_stop").catch(() => {});
     });
   }, [settings.serveWebUi, settings.remoteControlEnabled]);

@@ -458,6 +458,7 @@ export const DEFAULT: Settings = {
   keenableKey: "",
   playerD3d11Flip: false,
   _lineFreeOptInV1: true,
+  _networkSwitchesV1: true,
   mpvExtraOptions: "",
   mpvInputConf: "",
   customGlslShaders: [],

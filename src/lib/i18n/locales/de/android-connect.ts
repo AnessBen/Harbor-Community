@@ -10,7 +10,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "P2P-Engine für gekoppelte Geräte freigeben",
   "devices.engine": "P2P-Wiedergabe",
   "devices.autoEngine": "Automatisch bei Bedarf",
-  "devices.network": "Eine Verbindung für Harbor Web und gekoppelte Geräte.",
+  "Connect with other devices": "Mit anderen Geräten verbinden",
+  "Pairing, remote control and playing through another device.":
+    "Kopplung, Fernsteuerung und Wiedergabe über ein anderes Gerät.",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "Jedes Gerät in deinem WLAN kann dieses Harbor als Webseite öffnen.",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "Verbinde dieses Harbor mit deinem Handy, Fernseher und anderen Computern im selben WLAN.",
   "nav.devices": "Deine Geräte",
   "devices.pairOutward":
     "Um Harbor fernzusteuern, starte hier die Kopplung mit deinem Handy oder Computer.",

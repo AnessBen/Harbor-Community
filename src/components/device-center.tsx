@@ -495,11 +495,18 @@ export function DevicePanel({
         {isTauri() && (
           <>
             {showServer && (
-              <DeviceToggle
-                label={t("Serve Harbor on your network")}
-                value={settings.serveWebUi || settings.remoteControlEnabled}
-                change={(on) => update({ serveWebUi: on, remoteControlEnabled: on })}
-              />
+              <>
+                <DeviceToggle
+                  label={t("Connect with other devices")}
+                  value={settings.remoteControlEnabled}
+                  change={(remoteControlEnabled) => update({ remoteControlEnabled })}
+                />
+                <DeviceToggle
+                  label={t("Harbor in a browser")}
+                  value={settings.serveWebUi}
+                  change={(serveWebUi) => update({ serveWebUi })}
+                />
+              </>
             )}
             <DeviceToggle
               label={t("Process video for paired devices")}

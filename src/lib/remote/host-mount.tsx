@@ -443,7 +443,7 @@ function useHostLibrary(
  */
 export function RemoteHostMount() {
   const { settings } = useSettings();
-  const enabled = settings.serveWebUi || settings.remoteControlEnabled;
+  const enabled = settings.remoteControlEnabled;
   const localeKey = `${settings.tmdbLanguage}:${settings.tmdbImageLangs.join(",")}:${settings.translateTitles}:${settings.translateDescriptions}`;
   const hostLibrary = useHostLibrary(
     enabled,

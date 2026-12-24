@@ -10,7 +10,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "Bagikan mesin P2P dengan perangkat tersanding",
   "devices.engine": "Pemutaran P2P",
   "devices.autoEngine": "Otomatis bila perlu",
-  "devices.network": "Satu koneksi untuk Harbor Web dan perangkat tersanding.",
+  "Connect with other devices": "Hubungkan dengan perangkat lain",
+  "Pairing, remote control and playing through another device.":
+    "Penyandingan, kendali jarak jauh, dan pemutaran melalui perangkat lain.",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "Perangkat apa pun di Wi-Fi Anda dapat membuka Harbor ini sebagai halaman web.",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "Hubungkan Harbor ini dengan ponsel, TV, dan komputer lain di Wi-Fi yang sama.",
   "nav.devices": "Perangkat Anda",
   "devices.pairOutward":
     "Untuk mengontrol Harbor dari jarak jauh, mulai pemasangan dengan ponsel atau komputer Anda di sini.",

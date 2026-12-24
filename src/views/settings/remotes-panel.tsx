@@ -87,14 +87,14 @@ export function RemotesPanel() {
       <Section
         title={t("Harbor on other devices")}
         subtitle={t(
-          "One switch serves Harbor on your network. Scan a code below with your phone, or open an address on any device on the same Wi-Fi.",
+          "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.",
         )}
       >
         <ToggleRow
-          label={t("Serve Harbor on your network")}
-          sub={t("devices.network")}
-          value={enabled}
-          onChange={(v) => update({ serveWebUi: v, remoteControlEnabled: v })}
+          label={t("Connect with other devices")}
+          sub={t("Pairing, remote control and playing through another device.")}
+          value={settings.remoteControlEnabled}
+          onChange={(remoteControlEnabled) => update({ remoteControlEnabled })}
         />
 
         {usesAndroidMpv() && (
@@ -109,6 +109,12 @@ export function RemotesPanel() {
             }}
           />
         )}
+        <ToggleRow
+          label={t("Harbor in a browser")}
+          sub={t("Lets any device on your Wi-Fi open this Harbor as a web page.")}
+          value={settings.serveWebUi}
+          onChange={(serveWebUi) => update({ serveWebUi })}
+        />
         {webError && (
           <div
             role="status"
@@ -128,14 +134,14 @@ export function RemotesPanel() {
           </div>
         )}
 
-        {!enabled && (
+        {!settings.serveWebUi && (
           <p className={`max-w-[70ch] ${ROW_DESC}`}>
             {t("Flip the switch above and the addresses and scan codes appear here.")}
           </p>
         )}
       </Section>
 
-      {enabled &&
+      {settings.serveWebUi &&
         cards.map((c) => (
           <RemoteCard
             key={c.path}

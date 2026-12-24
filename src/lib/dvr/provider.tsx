@@ -26,7 +26,11 @@ export function DvrProvider({ children }: { children: ReactNode }) {
   const serving =
     settings.androidBackground && (settings.serveWebUi || settings.remoteControlEnabled);
   const recording = settings.androidBackground && sessions.length > 0;
-  const text = [serving && t("Serve Harbor on your network"), recording && t("Recording")]
+  const text = [
+    serving &&
+      t(settings.remoteControlEnabled ? "Connect with other devices" : "Harbor in a browser"),
+    recording && t("Recording"),
+  ]
     .filter(Boolean)
     .join(" · ");
   useEffect(() => {

@@ -34,7 +34,7 @@ export const TV_DEVICES_TITLE = "Harbors on your network";
 export function TvDevicesSection() {
   const t = useT();
   const { settings } = useSettings();
-  const commandable = settings.serveWebUi || settings.remoteControlEnabled;
+  const commandable = settings.remoteControlEnabled;
   const themeId = settings.theme.preset;
 
   const [me, setMe] = useState<HarborIdentity | null>(null);

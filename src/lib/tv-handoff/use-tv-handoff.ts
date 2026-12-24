@@ -53,7 +53,7 @@ export type TvHandoff = {
 
 export type UseTvHandoffOptions = {
   active: boolean;
-  /** `settings.serveWebUi || settings.remoteControlEnabled`. */
+  /** `settings.remoteControlEnabled`. */
   servingEnabled: boolean;
   steps: readonly HandoffStepId[];
   onFinish?: () => void;

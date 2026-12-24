@@ -30,14 +30,14 @@ export function BpHandoffProvider({
   const apply = useHandoffApply();
   const handoff = useTvHandoff({
     active,
-    servingEnabled: isWebOsTv() ? enabled : settings.serveWebUi || settings.remoteControlEnabled,
+    servingEnabled: isWebOsTv() ? enabled : settings.remoteControlEnabled,
     steps: HANDOFF_STEPS,
     onPayload: apply,
     onFinish,
   });
   function enable() {
     if (isWebOsTv()) setEnabled(true);
-    else update({ serveWebUi: true, remoteControlEnabled: true });
+    else update({ remoteControlEnabled: true });
   }
   return <Ctx.Provider value={{ ...handoff, enable }}>{children}</Ctx.Provider>;
 }

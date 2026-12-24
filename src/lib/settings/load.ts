@@ -383,6 +383,13 @@ export function parseStoredSettings(raw: string | null): {
       parsed.playerD3d11Flip = false;
       parsed._lineFreeOptInV1 = true;
     }
+    if (parsed._networkSwitchesV1 !== true) {
+      // Either flag used to turn on both the web app and remote access.
+      const served = !!(parsed.serveWebUi || parsed.remoteControlEnabled);
+      parsed.serveWebUi = served;
+      parsed.remoteControlEnabled = served;
+      parsed._networkSwitchesV1 = true;
+    }
     if (!parsed._anime4kIndicatorOffV1) {
       parsed.playerAnime4kIndicator = false;
       parsed._anime4kIndicatorOffV1 = true;

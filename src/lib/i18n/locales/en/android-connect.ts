@@ -10,7 +10,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "Share the P2P engine with paired devices",
   "devices.engine": "P2P playback",
   "devices.autoEngine": "Automatic when needed",
-  "devices.network": "One connection for Harbor Web and paired devices.",
+  "Connect with other devices": "Connect with other devices",
+  "Pairing, remote control and playing through another device.":
+    "Pairing, remote control and playing through another device.",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "Lets any device on your Wi-Fi open this Harbor as a web page.",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.",
   "nav.devices": "Your Devices",
   "devices.pairOutward":
     "To control Harbor remotely, start pairing here with your phone or computer.",

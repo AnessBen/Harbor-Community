@@ -9,7 +9,13 @@ const androidConnect: Record<string, string> = {
   "devices.shareEngine": "पेयर किए गए डिवाइस से P2P इंजन साझा करें",
   "devices.engine": "P2P प्लेबैक",
   "devices.autoEngine": "ज़रूरत पर अपने आप",
-  "devices.network": "Harbor Web और पेयर किए गए डिवाइस के लिए एक कनेक्शन।",
+  "Connect with other devices": "दूसरे डिवाइस से कनेक्ट करें",
+  "Pairing, remote control and playing through another device.":
+    "पेयरिंग, रिमोट कंट्रोल और दूसरे डिवाइस के ज़रिए चलाना।",
+  "Lets any device on your Wi-Fi open this Harbor as a web page.":
+    "आपके Wi-Fi का कोई भी डिवाइस इस Harbor को वेब पेज की तरह खोल सकता है।",
+  "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.":
+    "इस Harbor को उसी Wi-Fi पर अपने फ़ोन, टीवी और दूसरे कंप्यूटर से कनेक्ट करें।",
   "nav.devices": "आपके डिवाइस",
   "devices.pairOutward": "Harbor को दूर से नियंत्रित करने के लिए यहाँ से अपने फ़ोन या कंप्यूटर के साथ पेयर करें।",
   "devices.local": "यह डिवाइस",
