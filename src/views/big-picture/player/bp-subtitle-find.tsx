@@ -96,7 +96,11 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
   const activeSearch = useRef<Promise<unknown>>(Promise.resolve());
   const askedHash = useRef<string | null>(null);
   const resultsRef = useRef(results);
-  resultsRef.current = results;
+  // The ref is set at once, since a waiting search may read it before the next render.
+  const showRows = useCallback((rows: SubResult[] | null) => {
+    resultsRef.current = rows;
+    setResults(rows);
+  }, []);
   const visibleRef = useRef<string[]>([]);
   const [keptRows, setKeptRows] = useState<ReadonlySet<string>>(new Set());
 
@@ -116,7 +120,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       const keepRows = background && (resultsRef.current?.length ?? 0) > 0;
       if (!keepRows) {
         setSearching(true);
-        setResults(null);
+        showRows(null);
         setLimit(PAGE);
         setKeptRows(new Set());
       }
@@ -144,7 +148,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
           if (mine !== seq.current) return;
           setPending(still);
           if (keepRows) return;
-          setResults(partial);
+          showRows(partial);
           if (partial.length > 0) setSearching(false);
         },
       };
@@ -165,16 +169,16 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         if (keepRows) {
           // Rows already on screen stay there, since the remote's focus may be on one of them.
           setKeptRows(new Set(visibleRef.current));
-          setResults(mergeSubtitleRows(found, resultsRef.current ?? []));
+          showRows(mergeSubtitleRows(found, resultsRef.current ?? []));
         } else {
-          setResults(found);
+          showRows(found);
         }
         setPending(0);
       } finally {
         if (mine === seq.current) setSearching(false);
       }
     },
-    [addons, home, settings, props.playing],
+    [addons, home, settings, props.playing, showRows],
   );
   const run = useCallback(
     (tgt: BpSubtitleTarget, background = false) => {
@@ -194,7 +198,13 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
 
   const playingHash = props.playing?.videoHash ?? null;
   useEffect(() => {
-    if (!ranOnce.current || !playingHash || askedHash.current === playingHash) return;
+    if (!playingHash) {
+      // Another file plays now, so a search waiting to repeat with the last file's hash gives up.
+      refineSeq.current += 1;
+      askedHash.current = null;
+      return;
+    }
+    if (!ranOnce.current || askedHash.current === playingHash) return;
     if (override || !sameTarget(target, home)) return;
     askedHash.current = playingHash;
     const before = seq.current;
@@ -218,8 +228,12 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       return;
     }
     setSearching(true);
-    setResults(null);
-    const cands = await searchTitleCandidates(query).catch(() => []);
+    showRows(null);
+    const lookup = searchTitleCandidates(query).catch(() => []);
+    // The lookup ends in a search of its own, so one waiting to repeat with the file's hash gives up.
+    seq.current += 1;
+    activeSearch.current = lookup;
+    const cands = await lookup;
     const top = bestCandidate(cands, parsed);
     const series = top ? top.type === "series" : parsed.season != null;
     const next: BpSubtitleTarget = {
@@ -232,7 +246,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
     setTarget(next);
     setOverride(true);
     await run(next);
-  }, [query, run, target]);
+  }, [query, run, showRows, target]);
 
   const changeEp = (patch: Partial<BpSubtitleTarget>) => {
     const next = { ...target, ...patch };

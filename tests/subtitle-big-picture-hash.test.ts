@@ -38,6 +38,8 @@ const playing: contextStore.SubtitleContentContext = {
 };
 const hashed = { ...playing, videoHash: "0123456789abcdef", videoSize: 700_000_000 };
 
+let titleLookup: Promise<unknown[]> = Promise.resolve([]);
+
 function row(id: string): SubResult {
   return { id, url: `https://subs.test/${id}.srt`, lang: "en", source: "addon", title: id };
 }
@@ -75,7 +77,7 @@ async function panel() {
     },
     "@/lib/subtitles/title-search": {
       parseTitleQuery: () => ({ title: "Other" }),
-      searchTitleCandidates: async () => [],
+      searchTitleCandidates: () => titleLookup,
       bestCandidate: () => ({ imdbId: "tt200", type: "movie", name: "Other" }),
     },
     "../bp-i18n": { useBpT: () => (message: string) => message },
@@ -215,6 +217,61 @@ test("a hash does not disturb a TV search for another title", async () => {
     await p.dispose();
   }
 });
+
+test("a TV search never asks with the hash of a file that stopped playing", async () => {
+  const p = await panel();
+  try {
+    await p.render(hashed);
+    await p.render(playing);
+    p.calls[0].resolve([row("a")]);
+    await p.flush();
+    assert.equal(p.calls.length, 1);
+    await p.render({ ...hashed, videoHash: "fedcba9876543210" });
+    assert.equal(p.calls.length, 2);
+    assert.equal(p.calls[1].query.videoHash, "fedcba9876543210");
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("rows that came in one go stay on the TV list while it asks again", async () => {
+  const p = await panel();
+  try {
+    await p.render(hashed);
+    p.calls[0].resolve([row("a")]);
+    await p.flush();
+    assert.equal(p.calls.length, 2);
+    assert.deepEqual(p.shown(), ["a"]);
+  } finally {
+    await p.dispose();
+  }
+});
+
+for (const hashFirst of [true, false]) {
+  test(`looking up another title drops the waiting TV search (hash first: ${hashFirst})`, async () => {
+    let found: (rows: unknown[]) => void = () => {};
+    titleLookup = new Promise((resolve) => (found = resolve));
+    const p = await panel();
+    try {
+      await React.act(async () => p.calls[0].opts.onPartial?.([row("a")], 1));
+      if (hashFirst) await p.render(hashed);
+      await p.press("key");
+      await p.press("Search");
+      if (!hashFirst) await p.render(hashed);
+      p.calls[0].resolve([row("a")]);
+      await p.flush();
+      assert.equal(p.calls.length, 1, "nothing is asked for the old title");
+      assert.deepEqual(p.shown(), []);
+      found([]);
+      await p.flush();
+      assert.equal(p.calls.length, 2);
+      assert.equal(p.calls[1].query.imdbId, "tt200");
+    } finally {
+      titleLookup = Promise.resolve([]);
+      await p.dispose();
+    }
+  });
+}
 
 test("a waiting TV search is dropped when the panel closes", async () => {
   const p = await panel();

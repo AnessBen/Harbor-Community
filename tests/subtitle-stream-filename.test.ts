@@ -80,6 +80,9 @@ test("a generated id or a token is not sent as the file's name", () => {
     `${token}.mp4`,
     `play.${token}.mp4`,
     "Zk9xQ2vL7m-Tr4WbN8sHy3JdPc6GaUe1KfRo5_XiVt0Bn.mp4",
+    "0xdeadbeefcafebabe.mkv",
+    "aB3dE5gH7jK9mN1pQ3sT5vW.mp4",
+    "token-AbCdEf123456GhIjKl789012MnOpQr.mkv",
   ]) {
     const url = `https://cdn.example.test/a/${name}`;
     assert.equal(subtitleStreamFilename({ url }), undefined, name);
@@ -97,6 +100,12 @@ test("a generated id or a token is not sent as the file's name", () => {
     "Facade.mp4",
     "Eyjafjallajokull.2013.mkv",
     "MyLittlePonyFriendshipIsMagicS01E01.mkv",
+    "TheLordOfTheRingsTheFellowshipOfTheRing2001.mkv",
+    "theassassinationofjessejamesbythecowardrobertford.mkv",
+    "OshiNoKoS01E011080pCRWEBDLAAC20H264.mkv",
+    "TheBoyAndTheHeron20231080pBluRayx26510bit.mkv",
+    "DragonBallZKai2009Ep098BDx264AAC.mkv",
+    "[SubsPlease] Sousou no Frieren - 01 (1080p) [A1B2C3D4].mkv",
     "the-lord-of-the-rings-the-return-of-the-king-2003.mkv",
     "転生したらスライムだった件転生したらスライムだった件転生したらスライムだった件第一話完全版.mkv",
   ]) {

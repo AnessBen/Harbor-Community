@@ -221,16 +221,22 @@ const PLACEHOLDER_STEM_RX =
 /** A JWT starts with "eyJ" in exactly this case; "Eyjafjallajokull" is a title. */
 const JWT_PART_RX = /^eyJ/;
 const UUID_RX = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
-/** Long hex, a very long run without a separator, or a long one that keeps switching between letters and digits. */
-const GENERATED_PART_RX =
-  /^(?:[0-9a-f]{16,}|[a-z0-9]{40,}|(?=[a-z0-9]{24})[a-z]*(?:\d+[a-z]+){3,}\d*)$/i;
+const LONG_HEX_RX = /^(?:0x)?[0-9a-f]{16,}$/i;
+const COMPACT_RELEASE_RX = /s\d{2}e\d{2}|(?:480|576|720|1080|1440|2160)[pi]|[xh]26[45]/i;
+const WORD_OR_NUMBER_RX = /[A-Z]?[a-z]+|[A-Z]+|\d+/g;
+
+/** A token keeps switching between cases, letters and digits, while "TheLordOfTheRings" is made of words. */
+function isGenerated(part: string): boolean {
+  if (JWT_PART_RX.test(part) || LONG_HEX_RX.test(part)) return true;
+  if (part.length < 20 || COMPACT_RELEASE_RX.test(part)) return false;
+  const switches = part.match(/\d+[a-z]+/gi)?.length ?? 0;
+  const pieces = part.match(WORD_OR_NUMBER_RX)?.length ?? 1;
+  return switches >= 3 || part.length / pieces < 3;
+}
 
 /** Ids and tokens say nothing about the release. A token must also never reach the subtitle addons. */
 function isOpaqueStem(stem: string): boolean {
-  if (UUID_RX.test(stem)) return true;
-  return stem
-    .split(/[^a-z0-9]+/i)
-    .some((part) => JWT_PART_RX.test(part) || GENERATED_PART_RX.test(part));
+  return UUID_RX.test(stem) || stem.split(/[^a-z0-9]+/i).some(isGenerated);
 }
 
 const URL_ORIGIN_RX = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;

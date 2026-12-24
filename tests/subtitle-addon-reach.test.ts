@@ -290,6 +290,23 @@ test("a file-matched reply without the user's language is joined by the plain ro
   assert.deepEqual(rows.map((row) => row.label).sort(), ["both", "matched", "plain"]);
 });
 
+test("a file-matched row that cannot be loaded does not stand in for the plain rows", async (t) => {
+  for (const url of ["", "javascript:alert(1)"]) {
+    const fetch = t.mock.method(globalThis, "fetch", (address: string) =>
+      Promise.resolve(
+        address.includes("filename=")
+          ? Response.json({ subtitles: [{ id: "broken", url, lang: "ara" }] })
+          : rowsIn({ plain: "ara" }),
+      ),
+    );
+    assert.deepEqual(
+      (await searchSubtitles(query, options)).map((row) => row.label),
+      ["plain"],
+    );
+    fetch.mock.restore();
+  }
+});
+
 test("a file-matched reply in the user's language needs no plain request", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", () =>
     Promise.resolve(rowsIn({ other: "spa", matched: "ara" })),

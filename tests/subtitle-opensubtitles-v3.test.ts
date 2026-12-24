@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { searchOpenSubtitlesV3 } from "../src/lib/subtitles/providers/opensubtitles-v3.ts";
 import { searchAddons } from "../src/lib/subtitles/providers/addons.ts";
+import { mergeSubtitleRows } from "../src/lib/subtitles/result-rows.ts";
 import { searchSubtitles } from "../src/lib/subtitles/search.ts";
 import type { Addon } from "../src/lib/addons.ts";
 
@@ -87,6 +88,21 @@ test("rows of the hash reply come first and a short hash reply loses no plain ro
   assert.deepEqual(
     rows.map((r) => r.id),
     ["os3:h1", "os3:both", "os3:p1"],
+  );
+});
+
+test("a subtitle that the hash moved to another place is not listed twice", async (t) => {
+  const row = (id: string) => ({ ...liveRow, id, url: `https://subs.test/${id}.srt` });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    Promise.resolve(
+      Response.json({ subtitles: url === hashedUrl ? [row("b")] : [row("a"), row("b")] }),
+    ),
+  );
+  const shown = await searchOpenSubtitlesV3({ ...hashed, videoHash: undefined });
+  const found = await searchOpenSubtitlesV3(hashed);
+  assert.deepEqual(
+    mergeSubtitleRows(found, shown).map((r) => r.id),
+    ["os3:b", "os3:a"],
   );
 });
 

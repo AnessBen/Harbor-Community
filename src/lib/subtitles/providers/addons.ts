@@ -116,6 +116,11 @@ async function fetchAddonSubtitles(
   return subtitles;
 }
 
+function isUsable(row: RawAddonSub, addonBase: string): boolean {
+  if (!row.url || !isPlausibleLang(row.lang)) return false;
+  return isLocalAddonSubtitleUrl(row.url, addonBase) || isSafeProviderSubtitleUrl(row.url);
+}
+
 /** How long plain rows wait for the file-matched answer once they are in. */
 export const HINTED_GRACE_MS = 3_000;
 
@@ -138,7 +143,8 @@ async function callOne(
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
   const startedAt = Date.now();
   // A hash or name can narrow the reply to other languages, so only rows the user can read stand alone.
-  const enough = (rows: RawAddonSub[]) => rows.some((row) => langScore(row.lang, langs) >= 0);
+  const enough = (rows: RawAddonSub[]) =>
+    rows.some((row) => isUsable(row, base) && langScore(row.lang, langs) >= 0);
   try {
     if (!extra) {
       return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
@@ -150,7 +156,7 @@ async function callOne(
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
     if (enough(early) || Date.now() - startedAt >= timeoutMs) return early;
 
-    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which wins whenever it comes first.
+    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which replaces them only if it is enough.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
@@ -267,9 +273,8 @@ export async function searchAddons(
     const addonBase = transportBase(targets[i].addon.transportUrl);
     for (let idx = 0; idx < subs.length; idx++) {
       const s = subs[idx];
-      if (!s.url || !isPlausibleLang(s.lang)) continue;
+      if (!isUsable(s, addonBase)) continue;
       const localTrusted = isLocalAddonSubtitleUrl(s.url, addonBase);
-      if (!localTrusted && !isSafeProviderSubtitleUrl(s.url)) continue;
       // Include addon name and index to ensure unique IDs across different addons
       const uniqueId = s.id
         ? `${addonName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${s.id}`

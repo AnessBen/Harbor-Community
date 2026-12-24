@@ -29,6 +29,8 @@ const settings = {
   subsourceApiKey: "",
 };
 
+let titleLookup: Promise<unknown[]> = Promise.resolve([]);
+
 function row(id: string): SubResult {
   return { id, url: `https://subs.test/${id}.srt`, lang: "en", source: "addon", title: "Addon" };
 }
@@ -59,8 +61,8 @@ async function panel() {
     "@/lib/subtitles/provider-label": providerLabel,
     "@/lib/subtitles/title-search": {
       bestCandidate: () => null,
-      parseTitleQuery: () => ({ title: "" }),
-      searchTitleCandidates: async () => [],
+      parseTitleQuery: (title: string) => ({ title }),
+      searchTitleCandidates: () => titleLookup,
     },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/i18n": { useT: () => (message: string) => message },
@@ -115,6 +117,15 @@ async function panel() {
     calls,
     flush,
     shown: () => [...document.querySelectorAll("li")].map((li) => li.getAttribute("data-id")),
+    searchFor: async (title: string) => {
+      const props = (): any => {
+        const input: any = document.querySelector("input");
+        return input[Object.keys(input).find((key) => key.startsWith("__reactProps$"))!];
+      };
+      await React.act(async () => props().onChange({ target: { value: title } }));
+      await React.act(async () => props().onKeyDown({ key: "Enter" }));
+      await flush();
+    },
     dispose: async () => {
       await React.act(async () => root.unmount());
       contextStore.publishSubtitleContext(null);
@@ -191,6 +202,64 @@ test("a hash that arrives during the first search lets it finish into the list",
     await p.dispose();
   }
 });
+
+test("a hash that arrives before the first rows does not restart the search", async () => {
+  contextStore.publishSubtitleContext(playing);
+  const p = await panel();
+  try {
+    await React.act(async () => contextStore.publishSubtitleContext(hashed));
+    await p.flush();
+    assert.equal(p.calls.length, 1);
+    p.calls[0].resolve([row("a")]);
+    await p.flush();
+    assert.equal(p.calls.length, 2);
+    assert.deepEqual(p.shown(), ["a"], "its rows stay while the search with the hash runs");
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("a search with the hash shows rows as they come when the first one found none", async () => {
+  contextStore.publishSubtitleContext(playing);
+  const p = await panel();
+  try {
+    await React.act(async () => contextStore.publishSubtitleContext(hashed));
+    p.calls[0].resolve([]);
+    await p.flush();
+    await React.act(async () => p.calls[1].opts.onPartial?.([row("a")], 1));
+    assert.deepEqual(p.shown(), ["a"]);
+  } finally {
+    await p.dispose();
+  }
+});
+
+for (const hashFirst of [true, false]) {
+  test(`looking up another title drops the search with the hash (hash first: ${hashFirst})`, async () => {
+    let found: (rows: unknown[]) => void = () => {};
+    titleLookup = new Promise((resolve) => (found = resolve));
+    contextStore.publishSubtitleContext(playing);
+    const p = await panel();
+    const publishHash = () => React.act(async () => contextStore.publishSubtitleContext(hashed));
+    try {
+      await React.act(async () => p.calls[0].opts.onPartial?.([row("a")], 1));
+      if (hashFirst) await publishHash();
+      await p.searchFor("Other");
+      if (!hashFirst) await publishHash();
+      p.calls[0].resolve([row("a")]);
+      await p.flush();
+      assert.equal(p.calls.length, 1, "nothing is asked for the old title");
+      assert.deepEqual(p.shown(), []);
+      found([]);
+      await p.flush();
+      const later = p.calls.slice(1).map((c) => c.query);
+      assert.ok(later.length > 0);
+      assert.ok(later.every((q) => q.title === "Other" && q.videoHash === undefined));
+    } finally {
+      titleLookup = Promise.resolve([]);
+      await p.dispose();
+    }
+  });
+}
 
 test("a background search never takes rows off the list", async () => {
   for (const [found, expected] of [
