@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { setPlaybackPresence, simklUrl } from "@/lib/discord/presence";
+import {
+  setPlaybackPresence,
+  simklUrl,
+  tmdbEpisodeUrl,
+  tmdbTitleUrl,
+} from "@/lib/discord/presence";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import type { PlayerSrc } from "@/lib/view";
@@ -8,6 +13,11 @@ import { meta as cinemetaMeta } from "@/lib/cinemeta";
 import { imdbEpisodeId } from "@/lib/episode-reviews";
 import { harborImdbEpisodes, harborImdbEpisodesCached } from "@/lib/providers/harbor-imdb";
 import { useSettings } from "@/lib/settings";
+import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
+import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
+import { tmdbLiteMeta, tmdbMetadataOverview } from "@/lib/providers/tmdb/tmdb-lite";
+import { get as tmdbGet } from "@/lib/providers/tmdb/tmdb-client";
+import { tmdbPosterUrl } from "@/lib/providers/tmdb/tmdb-image-rungs";
 
 const POSITION_REFRESH_MS = 30000;
 const SEEK_DRIFT_SEC = 5;
@@ -24,8 +34,39 @@ export function usePlaybackPresence(params: {
   const { settings } = useSettings();
   const [preferredTitle, setPreferredTitle] = useState<string | null>(null);
   const [fetchedOverview, setFetchedOverview] = useState<string | null>(null);
+  const [localizedTitle, setLocalizedTitle] = useState<string | null>(null);
+  const [localizedOverview, setLocalizedOverview] = useState<string | null>(null);
+  const [seasonPosterUrl, setSeasonPosterUrl] = useState<string | null>(null);
+
   const [lookedUpEpisodeId, setLookedUpEpisodeId] = useState<string | null>(null);
   const [episodeRating, setEpisodeRating] = useState<number | null>(null);
+  const [tmdbId, setTmdbId] = useState<string | null>(null);
+
+  // Playing from Home carries an English title and overview. Resolve the localized
+  // ones from TMDB so the card matches the detail page when a non-English
+  // metadata language is selected.
+  useEffect(() => {
+    setLocalizedTitle(null);
+    setLocalizedOverview(null);
+    const id = tmdbId;
+    if (!id || !settings.tmdbKey) return;
+    const base = (effectiveTmdbLanguage() || "en").split("-")[0]?.toLowerCase() ?? "en";
+    if (base === "en") return;
+    let cancelled = false;
+    void tmdbLiteMeta(settings.tmdbKey, id)
+      .then((m) => {
+        if (!cancelled && m?.name) setLocalizedTitle(m.name);
+      })
+      .catch(() => {});
+    void tmdbMetadataOverview(settings.tmdbKey, id)
+      .then((ov) => {
+        if (!cancelled && ov?.trim()) setLocalizedOverview(ov.trim());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tmdbId, settings.tmdbKey, src.meta.type]);
 
   // Presence shows one title for the whole session, but the meta a launch
   // carries depends on where it came from: a Kitsu addon meta is the Kitsu
@@ -148,6 +189,55 @@ export function usePlaybackPresence(params: {
     episode,
   ]);
 
+  // A TMDB button needs the title's TMDB id, which a Cinemeta meta does not carry.
+  useEffect(() => {
+    const metaId = src.meta.id ?? "";
+    setTmdbId(metaId.startsWith("tmdb:") ? metaId : null);
+    if (metaId.startsWith("tmdb:") || !metaId.startsWith("tt") || !settings.tmdbKey) return;
+    const baseImdb = metaId.split(":")[0];
+    const cached = tmdbFromImdbCached(baseImdb);
+    if (cached !== undefined) {
+      setTmdbId(cached);
+      return;
+    }
+    let cancelled = false;
+    void tmdbIdFromImdb(settings.tmdbKey, baseImdb, src.meta.type === "series" ? "series" : "movie")
+      .then((id) => {
+        if (!cancelled && id) setTmdbId(id);
+      })
+      .catch(() => {
+        /* no TMDB id: the button falls back to the other site */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [src.meta.id, src.meta.type, settings.tmdbKey]);
+
+  // Each season can carry its own poster. Fetch it from TMDB so the Discord
+  // cover changes when the season changes, instead of keeping the show poster.
+  useEffect(() => {
+    setSeasonPosterUrl(null);
+    const s = src.episode?.imdbSeason ?? season;
+    if (s == null || !tmdbId || !settings.tmdbKey) return;
+    if (src.meta.type === "movie") return;
+    const numeric = String(tmdbId).split(":").pop();
+    if (!numeric || !/^\d+$/.test(numeric)) return;
+    let cancelled = false;
+    void tmdbGet<any>(settings.tmdbKey, `tv/${numeric}`)
+      .then((data) => {
+        if (cancelled || !data?.seasons) return;
+        const match = data.seasons.find((x: any) => x.season_number === s);
+        const url = tmdbPosterUrl(match?.poster_path ?? null);
+        if (url) setSeasonPosterUrl(url);
+      })
+      .catch(() => {
+        /* keep the show poster */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tmdbId, season, src.episode?.imdbSeason, src.meta.type, settings.tmdbKey]);
+
   useEffect(() => {
     if (snap.status !== "playing" && snap.status !== "paused") {
       setPlaybackPresence(null);
@@ -162,7 +252,7 @@ export function usePlaybackPresence(params: {
         : undefined;
     const epTitle = src.episode?.name?.trim();
     const epLine = epLabel && epTitle ? `${epLabel} · ${epTitle}` : epLabel;
-    const title = preferredTitle ?? src.meta.name ?? "Untitled";
+    const title = localizedTitle ?? preferredTitle ?? src.meta.name ?? "Untitled";
     // Addon IMDb ids can carry a season:episode suffix (tt0460649:3:8); keep the base id.
     const showImdbSource = src.meta.id?.startsWith("tt") ? src.meta.id : src.imdbId;
     const showImdbId = showImdbSource?.startsWith("tt") ? showImdbSource.split(":")[0] : undefined;
@@ -185,13 +275,21 @@ export function usePlaybackPresence(params: {
         subtitle: epLine || year,
         metaId: src.meta.id ?? undefined,
         metaType: src.meta.type ?? undefined,
-        posterUrl: src.meta.poster ?? src.episode?.still ?? undefined,
+        posterUrl:
+          (src.meta.seasonPosters ?? src.meta.app_extras?.seasonPosters)?.[
+            src.episode?.imdbSeason ?? season ?? 0
+          ] ??
+          seasonPosterUrl ??
+          src.meta.poster ??
+          src.episode?.still ??
+          undefined,
         smallImageUrl: src.episode?.still ?? undefined,
         year,
         season: src.episode?.imdbSeason ?? season,
         episode: src.episode?.imdbEpisode ?? episode,
         episodeTitle: epTitle,
-        episodeDescription: src.episode?.overview?.trim() || fetchedOverview || undefined,
+        episodeDescription:
+          src.episode?.overview?.trim() || localizedOverview || fetchedOverview || undefined,
         imdbUrl: showImdbId ? `https://www.imdb.com/title/${showImdbId}/` : undefined,
         episodeImdbUrl,
         simklUrl: simklUrl(showImdbId),
@@ -199,6 +297,12 @@ export function usePlaybackPresence(params: {
           showImdbId && epSeason != null && epNumber != null
             ? simklUrl(showImdbId, epSeason, epNumber)
             : undefined,
+        tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, src.meta.type === "movie" ? "movie" : "tv"),
+        episodeTmdbUrl: tmdbEpisodeUrl(
+          tmdbId ?? undefined,
+          src.episode?.imdbSeason ?? season,
+          src.episode?.imdbEpisode ?? episode,
+        ),
         // An episode shows its own score. A movie, or a show with no episode number,
         // shows the title's score.
         rating:
@@ -250,6 +354,11 @@ export function usePlaybackPresence(params: {
     season,
     episode,
     preferredTitle,
+    localizedTitle,
+    localizedOverview,
+    seasonPosterUrl,
+    src.meta.seasonPosters,
+    src.meta.app_extras,
   ]);
 
   useEffect(() => {

@@ -16,9 +16,14 @@ import {
   setPartyPresence,
   setReadingPresence,
   simklUrl,
+  tmdbTitleUrl,
   type BrowsePresence,
 } from "./presence";
+import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { useActivityHint } from "./activity-hint";
+import { fill, rpcText, screenText, type ScreenKey } from "./phrases";
+import { watchlistHas } from "@/lib/watchlist";
+import type { UiLanguage } from "@/lib/i18n/languages";
 import { HARBOR_API_BASE, HARBOR_RELAY_BASE } from "@/lib/config/endpoints";
 
 const JOIN_BASE = HARBOR_RELAY_BASE;
@@ -43,25 +48,31 @@ const ANIME_AWARD_IMG: Record<string, string> = {
   animation_kobe: "animation-kobe.png",
 };
 
-const STATIC_LABELS: Record<string, BrowsePresence> = {
-  home: { details: "Browsing home" },
-  discover: { details: "Discovering" },
-  movies: { details: "Browsing movies" },
-  shows: { details: "Browsing shows" },
-  anime: { details: "Browsing anime" },
-  manga: { details: "Browsing manga" },
-  live: { details: "Watching live TV" },
-  library: { details: "Browsing their library" },
-  calendar: { details: "Checking the calendar" },
-  queue: { details: "Checking the queue" },
-  addons: { details: "Browsing the addon store" },
-  "addon-detail": { details: "Browsing the addon store" },
-  settings: { details: "Tweaking settings" },
-  picker: { details: "Picking a stream" },
+/** The card line of each screen that labels itself with a fixed sentence. */
+const SCREEN_BY_KIND: Record<string, ScreenKey> = {
+  home: "home",
+  discover: "discover",
+  movies: "movies",
+  shows: "shows",
+  anime: "anime",
+  manga: "manga",
+  live: "live",
+  library: "library",
+  calendar: "calendar",
+  queue: "queue",
+  addons: "addons",
+  "addon-detail": "addons",
+  settings: "settings",
+  picker: "picker",
 };
 
-/** Shown while the app starts, before the first screen labels itself. */
-const LAUNCH_PRESENCE: BrowsePresence = { details: "Browsing content" };
+/** The language the card is written in: the picker's own choice, or the interface's. */
+function cardLanguage(settings: {
+  discordLanguage: "app" | UiLanguage;
+  uiLanguage: UiLanguage;
+}): UiLanguage {
+  return settings.discordLanguage === "app" ? settings.uiLanguage : settings.discordLanguage;
+}
 const LAUNCH_LABEL_MS = 2500;
 
 function imdbUrlFor(id: string | undefined): string | undefined {
@@ -69,48 +80,58 @@ function imdbUrlFor(id: string | undefined): string | undefined {
   return imdbId ? `https://www.imdb.com/title/${imdbId}/` : undefined;
 }
 
-function metaBrowse(m: Meta): BrowsePresence {
+function metaBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowsePresence {
+  const L = rpcText(lang);
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
   const type = m.type === "series" ? "Series" : m.type === "movie" ? "Movie" : undefined;
   const state = [year, type].filter(Boolean).join(" · ") || undefined;
   return {
+    metaId: m.id,
     name: m.name,
-    details: `Browsing ${m.name}`,
+    details: fill(L.browseTitle, { name: m.name }),
     state,
     largeImage: m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
     imdbUrl: imdbUrlFor(m.id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
+    inWishlist: watchlistHas(m.id),
   };
 }
 
-function pickerBrowse(m: Meta): BrowsePresence {
+function pickerBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowsePresence {
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
   return {
+    metaId: m.id,
     name: m.name,
-    details: `Selecting a source for: ${m.name}`,
+    details: fill(rpcText(lang).picking, { name: m.name }),
     largeImage: m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
     imdbUrl: imdbUrlFor(m.id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
+    inWishlist: watchlistHas(m.id),
   };
 }
 
-function filterBrowse(f: MetaFilter): BrowsePresence {
-  const media = f.mediaType === "movie" ? "movies" : "shows";
-  if (f.kind === "year") return { details: `Browsing ${f.value} ${media}` };
-  if (f.kind === "runtime") return { details: `Browsing ${media} around ${f.value} min` };
+function filterBrowse(f: MetaFilter, lang: UiLanguage): BrowsePresence {
+  const L = rpcText(lang);
+  const screen = screenText(lang, f.mediaType === "movie" ? "movies" : "shows");
+  if (f.kind === "year")
+    return { details: fill(L.browseTitle, { name: `${f.value} · ${screen}` }) };
+  if (f.kind === "runtime")
+    return { details: fill(L.browseTitle, { name: `${f.value} min · ${screen}` }) };
   if (f.kind === "country")
-    return { details: `Browsing ${media} from ${f.name}`, largeText: f.name };
-  return { details: `Browsing ${f.name} ${media}`, largeText: f.name };
+    return { details: fill(L.browseTitle, { name: `${f.name} · ${screen}` }), largeText: f.name };
+  return { details: fill(L.browseTitle, { name: `${f.name} · ${screen}` }), largeText: f.name };
 }
 
-function personBrowse(name: string, profilePath: string | null): BrowsePresence {
+function personBrowse(name: string, profilePath: string | null, lang: UiLanguage): BrowsePresence {
   return {
-    details: name || "Looking someone up",
-    state: "Cast & crew",
+    details: name || screenText(lang, "lookingUp"),
+    state: screenText(lang, "castCrew"),
     largeImage: profilePath ? `https://image.tmdb.org/t/p/w300${profilePath}` : undefined,
     largeText: name || undefined,
   };
@@ -124,7 +145,37 @@ export function useDiscordPresence(): void {
   const manga = useSyncExternalStore(subscribeMangaReading, getMangaReading, getMangaReading);
   const { snapshot } = useTogether();
   const relayUrl = settings.togetherRelayUrl;
+  const lang = cardLanguage(settings);
   const [launched, setLaunched] = useState(false);
+  const [tmdbId, setTmdbId] = useState<string | null>(null);
+  const browseMeta = meta ?? picker?.meta;
+  const browseMetaId = browseMeta?.id ?? "";
+
+  const browseMetaType = browseMeta?.type;
+
+  // A TMDB button on a browsed title needs that title's TMDB id.
+  useEffect(() => {
+    setTmdbId(browseMetaId.startsWith("tmdb:") ? browseMetaId : null);
+    if (!browseMetaId || browseMetaId.startsWith("tmdb:")) return;
+    if (!browseMetaId.startsWith("tt") || !settings.tmdbKey) return;
+    const base = browseMetaId.split(":")[0];
+    const cached = tmdbFromImdbCached(base);
+    if (cached !== undefined) {
+      setTmdbId(cached);
+      return;
+    }
+    let cancelled = false;
+    void tmdbIdFromImdb(settings.tmdbKey, base, browseMetaType === "series" ? "series" : "movie")
+      .then((id) => {
+        if (!cancelled && id) setTmdbId(id);
+      })
+      .catch(() => {
+        /* no TMDB id: the button falls back to the other site */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [browseMetaId, browseMetaType, settings.tmdbKey]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setLaunched(true), LAUNCH_LABEL_MS);
@@ -146,6 +197,12 @@ export function useDiscordPresence(): void {
       linkSite: settings.discordLinkSite,
       showTitleLink: settings.discordShowLinkButton,
       showEpisodeLink: settings.discordShowEpisodeLinkButton,
+      showDescription: settings.discordShowDescription,
+      language: cardLanguage(settings),
+      profiles: settings.discordTitleProfiles,
+      useProfiles: settings.discordTitleProfilesEnabled,
+      squarePosters: settings.discordSquarePosters,
+      showWishlist: settings.discordShowWishlist,
     });
   }, [
     settings.discordRichPresence,
@@ -161,6 +218,13 @@ export function useDiscordPresence(): void {
     settings.discordLinkSite,
     settings.discordShowLinkButton,
     settings.discordShowEpisodeLinkButton,
+    settings.discordShowDescription,
+    settings.discordLanguage,
+    settings.uiLanguage,
+    settings.discordTitleProfilesEnabled,
+    settings.discordTitleProfiles,
+    settings.discordSquarePosters,
+    settings.discordShowWishlist,
   ]);
 
   useEffect(() => startMusicPresence(), []);
@@ -170,9 +234,10 @@ export function useDiscordPresence(): void {
   }, [manga]);
 
   useEffect(() => {
+    const L = rpcText(lang);
     if (topKind === "player") return;
     if (!launched) {
-      setBrowsePresence(LAUNCH_PRESENCE);
+      setBrowsePresence({ details: screenText(lang, "launch") });
       return;
     }
     if (hint) {
@@ -180,23 +245,27 @@ export function useDiscordPresence(): void {
       return;
     }
     if (topKind === "meta" && meta) {
-      setBrowsePresence(metaBrowse(meta));
+      setBrowsePresence(metaBrowse(meta, lang, tmdbId));
       return;
     }
     if (topKind === "picker" && picker?.meta) {
-      setBrowsePresence(pickerBrowse(picker.meta));
+      setBrowsePresence(pickerBrowse(picker.meta, lang, tmdbId));
       return;
     }
     if (topKind === "service" && service) {
-      setBrowsePresence({ details: `Browsing ${SERVICES[service]?.name ?? "a service"}` });
+      setBrowsePresence({
+        details: fill(L.browseTitle, {
+          name: SERVICES[service]?.name ?? screenText(lang, "launch"),
+        }),
+      });
       return;
     }
     if (topKind === "award" && awardType) {
       const label = awardTypeLabel(awardType, 2);
       const file = NORMAL_AWARD_IMG[awardType];
       setBrowsePresence({
-        details: `Browsing ${label}`,
-        state: "Awards",
+        details: fill(L.browseTitle, { name: label }),
+        state: screenText(lang, "awards"),
         largeImage: file ? `${AWARD_IMG}/${file}?v=2` : undefined,
         largeText: label,
       });
@@ -206,33 +275,33 @@ export function useDiscordPresence(): void {
       const name = awardSourceMeta(animeAwardSource)?.name;
       const file = ANIME_AWARD_IMG[animeAwardSource];
       setBrowsePresence({
-        details: name ? `Browsing ${name}` : "Browsing anime awards",
-        state: "Awards",
+        details: fill(L.browseTitle, { name: name ?? screenText(lang, "awards") }),
+        state: screenText(lang, "awards"),
         largeImage: file ? `${AWARD_IMG}/${file}?v=2` : undefined,
-        largeText: name ?? "Anime awards",
+        largeText: name ?? screenText(lang, "awards"),
       });
       return;
     }
     if (topKind === "filter" && filter) {
-      setBrowsePresence(filterBrowse(filter));
+      setBrowsePresence(filterBrowse(filter, lang));
       return;
     }
     if (topKind === "person" && personId != null) {
       const cached = tmdbPersonCached(personId);
       if (cached) {
-        setBrowsePresence(personBrowse(cached.name, cached.profilePath));
+        setBrowsePresence(personBrowse(cached.name, cached.profilePath, lang));
         return;
       }
-      setBrowsePresence({ details: "Looking someone up" });
+      setBrowsePresence({ details: screenText(lang, "lookingUp") });
       let cancelled = false;
       void tmdbPerson(settings.tmdbKey, personId).then((p) => {
-        if (!cancelled && p) setBrowsePresence(personBrowse(p.name, p.profilePath));
+        if (!cancelled && p) setBrowsePresence(personBrowse(p.name, p.profilePath, lang));
       });
       return () => {
         cancelled = true;
       };
     }
-    setBrowsePresence(STATIC_LABELS[topKind] ?? LAUNCH_PRESENCE);
+    setBrowsePresence({ details: screenText(lang, SCREEN_BY_KIND[topKind] ?? "launch") });
   }, [
     topKind,
     service,
@@ -245,6 +314,8 @@ export function useDiscordPresence(): void {
     settings.tmdbKey,
     hint,
     launched,
+    lang,
+    tmdbId,
   ]);
 
   useEffect(() => {

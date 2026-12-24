@@ -3,6 +3,7 @@ import { movieReleaseDates, type MovieRelease } from "./movie-release-dates";
 import { get, IMG, effectiveTmdbLanguage } from "./tmdb-client";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { loadStoredSettings } from "@/lib/settings/load";
+import type { UiLanguage } from "@/lib/i18n";
 import { pickLogo, fetchMovieAssets, textlessTmdbBackdrops } from "./tmdb-images";
 import { imageLangParam, imageLangRank } from "./tmdb-image-lang";
 import {
@@ -13,6 +14,7 @@ import {
 } from "./tmdb-trailers";
 import type { PersonRef } from "./tmdb-people";
 import { isAnimeItem } from "./tmdb-meta-mappers";
+import { isGenericEpisodeName } from "../anime-episode-build";
 import {
   pickTmdbTitle,
   shouldUseEnglishTitle,
@@ -685,9 +687,75 @@ export async function tmdbSeasonEpisodes(
   const fellBackToJapanese =
     wantsEnglishFallback &&
     episodes.some((e) => japanese.test(e.name) || japanese.test(e.overview));
-  if (fellBackToJapanese) {
+  // TMDB often ships only "Episode 1" placeholders for non-English languages.
+  // When most names are generic, fall back to English so real titles show.
+  const genericCount = episodes.filter(
+    (e) => !e.name?.trim() || isGenericEpisodeName(e.name),
+  ).length;
+  const tooGeneric =
+    wantsEnglishFallback && episodes.length > 0 && genericCount >= Math.ceil(episodes.length / 2);
+  let result = episodes;
+  let usedEnglish = false;
+  if (fellBackToJapanese || tooGeneric) {
     const en = await get<any>(key, `tv/${tvId}/season/${seasonNumber}`, { language: "en-US" });
-    if (en?.episodes) return toEpisodes(en, "en");
+    if (en?.episodes) {
+      result = toEpisodes(en, "en");
+      usedEnglish = true;
+    }
   }
-  return episodes;
+  // Translate the English fallback into the chosen language so the user sees
+  // real titles instead of "Episode 1" placeholders.
+  const SUPPORTED: ReadonlySet<string> = new Set([
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "hi",
+    "it",
+    "ja",
+    "ko",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh",
+  ]);
+  if (usedEnglish && base !== "en" && SUPPORTED.has(base)) {
+    try {
+      const st = loadStoredSettings();
+      if (st.translateTitles || st.translateDescriptions) {
+        const target = base as UiLanguage;
+        const ai =
+          st.aiSearchKey?.trim() || st.aiGroqKey?.trim()
+            ? {
+                key: st.aiSearchProvider === "groq" ? st.aiGroqKey : st.aiSearchKey,
+                model: st.aiSearchModel,
+                groq: st.aiSearchProvider === "groq",
+              }
+            : null;
+        const { translateReviews } = await import("@/lib/review-translation");
+        if (st.translateTitles) {
+          const names = result.map((e) => e.name || "");
+          const translated = await translateReviews(names, target, ai, "en");
+          result = result.map((e, i) => ({
+            ...e,
+            name: translated[i]?.trim() || e.name,
+            nameLanguage: translated[i]?.trim() ? target : e.nameLanguage,
+          }));
+        }
+        if (st.translateDescriptions) {
+          const overviews = result.map((e) => e.overview || "");
+          const translated = await translateReviews(overviews, target, ai, "en");
+          result = result.map((e, i) => ({
+            ...e,
+            overview: translated[i]?.trim() || e.overview,
+            overviewLanguage: translated[i]?.trim() ? target : e.overviewLanguage,
+          }));
+        }
+      }
+    } catch {
+      /* keep English on failure */
+    }
+  }
+  return result;
 }

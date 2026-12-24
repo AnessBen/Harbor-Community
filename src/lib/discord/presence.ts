@@ -1,17 +1,23 @@
 import type { MangaReadingState } from "@/lib/manga-reading-state";
+import type { UiLanguage } from "@/lib/i18n/languages";
 import { stripColorTag } from "@/lib/manga/title";
 import { mangaDiscordCover, onMangaCoverResolved } from "./manga-cover";
+import { fill, rpcText } from "./phrases";
+import { cardImage } from "./square-poster";
+import { profileFor, type DiscordTitleProfile } from "./title-profiles";
 
 const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 // Discord strips buttons that link to its own invites: discord.gg makes it
 // reject the whole activity (presence vanishes), discord.com/invite is dropped
 // silently. A community-invite button needs a redirect on a domain we own.
-const WEBSITE_BUTTON = { label: "Harbor Website", url: "https://harborcommunity.site" };
+const WEBSITE_URL = "https://harborcommunity.site";
+/** Discord drops a button whose label is longer than this. */
+const BUTTON_LABEL_MAX = 32;
 /** How long a paused song keeps its presence before it clears. */
 const MUSIC_PAUSED_HIDE_MS = 3500;
 
-export type DiscordLinkSite = "imdb" | "simkl";
+export type DiscordLinkSite = "imdb" | "simkl" | "tmdb";
 
 type DiscordConfig = {
   enabled: boolean;
@@ -27,6 +33,17 @@ type DiscordConfig = {
   linkSite: DiscordLinkSite;
   showTitleLink: boolean;
   showEpisodeLink: boolean;
+  /** Show the episode description on the card. Off keeps the card to the name and score. */
+  showDescription: boolean;
+  /** Language of the text Harbor writes on the card. */
+  language: UiLanguage;
+  /** Per-title cards. Unused, or no match, keeps the global choices for a title. */
+  profiles: DiscordTitleProfile[];
+  useProfiles: boolean;
+  /** Put the whole poster in a square frame so Discord does not crop it. */
+  squarePosters: boolean;
+  /** Add a wishlist line to the card for a browsed title on the watchlist. */
+  showWishlist: boolean;
 };
 
 export type MusicPresence = {
@@ -60,6 +77,10 @@ export type PlaybackPresence = {
   simklUrl?: string;
   /** SIMKL page for the episode itself, used when the link site is SIMKL. */
   episodeSimklUrl?: string;
+  /** TMDB page for the title, used when the link site is TMDB. */
+  tmdbUrl?: string;
+  /** TMDB page for the episode itself, used when the link site is TMDB. */
+  episodeTmdbUrl?: string;
   /** IMDb score of what plays: the episode's own when the season is known, else the title's. */
   rating?: string | number;
   paused: boolean;
@@ -68,6 +89,8 @@ export type PlaybackPresence = {
 };
 
 export type BrowsePresence = {
+  /** Meta id of the browsed title, used to find its own card settings. */
+  metaId?: string;
   details?: string;
   state?: string;
   largeImage?: string;
@@ -78,8 +101,12 @@ export type BrowsePresence = {
   imdbUrl?: string;
   /** SIMKL URL for a "View on SIMKL" button. */
   simklUrl?: string;
+  /** TMDB URL for a "View on TMDB" button. */
+  tmdbUrl?: string;
   /** IMDb score of the title on screen. */
   rating?: string | number;
+  /** True when the browsed title is on the watchlist. */
+  inWishlist?: boolean;
   /** Marks a manga hint so the presence can substitute a Discord-safe cover. */
   kind?: "manga";
   /** Manga id, used to disambiguate a common title's poster by author. */
@@ -106,6 +133,12 @@ let config: DiscordConfig = {
   linkSite: "imdb",
   showTitleLink: true,
   showEpisodeLink: true,
+  showDescription: false,
+  language: "en",
+  profiles: [],
+  useProfiles: false,
+  squarePosters: true,
+  showWishlist: false,
 };
 let playback: PlaybackPresence | null = null;
 let listenInvite: string | null = null;
@@ -152,17 +185,70 @@ function clipPresence(value: string, limit: number): string {
   return `${cut.replace(/[\s,;:.\-\u2013\u2014]+$/u, "")}\u2026`;
 }
 
-function websiteButtons(): Array<{ label: string; url: string }> {
-  return config.showWebsiteButton ? [WEBSITE_BUTTON] : [];
+function websiteButtons(
+  show: boolean = config.showWebsiteButton,
+  language: UiLanguage = config.language,
+): Array<{ label: string; url: string }> {
+  if (!show) return [];
+  return [{ label: clipPresence(rpcText(language).website, BUTTON_LABEL_MAX), url: WEBSITE_URL }];
 }
 
-function linkSiteName(): string {
-  return config.linkSite === "simkl" ? "SIMKL" : "IMDb";
+const SITE_NAMES: Record<DiscordLinkSite, string> = {
+  imdb: "IMDb",
+  simkl: "SIMKL",
+  tmdb: "TMDB",
+};
+
+function linkSiteName(site: DiscordLinkSite = config.linkSite): string {
+  return SITE_NAMES[site] ?? SITE_NAMES.imdb;
 }
 
-/** The page the buttons open: the chosen site, or the other one when it has no link. */
-function linkSiteUrl(imdb: string | undefined, simkl: string | undefined): string | undefined {
-  return config.linkSite === "simkl" ? (simkl ?? imdb) : imdb;
+type LinkUrls = { imdb?: string; simkl?: string; tmdb?: string };
+
+/** The page the buttons open: the chosen site, or the first other one that has a link. */
+function linkSiteUrl(urls: LinkUrls, site: DiscordLinkSite = config.linkSite): string | undefined {
+  const order: DiscordLinkSite[] = [site, "imdb", "simkl", "tmdb"];
+  for (const s of order) {
+    const url = urls[s];
+    if (url) return url;
+  }
+  return undefined;
+}
+
+/** Which site actually supplied the URL that linkSiteUrl returns. */
+function linkSiteEffective(
+  urls: LinkUrls,
+  site: DiscordLinkSite = config.linkSite,
+): DiscordLinkSite | undefined {
+  const order: DiscordLinkSite[] = [site, "imdb", "simkl", "tmdb"];
+  for (const s of order) {
+    if (urls[s]) return s;
+  }
+  return undefined;
+}
+
+const TMDB_PAGE = "https://www.themoviedb.org";
+
+/** TMDB page for a title. Accepts "tmdb:movie:13", "tmdb:tv:13" or plain numbers. */
+export function tmdbTitleUrl(tmdbId: string | undefined, kind: "movie" | "tv"): string | undefined {
+  if (!tmdbId) return undefined;
+  const parts = tmdbId.split(":");
+  const number = parts[parts.length - 1];
+  if (!/^[1-9]\d*$/.test(number)) return undefined;
+  const type = parts.length === 3 && (parts[1] === "movie" || parts[1] === "tv") ? parts[1] : kind;
+  return `${TMDB_PAGE}/${type}/${number}`;
+}
+
+/** TMDB page for one episode of a show. */
+export function tmdbEpisodeUrl(
+  tmdbId: string | undefined,
+  season: number | undefined,
+  episode: number | undefined,
+): string | undefined {
+  if (season == null || episode == null) return undefined;
+  const show = tmdbTitleUrl(tmdbId, "tv");
+  if (!show || !show.includes("/tv/")) return undefined;
+  return `${show}/season/${season}/episode/${episode}`;
 }
 
 /** SIMKL's redirect opens the title, or the episode when a season and number are given. */
@@ -191,13 +277,47 @@ function combinedDetails(manga: string, song: string): string {
   return first + separator + clipPresence(song, room - Array.from(first).length);
 }
 
+/** The title's own card settings, or null to keep the global choices. */
+function cardProfile(
+  id: string | undefined,
+  name: string | undefined,
+  image?: string,
+): DiscordTitleProfile | null {
+  return config.useProfiles ? profileFor(config.profiles, id, name, image) : null;
+}
+
 function computeBase(): Base {
-  if (playback && !(playback.paused && !config.showWhenPaused)) {
-    if (config.hideTitle) {
+  const L = rpcText(config.language);
+  const playbackProfile = playback
+    ? cardProfile(playback.metaId, playback.title, playback.posterUrl)
+    : null;
+  // A hidden title never reaches Discord, and it does not fall back to the browsing
+  // card either: the presence clears while it plays.
+  if (playback && playbackProfile?.hidden) return null;
+  const showPaused = playbackProfile?.showWhenPaused ?? config.showWhenPaused;
+  if (playback && !(playback.paused && !showPaused)) {
+    // A title keeps the global card language and link site unless it sets its own.
+    const cardLanguage = playbackProfile?.language ?? "app";
+    const LP = cardLanguage === "app" ? L : rpcText(cardLanguage);
+    const site = playbackProfile?.linkSite ?? config.linkSite;
+    const showWebsite = playbackProfile?.showWebsiteButton ?? config.showWebsiteButton;
+    const hideTitle = config.hideTitle || playbackProfile?.showName === false;
+    const showPoster = playbackProfile ? playbackProfile.showPoster : config.showPoster;
+    const showDescription = playbackProfile
+      ? playbackProfile.showDescription
+      : config.showDescription;
+    const showTitleLink = playbackProfile
+      ? (playbackProfile.showTitleLink ?? playbackProfile.showLinks)
+      : config.showTitleLink;
+    const showEpisodeLink = playbackProfile
+      ? (playbackProfile.showEpisodeLink ?? playbackProfile.showLinks)
+      : config.showEpisodeLink;
+    const showTimestamp = playbackProfile ? playbackProfile.showTimestamp : config.showTimestamp;
+    if (hideTitle) {
       return {
         payload: {
-          details: "Watching something",
-          state: playback.paused ? "Paused" : undefined,
+          details: LP.watching,
+          state: playback.paused ? LP.paused : undefined,
           paused: playback.paused,
         },
         key: `hide:${playback.paused}`,
@@ -208,7 +328,12 @@ function computeBase(): Base {
     const live = !playback.paused && playback.durationSec > 0 && remaining > 0;
     const hasEpisode = playback.season != null && playback.episode != null;
     const epTitle = playback.episodeTitle?.trim() || undefined;
-    const epDescription = playback.episodeDescription?.trim() || undefined;
+    const rawDescription = playback.episodeDescription?.trim() || undefined;
+    // Arabic text reads right to left; force that direction so the trailing
+    // period sits on the left instead of the right.
+    const isArabic = (cardLanguage === "app" ? config.language : cardLanguage) === "ar";
+    const epDescription =
+      rawDescription && isArabic ? `\u200F${rawDescription}\u200F` : rawDescription;
     // The name owns the first line, and the score follows it: for an episode that is the
     // episode's own score, so the description line stays pure text.
     const rating = ratingText(playback.rating);
@@ -224,37 +349,51 @@ function computeBase(): Base {
         ? String(playback.year)
         : undefined
       : playback.subtitle || (playback.year != null ? String(playback.year) : undefined);
-    const stateBase = epDescription ? epDescription : playback.paused ? "Paused" : quietLine;
+    const stateBase =
+      showDescription && epDescription ? epDescription : playback.paused ? LP.paused : quietLine;
     const state = stateBase ? clipPresence(stateBase, 128) : undefined;
-    // Discord's special season/episode indicator: for a Watching activity, a standalone
     // "Season {s}, Episode {e}" in large_text makes Discord render the S{s}E{e} TV badge.
     const titlePart =
       playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
-    let largeText = clipPresence(titlePart, 128);
-    let smallText: string | undefined;
-    if (hasEpisode) {
-      largeText = `Season ${playback.season}, Episode ${playback.episode}`;
-      smallText = clipPresence(
-        `Season ${playback.season}, Episode ${playback.episode}${epTitle ? `: ${epTitle}` : ""}`,
-        128,
-      );
-    }
-    const titleHref = linkSiteUrl(playback.imdbUrl, playback.simklUrl);
-    const episodeHref = linkSiteUrl(playback.episodeImdbUrl, playback.episodeSimklUrl);
-    const site = linkSiteName();
+    const largeText = hasEpisode
+      ? `Season ${playback.season}, Episode ${playback.episode}`
+      : clipPresence(titlePart, 128);
+    const smallText = hasEpisode
+      ? `Season ${playback.season ?? 0}, Episode ${playback.episode ?? 0}`
+      : undefined;
+    const titleUrls = {
+      imdb: playback.imdbUrl,
+      simkl: playback.simklUrl,
+      tmdb: playback.tmdbUrl,
+    };
+    const episodeUrls = {
+      imdb: playback.episodeImdbUrl,
+      simkl: playback.episodeSimklUrl,
+      tmdb: playback.episodeTmdbUrl,
+    };
+    const titleHref = linkSiteUrl(titleUrls, site);
+    const episodeHref = linkSiteUrl(episodeUrls, site);
+    const titleSite = linkSiteEffective(titleUrls, site) ?? site;
+    const episodeSite = linkSiteEffective(episodeUrls, site) ?? site;
     const buttons: Array<{ label: string; url: string }> = [];
-    if (config.showTitleLink && titleHref && titleHref.length <= 512) {
-      buttons.push({ label: `View on ${site}`, url: titleHref });
+    if (showTitleLink && titleHref && titleHref.length <= 512) {
+      buttons.push({
+        label: clipPresence(fill(LP.viewOn, { site: linkSiteName(titleSite) }), BUTTON_LABEL_MAX),
+        url: titleHref,
+      });
     }
-    if (
-      config.showEpisodeLink &&
-      episodeHref &&
-      episodeHref.length <= 512 &&
-      episodeHref !== titleHref
-    ) {
-      buttons.push({ label: `View Episode on ${site}`, url: episodeHref });
+    if (showEpisodeLink && episodeHref && episodeHref.length <= 512 && episodeHref !== titleHref) {
+      buttons.push({
+        label: clipPresence(
+          fill(LP.viewEpisodeOn, { site: linkSiteName(episodeSite) }),
+          BUTTON_LABEL_MAX,
+        ),
+        url: episodeHref,
+      });
     }
-    buttons.push(...websiteButtons());
+    buttons.push(
+      ...websiteButtons(showWebsite, cardLanguage === "app" ? config.language : cardLanguage),
+    );
     return {
       payload: {
         // The show or movie name becomes Discord's "Watching <name>" status line.
@@ -262,33 +401,33 @@ function computeBase(): Base {
         statusDisplayType: "name",
         details,
         state,
-        posterUrl: config.showPoster ? playback.posterUrl : undefined,
+        posterUrl: showPoster ? cardImage(playback.posterUrl, config.squarePosters) : undefined,
         // Clicking the cover opens the show on IMDb; the small episode badge opens
         // the episode itself.
         largeUrl: titleHref,
-        smallImageUrl: (config.showPoster && playback.smallImageUrl) || undefined,
+        smallImageUrl: (showPoster && playback.smallImageUrl) || undefined,
         smallUrl: playback.smallImageUrl ? episodeHref : undefined,
         largeText,
         smallText,
         // While something plays, both buttons belong to IMDb; the website button would
         // take the second slot and hide the episode link.
         buttons: buttons.slice(0, 2),
-        startTs:
-          live && config.showTimestamp ? nowSec - Math.floor(playback.positionSec) : undefined,
-        endTs: live && config.showTimestamp ? nowSec + Math.floor(remaining) : undefined,
+        startTs: live && showTimestamp ? nowSec - Math.floor(playback.positionSec) : undefined,
+        endTs: live && showTimestamp ? nowSec + Math.floor(remaining) : undefined,
         paused: playback.paused,
       },
-      key: `play:${playback.title}|${details}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${titleHref ?? ""}|${episodeHref ?? ""}|${rating ?? ""}|${site}|${live ? "ts" : "nots"}`,
+      key: `play:${playback.title}|${details}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.smallImageUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${titleHref ?? ""}|${episodeHref ?? ""}|${rating ?? ""}|${titleSite}|${cardLanguage}|${live ? "ts" : "nots"}`,
     };
   }
   // Keep the manga title first in Discord's collapsed Details display.
   if (reading && music && config.showMusic && !party && !pausedMusicHidden()) {
-    const progress = `${reading.chapterLabel}, page ${reading.page}/${reading.totalPages}`;
+    const page = fill(L.page, { p: reading.page, total: reading.totalPages });
+    const progress = `${reading.chapterLabel}, ${page}`;
     if (config.hideTitle) {
       return {
         payload: {
-          details: "Reading | Listening",
-          state: reading.page > 0 ? `Page ${reading.page}/${reading.totalPages}` : undefined,
+          details: L.readingMusic,
+          state: reading.page > 0 ? page : undefined,
           activityType: "listening",
           paused: music.paused,
         },
@@ -297,18 +436,24 @@ function computeBase(): Base {
     }
     const title = stripColorTag(reading.title);
     const poster = config.showPoster
-      ? mangaDiscordCover(reading.cover, title, reading.mangaId)
+      ? cardImage(mangaDiscordCover(reading.cover, title, reading.mangaId), config.squarePosters)
       : undefined;
     const artwork = config.showPoster ? music.artwork : undefined;
     const joinUrl = config.showPartyJoin && listenInvite;
     const buttons = joinUrl
-      ? [{ label: "Listen Along", url: joinUrl }, ...websiteButtons()]
+      ? [
+          { label: clipPresence(L.listenAlong, BUTTON_LABEL_MAX), url: joinUrl },
+          ...websiteButtons(),
+        ]
       : music.trackUrl
-        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...websiteButtons()]
+        ? [
+            { label: clipPresence(L.listenInHarbor, BUTTON_LABEL_MAX), url: music.trackUrl },
+            ...websiteButtons(),
+          ]
         : websiteButtons();
     const details = combinedDetails(title, music.title);
     const state = clipPresence(
-      `${progress} | ${music.paused ? "Paused | " : ""}${music.artist}`,
+      `${progress} | ${music.paused ? `${L.paused} | ` : ""}${music.artist}`,
       128,
     );
     const live =
@@ -351,8 +496,8 @@ function computeBase(): Base {
     if (config.hideTitle) {
       return {
         payload: {
-          details: "Listening to something",
-          state: music.paused ? "Paused" : undefined,
+          details: L.listening,
+          state: music.paused ? L.paused : undefined,
           activityType: "listening",
           paused: music.paused,
         },
@@ -367,12 +512,18 @@ function computeBase(): Base {
     // Discord renders details, state and the large-image text as three lines, so each line
     // carries one credit: the song, the artist, then the album. Repeating the album and
     // artist in two of them reads as a duplicate.
-    const state = music.paused ? `Paused · ${music.artist}` : music.artist;
+    const state = music.paused ? `${L.paused} · ${music.artist}` : music.artist;
     const joinUrl = config.showPartyJoin && listenInvite;
     const buttons = joinUrl
-      ? [{ label: "Listen Along", url: joinUrl }, ...websiteButtons()]
+      ? [
+          { label: clipPresence(L.listenAlong, BUTTON_LABEL_MAX), url: joinUrl },
+          ...websiteButtons(),
+        ]
       : music.trackUrl
-        ? [{ label: "Listen in Harbor", url: music.trackUrl }, ...websiteButtons()]
+        ? [
+            { label: clipPresence(L.listenInHarbor, BUTTON_LABEL_MAX), url: music.trackUrl },
+            ...websiteButtons(),
+          ]
         : websiteButtons();
     return {
       payload: {
@@ -385,7 +536,7 @@ function computeBase(): Base {
         largeText: music.album && Array.from(music.album).length >= 2 ? music.album : undefined,
         // Asset URLs have a stricter 256-character limit than activity buttons.
         largeUrl: [music.albumUrl, music.trackUrl].find((url) => url && url.length <= 256),
-        smallUrl: config.showWebsiteButton ? WEBSITE_BUTTON.url : undefined,
+        smallUrl: config.showWebsiteButton ? WEBSITE_URL : undefined,
         startTs: live && config.showTimestamp ? musicStartTs : undefined,
         endTs: live && config.showTimestamp ? musicEndTs : undefined,
         activityType: "listening",
@@ -399,16 +550,19 @@ function computeBase(): Base {
     if (config.hideTitle) {
       return {
         payload: {
-          details: "Reading something",
-          state: reading.page > 0 ? `Page ${reading.page}/${reading.totalPages}` : undefined,
+          details: L.reading,
+          state:
+            reading.page > 0
+              ? fill(L.page, { p: reading.page, total: reading.totalPages })
+              : undefined,
         },
         key: `read:hide:${reading.page}/${reading.totalPages}`,
       };
     }
-    const state = `${reading.chapterLabel}, page ${reading.page}/${reading.totalPages}`;
+    const state = `${reading.chapterLabel}, ${fill(L.page, { p: reading.page, total: reading.totalPages })}`;
     const title = stripColorTag(reading.title);
     const poster = config.showPoster
-      ? mangaDiscordCover(reading.cover, title, reading.mangaId)
+      ? cardImage(mangaDiscordCover(reading.cover, title, reading.mangaId), config.squarePosters)
       : undefined;
     return {
       payload: {
@@ -421,31 +575,61 @@ function computeBase(): Base {
     };
   }
   if (browse && config.showWhenBrowsing) {
-    if (config.hideTitle)
+    const browseProfile = cardProfile(browse.metaId, browse.name, browse.largeImage);
+    if (browseProfile?.hidden) return null;
+    const hideTitle = config.hideTitle || browseProfile?.showName === false;
+    const showPoster = browseProfile ? browseProfile.showPoster : config.showPoster;
+    const showTitleLink = browseProfile
+      ? (browseProfile.showTitleLink ?? browseProfile.showLinks)
+      : config.showTitleLink;
+    const browseSite = browseProfile?.linkSite ?? config.linkSite;
+    const browseLang =
+      browseProfile?.language && browseProfile.language !== "app"
+        ? browseProfile.language
+        : config.language;
+    const LB = browseLang === config.language ? L : rpcText(browseLang);
+    if (hideTitle)
       return {
-        payload: { details: "Browsing Harbor" },
+        payload: { details: L.browsing },
         key: "browse:hide",
       };
     const isManga = browse.kind === "manga";
     const details = isManga
-      ? stripColorTag(browse.details ?? "Browsing Harbor")
-      : (browse.details ?? "Browsing Harbor");
+      ? stripColorTag(browse.details ?? L.browsing)
+      : (browse.details ?? L.browsing);
     const largeText = isManga
       ? stripColorTag(browse.largeText ?? browse.details ?? "")
       : (browse.largeText ?? browse.details);
-    const poster = config.showPoster
-      ? isManga
-        ? mangaDiscordCover(browse.largeImage, largeText, browse.id)
-        : browse.largeImage
-      : undefined;
-    const titleHref = linkSiteUrl(browse.imdbUrl, browse.simklUrl);
+    const largeImage = isManga
+      ? mangaDiscordCover(browse.largeImage, largeText, browse.id)
+      : browse.largeImage;
+    const poster = showPoster ? cardImage(largeImage, config.squarePosters) : undefined;
+    const browseUrls = {
+      imdb: browse.imdbUrl,
+      simkl: browse.simklUrl,
+      tmdb: browse.tmdbUrl,
+    };
+    const titleHref = linkSiteUrl(browseUrls, browseSite);
+    const browseTitleSite = linkSiteEffective(browseUrls, browseSite) ?? browseSite;
     const buttons: Array<{ label: string; url: string }> = [];
-    if (config.showTitleLink && titleHref && titleHref.length <= 512) {
-      buttons.push({ label: `View on ${linkSiteName()}`, url: titleHref });
+    if (showTitleLink && titleHref && titleHref.length <= 512) {
+      buttons.push({
+        label: clipPresence(
+          fill(LB.viewOn, { site: linkSiteName(browseTitleSite) }),
+          BUTTON_LABEL_MAX,
+        ),
+        url: titleHref,
+      });
     }
-    buttons.push(...websiteButtons());
+    buttons.push(
+      ...websiteButtons(browseProfile?.showWebsiteButton ?? config.showWebsiteButton, browseLang),
+    );
     const rating = ratingText(browse.rating);
-    const state = [browse.state, rating].filter(Boolean).join(" \u00b7 ");
+    const wishlist =
+      (browseProfile?.showWishlist ?? config.showWishlist) && browse.inWishlist
+        ? LB.wishlist
+        : undefined;
+    const state = [browse.state, rating, wishlist].filter(Boolean).join(" \u00b7 ");
     return {
       payload: {
         // With no name, Discord shows the app name ("Watching Harbor") in the status line.
@@ -459,16 +643,17 @@ function computeBase(): Base {
         largeText: largeText ? clipPresence(largeText, 128) : undefined,
         buttons: buttons.slice(0, 2),
       },
-      key: `browse:${browse.name ?? ""}|${browse.details ?? ""}|${browse.state ?? ""}|${rating ?? ""}|${poster ?? ""}|${titleHref ?? ""}|${browse.largeText ?? ""}`,
+      key: `browse:${browse.name ?? ""}|${browse.details ?? ""}|${state ?? ""}|${poster ?? ""}|${titleHref ?? ""}|${browse.largeText ?? ""}`,
     };
   }
   if (party) {
-    return { payload: { details: "In a Watch Party" }, key: "party-only" };
+    return { payload: { details: L.party }, key: "party-only" };
   }
   return null;
 }
 
 function compute(): Computed {
+  const L = rpcText(config.language);
   // Privacy takes precedence over every activity, including browsing fallback.
   if (privateReaderActive) return { payload: null, key: "clear" };
   const base = computeBase();
@@ -476,17 +661,20 @@ function compute(): Computed {
     const headcount = Math.max(1, party.size);
     const payload: Record<string, unknown> = base ? { ...base.payload } : {};
     let context = base && !config.hideTitle ? (payload.details as string | undefined) : undefined;
-    if (context && context.startsWith("Browsing Harbor")) context = undefined;
+    if (context && context.startsWith(L.browsing)) context = undefined;
     if (context && playback && !config.hideTitle) {
       const sub = payload.state as string | undefined;
       if (sub) context = `${context} · ${sub}`;
     }
     const people = headcount === 1 ? "1 👤" : `${headcount} 👥`;
-    payload.details = `Watch Party · ${people}`;
-    payload.state = context ?? "In the lobby";
+    payload.details = `${L.party} · ${people}`;
+    payload.state = context ?? L.lobby;
     payload.buttons =
       party.joinUrl && config.showPartyJoin
-        ? [{ label: "Join the Watch Party", url: party.joinUrl }, ...websiteButtons()]
+        ? [
+            { label: clipPresence(L.joinParty, BUTTON_LABEL_MAX), url: party.joinUrl },
+            ...websiteButtons(),
+          ]
         : websiteButtons();
     const live = typeof payload.startTs === "number";
     return {

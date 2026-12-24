@@ -4123,14 +4123,70 @@ const uiFallback: Record<string, string> = {
   "The site that the card's title and episode buttons open.":
     "The site that the card's title and episode buttons open.",
   SIMKL: "SIMKL",
+  TMDB: "TMDB",
   "View on IMDb": "View on IMDb",
   "View on SIMKL": "View on SIMKL",
+  "View on TMDB": "View on TMDB",
   "View Episode on IMDb": "View Episode on IMDb",
   "View Episode on SIMKL": "View Episode on SIMKL",
+  "View Episode on TMDB": "View Episode on TMDB",
   "Add a button that opens the title on the site above.":
     "Add a button that opens the title on the site above.",
   "Add a button that opens the episode that plays on the site above.":
     "Add a button that opens the episode that plays on the site above.",
+  "Episode description": "Episode description",
+  "Show the episode's description on the card. Off keeps the card short: the name, the score, and the season or year.":
+    "Show the episode's description on the card. Off keeps the card short: the name, the score, and the season or year.",
+  "Card language": "Card language",
+  "Language of the text Harbor writes on your Discord card. Titles and episodes keep the language of their own metadata.":
+    "Language of the text Harbor writes on your Discord card. Titles and episodes keep the language of their own metadata.",
+  "Match app language": "Match app language",
+  "Wishlist note": "Wishlist note",
+  "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":
+    "Add 'On your wishlist' to the card when the title you browse is on your watchlist.",
+  Titles: "Titles",
+  "Give a single show or movie its own card, or keep it off Discord completely.":
+    "Give a single show or movie its own card, or keep it off Discord completely.",
+  "Settings for": "Settings for",
+  Global: "Global",
+  "Global is the card for every title. A title has its own choices.":
+    "Global is the card for every title. A title has its own choices.",
+  "Add a title": "Add a title",
+  "Add a title to the list": "Add a title to the list",
+  "Search shows and movies": "Search shows and movies",
+  "Searching…": "Searching…",
+  "No matches.": "No matches.",
+  "Never show it": "Never show it",
+  "The card clears while this title plays or is on screen.":
+    "The card clears while this title plays or is on screen.",
+  "Show the name": "Show the name",
+  "Off keeps 'Watching something'.": "Off keeps 'Watching something'.",
+  "Reveal the artwork for this title.": "Reveal the artwork for this title.",
+  "Show the description of the episode that plays.":
+    "Show the description of the episode that plays.",
+  "Link buttons": "Link buttons",
+  "Add the title and episode buttons for this title.":
+    "Add the title and episode buttons for this title.",
+  "Display the progress bar for this title.": "Display the progress bar for this title.",
+  "Remove this title": "Remove this title",
+  "On screen now: {name}": "On screen now: {name}",
+  "This title is not on screen now.": "This title is not on screen now.",
+  matched: "matched",
+  "not matched": "not matched",
+  "Use the title on screen": "Use the title on screen",
+  "Link this entry to the title you look at now, so the card finds it in any language.":
+    "Link this entry to the title you look at now, so the card finds it in any language.",
+  "Link it": "Link it",
+  Type: "Type",
+  "The kind of title. It only labels the entry in this list.":
+    "The kind of title. It only labels the entry in this list.",
+  Movie: "Movie",
+  "TV show": "TV show",
+  Anime: "Anime",
+  All: "All",
+  "Fit the poster": "Fit the poster",
+  "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.":
+    "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
 };
 
 export default uiFallback;
