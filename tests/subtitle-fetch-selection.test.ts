@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import { fetchSubtitlesIntoPlayer } from "../src/lib/subtitles/fetch-into-player.ts";
+import { isHostResting, noteHostLimited } from "../src/lib/subtitles/limit-signal.ts";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS } from "../src/lib/subtitles/autoload.ts";
 import type { PreparedSubtitle, SubtitlePreparationInput } from "../src/lib/subtitles/prepare.ts";
 import type { SubResult } from "../src/lib/subtitles/types.ts";
@@ -613,4 +614,44 @@ test("automatic discovery progressively exposes 12 tracks and finishes at 15", a
   const result = await fetchPromise;
   assert.equal(result.added, 15);
   assert.equal(new Set(calls).size, 15);
+});
+
+test("automatic downloads stop asking a server that answered too many requests", async () => {
+  const results = Array.from({ length: 12 }, (_, i): SubResult => ({
+    ...top,
+    id: `busy-${i}`,
+    url: `https://busy.test/${i}.srt`,
+    source: "addon",
+  }));
+  results.push({ ...fallback, id: "other", url: "https://calm.test/a.srt", source: "addon" });
+  const asked: string[] = [];
+  await fetchSubtitlesIntoPlayer(
+    {
+      bridge: {
+        addSubtitle: async (url: string) => {
+          asked.push(url);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          if (!url.includes("busy.test")) return true;
+          noteHostLimited(url);
+          return false;
+        },
+      } as never,
+      src: {
+        url: "https://media.test/episode.mkv",
+        meta: { id: "tt123", type: "series", name: "Show" },
+      } as never,
+      settings: { subProvidersEnabled: {} } as never,
+      addons: [],
+      langs: ["en"],
+      searchImdbId: "tt123",
+      candidateIds: ["tt123:1:1"],
+      deep: true,
+      isActive: () => true,
+    },
+    { search: async () => results },
+  );
+  assert.ok(asked.filter((url) => url.includes("busy.test")).length <= 4);
+  assert.ok(asked.includes("https://calm.test/a.srt"));
+  assert.equal(isHostResting("https://busy.test/0.srt"), true);
+  assert.equal(isHostResting("https://busy.test/0.srt", Date.now() + 61_000), false);
 });

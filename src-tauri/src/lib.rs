@@ -136,6 +136,8 @@ mod mpv_render_linux;
 #[cfg(target_os = "linux")]
 mod system_env;
 #[cfg(target_os = "linux")]
+mod private_temp;
+#[cfg(target_os = "linux")]
 mod linux_hdr_embed;
 
 #[cfg(target_os = "linux")]
@@ -1027,6 +1029,8 @@ pub fn run() {
 #[cfg(desktop)]
 pub fn run() {
     startup_trace::mark_process_start();
+    #[cfg(target_os = "linux")]
+    private_temp::prepare();
     #[cfg(target_os = "linux")]
     linux_gamescope::prepare();
     #[cfg(feature = "music")]

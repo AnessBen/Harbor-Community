@@ -395,3 +395,18 @@ test("a failed download keeps its cause for the player log without the address",
   assert.match(detail, /^network-error: .*send: error sending request for url \(\[url\]\)/);
   assert.doesNotMatch(detail, /secret-token/);
 });
+
+test("a folder that cannot be created keeps the system's reason in the player log", async () => {
+  const error = await prepareSubtitle(
+    { url: "https://subs.example/file" },
+    {
+      fetchBytes: async () => new Response(srtOf(goodCues)),
+      createPlayable: async () => {
+        throw "failed to create directory at path: /tmp/harbor-subs/prepared/x with error: Permission denied (os error 13)";
+      },
+    },
+  ).catch((e: unknown) => e);
+  const detail = subtitleFailureDetail(error);
+  assert.match(detail, /because of: Permission denied \(os error 13\)$/);
+  assert.doesNotMatch(detail, /path:|harbor-subs/);
+});

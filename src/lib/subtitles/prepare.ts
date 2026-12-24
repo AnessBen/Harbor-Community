@@ -1,3 +1,4 @@
+import { noteHostLimited } from "./limit-signal";
 import { Unzip, UnzipInflate } from "fflate";
 import { safeFetchBytes } from "@/lib/safe-fetch";
 import { languageName, normalizeLang } from "./language";
@@ -67,6 +68,8 @@ export function subtitleFailureDetail(error: unknown): string {
       .filter(Boolean)
       .join(": ")
       .replace(/https?:\/\/[^\s)"']+/gi, "[url]")
+      // The log privacy filter drops everything after "path:", including the system's reason.
+      .replace(/\bat path: .*? with error: /gi, "because of: ")
       // print-text expands ${property}.
       .replaceAll("$", "")
       .slice(0, 300)
@@ -613,7 +616,9 @@ export async function prepareSubtitleBytes(
       : null;
     throw new SubtitlePreparationError(
       format ? "invalid-cues" : "unsupported-format",
-      format ? "subtitle cues failed validation" : "unsupported subtitle format",
+      format
+        ? `subtitle cues failed validation (${entries.length} files, ${bytes.length} bytes)`
+        : "unsupported subtitle format",
     );
   }
   const utf8 = new TextEncoder().encode(best.decode.text);
@@ -660,6 +665,7 @@ export async function prepareSubtitle(
       limits.networkBytes,
       input.allowLocalNetwork === true,
     );
+    if (response.status === 429) noteHostLimited(input.url);
     const bytes = await readSubtitleResponseBytes(response, limits.networkBytes);
     // SubMaker uses HTTP 200 for both placeholders and partial translations. Its
     // response filename is independent of the user's chosen interface language.

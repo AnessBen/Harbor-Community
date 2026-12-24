@@ -1,3 +1,4 @@
+import { isHostResting } from "./limit-signal";
 import type { Addon } from "@/lib/addons";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import type { Settings } from "@/lib/settings";
@@ -279,6 +280,11 @@ export async function fetchSubtitlesIntoPlayer(
       while (p.isActive()) {
         const result = claimed[cursor++];
         if (!result) return;
+        // Once a server refuses, asking for the rest only prolongs the refusal.
+        if (isHostResting(result.url)) {
+          attemptedUrls.delete(result.url);
+          continue;
+        }
         const ok = await p.bridge.addSubtitle(
           result.url,
           result.lang,
