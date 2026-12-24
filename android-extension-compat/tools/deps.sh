@@ -93,7 +93,8 @@ else
   elif [ -n "$BSDTAR" ]; then
     rm -rf "$R/tools/dex-tools/.extract"
     mkdir -p "$R/tools/dex-tools/.extract"
-    "$BSDTAR" -xf "$R/tools/dex-tools/dex-tools-v2.4.zip" -C "$R/tools/dex-tools/.extract"
+    # Relative names, since Git Bash can't always translate its own paths for a Windows program.
+    (cd "$R/tools/dex-tools" && "$BSDTAR" -xf dex-tools-v2.4.zip -C .extract)
     cp "$R/tools/dex-tools/.extract"/dex-tools-v2.4/lib/*.jar "$DEXLIB"/
     rm -rf "$R/tools/dex-tools/.extract"
   else
