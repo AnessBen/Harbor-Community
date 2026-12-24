@@ -47,6 +47,63 @@ test("local and downloaded playback carry the exact filename into subtitle searc
   assert.equal(subtitleStreamDescriptor(downloaded.streamRef), "Show.S01E03.WEB-DL.mkv");
 });
 
+test("a download's file name is Harbor's own, so providers never get it", () => {
+  for (const path of [
+    "D:\\Downloads\\Movie (2024) [4K HDR Torrentio RD+].mkv",
+    "/home/me/Downloads/Movie (2024) [100%25 RD+].mkv",
+  ]) {
+    const src = downloadPlayerSrc({ id: "tt1234567", type: "movie", name: "Movie" }, undefined, {
+      id: "download-2",
+      path,
+      title: "Movie",
+      status: "done",
+      startedAt: 1,
+    });
+    assert.equal(subtitleStreamFilename(src), undefined, path);
+  }
+  assert.equal(
+    subtitleStreamFilename({
+      url: "https://cdn.example.test/Dune.Part.Two.2024.2160p.mkv",
+      streamRef: { resolvedFilename: "Dune 4K", filenameBuilt: true },
+    }),
+    "Dune.Part.Two.2024.2160p.mkv",
+    "the server's own name still counts",
+  );
+});
+
+test("a generated id or a token is not sent as the file's name", () => {
+  const token = "Zk9xQ2vL7mTr4WbN8sHy3JdPc6GaUe1KfRo5XiVt0Bn";
+  for (const name of [
+    "d41d8cd98f00b204e9800998ecf8427e.mkv",
+    "3f2b1c9e-8a77-4d0e-9b1c-0a5d2f7e6c11.mp4",
+    "eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOjEyfQ.c2lnbmF0dXJl.mp4",
+    `${token}.mp4`,
+    `play.${token}.mp4`,
+    "Zk9xQ2vL7m-Tr4WbN8sHy3JdPc6GaUe1KfRo5_XiVt0Bn.mp4",
+  ]) {
+    const url = `https://cdn.example.test/a/${name}`;
+    assert.equal(subtitleStreamFilename({ url }), undefined, name);
+    assert.equal(
+      subtitleStreamFilename({
+        url: "https://cdn.example.test/Dune.Part.Two.2024.2160p.mkv",
+        streamRef: { resolvedFilename: name },
+      }),
+      "Dune.Part.Two.2024.2160p.mkv",
+      "it must not hide the real name in the URL",
+    );
+  }
+  for (const name of [
+    "Decade.mkv",
+    "Facade.mp4",
+    "Eyjafjallajokull.2013.mkv",
+    "MyLittlePonyFriendshipIsMagicS01E01.mkv",
+    "the-lord-of-the-rings-the-return-of-the-king-2003.mkv",
+    "転生したらスライムだった件転生したらスライムだった件転生したらスライムだった件第一話完全版.mkv",
+  ]) {
+    assert.equal(subtitleStreamFilename({ url: `https://cdn.example.test/a/${name}` }), name);
+  }
+});
+
 test("subtitle providers get the playing file's real name, never one built from stream labels", () => {
   const labels = {
     title: "Show S01E02",

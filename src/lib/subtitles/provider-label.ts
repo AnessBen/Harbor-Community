@@ -218,6 +218,21 @@ const PLAYLIST_EXTENSION_RX = /\.(?:m3u8|mpd)$/i;
 const PLACEHOLDER_STEM_RX =
   /^(?:(?:video|stream|movie|file|media|play|playback|playlist|index|main|master|source|download|output|hls|init|proxy)(?:[-_]?(?:\d+[pk]?|[fu]?hd|sd))?|\d+[pk]?|(?:seg|segment|chunk|frag|fragment)\d*(?:[-_][a-z]*\d+)*)?$/i;
 
+/** A JWT starts with "eyJ" in exactly this case; "Eyjafjallajokull" is a title. */
+const JWT_PART_RX = /^eyJ/;
+const UUID_RX = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+/** Long hex, a very long run without a separator, or a long one that keeps switching between letters and digits. */
+const GENERATED_PART_RX =
+  /^(?:[0-9a-f]{16,}|[a-z0-9]{40,}|(?=[a-z0-9]{24})[a-z]*(?:\d+[a-z]+){3,}\d*)$/i;
+
+/** Ids and tokens say nothing about the release, and a token must not reach the subtitle addons. */
+function isOpaqueStem(stem: string): boolean {
+  if (UUID_RX.test(stem)) return true;
+  return stem
+    .split(/[^a-z0-9]+/i)
+    .some((part) => JWT_PART_RX.test(part) || GENERATED_PART_RX.test(part));
+}
+
 const URL_ORIGIN_RX = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;
 
 function lastPathPart(path: string): string {
@@ -238,7 +253,7 @@ function decoded(part: string): string {
 function releaseName(name: string): string | undefined {
   // Only real extensions come off: "1917.x265" is a release name, not a numbered file.
   const stem = name.replace(FILE_URL_EXTENSION_RX, "").replace(PLAYLIST_EXTENSION_RX, "");
-  return PLACEHOLDER_STEM_RX.test(stem) ? undefined : name;
+  return PLACEHOLDER_STEM_RX.test(stem) || isOpaqueStem(stem) ? undefined : name;
 }
 
 function videoNameFromUrl(url: string | null | undefined): string | undefined {
@@ -253,10 +268,10 @@ export function subtitleStreamFilename(src: {
   historyUrl?: string | null;
   streamRef?: { resolvedFilename?: string | null; filenameBuilt?: boolean } | null;
 }): string | undefined {
-  const resolved = src.streamRef?.filenameBuilt ? null : src.streamRef?.resolvedFilename;
-  return (
-    releaseName(lastPathPart(resolved ?? "")) ??
-    videoNameFromUrl(src.historyUrl) ??
-    videoNameFromUrl(src.url)
-  );
+  const built = src.streamRef?.filenameBuilt === true;
+  const resolved = built ? null : src.streamRef?.resolvedFilename;
+  // A download's path ends in the name Harbor built, while a server's URL still carries its own.
+  const fromUrl = (url: string | null | undefined) =>
+    built && !/^https?:/i.test(url ?? "") ? undefined : videoNameFromUrl(url);
+  return releaseName(lastPathPart(resolved ?? "")) ?? fromUrl(src.historyUrl) ?? fromUrl(src.url);
 }
