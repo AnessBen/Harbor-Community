@@ -18,6 +18,12 @@ const androidConnect: Record<string, string> = {
     "صِل Harbor هذا بهاتفك وتلفازك وأجهزة الكمبيوتر الأخرى على شبكة Wi-Fi نفسها.",
   "nav.devices": "أجهزتك",
   "devices.pairOutward": "للتحكم في Harbor عن بُعد، ابدأ الاقتران من هنا بهاتفك أو حاسوبك.",
+  "devices.codeShownOn": "اكتب الرمز الظاهر على {name}.",
+  "devices.typeCodeOn": "اكتب هذا الرمز على {name}.",
+  "devices.pairTvHint": "لإقران تلفاز، افتح «أجهزتك» على التلفاز أولاً.",
+  "devices.pairFromComputer":
+    "لتجنب الكتابة على التلفاز، افتح «أجهزتك» على حاسوبك واختر «إقران جهاز» ثم هذا التلفاز.",
+  "devices.needConnect": "فعّل «الاتصال بالأجهزة الأخرى» في الإعدادات ثم أعد المحاولة.",
   "devices.local": "هذا الجهاز",
   "Changing settings on {device}": "تعديل الإعدادات على {device}",
   "Return to this device": "العودة إلى هذا الجهاز",

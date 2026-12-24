@@ -581,6 +581,16 @@ export function recoverBpFocus(root?: HTMLElement | null): boolean {
   const marked = currentBpFocus(scope);
   const active = document.activeElement;
   if (marked && (marked === active || marked.contains(active))) return true;
+  // A form can focus its own field while the pressed button unmounts. Keep that choice
+  // instead of sending the ring back to the page's first target.
+  if (
+    !marked &&
+    active instanceof HTMLElement &&
+    scope.contains(active) &&
+    active.matches(SEL) &&
+    applyBpFocus(active, { silent: true })
+  )
+    return true;
   // applyBpFocus already reveals a target's ancestors. Try the explicit
   // destinations before waking every offscreen row for a fallback search.
   const seed = scope.querySelector<HTMLElement>("[data-bp-autofocus='true']");

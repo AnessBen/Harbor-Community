@@ -20,6 +20,12 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Thiết bị của bạn",
   "devices.pairOutward":
     "Để điều khiển Harbor từ xa, hãy bắt đầu ghép nối với điện thoại hoặc máy tính tại đây.",
+  "devices.codeShownOn": "Nhập mã hiển thị trên {name}.",
+  "devices.typeCodeOn": "Nhập mã này trên {name}.",
+  "devices.pairTvHint": "Để ghép đôi TV, trước tiên hãy mở Thiết bị của bạn trên TV.",
+  "devices.pairFromComputer":
+    "Để không phải gõ trên TV, hãy mở Thiết bị của bạn trên máy tính, chọn Ghép đôi thiết bị rồi chọn TV này.",
+  "devices.needConnect": "Bật “Kết nối với thiết bị khác” trong Cài đặt rồi thử lại.",
   "devices.local": "Thiết bị này",
   "Changing settings on {device}": "Đang thay đổi cài đặt trên {device}",
   "Return to this device": "Quay lại thiết bị này",

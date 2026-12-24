@@ -15,6 +15,8 @@ import {
   type DeviceCard,
 } from "@/lib/devices/device-cards";
 import { configureDevices, setDeviceRole, useDevices } from "@/lib/devices/network";
+import { useTvPairing } from "@/lib/devices/tv-pairing";
+import { isWebOsTv } from "@/lib/platform";
 import { useParental } from "@/lib/parental";
 import { useActiveKid, useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
@@ -22,18 +24,20 @@ import { SFX } from "@/lib/sfx";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
 import { BpWhoPin } from "./bp-who-is-watching-pin";
+import { BP_ROW_FLUSH } from "./onboarding/bp-step-parts";
 import { BpOnboardField } from "./onboarding/bp-onboard-field";
 import { bpFirstVisible } from "./bp-visible";
 import { useBpPageModal } from "./use-bp-page-modal";
 import { currentBpFocus, recoverBpFocus, setBpFocus } from "./use-bp-focus";
 
+// Rows get their block margin from a shorthand in the token sheet, so theirs need the ! below.
 const PAGE =
   "h-full overflow-y-auto px-[var(--bp-gutter)] pb-[calc(var(--bp-hint-h)+24px)] pt-[var(--bp-page-top)] text-[clamp(15px,2vh,22px)] text-ink [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const GRID = "grid grid-cols-3 gap-[clamp(12px,1.3vw,26px)]";
 const PANEL = "rounded-[var(--bp-r-md)] border border-[var(--bp-edge)] bg-[var(--bp-panel)]";
 // The shared pairing form is sized for a desktop page.
 const PAIR_FORM =
-  "[&_button]:!text-[1em] [&_div]:!text-[1em] [&_input]:!text-[1em] [&_p]:!text-[1em]";
+  "[&_button]:!text-[1em] [&_div]:!text-[1em] [&_input]:!text-[1em] [&_p]:!text-[1em] [&_form]:!gap-3 [&_form_button]:!px-[clamp(16px,1.6vw,30px)] [&_form_input]:!px-[clamp(16px,1.6vw,30px)] [&_[data-bp-focus=true]_span]:!text-[color:inherit]";
 const HEADING = "font-display text-[clamp(22px,3.2vh,40px)] font-semibold leading-tight";
 
 type Form = "pair" | "harbor" | "stremio";
@@ -124,6 +128,43 @@ export function BpDevices() {
         />
       )}
     </div>
+  );
+}
+
+/** Keeps this TV findable while the page is open and shows the code a computer has to type. */
+function PairingCode() {
+  const t = useBpT();
+  const { pending, cancel } = useTvPairing();
+  useEffect(
+    () =>
+      pending
+        ? pushBpBack(() => {
+            cancel();
+            return true;
+          })
+        : undefined,
+    [cancel, pending],
+  );
+  if (!pending) return null;
+  const name = pending.peer.name || t("Another computer");
+  return (
+    <section
+      role="status"
+      data-bp-row
+      style={BP_ROW_FLUSH}
+      className={`${PANEL} !mb-8 flex flex-wrap items-center gap-x-[clamp(24px,3vw,60px)] gap-y-4 !p-[clamp(18px,1.8vw,36px)]`}
+    >
+      <div className="min-w-0 flex-1">
+        <h3 className="text-[clamp(18px,2.6vh,30px)] font-bold">
+          {t("Pair {name} with this Harbor?", { name })}
+        </h3>
+        <p className="mt-1 text-ink-muted">{t("devices.typeCodeOn", { name })}</p>
+      </div>
+      <p className="font-mono text-[clamp(34px,6vh,68px)] font-bold tracking-[0.12em]">
+        {pending.code.slice(0, 4)}-{pending.code.slice(4)}
+      </p>
+      <Action name="cancel-code" label={t("Cancel")} onPress={cancel} />
+    </section>
   );
 }
 
@@ -270,7 +311,8 @@ function DevicesPage() {
 
   return (
     <div ref={page} data-bp-scroll-y className={PAGE}>
-      <header data-bp-row className="mb-6 flex items-center gap-[clamp(18px,2vw,40px)]">
+      {isWebOsTv() && <PairingCode />}
+      <header data-bp-row className="!mb-6 flex items-center gap-[clamp(18px,2vw,40px)]">
         <h2 className={HEADING}>{t("nav.devices")}</h2>
         <Action
           name="pair"
@@ -289,7 +331,7 @@ function DevicesPage() {
       <div className={GRID}>{cards.filter((card) => !card.external).map(deviceCard)}</div>
 
       {!processorChosen && (
-        <div data-bp-row className="mt-7 flex flex-wrap items-center gap-3">
+        <div data-bp-row className="!mt-8 flex flex-wrap items-center gap-3">
           <span className="me-3 font-semibold">{t("devices.engine")}</span>
           <Action
             label={t("devices.prefer")}
@@ -304,7 +346,7 @@ function DevicesPage() {
         </div>
       )}
 
-      <header data-bp-row className="mb-2 mt-10 flex items-center gap-[clamp(18px,2vw,40px)]">
+      <header data-bp-row className="!mb-2 !mt-10 flex items-center gap-[clamp(18px,2vw,40px)]">
         <h2 className={HEADING}>{t("devices.external")}</h2>
         <Action
           name="external"

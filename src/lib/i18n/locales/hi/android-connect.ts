@@ -18,6 +18,12 @@ const androidConnect: Record<string, string> = {
     "इस Harbor को उसी Wi-Fi पर अपने फ़ोन, टीवी और दूसरे कंप्यूटर से कनेक्ट करें।",
   "nav.devices": "आपके डिवाइस",
   "devices.pairOutward": "Harbor को दूर से नियंत्रित करने के लिए यहाँ से अपने फ़ोन या कंप्यूटर के साथ पेयर करें।",
+  "devices.codeShownOn": "{name} पर दिख रहा कोड डालें।",
+  "devices.typeCodeOn": "यह कोड {name} पर डालें।",
+  "devices.pairTvHint": "टीवी को पेयर करने के लिए पहले टीवी पर “आपके डिवाइस” खोलें।",
+  "devices.pairFromComputer":
+    "टीवी पर टाइप करने से बचने के लिए अपने कंप्यूटर पर “आपके डिवाइस” खोलें, “डिवाइस जोड़ें” चुनें और फिर यह टीवी चुनें।",
+  "devices.needConnect": "सेटिंग्स में “दूसरे डिवाइस से कनेक्ट करें” चालू करें, फिर दोबारा कोशिश करें।",
   "devices.local": "यह डिवाइस",
   "Changing settings on {device}": "{device} की सेटिंग बदली जा रही हैं",
   "Return to this device": "इस डिवाइस पर वापस जाएँ",

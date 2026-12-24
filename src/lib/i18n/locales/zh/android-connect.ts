@@ -18,6 +18,12 @@ const androidConnect: Record<string, string> = {
     "将此 Harbor 与同一 Wi-Fi 上的手机、电视和其他电脑连接。",
   "nav.devices": "你的设备",
   "devices.pairOutward": "要远程控制 Harbor，请在此发起与手机或电脑的配对。",
+  "devices.codeShownOn": "输入 {name} 上显示的代码。",
+  "devices.typeCodeOn": "在 {name} 上输入此代码。",
+  "devices.pairTvHint": "要与电视配对，请先在电视上打开“你的设备”。",
+  "devices.pairFromComputer":
+    "若不想在电视上输入，请在电脑上打开“你的设备”，选择“配对设备”，再选择这台电视。",
+  "devices.needConnect": "请在设置中开启“与其他设备连接”，然后重试。",
   "devices.local": "此设备",
   "Changing settings on {device}": "正在更改 {device} 上的设置",
   "Return to this device": "返回此设备",

@@ -1,5 +1,5 @@
 import { ProcessorHdrControls } from "./player/processor-hdr-controls";
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronRight,
@@ -14,6 +14,8 @@ import { isTauri } from "@tauri-apps/api/core";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { LanPairSession, usePairedHarbors } from "@/lib/lan-trust";
+import { hostTrustStore } from "@/lib/lan-trust-host";
+import { useTvField } from "@/lib/use-tv-field";
 import { WEB_PORT } from "@/lib/remote/protocol";
 import {
   bindDeviceSettings,
@@ -49,7 +51,7 @@ import { BigButton } from "./player/transport/big-button";
 const row =
   "flex min-h-12 w-full items-center justify-between gap-4 rounded-xl px-4 py-3 text-start font-medium transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent";
 const action =
-  "rounded-xl bg-elevated px-4 py-3 font-semibold hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent";
+  "min-h-11 rounded-xl bg-elevated px-5 py-2.5 text-sm font-semibold hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent";
 const group = "rounded-2xl border border-edge-soft bg-canvas/60 p-1";
 /** Big Picture has its own devices page; on Android TV there is no other shell to leave to. */
 function useOpenDevices() {
@@ -179,7 +181,10 @@ export function PairDevice({
 }: { external?: boolean; onAdded?: () => void } = {}) {
   const t = useT();
   const { options, links } = useDevices();
+  const { settings } = useSettings();
   const paired = usePairedHarbors();
+  const trust = hostTrustStore();
+  const trusted = useSyncExternalStore(trust.subscribe, trust.peers);
   const origin = webHost();
   const hasServer = !!origin && links.some(([l]) => l.host === origin);
   const canScan = !external && (isTauri() || isWebOsTv() || hasServer);
@@ -192,9 +197,16 @@ export function PairDevice({
   const [code, setCode] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [codeFrom, setCodeFrom] = useState("");
   const field = useRef<HTMLInputElement>(null);
-  const devices = nearbyDevices(records, paired, origin);
+  const tvField = useTvField();
+  // A TV pairs by connecting here, so this side only holds it as trusted.
+  const devices = nearbyDevices(
+    records,
+    [...paired, ...trusted.map(({ peerId }) => ({ peerId, host: "" }))],
+    origin,
+  );
 
   useEffect(() => {
     if (!canScan) {
@@ -226,12 +238,16 @@ export function PairDevice({
     setCode("");
     setManual(false);
     setAddress("");
-    setError(false);
+    setError("");
   }
 
   async function pair(target?: NearbyDevice) {
+    if (target?.tv && !settings.remoteControlEnabled) {
+      setError(t("devices.needConnect"));
+      return;
+    }
     setBusy(true);
-    setError(false);
+    setError("");
     try {
       const host = target?.host ?? address.trim();
       if (!session.current) {
@@ -243,17 +259,19 @@ export function PairDevice({
         );
         session.current = s;
         if (!(await s.open()).ok) throw Error();
+        setCodeFrom(target?.name || host);
         setWaiting(true);
       } else {
         const res = await session.current.submit(code);
         if (!res.ok) throw Error();
-        configureDevices({ peers: [...new Set([...options.peers, res.peer.peerId])] });
+        if (res.peer.platform !== "webos")
+          configureDevices({ peers: [...new Set([...options.peers, res.peer.peerId])] });
         reset();
         onAdded?.();
       }
     } catch {
       reset();
-      setError(true);
+      setError(t("Connection failed"));
     } finally {
       setBusy(false);
     }
@@ -262,7 +280,17 @@ export function PairDevice({
   return (
     <div>
       {!external && !waiting && (isWebOsTv() || !isTauri()) && (
-        <p className="px-4 py-2 text-sm text-ink-muted">{t("devices.pairOutward")}</p>
+        <p className="px-4 py-2 text-sm text-ink-muted">
+          {isWebOsTv() ? t("devices.pairFromComputer") : t("devices.pairOutward")}
+        </p>
+      )}
+      {!external && !waiting && isTauri() && (
+        <p className="px-4 py-2 text-sm text-ink-muted">{t("devices.pairTvHint")}</p>
+      )}
+      {waiting && (
+        <p className="px-4 pt-3 text-sm text-ink-muted" role="status">
+          {t("devices.codeShownOn", { name: codeFrom })}
+        </p>
       )}
       {!external && !manual && !waiting ? (
         <>
@@ -325,7 +353,7 @@ export function PairDevice({
             type="button"
             onClick={() => {
               setManual(true);
-              setError(false);
+              setError("");
             }}
           >
             {t("IP address")}
@@ -334,7 +362,11 @@ export function PairDevice({
         </>
       ) : (
         <form
-          className="flex flex-wrap gap-2 p-3"
+          data-bp-row
+          data-bp-scroll-x
+          className="flex flex-wrap gap-2"
+          // Inline, because Big Picture gives every row the page gutter.
+          style={{ padding: "12px 16px", marginInline: 0, containIntrinsicSize: "auto 80px" }}
           onSubmit={(e) => {
             e.preventDefault();
             if (!busy) void pair();
@@ -351,6 +383,8 @@ export function PairDevice({
             aria-label={waiting ? t("Pairing code") : t("IP address")}
             placeholder={waiting ? t("Pairing code") : "192.168.1.10"}
             value={waiting ? code : address}
+            {...tvField.props}
+            onKeyDown={tvField.onKeyDown}
             onChange={(e) => (waiting ? setCode(e.target.value) : setAddress(e.target.value))}
           />
           <button
@@ -382,7 +416,7 @@ export function PairDevice({
       )}
       {error && (
         <p className="px-4 pb-3 text-sm text-ink-muted" role="alert">
-          {t("Connection failed")}
+          {error}
         </p>
       )}
     </div>

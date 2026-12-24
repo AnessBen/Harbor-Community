@@ -1,5 +1,27 @@
 import { Bonjour } from "bonjour-service";
 
+// Lets a computer find this TV while its devices page is open. "cmd" stays off:
+// the TV can show a pairing code, but nothing can control it through this port.
+export function announce({ id, name, port }) {
+  const label = "harbor-tv-" + id.slice(0, 6);
+  const mdns = new Bonjour({}, () => {});
+  mdns.server.mdns.on("error", () => {});
+  mdns.publish({
+    name: label,
+    type: "harbor-app",
+    host: label + ".local",
+    port,
+    disableIPv6: true,
+    txt: { id, name, ver: "1", plat: "webos", cmd: "0" },
+  });
+  let stopped = false;
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    mdns.unpublishAll(() => mdns.destroy());
+  };
+}
+
 // Only browse Harbor advertisements. No listener remains between requests.
 export function discover() {
   return new Promise((resolve) => {

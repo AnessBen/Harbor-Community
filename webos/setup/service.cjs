@@ -21,6 +21,8 @@ const types = {
   ".webp": "image/webp",
   ".png": "image/png",
 };
+// Desktop Harbor's own pages. A website open on the network must not start a pairing.
+const desktopOrigins = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"];
 let active;
 
 function address() {
@@ -56,13 +58,13 @@ function serve(req, res) {
   stream.pipe(res);
 }
 
-function listen(message) {
+function listen(message, pairing) {
   const ip = address();
   if (!ip) {
     message.respond({ returnValue: false, errorText: "noAddress" });
     return;
   }
-  const server = http.createServer(serve);
+  const server = http.createServer(pairing ? (_req, res) => res.writeHead(404).end() : serve);
   const sockets = new Set();
   const ws = new WebSocketServer({ noServer: true, maxPayload: 32768 });
   let id = 0;
@@ -71,11 +73,13 @@ function listen(message) {
     if (active !== session) return;
     active = null;
     clearInterval(timer);
+    if (silence) silence();
     for (const socket of sockets) socket.destroy();
     ws.close();
     server.close();
   }
-  const session = { token: message.uniqueToken, close, ws };
+  let silence;
+  const session = { token: message.uniqueToken, close, ws, clients: new Map() };
   active = session;
   const timer = setInterval(() => {
     if (ip !== address()) {
@@ -96,18 +100,20 @@ function listen(message) {
   server.on("upgrade", (req, socket, head) => {
     if (
       req.headers.host !== ip + ":" + port ||
-      req.headers.origin !== "http://" + ip + ":" + port ||
+      !(pairing ? desktopOrigins : ["http://" + ip + ":" + port]).includes(req.headers.origin) ||
       req.url !== "/api/remote" ||
       ws.clients.size >= 5
     )
       return socket.destroy();
     ws.handleUpgrade(req, socket, head, (client) => {
       const clientId = ++id;
-      send({ event: "join", clientId });
+      session.clients.set(clientId, client);
+      send({ event: "join", clientId, ...(pairing ? { host: socket.remoteAddress } : {}) });
       let last = 0;
       let frames = 0;
       client.on("error", () => client.terminate());
       client.on("close", () => {
+        session.clients.delete(clientId);
         if (active === session) send({ event: "leave", clientId });
       });
       client.on("message", (data, binary) => {
@@ -117,14 +123,15 @@ function listen(message) {
         }
         if (binary || ++frames > 16) return client.terminate();
         const raw = data.toString();
-        if (active === session && raw.includes("harborSetup"))
+        if (active === session && (pairing || raw.includes("harborSetup")))
           send({ event: "frame", clientId, raw });
       });
     });
   });
   server.listen(port, ip, () => {
-    if (active === session) send({ event: "ready", ip });
-    else server.close();
+    if (active !== session) return server.close();
+    if (pairing) silence = require("./discovery.cjs").announce({ ...pairing, port });
+    send({ event: "ready", ip });
   });
 }
 
@@ -144,6 +151,34 @@ service.register(
     if (active && active.token === message.uniqueToken) active.close();
   },
 );
+
+// Lets a computer ask this TV for a pairing code while the TV app keeps the subscription.
+service.register(
+  "pairing",
+  (message) => {
+    const { id, name } = message.payload || {};
+    if (
+      !allowed(message) ||
+      !message.isSubscription ||
+      !/^[a-f0-9]{32}$/.test(id) ||
+      typeof name !== "string"
+    )
+      return message.respond({ returnValue: false, errorText: "forbidden" });
+    if (active) active.close();
+    listen(message, { id, name: name.slice(0, 64) });
+  },
+  (message) => {
+    if (active && active.token === message.uniqueToken) active.close();
+  },
+);
+
+service.register("reply", (message) => {
+  const { clientId, frame } = message.payload || {};
+  const client = allowed(message) && active && active.clients.get(clientId);
+  if (!client || client.readyState !== 1) return message.respond({ returnValue: false });
+  client.send(JSON.stringify(frame));
+  message.respond({ returnValue: true });
+});
 
 service.register("discover", async (message) => {
   if (!allowed(message)) return message.respond({ returnValue: false });

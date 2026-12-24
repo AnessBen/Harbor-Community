@@ -20,6 +20,13 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Deine Geräte",
   "devices.pairOutward":
     "Um Harbor fernzusteuern, starte hier die Kopplung mit deinem Handy oder Computer.",
+  "devices.codeShownOn": "Gib den Code ein, der auf {name} angezeigt wird.",
+  "devices.typeCodeOn": "Gib diesen Code auf {name} ein.",
+  "devices.pairTvHint": "Um einen Fernseher zu koppeln, öffne dort zuerst „Deine Geräte“.",
+  "devices.pairFromComputer":
+    "Um nicht am Fernseher tippen zu müssen, öffne „Deine Geräte“ auf deinem Computer, wähle „Gerät koppeln“ und dann diesen Fernseher.",
+  "devices.needConnect":
+    "Aktiviere „Mit anderen Geräten verbinden“ in den Einstellungen und versuche es erneut.",
   "devices.local": "Dieses Gerät",
   "Changing settings on {device}": "Einstellungen auf {device} ändern",
   "Return to this device": "Zu diesem Gerät zurückkehren",

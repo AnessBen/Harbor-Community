@@ -19,6 +19,12 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "내 기기",
   "devices.pairOutward":
     "Harbor를 원격으로 제어하려면 여기에서 휴대폰이나 컴퓨터와 페어링을 시작하세요.",
+  "devices.codeShownOn": "{name}에 표시된 코드를 입력하세요.",
+  "devices.typeCodeOn": "{name}에서 이 코드를 입력하세요.",
+  "devices.pairTvHint": "TV를 페어링하려면 먼저 TV에서 내 기기를 여세요.",
+  "devices.pairFromComputer":
+    "TV에서 입력하지 않으려면 컴퓨터에서 내 기기를 열고 기기 페어링을 선택한 다음 이 TV를 고르세요.",
+  "devices.needConnect": "설정에서 “다른 기기와 연결”을 켠 다음 다시 시도하세요.",
   "devices.local": "이 기기",
   "Changing settings on {device}": "{device} 설정 변경 중",
   "Return to this device": "이 기기로 돌아가기",

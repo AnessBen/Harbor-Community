@@ -20,6 +20,13 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Perangkat Anda",
   "devices.pairOutward":
     "Untuk mengontrol Harbor dari jarak jauh, mulai pemasangan dengan ponsel atau komputer Anda di sini.",
+  "devices.codeShownOn": "Ketik kode yang muncul di {name}.",
+  "devices.typeCodeOn": "Ketik kode ini di {name}.",
+  "devices.pairTvHint": "Untuk memasangkan TV, buka Perangkat Anda di TV terlebih dahulu.",
+  "devices.pairFromComputer":
+    "Agar tidak perlu mengetik di TV, buka Perangkat Anda di komputer, pilih Pasangkan perangkat, lalu pilih TV ini.",
+  "devices.needConnect":
+    "Aktifkan “Hubungkan dengan perangkat lain” di Pengaturan, lalu coba lagi.",
   "devices.local": "Perangkat ini",
   "Changing settings on {device}": "Mengubah pengaturan di {device}",
   "Return to this device": "Kembali ke perangkat ini",

@@ -20,6 +20,12 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Cihazların",
   "devices.pairOutward":
     "Harbor’ı uzaktan kontrol etmek için telefonunuzla veya bilgisayarınızla eşleştirmeyi buradan başlatın.",
+  "devices.codeShownOn": "{name} ekranında görünen kodu yazın.",
+  "devices.typeCodeOn": "Bu kodu {name} üzerinde yazın.",
+  "devices.pairTvHint": "Bir TV eşleştirmek için önce TV'de Cihazların sayfasını açın.",
+  "devices.pairFromComputer":
+    "TV'de yazmamak için bilgisayarınızda Cihazların sayfasını açın, Cihaz eşleştir'i seçin ve bu TV'yi seçin.",
+  "devices.needConnect": "Ayarlar'da “Diğer cihazlarla bağlan” seçeneğini açıp yeniden deneyin.",
   "devices.local": "Bu cihaz",
   "Changing settings on {device}": "{device} ayarları değiştiriliyor",
   "Return to this device": "Bu cihaza dön",

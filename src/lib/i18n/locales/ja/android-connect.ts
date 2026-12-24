@@ -20,6 +20,13 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "お使いのデバイス",
   "devices.pairOutward":
     "Harbor を遠隔操作するには、ここからスマートフォンまたはパソコンとのペアリングを開始してください。",
+  "devices.codeShownOn": "{name} に表示されているコードを入力してください。",
+  "devices.typeCodeOn": "このコードを {name} で入力してください。",
+  "devices.pairTvHint":
+    "テレビとペアリングするには、先にテレビで「お使いのデバイス」を開いてください。",
+  "devices.pairFromComputer":
+    "テレビでの入力を省くには、パソコンで「お使いのデバイス」を開き、「端末をペアリング」からこのテレビを選んでください。",
+  "devices.needConnect": "設定で「ほかの端末と接続」をオンにしてから、もう一度お試しください。",
   "devices.local": "このデバイス",
   "Changing settings on {device}": "{device} の設定を変更中",
   "Return to this device": "このデバイスに戻る",

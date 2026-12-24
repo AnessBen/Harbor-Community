@@ -1,7 +1,8 @@
 import { WEB_PORT } from "@/lib/remote/protocol";
 import type { PairedHarbor } from "@/lib/lan-trust";
 
-export type NearbyDevice = { id: string; host: string; name: string };
+/** `tv` marks an LG TV waiting to show a code: only desktop Harbor can pair with it. */
+export type NearbyDevice = { id: string; host: string; name: string; tv?: boolean };
 
 export function lanAddress(host: string) {
   const p = host.split(".");
@@ -38,10 +39,10 @@ export function nearbyDevices(
   const devices: NearbyDevice[] = [];
   for (const item of records) {
     if (!item || typeof item !== "object") continue;
-    const { id, name, host, port, commandable, isSelf } = item as Record<string, unknown>;
+    const { id, name, host, port, commandable, isSelf, tv } = item as Record<string, unknown>;
     if (
       isSelf ||
-      commandable !== true ||
+      (commandable !== true && tv !== true) ||
       port !== WEB_PORT ||
       typeof host !== "string" ||
       !lanAddress(host) ||
@@ -56,7 +57,12 @@ export function nearbyDevices(
       continue;
     ids.add(id);
     hosts.add(host);
-    devices.push({ id, host, name: name.trim().slice(0, 128) });
+    devices.push({
+      id,
+      host,
+      name: name.trim().slice(0, 128),
+      ...(tv === true ? { tv: true } : {}),
+    });
   }
   if (origin && !hosts.has(origin)) devices.unshift({ id: "", name: "", host: origin });
   return devices;
@@ -104,13 +110,14 @@ export function nativeDiscovery() {
         .then((m) => m.discoverHarborInstances())
         .then((peers) =>
           peers
-            .filter((p) => !p.isSelf && p.commandable)
-            .map(({ id, name, host, port, commandable }) => ({
+            .filter((p) => !p.isSelf && (p.commandable || p.platform === "webos"))
+            .map(({ id, name, host, port, commandable, platform }) => ({
               id,
               name,
               host,
               port,
               commandable,
+              ...(platform === "webos" ? { tv: true } : {}),
             })),
         )
         .catch(() => []),

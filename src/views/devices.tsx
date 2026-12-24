@@ -8,6 +8,7 @@ import {
   ExternalServerCard,
   ServerConnection,
 } from "./settings/player-panel/remote-server-section";
+import { Dropdown } from "@/components/dropdown";
 import { DeviceToggle, PairDevice } from "@/components/device-center";
 import { connectDevice, forgetDevice, useDeviceCards } from "@/lib/devices/device-cards";
 import { setDeviceRole, configureDevices, useDevices } from "@/lib/devices/network";
@@ -16,7 +17,7 @@ import { isTvDevice } from "@/lib/platform";
 import { useScrollMemory, useView } from "@/lib/view";
 
 const action =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-raised px-5 text-sm font-semibold transition-colors hover:bg-edge-soft focus-visible:ring-2 focus-visible:ring-accent";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-raised px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-edge-soft focus-visible:ring-2 focus-visible:ring-accent";
 
 export default function DevicesView({ active }: { active: boolean }) {
   const { locked, unlock } = useParental();
@@ -60,18 +61,20 @@ function DeviceGrid({ active }: { active: boolean }) {
             {adding ? t("Cancel") : t("Pair device")}
           </button>
         </header>
-        <label className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge-soft bg-surface px-5 py-3 font-medium">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge-soft bg-surface px-5 py-3 font-medium">
           {t("devices.engine")}
-          <select
+          <Dropdown
+            ariaLabel={t("devices.engine")}
             value={!options.process && options.engine === "auto" ? "auto" : ""}
             disabled={options.process && options.processingPeers.length > 0}
-            onChange={(e) => configureDevices({ engine: e.currentTarget.value })}
-            className="min-h-11 max-w-full rounded-xl bg-raised px-3 text-sm text-ink"
-          >
-            <option value="">{t("devices.prefer")}</option>
-            <option value="auto">{t("devices.autoEngine")}</option>
-          </select>
-        </label>
+            onChange={(engine) => configureDevices({ engine })}
+            options={[
+              { value: "", label: t("devices.prefer") },
+              { value: "auto", label: t("devices.autoEngine") },
+            ]}
+            className="w-full sm:w-72"
+          />
+        </div>
         {adding && active && (
           <div className="mb-6 rounded-2xl border border-edge-soft bg-surface p-2">
             <PairDevice onAdded={() => setAdding(false)} />
@@ -88,7 +91,7 @@ function DeviceGrid({ active }: { active: boolean }) {
                     aria-expanded={!!externalForm}
                     onClick={() => setExternalForm(externalForm ? undefined : "harbor")}
                   >
-                    <Plus size={18} />
+                    <Plus size={18} className={externalForm ? "rotate-45" : ""} />
                     {externalForm ? t("Cancel") : t("Add")}
                   </button>
                 </header>
@@ -241,7 +244,7 @@ function DeviceGrid({ active }: { active: boolean }) {
                                 </button>
                               )}
                               <button
-                                className="min-h-11 rounded-full px-3 text-sm font-medium text-ink-muted hover:bg-raised hover:text-ink"
+                                className={action + " text-ink-muted hover:text-ink"}
                                 onClick={() => setConfirm(id)}
                               >
                                 {t("Forget")}

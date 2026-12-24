@@ -309,7 +309,8 @@ function connect(
         return readPreferences(config.settings);
       }
     }
-    if (!host && isTauri() && command === "discover") return nativeDiscovery();
+    if (!host && isTauri() && command === "discover")
+      return (await nativeDiscovery()).filter((device) => !(device as { tv?: boolean }).tv);
     if (host || !options.serve || !isTauri()) throw Error("denied");
     try {
       if (command === "start" && owned.size < 2) {

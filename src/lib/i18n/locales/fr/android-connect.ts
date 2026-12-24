@@ -20,6 +20,13 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Vos appareils",
   "devices.pairOutward":
     "Pour contrôler Harbor à distance, lancez ici l’appairage avec votre téléphone ou ordinateur.",
+  "devices.codeShownOn": "Saisissez le code affiché sur {name}.",
+  "devices.typeCodeOn": "Saisissez ce code sur {name}.",
+  "devices.pairTvHint": "Pour associer un téléviseur, ouvrez d’abord Vos appareils sur celui-ci.",
+  "devices.pairFromComputer":
+    "Pour éviter de saisir du texte sur le téléviseur, ouvrez Vos appareils sur votre ordinateur, choisissez Associer un appareil, puis ce téléviseur.",
+  "devices.needConnect":
+    "Activez « Se connecter à d'autres appareils » dans les paramètres, puis réessayez.",
   "devices.local": "Cet appareil",
   "Changing settings on {device}": "Modification des paramètres de {device}",
   "Return to this device": "Revenir à cet appareil",

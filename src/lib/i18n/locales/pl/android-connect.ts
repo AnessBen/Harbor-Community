@@ -20,6 +20,12 @@ const androidConnect: Record<string, string> = {
   "nav.devices": "Twoje urządzenia",
   "devices.pairOutward":
     "Aby zdalnie sterować Harbor, rozpocznij tutaj parowanie z telefonem lub komputerem.",
+  "devices.codeShownOn": "Wpisz kod wyświetlany na {name}.",
+  "devices.typeCodeOn": "Wpisz ten kod na {name}.",
+  "devices.pairTvHint": "Aby sparować telewizor, najpierw otwórz na nim Twoje urządzenia.",
+  "devices.pairFromComputer":
+    "Aby nie pisać na telewizorze, otwórz Twoje urządzenia na komputerze, wybierz Sparuj urządzenie i wskaż ten telewizor.",
+  "devices.needConnect": "Włącz „Łącz z innymi urządzeniami” w ustawieniach i spróbuj ponownie.",
   "devices.local": "To urządzenie",
   "Changing settings on {device}": "Zmiana ustawień na urządzeniu {device}",
   "Return to this device": "Wróć do tego urządzenia",

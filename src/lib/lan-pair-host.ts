@@ -1,5 +1,5 @@
 import { PAIR_CODE_LEN, normalizePairCode, validToken } from "./lan-trust";
-import { randomHex, sameSecret, type HostTrustStore, type PeerIdentity } from "./lan-trust-host";
+import { randomHex, sameSecret, type PeerIdentity } from "./lan-trust-host";
 
 export const PAIR_HOST_TTL_MS = 2 * 60 * 1000;
 export const PAIR_HOST_MAX_MISSES = 5;
@@ -29,7 +29,15 @@ export type PairCodeReply =
   | { ok: false; code: string };
 
 type Deps = {
-  store: HostTrustStore;
+  store: {
+    remember(
+      peer: PeerIdentity,
+      token: string,
+      pairedAt: number,
+      streamingOnly: boolean | undefined,
+      clientId: number,
+    ): Promise<void>;
+  };
   now?: () => number;
   identity: () => Promise<PeerIdentity | null>;
 };
@@ -151,7 +159,7 @@ export class HostPairing {
     const adopted =
       typeof proposed === "string" && proposed.length >= MIN_PROPOSED_TOKEN && validToken(proposed);
     const token = adopted ? proposed : randomHex(24);
-    await this.deps.store.remember(open.peer, token, this.now(), open.streamingOnly);
+    await this.deps.store.remember(open.peer, token, this.now(), open.streamingOnly, open.clientId);
     const self = await this.deps.identity();
     return {
       ok: true,

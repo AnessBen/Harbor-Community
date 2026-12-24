@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { REMOTE_PROTO, REMOTE_WS_PATH } from "@/lib/remote/protocol";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { hostTrustStore } from "./lan-trust-host";
 
 export const LAN_TRUST_PROTO = REMOTE_PROTO;
 export const PAIR_CODE_LEN = 8;
@@ -313,7 +314,10 @@ export class LanPairSession {
         host: this.target.host,
         pairedAt: Date.now(),
       };
-      rememberPairing(record);
+      // An LG TV cannot be dialled, so it connects here and this side only has to trust it.
+      if (record.platform === "webos")
+        await hostTrustStore().remember({ ...record, id: record.peerId }, token, record.pairedAt);
+      else rememberPairing(record);
       return { ok: true, peer: record };
     } catch (thrown) {
       return { ok: false, code: typeof thrown === "string" ? thrown : "refused" };
