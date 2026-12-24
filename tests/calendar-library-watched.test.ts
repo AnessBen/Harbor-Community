@@ -89,8 +89,7 @@ function load(overrides: Record<string, unknown> = {}): Api {
   return exports as Api;
 }
 
-// The library calendar only keeps episodes inside its recent-lookback window,
-// so fixtures must be relative to today rather than a fixed month.
+// The library calendar drops episodes over 31 days old; behind UTC the 1st can be that old on the 31st, so fixtures avoid it.
 const now = new Date();
 const CURRENT_YEAR = now.getFullYear();
 const CURRENT_MONTH = now.getMonth();
@@ -101,8 +100,8 @@ const TOUGEN_S2 = {
   titles: { en: "Tougen Anki: Nikko Kegon Falls Arc" },
   mappings: {},
   episodes: {
-    "1": { episode: "1", airdate: monthDay(1) },
-    "2": { episode: "2", airdate: monthDay(2) },
+    "1": { episode: "1", airdate: monthDay(10) },
+    "2": { episode: "2", airdate: monthDay(11) },
   },
 };
 
@@ -124,7 +123,7 @@ test("a locally started anime reaches the library calendar without a Stremio ent
   });
   assert.equal(out.length, 2);
   assert.equal(out[0].id, "mal:63181:1:1");
-  assert.equal(out[0].releaseDate, monthDay(1));
+  assert.equal(out[0].releaseDate, monthDay(10));
 });
 
 test("manual-watched anime also becomes a candidate", async () => {
@@ -233,7 +232,7 @@ test("a catalog row in the same franchise as an anime row is dropped", async () 
               titles: { en: "Bleach: Thousand-Year Blood War - The Calamity" },
               mappings: {},
               episodes: {
-                "9": { episode: "9", seasonNumber: 17, episodeNumber: 49, airdate: monthDay(1) },
+                "9": { episode: "9", seasonNumber: 17, episodeNumber: 49, airdate: monthDay(10) },
               },
             }
           : null,
@@ -251,7 +250,7 @@ test("a catalog row in the same franchise as an anime row is dropped", async () 
             season: 2,
             number: 49,
             name: "THE BLADE",
-            airDate: monthDay(2),
+            airDate: monthDay(11),
             image: null,
             overview: "",
             voteAverage: 0,
@@ -267,7 +266,7 @@ test("a catalog row in the same franchise as an anime row is dropped", async () 
     includeTrakt: false,
   });
   assert.equal(out.length, 1, "the catalog duplicate must be dropped");
-  assert.equal(out[0].releaseDate, monthDay(1));
+  assert.equal(out[0].releaseDate, monthDay(10));
   assert.match(out[0].name, /S17E49/);
 });
 
@@ -340,7 +339,7 @@ test("series and movie enrichment start in parallel", async () => {
           return {
             name: "Series",
             genres: [],
-            videos: [{ season: 1, episode: 1, released: monthDay(1), name: "Episode" }],
+            videos: [{ season: 1, episode: 1, released: monthDay(10), name: "Episode" }],
           };
         }
         movieStarted();
@@ -348,7 +347,7 @@ test("series and movie enrichment start in parallel", async () => {
         return {
           id: "tt200",
           name: "Movie",
-          releaseDate: monthDay(2),
+          releaseDate: monthDay(11),
           genres: [],
           description: "",
           imdbRating: "0",
@@ -389,14 +388,14 @@ test("library resolution publishes partial rows before the slowest batch finishe
           return {
             name: "Series",
             genres: [],
-            videos: [{ season: 1, episode: 1, released: monthDay(1), name: "Episode" }],
+            videos: [{ season: 1, episode: 1, released: monthDay(10), name: "Episode" }],
           };
         }
         await movieGate;
         return {
           id: "tt400",
           name: "Movie",
-          releaseDate: monthDay(2),
+          releaseDate: monthDay(11),
           genres: [],
           description: "",
           imdbRating: "0",

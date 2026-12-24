@@ -21,12 +21,25 @@ export type BugReportInput = {
   files: File[];
 };
 
+/** The WebView engine from a user agent, with its major version where the UA carries a real one (`Edge/131`). */
+export function webviewEngine(ua: string): string {
+  for (const [name, re] of [
+    ["Edge", /\bEdg\/(\d+)/],
+    ["Chrome", /\bChrom(?:e|ium)\/(\d+)/],
+    ["Firefox", /\bFirefox\/(\d+)/],
+  ] as const) {
+    const major = re.exec(ua)?.[1];
+    if (major) return `${name}/${major}`;
+  }
+  // WebKit freezes AppleWebKit/605, so only the engine name means anything there.
+  return /\bAppleWebKit\//.test(ua) ? "WebKit" : "";
+}
+
 export type Diagnostics = {
   appVersion: string;
   os: string;
   osVersion: string;
-  ua: string;
-  viewport: string;
+  webview: string;
   locale: string;
   flags: {
     playerEngine: string;
@@ -107,9 +120,6 @@ export async function collectDiagnostics(opts: {
     }
   } catch {}
 
-  const viewport =
-    typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "";
-
   const secrets = collectRedactionValues();
   let mpvProbe: Diagnostics["mpvProbe"] = null;
   try {
@@ -128,8 +138,7 @@ export async function collectDiagnostics(opts: {
     appVersion: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev",
     os: osName,
     osVersion: osVer,
-    ua,
-    viewport,
+    webview: webviewEngine(ua),
     locale: typeof navigator !== "undefined" ? navigator.language : "",
     flags: opts,
     mpvProbe,
@@ -209,8 +218,7 @@ export async function submitBugReport(
   fd.set("app_version", diag.appVersion);
   fd.set("os", diag.os);
   fd.set("os_version", diag.osVersion);
-  fd.set("ua", diag.ua);
-  fd.set("viewport", diag.viewport);
+  fd.set("ua", diag.webview);
   fd.set("locale", diag.locale);
   fd.set(
     "diagnostics",

@@ -1404,7 +1404,6 @@ const wired: Record<string, string> = {
   "View identifiers": "عرض المعرّفات",
   "View {title}": "عرض {title}",
   "View {type}": "عرض {type}",
-  Viewport: "إطار العرض",
   Voice: "الصوت",
   "Voice languages": "لغات الصوت",
   "Voice search": "البحث الصوتي",

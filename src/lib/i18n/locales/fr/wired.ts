@@ -1551,7 +1551,6 @@ const wired: Record<string, string> = {
   "View identifiers": "Afficher les identifiants",
   "View {title}": "Voir {title}",
   "View {type}": "Afficher {type}",
-  Viewport: "Zone d’affichage",
   Voice: "Voix",
   "Voice languages": "Langues des voix",
   "Voice search": "Recherche vocale",

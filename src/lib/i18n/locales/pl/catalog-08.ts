@@ -710,8 +710,8 @@ const catalog08: Record<string, string> = {
     "Domyślnie wyłączone. Pozwól odwiedzającym zobaczyć, co ostatnio oglądasz",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "Domyślnie wyłączone. Pokazuj w profilu, co oglądasz w tej chwili lub w jakim wspólnym seansie uczestniczysz. Zmiana obowiązuje natychmiast",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Domyślnie wyłączone. Pokazuje nazwę, listy i liczbę filmów z Letterboxd na Twoim profilu każdej odwiedzającej go osobie. Samym połączeniem możesz zarządzać w Ustawieniach, w sekcji Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Domyślnie wyłączone. Pokazuje nazwę, listy i liczbę filmów z Letterboxd na Twoim profilu. Widzisz je tylko Ty. Samym połączeniem możesz zarządzać w Ustawieniach, w sekcji Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Domyślnie wyłączone. Pokazuje awatar, nazwę i statystyki oglądania z Simkl na Twoim profilu każdej odwiedzającej go osobie. Samym połączeniem możesz zarządzać w Ustawieniach, w sekcji Simkl.",
   "Off keeps your font, background, and canvas as a private preview.":
@@ -732,7 +732,6 @@ const catalog08: Record<string, string> = {
     "W Cloudflare kliknij {b1}, następnie znajdź {b2} i kliknij {b3}.",
   "On Edge": "Na krawędzi",
   "On Hold": "Wstrzymane",
-  "On Letterboxd": "Na Letterboxd",
   "On Shelf": "Na półce",
   "On Simkl": "W Simkl",
   "On Stremio-Addons": "W Stremio-Addons",

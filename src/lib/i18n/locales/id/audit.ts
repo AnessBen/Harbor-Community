@@ -1480,7 +1480,6 @@ const audit: Record<string, string> = {
   "Video files": "Berkas video",
   "Vietnam & After": "Vietnam & Era Setelahnya",
   "View more": "Lihat selengkapnya",
-  Viewport: "Viewport",
   "Voice languages": "Bahasa dialog",
   "Vote average ≥ 8.0": "Rata-rata nilai ≥ 8.0",
   "WWII on Film": "WWII dalam Film",

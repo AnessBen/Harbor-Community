@@ -2243,7 +2243,6 @@ const catalog: Record<string, string> = {
   "View all {n} winners#few": "Ver los {n} ganadores",
   "View all {n} winners#one": "Ver los {n} ganadores",
   "View identifiers": "Ver identificadores",
-  Viewport: "Área visible",
   Villain: "Villano",
   Voice: "Voz",
   "Voice languages": "Idiomas de voz",

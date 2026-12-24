@@ -90,7 +90,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "浏览页面",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "在 Harbor 中浏览动画列表，并在观看时更新剧集进度。登录 AniList 以连接。",
-  "Browser details": "浏览器详情",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "创建并命名筛选器，然后在来源选择器中应用，将繁杂的播放列表缩减为你想要的结果。",
   "Buster Keaton sets off to recover his stolen locomotive.":

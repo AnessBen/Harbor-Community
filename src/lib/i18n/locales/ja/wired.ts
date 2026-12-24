@@ -1560,7 +1560,6 @@ const wired: Record<string, string> = {
   Versions: "バージョン",
   "Versions ({count})": "バージョン（{count}）",
   "View {title}": "{title}を表示",
-  Viewport: "ビューポート",
   "Voice search": "音声検索",
   "Wait {seconds}s": "{seconds}秒待つ",
   "Waiting for": "待機対象",
