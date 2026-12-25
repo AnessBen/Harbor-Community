@@ -123,7 +123,7 @@ function DeviceGrid({ active }: { active: boolean }) {
                 )}
               </>
             )}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22.5rem),1fr))] gap-5">
               {cards
                 .filter((card) => card.external === external)
                 .map((card) => {
