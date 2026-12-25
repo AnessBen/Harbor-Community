@@ -3,6 +3,7 @@ import test from "node:test";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 import { isPlaybackRedirectCandidate } from "../src/lib/streams/playback-redirect.ts";
 import { playbackEpisodeSpan, verifiedPlaybackFileName } from "../src/lib/streams/episode-file.ts";
+import { playbackFileHints } from "../src/lib/subtitles/file-hints.ts";
 import { isLivePlaybackSrc } from "../src/lib/player/live-src.ts";
 
 const original = "https://addon.debridio.com/fixture/play";
@@ -172,6 +173,7 @@ function pickerHarness(
   const h = hookHarness("src/views/play-picker/use-pick-handler.ts", "usePickHandler", {
     "@/lib/player/live-src": { isLivePlaybackSrc },
     "@/lib/streams/episode-file": { playbackEpisodeSpan, verifiedPlaybackFileName },
+    "@/lib/subtitles/file-hints": { playbackFileHints },
     "@/lib/debrid/playback-preparation": { invalidatePreparedDebridLink() {} },
     "@/lib/playback-history": { savePlayback: (_id: string, entry: any) => history.push(entry) },
     "@/lib/season-lock": { saveSeasonLock() {} },
@@ -315,6 +317,17 @@ test("automatic selection resolves redirects while downloads keep their existing
   await flushPromises();
   assert.equal(download.lookups, 0);
   assert.equal(download.downloads[0].url, original);
+});
+
+test("the opened source carries the addon's file hash and size for subtitle addons", async () => {
+  const h = pickerHarness();
+  h.api.onPlay({
+    url: original,
+    behaviorHints: { videoHash: "8e245d9679d31e12", videoSize: 652_174_912 },
+  });
+  await flushPromises();
+  assert.equal(h.opened[0].streamRef.videoHash, "8e245d9679d31e12");
+  assert.equal(h.opened[0].streamRef.videoSize, 652_174_912);
 });
 
 test("a cancelled manual selection never opens or saves the resolved stream", async () => {

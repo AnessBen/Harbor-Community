@@ -22,6 +22,7 @@ import { registerStreamProxy } from "@/lib/stream-proxy";
 import { unregisterStreamProxy } from "@/lib/stream-proxy";
 import { preflightCheck } from "@/lib/streams/preflight";
 import { resolveStream, shouldPreferP2pDownload } from "@/lib/streams/resolve";
+import { playbackFileHints } from "@/lib/subtitles/file-hints";
 import { isHostedTorrentServerUrl } from "@/lib/torrent/stremio-stream";
 import { localEngineStreamRef } from "@/lib/torrent/local-engine";
 import {
@@ -402,6 +403,7 @@ export function EpisodePanel({
         audioLanguages: stream.audioLanguages ?? null,
         bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
         size: stream.size ?? null,
+        ...playbackFileHints(stream, r.data),
         cachedSlugs: Object.entries(stream.cached ?? {})
           .filter(([, v]) => v === true)
           .map(([k]) => k),

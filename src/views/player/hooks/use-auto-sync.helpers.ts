@@ -285,7 +285,7 @@ export function buildContext(
     durationSec: snap.durationSec,
     cues: cues.map((c) => [c.start, c.end] as [number, number]),
     cueText: cues.map((c) => c.text),
-    moviebytesize: src.streamRef?.size ?? undefined,
+    moviebytesize: src.streamRef?.videoSize ?? undefined,
     audioLanguage: audioLanguageFromSnapshot(snap),
     audioMap: audioStreamMap(snap),
     subtitleLanguage,
