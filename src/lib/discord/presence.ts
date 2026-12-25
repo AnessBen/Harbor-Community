@@ -277,10 +277,10 @@ function readingPageLabel(r: NonNullable<MangaReadingState>): string {
 }
 
 
-function readingProgress(r: NonNullable<MangaReadingState>): string {
+function readingProgress(r: NonNullable<MangaReadingState>, separator = " | "): string {
   // Discord turns "word N, word N" in large_text into an "SNE M" badge on
   // Watching activities, so keep the chapter and page apart with a vertical bar.
-  return `${r.chapterLabel} | ${readingPageLabel(r)}`;
+  return `${r.chapterLabel}${separator}${readingPageLabel(r)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {
@@ -568,7 +568,7 @@ function computeBase(): Base {
         key: `read:hide:${readingPageLabel(reading)}`,
       };
     }
-    const progress = readingProgress(reading);
+    const progress = readingProgress(reading, ", ");
     const state = clipPresence(reading.chapterName ? `${progress} | ${reading.chapterName}` : progress, 128);
     const title = stripColorTag(reading.title);
     const poster = config.showPoster

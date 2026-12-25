@@ -527,7 +527,7 @@ test("reading-only shows progress and chapter name; music keeps progress in cove
   h.api.setReadingPresence({ ...h.manga, chapterName: "The Promise" });
   await h.advance();
   assert.equal(h.last().details, "Berserk");
-  assert.equal(h.last().state, "Chapter 42 | Page 12/24 | The Promise");
+  assert.equal(h.last().state, "Chapter 42, Page 12/24 | The Promise");
   assert.equal(h.last().largeText, "Berserk");
   h.api.setMusicPresence(h.song);
   await h.advance();
@@ -545,7 +545,7 @@ test("a two-page spread reports a page range in Discord", async () => {
   h.api.configureDiscord(h.config);
   h.api.setReadingPresence({ ...h.manga, page: 12, pageEnd: 13, chapterName: "The Promise" });
   await h.advance();
-  assert.equal(h.last().state, "Chapter 42 | Pages 12-13/24 | The Promise");
+  assert.equal(h.last().state, "Chapter 42, Pages 12-13/24 | The Promise");
   assert.equal(h.last().largeText, "Berserk");
   h.api.setMusicPresence(h.song);
   await h.advance();
