@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useInsertionEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -376,9 +377,11 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
   // Registered once, read through a ref. Re-registering on every dep change
   // would move this to the end of the handler list, and runBpBack walks from the
   // end, so the shell would start swallowing Back before any open dialog saw it.
+  // A layout effect for the same reason: children run their effects first, so
+  // first-run setup, which mounts with the shell, would end up below it.
   const fallbackRef = useRef(fallback);
   fallbackRef.current = fallback;
-  useEffect(() => pushBpBack(() => fallbackRef.current()), []);
+  useLayoutEffect(() => pushBpBack(() => fallbackRef.current()), []);
 
   const onBack = useCallback(() => {
     runBpBack();
