@@ -288,7 +288,7 @@ export function EsportsMatchView({
       labelledBy={id}
       width={1050}
       portalTarget={portalTarget}
-      backdropClassName={portalTarget ? "broadcast-match-details" : undefined}
+      backdropClassName={portalTarget ? "broadcast-match-details bg-black/50" : undefined}
     >
       {content}
     </ModalShell>

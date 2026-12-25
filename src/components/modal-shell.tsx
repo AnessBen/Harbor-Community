@@ -81,7 +81,7 @@ export function ModalShell({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[240] grid place-items-center p-8 ${backdropClassName ?? ""} ${
+      className={`fixed inset-0 z-[240] grid place-items-center p-8 ${backdropClassName ?? "bg-black/50"} ${
         closing ? "animate-scrim-out" : "animate-scrim-in"
       }`}
       data-harbor-modal
@@ -97,7 +97,7 @@ export function ModalShell({
         aria-labelledby={labelledBy}
         onMouseDown={(e) => e.stopPropagation()}
         style={{ width: `min(${width}px, 100%)` }}
-        className={`flex max-h-[86vh] flex-col overflow-hidden rounded-md bg-surface ${
+        className={`flex max-h-[86vh] flex-col overflow-hidden rounded-md bg-surface shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] ring-1 ring-edge ${
           closing ? "animate-dialog-out" : "animate-dialog-in"
         }`}
       >
