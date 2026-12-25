@@ -14,26 +14,29 @@ function animeHitMetaId(hit: AnimeHit): string {
   return `mal:${hit.malId}`;
 }
 
+function animeHitMeta(hit: AnimeHit): Meta {
+  return {
+    id: animeHitMetaId(hit),
+    type: "anime",
+    name: hit.name,
+    poster: hit.poster ?? undefined,
+    background: hit.background ?? hit.poster ?? undefined,
+    description: hit.overview,
+    releaseInfo: hit.year ?? undefined,
+    imdbRating: hit.score > 0 ? hit.score.toFixed(1) : undefined,
+    malId: hit.malId || undefined,
+    animeFormat: hit.format ?? undefined,
+  } as Meta;
+}
+
 export function AnimeRow({ items, onClose }: { items: AnimeHit[]; onClose: () => void }) {
   const { openMeta } = useView();
   const t = useT();
   if (items.length === 0) return null;
 
   const open = (hit: AnimeHit) => {
-    const meta: Meta = {
-      id: animeHitMetaId(hit),
-      type: "anime",
-      name: hit.name,
-      poster: hit.poster ?? undefined,
-      background: hit.background ?? hit.poster ?? undefined,
-      description: hit.overview,
-      releaseInfo: hit.year ?? undefined,
-      imdbRating: hit.score > 0 ? hit.score.toFixed(1) : undefined,
-      malId: hit.malId || undefined,
-      animeFormat: hit.format ?? undefined,
-    } as Meta;
     onClose();
-    openMeta(meta, { exact: true });
+    openMeta(animeHitMeta(hit), { exact: true });
   };
 
   return (
@@ -68,13 +71,7 @@ function AnimeRowItem({ hit, onOpen }: { hit: AnimeHit; onOpen: (hit: AnimeHit) 
         open(event, {
           kind: "meta",
           posterForPicker: poster.defaultSrc,
-          meta: {
-            id: animeHitMetaId(hit),
-            type: "anime",
-            name: hit.name,
-            poster: hit.poster ?? undefined,
-            background: hit.background ?? undefined,
-          },
+          meta: animeHitMeta(hit),
         })
       }
       className="group flex min-w-0 items-center gap-4 rounded-2xl border border-transparent px-3 py-2.5 text-start transition-colors hover:border-edge-soft hover:bg-elevated/50 active:scale-[0.997]"

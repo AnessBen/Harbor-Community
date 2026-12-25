@@ -194,15 +194,15 @@ export function usePosterChain(
   const { animeImdb, animeTvdb, animeTmdb } = useAnimeRpdbIds(rpdbKey, metaId);
   const { url: localized, localizing } = useLocalizedPoster(metaId);
   const pinned = useTitlePoster(metaId);
-  const candidates = useMemo(() => {
-    if (pending && !pinned) return [];
+  const { candidates, defaults } = useMemo(() => {
+    if (pending && !pinned) return { candidates: [], defaults: [] };
     const base = localized ?? metaPoster;
     const out: string[] = [];
     const seen = new Set<string>();
     // While the localized poster is being resolved, hold the artwork instead of flashing the
     // original-language (e.g. Japanese) search poster, which then swaps to English once resolved.
     const fallbacks = localizing
-      ? [pinned]
+      ? []
       : [
           transformPoster && animeImdb
             ? rpdbPoster(rpdbKey, animeImdb, base, animeTmdb, transformBase, type)
@@ -222,7 +222,7 @@ export function usePosterChain(
         out.push(u);
       }
     }
-    return out;
+    return { candidates: out, defaults: fallbacks.filter((u): u is string => !!u) };
   }, [
     rpdbKey,
     settings.posterBaseUrl,
@@ -281,10 +281,8 @@ export function usePosterChain(
   }, [src]);
   return {
     src,
-    defaultSrc:
-      src === pinned
-        ? candidates.find((url) => url !== pinned && !failedRef.current.has(url))
-        : src,
+    // The poster without a pin, which can be the pinned one itself.
+    defaultSrc: defaults.find((url) => !failedRef.current.has(url)),
     onError,
     backdrop,
   };
