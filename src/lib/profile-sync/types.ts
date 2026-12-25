@@ -48,6 +48,8 @@ export type SyncDoc = {
 
 export type SyncStateResponse = {
   rev: number;
+  /** Nothing was written since the revision asked about, so `docs` is empty. */
+  unchanged: boolean;
   serverTime: string;
   docs: SyncDoc[];
 };

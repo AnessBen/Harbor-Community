@@ -349,6 +349,19 @@ function DevicesPage() {
 
       {supportsAccountPairing() && (
         <div data-bp-row className="!mt-8">
+          {/* Devices paired through the account stay offline while this is off. */}
+          {!isWebOsTv() && (
+            <>
+              <DeviceToggle
+                label={t("Connect with other devices")}
+                value={settings.remoteControlEnabled}
+                change={(remoteControlEnabled) => update({ remoteControlEnabled })}
+              />
+              <p className="px-4 pb-3 text-ink-muted">
+                {t("Pairing, remote control and playing through another device.")}
+              </p>
+            </>
+          )}
           <DeviceToggle
             label={t("devices.syncPairings")}
             value={options.syncPairings}

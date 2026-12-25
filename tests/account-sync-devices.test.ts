@@ -16,11 +16,12 @@ after(() => {
   server.close();
 });
 
-async function device(platform: string, id: string, name = "Sam"): Promise<Device> {
+async function device(platform: string, id: string, name = "Sam", storage = ""): Promise<Device> {
   const child = fork(
     fileURLToPath(new URL("./account-sync-device.ts", import.meta.url)),
     [server.url, platform, id.padEnd(32, "0"), name],
     {
+      env: { ...process.env, HARBOR_TEST_STORAGE: storage },
       execArgv: [
         "--import",
         "./scripts/node-test-environment.mjs",
@@ -444,4 +445,61 @@ test("pictures that are files or carry a key stay on the device that has them", 
     row.folders.map((f) => f.coverImageUrl),
     [null, keyed, "data:image/png;base64,AAAA"],
   );
+});
+
+test("devices with nothing new send nothing and are told so without the documents", async () => {
+  const [tv, pc] = await household("t", "tv", "desktop");
+  for (const d of [tv, pc, tv, pc]) await d.sync();
+  const mine = () => server.requests.filter((r: any) => r.user === "t");
+  const pushes = () => mine().filter((r: any) => r.path.endsWith("/push")).length;
+  const before = pushes();
+  for (const d of [tv, pc, tv, pc]) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(await d.run("engine.queueChangedSections()"), false);
+    await d.sync();
+  }
+  assert.equal(pushes(), before);
+  await pc.run("set({ hideSpoilers: true })");
+  assert.equal(await tv.run("engine.runPull(undefined, true).then((r) => r.ok)"), true);
+  assert.equal(await tv.run("settings.hideSpoilers"), false);
+  await pc.sync();
+  await tv.run("engine.runPull(undefined, true)");
+  assert.equal(await tv.run("settings.hideSpoilers"), true);
+});
+
+test("a device alone on its account does not keep sending its own record", async () => {
+  const [tv] = await household("u", "tv");
+  await tv.sync();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(await tv.run("engine.queueChangedSections()"), false);
+});
+
+test("restarting a device neither drops the others from the account nor sends anything", async () => {
+  const [one, two] = await household("v", "tv", "tv");
+  for (const d of [one, two, one, two]) await d.sync();
+  const storage = await one.run("stored()");
+  one.kill();
+  const before = server.requests.length;
+  const again = await device("tv", "v0", "Sam", storage);
+  await again.run("pairing.refreshAccountPairings()");
+  assert.equal(await again.run("host.hostTrustStore().peers().length"), 1);
+  await again.sync();
+  const sent = server.requests.slice(before).filter((r: any) => r.path.endsWith("/push"));
+  const keys = sent.flatMap((r: any) => JSON.parse(r.body).writes.map((w: any) => w.key));
+  assert.ok(!keys.includes("account:devices"), keys.join());
+  assert.equal(await again.run("host.hostTrustStore().peers().length"), 1);
+});
+
+test("another account never receives the last account's devices", async () => {
+  const [one, two] = await household("w", "tv", "tv");
+  for (const d of [one, two, one]) await d.sync();
+  assert.equal(await one.run("host.hostTrustStore().peers().length"), 1);
+  await one.run(`signIn("x")`);
+  await one.sync();
+  assert.equal(await one.run("host.hostTrustStore().peers().length"), 0);
+  const sent = server.requests
+    .filter((r: any) => r.user === "x" && r.path.endsWith("/push"))
+    .flatMap((r: any) => JSON.parse(r.body).writes.filter((w: any) => w.key === "account:devices"));
+  assert.ok(sent.length > 0);
+  for (const write of sent) assert.equal(Object.keys(write.value.items).length, 1);
 });

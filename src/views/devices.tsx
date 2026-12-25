@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useRef, useState } from "react";
 import { Check, ChevronRight, Plus, Settings, Server } from "lucide-react";
 import { deviceIcon } from "@/components/device-icon";
@@ -42,7 +43,7 @@ function DeviceGrid({ active }: { active: boolean }) {
   const { options } = devices;
   const cards = useDeviceCards();
   const [externalForm, setExternalForm] = useState<"harbor" | "stremio">();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<string>();
   return (
@@ -78,6 +79,19 @@ function DeviceGrid({ active }: { active: boolean }) {
         </div>
         {supportsAccountPairing() && (
           <div className="mb-6 rounded-2xl border border-edge-soft bg-surface px-1 py-1">
+            {/* Devices paired through the account stay offline while this is off. */}
+            {isTauri() && (
+              <>
+                <DeviceToggle
+                  label={t("Connect with other devices")}
+                  value={settings.remoteControlEnabled}
+                  change={(remoteControlEnabled) => update({ remoteControlEnabled })}
+                />
+                <p className="px-4 pb-3 text-sm text-ink-muted">
+                  {t("Pairing, remote control and playing through another device.")}
+                </p>
+              </>
+            )}
             <DeviceToggle
               label={t("devices.syncPairings")}
               value={options.syncPairings}

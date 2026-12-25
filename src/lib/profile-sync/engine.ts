@@ -236,7 +236,14 @@ function settleRoster(docs: SyncDoc[]): void {
   if (rosterWired()) enqueueDirty(key);
 }
 
-export async function runPull(signal?: AbortSignal): Promise<PullOutcome> {
+/** The account state the last full pull saw. */
+let seen: { account: string; rev: number } | null = null;
+
+/**
+ * `quick` only asks whether anything is new. A full pull also retries documents that could not be
+ * applied before and serves sections registered since, so it still has to run now and then.
+ */
+export async function runPull(signal?: AbortSignal, quick = false): Promise<PullOutcome> {
   const account = syncAccountId();
   const arm = syncArm();
   if (arm !== "ok") {
@@ -252,17 +259,24 @@ export async function runPull(signal?: AbortSignal): Promise<PullOutcome> {
   patchSyncStatus({
     armed: true,
     rosterWired: rosterWired(),
-    phase: firstPull ? "first-pull" : "pulling",
+    phase: firstPull ? "first-pull" : quick ? "idle" : "pulling",
   });
 
   let state;
   try {
-    state = await fetchSyncState(signal);
+    const since = quick && !firstPull && seen?.account === account ? seen.rev : undefined;
+    state = await fetchSyncState(signal, since);
   } catch (e) {
     const reason = classify(e);
     if (reason === "rate-limited") rateLimitedUntil = Date.now() + RATE_LIMIT_BACKOFF_MS;
     patchSyncStatus({ phase: firstPull ? "first-pull-failed" : "idle", lastError: reason });
     return { ok: false, reason };
+  }
+
+  if (state.unchanged) {
+    markPulledNow();
+    patchSyncStatus({ phase: "idle", lastPullAt: Date.now(), lastError: null });
+    return { ok: true, firstPull };
   }
 
   // AFTER the request, never before it. This used to run at the top of runPull on every
@@ -288,6 +302,7 @@ export async function runPull(signal?: AbortSignal): Promise<PullOutcome> {
   settleRoster(state.docs);
   markHydrationAfterPull(state.docs, applied);
   bindAccount(account);
+  seen = { account, rev: state.rev };
   markPulledNow();
   if (firstPull) setRosterFirstPull(false);
   patchSyncStatus({

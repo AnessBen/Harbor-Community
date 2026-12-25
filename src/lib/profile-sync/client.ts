@@ -90,6 +90,7 @@ function asState(raw: unknown): SyncStateResponse {
   }
   return {
     rev: typeof r.rev === "number" ? r.rev : 0,
+    unchanged: r.unchanged === true,
     serverTime: typeof r.serverTime === "string" ? r.serverTime : "",
     docs,
   };
@@ -127,8 +128,13 @@ export function resultKey(result: PushResult): string {
   return result.ok ? "" : result.current.key;
 }
 
-export async function fetchSyncState(signal?: AbortSignal): Promise<SyncStateResponse> {
-  return asState(await socialGet<unknown>(STATE_PATH, signal));
+/** With `since`, a server that has nothing newer answers without the documents. */
+export async function fetchSyncState(
+  signal?: AbortSignal,
+  since?: number,
+): Promise<SyncStateResponse> {
+  const path = since ? `${STATE_PATH}?since=${since}` : STATE_PATH;
+  return asState(await socialGet<unknown>(path, signal));
 }
 
 export async function pushSyncWrites(writes: PushWrite[]): Promise<PushResponse> {

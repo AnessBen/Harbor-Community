@@ -40,7 +40,9 @@ export async function startSyncServer() {
     const docsOf = (user) => files.get(user) ?? files.set(user, new Map()).get(user);
     router.get("/sync/v1/state", (req, res) => {
       const docs = [...docsOf(req.user).values()];
-      res.json({ rev: docs.length, serverTime: "", account: req.user, docs });
+      const rev = docs.reduce((sum, doc) => sum + doc.rev, 0);
+      const unchanged = rev > 0 && req.query.since === String(rev);
+      res.json({ rev, serverTime: "", unchanged, docs: unchanged ? [] : docs });
     });
     router.post("/sync/v1/push", (req, res) => {
       const docs = docsOf(req.user);
@@ -63,7 +65,8 @@ export async function startSyncServer() {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", async () => {
-      const path = req.url.replace("/themes/api", "");
+      const url = new URL(req.url, "http://localhost");
+      const path = url.pathname.replace("/themes/api", "");
       const handler = routes.get(`${req.method} ${path}`);
       const user = (req.headers.authorization ?? "").replace("Bearer token-", "");
       requests.push({ path, user, body });
@@ -77,7 +80,8 @@ export async function startSyncServer() {
         },
       };
       if (!handler) return reply.status(404).json({ error: "not_found" });
-      const request = { user, headers: req.headers, body: body ? JSON.parse(body) : {} };
+      const query = Object.fromEntries(url.searchParams);
+      const request = { user, query, headers: req.headers, body: body ? JSON.parse(body) : {} };
       await handler(request, reply, (error) => reply.status(500).json({ error: String(error) }));
     });
   });

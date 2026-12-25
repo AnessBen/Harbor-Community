@@ -2,9 +2,12 @@ import { isTauri } from "@tauri-apps/api/core";
 import { forgetPairing, pairedHarbor, pairedHarbors, rememberPairing } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isWebOsTv } from "@/lib/platform";
+import { readBase } from "@/lib/profile-sync/base-store";
 import { syncEnabled } from "@/lib/profile-sync/preference";
-import { mergeRecordDocs, parseRecordDoc, type RecordDoc } from "@/lib/profile-sync/record-doc";
-import { registerSection } from "@/lib/profile-sync/sections";
+import { parseRecordDoc, type RecordDoc } from "@/lib/profile-sync/record-doc";
+import { boundAccount } from "@/lib/profile-sync/revs";
+import { docKey, registerSection } from "@/lib/profile-sync/sections";
+import { ACCOUNT_SCOPE } from "@/lib/profile-sync/types";
 import { primaryAccountId } from "@/lib/theme-auth";
 import { derivePairToken, devicePublicKey, isPublicKey } from "./device-key";
 import { configureDevices, deviceIdentity, deviceOptions } from "./network";
@@ -29,8 +32,25 @@ const FRESH_PAIR_MS = 60 * 60_000;
 const REACHABLE = new Set(["windows", "macos", "linux", "android", "ios"]);
 
 let self: { id: string; name: string; platform: string; pub: string } | null = null;
-let known: RecordDoc<AccountDevice> = { v: 1, items: {} };
+let known: { account: string | null; items: RecordDoc<AccountDevice>["items"] } = {
+  account: null,
+  items: {},
+};
 let applying: Promise<void> = Promise.resolve();
+/** The check-in this device last wrote. A record has to read the same until it is due again. */
+let checkedIn = 0;
+
+/** The account's devices as last synced, so a restart or another account never starts from a stale list. */
+function accountDevices(): RecordDoc<AccountDevice>["items"] {
+  const account = primaryAccountId();
+  if (known.account !== account) {
+    const synced = !!account && boundAccount() === account;
+    const doc = synced ? readBase(docKey("devices", ACCOUNT_SCOPE)) : null;
+    known = { account, items: parseRecordDoc<AccountDevice>(doc)?.items ?? {} };
+    checkedIn = 0;
+  }
+  return known.items;
+}
 
 function sharing(): boolean {
   return syncEnabled() && deviceOptions().syncPairings && !!primaryAccountId();
@@ -38,20 +58,22 @@ function sharing(): boolean {
 
 function record(now: number): AccountDevice | null {
   if (!self || !sharing()) return null;
-  const before = known.items[self.id];
+  const before = accountDevices()[self.id];
   const unpaired = unpairedDevices();
+  const last = Math.max(before?.at ?? 0, checkedIn);
+  if (now - last >= REFRESH_MS) checkedIn = now;
   return {
     name: self.name,
     platform: self.platform,
     pub: self.pub,
     ...(unpaired.length > 0 ? { unpaired } : {}),
-    at: before && now - before.at < REFRESH_MS ? before.at : now,
+    at: Math.max(last, checkedIn),
   };
 }
 
 function readDevices(): RecordDoc<AccountDevice> | null {
   if (!self) return null;
-  const items = { ...known.items };
+  const items = { ...accountDevices() };
   const own = record(Date.now());
   if (own) items[self.id] = own;
   else delete items[self.id];
@@ -85,7 +107,7 @@ async function applyDevices(): Promise<void> {
   const mineUnpaired = new Set(unpairedDevices());
   const keep = new Set<string>();
   const added: string[] = [];
-  for (const [id, device] of Object.entries(known.items)) {
+  for (const [id, device] of Object.entries(accountDevices())) {
     if (id === me.id || !isPublicKey(device.pub) || typeof device.name !== "string") continue;
     if (Date.now() - device.at > EXPIRE_MS) continue;
     if (mineUnpaired.has(id)) continue;
@@ -157,21 +179,20 @@ export async function prepareAccountPairing(): Promise<boolean> {
 export function registerDevicesSection(): void {
   registerSection("devices", {
     read: readDevices,
-    merge: (local, incoming, base) => {
+    // A device writes only its own record, so the others are always taken as the account has them.
+    merge: (local, incoming) => {
       const theirs = parseRecordDoc<AccountDevice>(incoming);
-      if (!theirs) return local;
-      return mergeRecordDocs(
-        parseRecordDoc<AccountDevice>(base),
-        parseRecordDoc<AccountDevice>(local),
-        theirs,
-        // A device writes only its own record.
-        (_base, mine, remote) => (mine.pub === self?.pub ? mine : remote),
-      );
+      if (!theirs || !self) return local;
+      const items = { ...theirs.items };
+      const own = parseRecordDoc<AccountDevice>(local)?.items[self.id];
+      if (own) items[self.id] = own;
+      else delete items[self.id];
+      return { v: 1, items };
     },
     write: (_profileId, value) => {
       const doc = parseRecordDoc<AccountDevice>(value);
       if (!doc || !self) return false;
-      known = doc;
+      known = { account: primaryAccountId(), items: doc.items };
       void refreshAccountPairings();
       return true;
     },

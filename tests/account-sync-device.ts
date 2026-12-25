@@ -26,6 +26,9 @@ class MemoryStorage {
 const events = new EventTarget();
 const g = globalThis as Record<string, any>;
 g.localStorage = new MemoryStorage();
+// A restarted device comes back with what it had stored.
+for (const [k, v] of JSON.parse(process.env.HARBOR_TEST_STORAGE || "[]"))
+  localStorage.setItem(k, v);
 g.sessionStorage = new MemoryStorage();
 g.window = Object.assign(events, {
   localStorage: g.localStorage,
@@ -72,6 +75,8 @@ const roster = {
     },
   ] as any[],
 };
+const savedRoster = localStorage.getItem("harbor.profiles.v1");
+if (savedRoster) Object.assign(roster, JSON.parse(savedRoster));
 const saveRoster = () => localStorage.setItem("harbor.profiles.v1", JSON.stringify(roster));
 saveRoster();
 
@@ -149,8 +154,17 @@ const sync = async () => {
   return pulled;
 };
 
+const stored = () =>
+  JSON.stringify(
+    Array.from({ length: localStorage.length }, (_, i) => {
+      const key = localStorage.key(i)!;
+      return [key, localStorage.getItem(key)];
+    }),
+  );
+
 const run = new Function("ctx", "code", "with (ctx) { return eval(code); }");
 const ctx = {
+  stored,
   roster,
   saveRoster,
   signIn,

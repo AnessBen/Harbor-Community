@@ -68,6 +68,9 @@ export function nearbyDevices(
   return devices;
 }
 
+/** The TV stops its helper service when idle; starting it again and browsing takes over 6 seconds. */
+const WEBOS_DISCOVERY_MS = 15_000;
+
 export function webOsDiscovery(): Promise<unknown[]> {
   return new Promise((resolve) => {
     type Service = {
@@ -79,7 +82,7 @@ export function webOsDiscovery(): Promise<unknown[]> {
     const timeout = setTimeout(() => {
       resolve([]);
       service?.cancel();
-    }, 5500);
+    }, WEBOS_DISCOVERY_MS);
     try {
       service = new (
         window as unknown as { PalmServiceBridge: new () => Service }
