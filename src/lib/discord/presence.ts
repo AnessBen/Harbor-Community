@@ -433,7 +433,7 @@ function computeBase(): Base {
       key: `play:${playback.title}|${details}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.smallImageUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${titleHref ?? ""}|${episodeHref ?? ""}|${rating ?? ""}|${titleSite}|${cardLanguage}|${live ? "ts" : "nots"}`,
     };
   }
-  // Keep the manga title first in Discord's collapsed Details display.
+ // Use the activity name for manga and song, freeing details and state for chapter information.
   if (reading && music && config.showMusic && !party && !pausedMusicHidden()) {
     const progress = readingProgress(reading);
     if (config.hideTitle) {
@@ -464,8 +464,11 @@ function computeBase(): Base {
             ...websiteButtons(),
           ]
         : websiteButtons();
-    const details = combinedDetails(title, music.title);
-    const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
+    const name = combinedDetails(title, music.title);
+    const chapterName = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
+    const visibleProgress = clipPresence(readingProgress(reading, ", "), 128);
+    const details = chapterName ?? visibleProgress;
+    const state = chapterName ? visibleProgress : undefined;
     const largeText = clipPresence(progress, 128);
     const live =
       !music.paused &&
@@ -475,6 +478,7 @@ function computeBase(): Base {
     return {
       payload: {
         details,
+        name,
         state,
         posterUrl: poster,
         largeText,
@@ -490,6 +494,7 @@ function computeBase(): Base {
       },
       key: JSON.stringify([
         "read-music",
+        name,
         details,
         state,
         largeText,
