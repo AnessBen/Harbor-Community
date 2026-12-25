@@ -12,11 +12,25 @@ const PROXY = "https://wsrv.nl/";
 const IMAGE_URL_MAX = 256;
 const SIDE = 512;
 
+/** Public artwork only: other poster addresses can carry the user's API key or a signed link. */
+const ART_HOSTS = new Set([
+  "image.tmdb.org",
+  "images.metahub.space",
+  "media.kitsu.app",
+  "media.kitsu.io",
+  "cdn.myanimelist.net",
+  "s4.anilist.co",
+]);
+
+function isPublicArtwork(url: string): boolean {
+  const host = /^https:\/\/([^/?#@:]+)\/[^?#]*$/.exec(url)?.[1];
+  return !!host && ART_HOSTS.has(host);
+}
+
 /** The square version of a poster, or undefined when it cannot be built. */
 export function squarePoster(url: string | undefined): string | undefined {
-  if (!url || !url.startsWith("https://")) return undefined;
-  if (url.startsWith(PROXY)) return url;
-  // The proxy wants the source without its scheme, encoded when it carries a query.
+  if (!url || !isPublicArtwork(url)) return undefined;
+  // The proxy wants the source without its scheme.
   const source = encodeURIComponent(url.slice("https://".length));
   const built = `${PROXY}?url=${source}&w=${SIDE}&h=${SIDE}&fit=contain&cbg=00000000&output=png`;
   return built.length <= IMAGE_URL_MAX ? built : undefined;

@@ -71,7 +71,6 @@ import { buildExtensionsModule } from "./build-extensions-module.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -300,22 +299,7 @@ function stage() {
   copyInto("libs", libs, jarsIn(libs));
   copyInto("dex-tools", dexLib, dexJarNames());
 
-  // jlink writes its legal notices read-only, and Tauri copies the staged runtime over the
-  // previous copy on every build. Overwriting a read-only file fails with "Permission
-  // denied", so the staged runtime is made writable once here.
-  makeWritable(join(dest, "runtime"));
   markLaunchers(join(dest, "runtime"), target, (line) => log(line));
-}
-
-function makeWritable(root) {
-  for (const path of walk(root)) {
-    try {
-      const mode = statSync(path).mode;
-      if (statSync(path).isFile() && (mode & 0o200) === 0) chmodSync(path, mode | 0o200);
-    } catch {
-      /* a file that vanished is not worth failing the stage */
-    }
-  }
 }
 
 function writeManifest(sourceHash, hash) {

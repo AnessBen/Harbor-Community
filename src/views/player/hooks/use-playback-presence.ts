@@ -42,6 +42,14 @@ export function usePlaybackPresence(params: {
   const [episodeRating, setEpisodeRating] = useState<number | null>(null);
   const [tmdbId, setTmdbId] = useState<string | null>(null);
 
+  // These lookups only fill the Discord card, so nothing is asked while it shows no title.
+  const cardOn = settings.discordRichPresence && !settings.discordHideTitle;
+  const wantsDescription =
+    cardOn &&
+    (settings.discordShowDescription ||
+      (settings.discordTitleProfilesEnabled &&
+        settings.discordTitleProfiles.some((profile) => profile.showDescription)));
+
   // Playing from Home carries an English title and overview. Resolve the localized
   // ones from TMDB so the card matches the detail page when a non-English
   // metadata language is selected.
@@ -49,7 +57,7 @@ export function usePlaybackPresence(params: {
     setLocalizedTitle(null);
     setLocalizedOverview(null);
     const id = tmdbId;
-    if (!id || !settings.tmdbKey) return;
+    if (!cardOn || !id || !settings.tmdbKey) return;
     const base = (effectiveTmdbLanguage() || "en").split("-")[0]?.toLowerCase() ?? "en";
     if (base === "en") return;
     let cancelled = false;
@@ -66,7 +74,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [tmdbId, settings.tmdbKey, src.meta.type]);
+  }, [cardOn, tmdbId, settings.tmdbKey, src.meta.type]);
 
   // Presence shows one title for the whole session, but the meta a launch
   // carries depends on where it came from: a Kitsu addon meta is the Kitsu
@@ -104,6 +112,7 @@ export function usePlaybackPresence(params: {
     const s = src.episode?.imdbSeason ?? season;
     const e = src.episode?.imdbEpisode ?? episode;
     setFetchedOverview(null);
+    if (!wantsDescription) return;
     if (s == null || e == null) return;
     if (src.episode?.overview?.trim()) return;
     if (!metaId.startsWith("tt")) return;
@@ -122,6 +131,7 @@ export function usePlaybackPresence(params: {
       cancelled = true;
     };
   }, [
+    wantsDescription,
     src.meta.id,
     src.meta.type,
     src.episode?.overview,
@@ -139,7 +149,7 @@ export function usePlaybackPresence(params: {
     const s = src.episode?.imdbSeason ?? season;
     const e = src.episode?.imdbEpisode ?? episode;
     setEpisodeRating(null);
-    if (!seriesId || s == null || e == null) return;
+    if (!cardOn || !seriesId || s == null || e == null) return;
     const key = `${s}:${e}`;
     const cached = harborImdbEpisodesCached(seriesId)?.get(key);
     if (cached != null) {
@@ -157,7 +167,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [src.meta.id, src.episode?.imdbSeason, src.episode?.imdbEpisode, season, episode]);
+  }, [cardOn, src.meta.id, src.episode?.imdbSeason, src.episode?.imdbEpisode, season, episode]);
 
   // The Discord "View episode on IMDb" button should open that one episode, not the
   // season list, so resolve its own IMDb id from the series id.
@@ -168,7 +178,7 @@ export function usePlaybackPresence(params: {
     const e = src.episode?.imdbEpisode ?? episode;
     setLookedUpEpisodeId(null);
     if (src.episode?.imdbId?.startsWith("tt")) return;
-    if (!seriesId || s == null || e == null) return;
+    if (!cardOn || !seriesId || s == null || e == null) return;
     let cancelled = false;
     void imdbEpisodeId(seriesId, s, e)
       .then((id) => {
@@ -181,6 +191,7 @@ export function usePlaybackPresence(params: {
       cancelled = true;
     };
   }, [
+    cardOn,
     src.meta.id,
     src.episode?.imdbId,
     src.episode?.imdbSeason,
@@ -193,6 +204,7 @@ export function usePlaybackPresence(params: {
   useEffect(() => {
     const metaId = src.meta.id ?? "";
     setTmdbId(metaId.startsWith("tmdb:") ? metaId : null);
+    if (!cardOn) return;
     if (metaId.startsWith("tmdb:") || !metaId.startsWith("tt") || !settings.tmdbKey) return;
     const baseImdb = metaId.split(":")[0];
     const cached = tmdbFromImdbCached(baseImdb);
@@ -211,14 +223,14 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [src.meta.id, src.meta.type, settings.tmdbKey]);
+  }, [cardOn, src.meta.id, src.meta.type, settings.tmdbKey]);
 
   // Each season can carry its own poster. Fetch it from TMDB so the Discord
   // cover changes when the season changes, instead of keeping the show poster.
   useEffect(() => {
     setSeasonPosterUrl(null);
     const s = src.episode?.imdbSeason ?? season;
-    if (s == null || !tmdbId || !settings.tmdbKey) return;
+    if (!cardOn || s == null || !tmdbId || !settings.tmdbKey) return;
     if (src.meta.type === "movie") return;
     const numeric = String(tmdbId).split(":").pop();
     if (!numeric || !/^\d+$/.test(numeric)) return;
@@ -236,7 +248,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [tmdbId, season, src.episode?.imdbSeason, src.meta.type, settings.tmdbKey]);
+  }, [cardOn, tmdbId, season, src.episode?.imdbSeason, src.meta.type, settings.tmdbKey]);
 
   useEffect(() => {
     if (snap.status !== "playing" && snap.status !== "paused") {
@@ -289,7 +301,10 @@ export function usePlaybackPresence(params: {
         episode: src.episode?.imdbEpisode ?? episode,
         episodeTitle: epTitle,
         episodeDescription:
-          src.episode?.overview?.trim() || localizedOverview || fetchedOverview || undefined,
+          src.episode?.overview?.trim() ||
+          // TMDB's text here is the whole show's, which must not pose as the episode's.
+          (epNumber != null ? fetchedOverview : localizedOverview) ||
+          undefined,
         imdbUrl: showImdbId ? `https://www.imdb.com/title/${showImdbId}/` : undefined,
         episodeImdbUrl,
         simklUrl: simklUrl(showImdbId),
@@ -348,6 +363,7 @@ export function usePlaybackPresence(params: {
     src.episode?.imdbSeason,
     src.episode?.imdbEpisode,
     fetchedOverview,
+    tmdbId,
     lookedUpEpisodeId,
     episodeRating,
     src.liveProgram,

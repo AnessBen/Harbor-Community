@@ -91,30 +91,9 @@ function profileIds(profile: DiscordTitleProfile): string[] {
   return [...out];
 }
 
-/** The words of a name, with punctuation dropped, so "Spider-Man" finds "spider man". */
-function words(value: string): string[] {
-  return titleKey(value)
-    .replace(/[^\p{L}\p{N} ]+/gu, " ")
-    .split(" ")
-    .filter(Boolean);
-}
-
-/**
- * How close two names are, from 0 to 1. A typed name that is part of the profile name
- * still counts, so a near match keeps its settings.
- */
-export function nameScore(a: string, b: string): number {
-  const left = titleKey(a);
-  const right = titleKey(b);
-  if (!left || !right) return 0;
-  if (left === right) return 1;
-  if (left.startsWith(right) || right.startsWith(left)) return 0.9;
-  if (left.includes(right) || right.includes(left)) return 0.8;
-  const aw = words(a);
-  const bw = words(b);
-  if (aw.length === 0 || bw.length === 0) return 0;
-  const common = aw.filter((word) => bw.includes(word)).length;
-  return common / Math.max(aw.length, bw.length);
+/** The catalogue an id belongs to, so two ids can be told apart only within one of them. */
+function idScheme(id: string): string {
+  return id.startsWith("tt") ? "tt" : id.split(":")[0];
 }
 
 const POSTER_FOLDERS = new Set([
@@ -157,7 +136,8 @@ function imdbIdInUrl(url: string | undefined): string | undefined {
 
 /**
  * The profile for a title: by meta id first, then by the IMDb id inside the poster,
- * then by name. The poster check catches a localized title whose id differs.
+ * then by its exact name. The poster check catches a localized title whose id differs.
+ * A close name is not enough: a profile can reveal what the global settings hide.
  */
 export function profileFor(
   profiles: readonly DiscordTitleProfile[],
@@ -187,16 +167,15 @@ export function profileFor(
   if (!name) return null;
   const wantName = titleKey(name);
   if (!wantName) return null;
-  let best: DiscordTitleProfile | null = null;
-  let bestScore = 0;
-  for (const profile of profiles) {
-    const score = nameScore(profile.name, name);
-    if (score >= 0.5 && score > bestScore) {
-      best = profile;
-      bestScore = score;
-    }
-  }
-  return best;
+  const wantScheme = wantId ? idScheme(wantId) : "";
+  return (
+    profiles.find(
+      (profile) =>
+        titleKey(profile.name) === wantName &&
+        // Two titles can share a name; their ids from one catalogue say they differ.
+        !profileIds(profile).some((known) => idScheme(known) === wantScheme),
+    ) ?? null
+  );
 }
 
 function text(value: unknown): string | undefined {

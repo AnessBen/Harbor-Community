@@ -137,7 +137,7 @@ let config: DiscordConfig = {
   language: "en",
   profiles: [],
   useProfiles: false,
-  squarePosters: true,
+  squarePosters: false,
   showWishlist: false,
 };
 let playback: PlaybackPresence | null = null;

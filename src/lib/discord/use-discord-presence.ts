@@ -153,10 +153,13 @@ export function useDiscordPresence(): void {
 
   const browseMetaType = browseMeta?.type;
 
+  const browseCardOn =
+    settings.discordRichPresence && settings.discordShowWhenBrowsing && !settings.discordHideTitle;
+
   // A TMDB button on a browsed title needs that title's TMDB id.
   useEffect(() => {
     setTmdbId(browseMetaId.startsWith("tmdb:") ? browseMetaId : null);
-    if (!browseMetaId || browseMetaId.startsWith("tmdb:")) return;
+    if (!browseCardOn || !browseMetaId || browseMetaId.startsWith("tmdb:")) return;
     if (!browseMetaId.startsWith("tt") || !settings.tmdbKey) return;
     const base = browseMetaId.split(":")[0];
     const cached = tmdbFromImdbCached(base);
@@ -175,7 +178,7 @@ export function useDiscordPresence(): void {
     return () => {
       cancelled = true;
     };
-  }, [browseMetaId, browseMetaType, settings.tmdbKey]);
+  }, [browseCardOn, browseMetaId, browseMetaType, settings.tmdbKey]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setLaunched(true), LAUNCH_LABEL_MS);

@@ -25,13 +25,6 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
   & python -m venv (Join-Path $toolchain 'venv')
   if ($LASTEXITCODE -ne 0) { throw 'Python 3 is needed only on the machine building the Windows runtime.' }
 }
-# A cached venv can be missing pip (e.g. a stale toolchain cache); rebuild it in that case.
-& $venvPython -c 'import pip' 2>$null
-if ($LASTEXITCODE -ne 0) {
-  Remove-Item -Recurse -Force (Join-Path $toolchain 'venv') -ErrorAction SilentlyContinue
-  & python -m venv (Join-Path $toolchain 'venv')
-  if ($LASTEXITCODE -ne 0) { throw 'Python 3 is needed only on the machine building the Windows runtime.' }
-}
 & $venvPython -m pip install --disable-pip-version-check --upgrade 'moonshine-voice==0.1.6' 'pyinstaller==6.16.0'
 if ($LASTEXITCODE -ne 0) { throw 'Moonshine build dependency installation failed' }
 

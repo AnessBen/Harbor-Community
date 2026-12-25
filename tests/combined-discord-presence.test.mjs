@@ -305,7 +305,7 @@ test("a saved profile without the newer fields still applies to its show", async
   assert.equal(h.last().details, "Choosing");
 });
 
-test("a title profile matches its other ids and a close name", async () => {
+test("a title profile matches its other ids and its exact name", async () => {
   const h = harness();
   const profile = {
     id: "kitsu:1",
@@ -480,4 +480,43 @@ test("private reader clears RPC immediately and prevents every fallback until ex
   await h.advance();
   assert.equal(h.last().details, "Berserk");
   assert.match(h.last().state, /Page 15\/24/);
+});
+
+test("a title profile never applies to another title with a similar name", async () => {
+  const h = harness();
+  const profile = {
+    id: "tt1160419",
+    ids: ["tt1160419"],
+    name: "Dune",
+    hidden: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  for (const [metaId, name] of [
+    ["tmdb:movie:693134", "Dune: Part Two"],
+    [undefined, "Dune Messiah"],
+    ["tt0087182", "Dune"],
+  ]) {
+    h.api.setBrowsePresence({ metaId, name, details: `Browsing ${metaId} ${name}` });
+    await h.advance();
+    assert.equal(h.lastCommand(), "discord_set_presence", name);
+  }
+});
+
+test("only public artwork goes through the square poster service", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, squarePosters: true });
+  for (const largeImage of [
+    "https://api.ratingposterdb.com/my-key/imdb/poster-default/tt1160419.jpg",
+    "https://image.tmdb.org/t/p/w500/abc.jpg?token=secret",
+    "https://posters.example.test/abc.jpg",
+  ]) {
+    h.api.setBrowsePresence({ name: "Movie", details: largeImage, largeImage });
+    await h.advance();
+    assert.equal(h.last().posterUrl, largeImage);
+  }
 });

@@ -278,7 +278,7 @@ export const DEFAULT: Settings = {
   discordShowDescription: false,
   discordTitleProfilesEnabled: false,
   discordTitleProfiles: [],
-  discordSquarePosters: true,
+  discordSquarePosters: false,
   discordShowWishlist: false,
   discordLanguage: "app",
   playerEngine: "auto",

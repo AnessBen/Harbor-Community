@@ -581,7 +581,7 @@ export function parseStoredSettings(raw: string | null): {
       discordShowDescription: parsed.discordShowDescription === true,
       discordTitleProfilesEnabled: parsed.discordTitleProfilesEnabled === true,
       discordTitleProfiles: sanitizeTitleProfiles(parsed.discordTitleProfiles),
-      discordSquarePosters: parsed.discordSquarePosters !== false,
+      discordSquarePosters: parsed.discordSquarePosters === true,
       discordShowWishlist: parsed.discordShowWishlist === true,
       discordLanguage: sanitizeDiscordLanguage(parsed.discordLanguage),
       subProvidersEnabled: {
