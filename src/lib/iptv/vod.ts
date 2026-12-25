@@ -1,4 +1,4 @@
-import type { IptvPlaylist } from "./types";
+import type { IptvChannel, IptvPlaylist } from "./types";
 import { classifyChannel } from "./vod-classify";
 import { cleanTitle, extractYear, parseSeriesEpisode, showTitleFromEpisode } from "./vod-title";
 
@@ -51,16 +51,27 @@ function norm(s: string): string {
   return key || s.trim();
 }
 
-const LATIN_TITLE_RX = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+$/u;
-
-/** Saved progress is stored under this id, where an accented Latin letter reads as a dash ("am-lie"). */
-function seriesSlug(show: string, taken: Set<string>): string {
-  const ascii = show
+/** The id saved progress was stored under before titles in other scripts were kept apart ("am-lie"). */
+function legacySlug(show: string): string {
+  return show
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const slugs = LATIN_TITLE_RX.test(show) && ascii ? [ascii, norm(show)] : [norm(show)];
-  return slugs.find((slug) => !taken.has(slug)) ?? show;
+}
+
+/** Counts how many series of a playlist share a legacy id, so ids don't depend on channel order. */
+function legacySlugCounts(shows: Iterable<string>): Map<string, number> {
+  const titles = new Map([...shows].map((show) => [norm(show), legacySlug(show)]));
+  const counts = new Map<string, number>();
+  for (const slug of titles.values()) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  return counts;
+}
+
+/** A series keeps its legacy id while no other title could own it. */
+function seriesSlug(show: string, counts: Map<string, number>): string {
+  const legacy = legacySlug(show);
+  return legacy && counts.get(legacy) === 1 ? legacy : norm(show);
 }
 
 function numberFallbackEpisodes(episodes: VodEpisode[]): void {
@@ -82,7 +93,7 @@ export function buildVodLibrary(
 
   for (const pl of playlists) {
     const plName = names.get(pl.id) ?? pl.name;
-    const slugs = new Set<string>();
+    const episodes: { ch: IptvChannel; show: string; xtreamSeriesId?: string }[] = [];
     for (const ch of pl.channels) {
       const kind = classifyChannel(ch);
       if (kind === "live") continue;
@@ -106,13 +117,24 @@ export function buildVodLibrary(
         continue;
       }
 
-      const show = showTitleFromEpisode(ch.name) || cleanTitle(ch.name);
-      const xtreamSeriesId = ch.attrs["xtream-series-id"]?.trim();
+      episodes.push({
+        ch,
+        show: showTitleFromEpisode(ch.name) || cleanTitle(ch.name),
+        xtreamSeriesId: ch.attrs["xtream-series-id"]?.trim() || undefined,
+      });
+    }
+
+    const xtreamIds = new Set(episodes.map((e) => e.xtreamSeriesId));
+    const slugCounts = legacySlugCounts(
+      episodes.filter((e) => !e.xtreamSeriesId).map((e) => e.show),
+    );
+    for (const { ch, show, xtreamSeriesId } of episodes) {
       const key = xtreamSeriesId ? `${pl.id}|xtream:${xtreamSeriesId}` : `${pl.id}|${norm(show)}`;
       let series = seriesMap.get(key);
       if (!series) {
-        const slug = xtreamSeriesId || seriesSlug(show, slugs);
-        slugs.add(slug);
+        const titleSlug = seriesSlug(show, slugCounts);
+        const slug =
+          xtreamSeriesId || (xtreamIds.has(titleSlug) ? `title:${titleSlug}` : titleSlug);
         series = {
           id: `vod:series:${pl.id}:${slug}`,
           title: show,

@@ -63,32 +63,35 @@ for (const [script, titles] of Object.entries(scripts)) {
   });
 }
 
-test("a Latin series keeps the id its saved progress is under", () => {
-  const { series } = library("series", [
-    "The Wire S01 E01",
-    "Am\u00e9lie S01 E01",
-    "Am\u00e8lie S01 E01",
-    "\u00c9 S01 E01",
-    "Naruto \u0646\u0627\u0631\u0648\u062a\u0648 S01 E01",
-  ]);
-  assert.deepEqual(Object.fromEntries(series.map((s) => [s.title, s.id])), {
-    "The Wire": "vod:series:p:the-wire",
-    "Am\u00e9lie": "vod:series:p:am-lie",
-    "Am\u00e8lie": "vod:series:p:am\u00e8lie",
-    "\u00c9": "vod:series:p:\u00e9",
-    "Naruto \u0646\u0627\u0631\u0648\u062a\u0648":
-      "vod:series:p:naruto-\u0646\u0627\u0631\u0648\u062a\u0648",
-  });
+const ids = (titles: string[]) =>
+  Object.fromEntries(
+    library(
+      "series",
+      titles.map((title) => `${title} S01 E01`),
+    ).series.map((s) => [s.title, s.id.replace("vod:series:p:", "")]),
+  );
+
+test("a series keeps the id its saved progress is under", () => {
+  assert.deepEqual(
+    ids(["The Wire", "Am\u00e9lie", "\u00c9", "Naruto \u0646\u0627\u0631\u0648\u062a\u0648"]),
+    {
+      "The Wire": "the-wire",
+      "Am\u00e9lie": "am-lie",
+      "\u00c9": "\u00e9",
+      "Naruto \u0646\u0627\u0631\u0648\u062a\u0648": "naruto",
+    },
+  );
 });
 
-test("two series never share an id", () => {
-  const { series } = library("series", [
-    "Am\u00e9lie S01 E01",
-    "Am lie S01 E01",
-    "Am\u00e8lie S01 E01",
-  ]);
-  assert.equal(series.length, 3);
-  assert.equal(new Set(series.map((s) => s.id)).size, 3);
+test("series that shared an id are told apart the same way in any order", () => {
+  const titles = ["Am\u00e9lie", "Am\u00e8lie", "am-lie"];
+  const expected = {
+    "Am\u00e9lie": "am\u00e9lie",
+    "Am\u00e8lie": "am\u00e8lie",
+    "am-lie": "am-lie",
+  };
+  assert.deepEqual(ids(titles), expected);
+  assert.deepEqual(ids([...titles].reverse()), expected);
 });
 
 test("copies of one movie still count as one", () => {
