@@ -23,7 +23,7 @@ class HarborAlarm : BroadcastReceiver() {
             val edit = prefs.edit()
             for (group in listOf("sports","tv")) {
                 val replace = request?.optString("group") == group
-                if (replace && request!!.getJSONArray("events").length() > 0) {
+                if (replace && request!!.optBoolean("enabled")) {
                     // Deliver due reminders before a periodic schedule refresh can discard them.
                     val old = JSONArray(prefs.getString(group,"[]"))
                     for (i in 0 until old.length()) {

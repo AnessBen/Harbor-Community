@@ -68,10 +68,15 @@ export async function androidMusicCommand<T>(cmd: string, args: InvokeArgs = {})
   switch (cmd) {
     case "music_db_init":
       return openLibrary<T>(values);
-    case "music_play_track":
-      session = crypto.randomUUID();
+    case "music_play_track": {
+      const id = crypto.randomUUID();
+      session = id;
       loaded = false;
-      return invoke(cmd, { ...values, session });
+      const result = await invoke<T>(cmd, { ...values, session: id });
+      // Stop was pressed while the song was still being found.
+      if (!session) await androidCommand(id, "stop").catch(() => {});
+      return result;
+    }
     case "music_engine_pause":
       return androidCommand(session, "pause", !!values.paused) as Promise<T>;
     case "music_engine_stop": {

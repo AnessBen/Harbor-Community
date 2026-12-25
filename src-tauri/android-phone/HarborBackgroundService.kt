@@ -16,7 +16,8 @@ class HarborBackgroundService : Service() {
 
     companion object {
         private const val ID = 11471
-        private val sequence = AtomicInteger(ID)
+        // Seeded from the clock: a restarted process must not reuse an earlier alert's id and replace it.
+        private val sequence = AtomicInteger(ID + 1 + (System.currentTimeMillis() / 1000 and 0x3FFFFFFF).toInt())
         private fun notification(context: Context, ongoing: Boolean, text: String, title: String, link: String?): Notification {
             val channel = if (ongoing) "harbor.background" else "harbor.alerts"
             val manager = context.getSystemService(NotificationManager::class.java)

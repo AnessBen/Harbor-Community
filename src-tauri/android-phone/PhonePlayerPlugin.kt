@@ -169,6 +169,12 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
         }
     }
 
+    /** A finished download. Only Harbor's own download folder may be opened by path. */
+    private fun downloadedFile(path: String): File? = runCatching {
+        val folder = host.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)?.canonicalFile
+        File(path).canonicalFile.takeIf { path.startsWith("/") && folder != null && it.isFile && it.startsWith(folder) }
+    }.getOrNull()
+
     @Command
     fun play(invoke: Invoke) {
         host.runOnUiThread {
@@ -197,8 +203,9 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
             val local = url.startsWith("content://") && host.checkUriPermission(
                 Uri.parse(url), android.os.Process.myPid(), android.os.Process.myUid(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+            val download = if (local) null else downloadedFile(url)
             if (host.isFinishing ||
-                !(local || url.startsWith("https://") || url.startsWith("http://"))) {
+                !(local || download != null || url.startsWith("https://") || url.startsWith("http://"))) {
                 invoke.reject("Cannot open stream")
                 return@runOnUiThread
             }
@@ -212,9 +219,11 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                 val roots = runCatching { anchors.value }.getOrNull()
                 val file = if (local) runCatching {
                     host.contentResolver.openFileDescriptor(Uri.parse(url), "r")
-                }.getOrNull() else null
+                }.getOrNull() else download?.let {
+                    runCatching { android.os.ParcelFileDescriptor.open(it, android.os.ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull()
+                }
                 host.runOnUiThread ready@{
-                    if (ticket != generation || (local && file == null) || host.isFinishing || host.isDestroyed ||
+                    if (ticket != generation || ((local || download != null) && file == null) || host.isFinishing || host.isDestroyed ||
                         // Music may move to its next song with Harbor in the background.
                         !(host.hasWindowFocus() || (args.optBoolean("audioOnly") && HarborMusicService.active))) {
                         file?.close()

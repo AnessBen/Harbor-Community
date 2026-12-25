@@ -150,7 +150,7 @@ pub async fn music_play_track(
         "speed": audio.speed, "keepPitch": audio.keep_pitch,
         "replayGain": replay_gain(&audio)
     });
-    *state.session.lock().map_err(|_| "Playback failed")? = session;
+    *state.session.lock().map_err(|_| "Playback failed")? = session.clone();
     if id == "radio" {
         request["url"] = json!(track.radio_url().await?);
         request["live"] = json!(true);
@@ -168,6 +168,10 @@ pub async fn music_play_track(
         stream.request_headers()?;
         request["url"] = json!(stream.url);
         request["headers"] = json!(stream.http_headers);
+    }
+    // Finding a stream can take seconds. A song chosen meanwhile is the one to play.
+    if *state.session.lock().map_err(|_| "Playback failed")? != session {
+        return Ok(());
     }
     crate::mobile::phone_player::play(app.state(), request).await?;
     Ok(())

@@ -21,12 +21,14 @@ export function WebhookLoopMount() {
     if (!usesAndroidMpv()) return;
     let cancelled = false;
     async function sync() {
-      const events =
-        settings.androidBackground && settings.webhooks.desktopEnabled
-          ? await (await import("@/lib/webhook-engine")).upcomingTvAlerts(settings.webhookRules)
-          : [];
+      const enabled = settings.androidBackground && settings.webhooks.desktopEnabled;
+      const events = enabled
+        ? await (await import("@/lib/webhook-engine")).upcomingTvAlerts(settings.webhookRules)
+        : [];
       if (!cancelled)
-        await invoke("android_system", { request: { action: "alarms", group: "tv", events } });
+        await invoke("android_system", {
+          request: { action: "alarms", group: "tv", enabled, events },
+        });
     }
     const tick = () => void sync().catch(() => console.warn("Android TV alerts unavailable"));
     tick();

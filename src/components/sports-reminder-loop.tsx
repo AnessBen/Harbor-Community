@@ -30,24 +30,24 @@ export function SportsReminderLoop() {
   const reminders = useSportsReminders();
   useEffect(() => {
     if (!usesAndroidMpv()) return;
-    const events =
-      settings.androidBackground && consent.status === "accepted"
-        ? reminders
-            .filter((r) => !r.awaitingStartTime)
-            .map((r) => {
-              const at = r.startMs - r.leadMinutes * 60000;
-              return {
-                at,
-                title: r.league,
-                body: r.name + " · " + new Date(r.startMs).toLocaleString(getUiLanguage()),
-              };
-            })
-            .filter((event) => event.at > Date.now())
-            .sort((a, b) => a.at - b.at)
-        : [];
-    void invoke("android_system", { request: { action: "alarms", group: "sports", events } }).catch(
-      () => console.warn("Android sports alerts unavailable"),
-    );
+    const enabled = settings.androidBackground && consent.status === "accepted";
+    const events = enabled
+      ? reminders
+          .filter((r) => !r.awaitingStartTime)
+          .map((r) => {
+            const at = r.startMs - r.leadMinutes * 60000;
+            return {
+              at,
+              title: r.league,
+              body: r.name + " · " + new Date(r.startMs).toLocaleString(getUiLanguage()),
+            };
+          })
+          .filter((event) => event.at > Date.now())
+          .sort((a, b) => a.at - b.at)
+      : [];
+    void invoke("android_system", {
+      request: { action: "alarms", group: "sports", enabled, events },
+    }).catch(() => console.warn("Android sports alerts unavailable"));
   }, [settings.androidBackground, reminders, consent.status]);
   useEffect(() => {
     if (consent.status !== "accepted") return;

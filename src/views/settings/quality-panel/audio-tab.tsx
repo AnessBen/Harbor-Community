@@ -21,6 +21,8 @@ const VOLUME_BOOST_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
 export function AudioTab({ paired = false }: { paired?: boolean } = {}) {
   const t = useT();
   const { settings, update } = useSettings();
+  // The phone's mpv is built without the audio filters these two are made of.
+  const filters = paired || !isAndroid();
   return (
     <Section
       title={t("Audio")}
@@ -28,12 +30,14 @@ export function AudioTab({ paired = false }: { paired?: boolean } = {}) {
         "Shape the sound without touching your system EQ. Applies on the mpv engine; the HTML5 engine plays audio untouched.",
       )}
     >
-      <ToggleRow
-        label={t("Normalize loudness")}
-        sub={t("Evens out quiet dialogue and loud action scenes with a dynamic normalizer.")}
-        value={settings.audioNormalize}
-        onChange={(v) => update({ audioNormalize: v })}
-      />
+      {filters && (
+        <ToggleRow
+          label={t("Normalize loudness")}
+          sub={t("Evens out quiet dialogue and loud action scenes with a dynamic normalizer.")}
+          value={settings.audioNormalize}
+          onChange={(v) => update({ audioNormalize: v })}
+        />
+      )}
       <ToggleRow
         label={t("Mix surround sound down to stereo")}
         sub={t(
@@ -42,28 +46,30 @@ export function AudioTab({ paired = false }: { paired?: boolean } = {}) {
         value={settings.mpvDownmixStereo}
         onChange={(v) => update({ mpvDownmixStereo: v })}
       />
-      <SettingRow
-        wide
-        label={t("Sound profile")}
-        desc={t(
-          "Night mode gently compresses loud moments for late-night watching. Profiles take effect when the next track loads and stack with the normalizer.",
-        )}
-      >
-        <div className="flex w-full flex-col gap-3">
-          <Segmented
-            value={settings.audioProfile}
-            options={[
-              { value: "off", label: t("Flat") },
-              { value: "bass", label: t("Bass boost") },
-              { value: "voice", label: t("Vocal clarity") },
-              { value: "bass-reduce", label: t("Less bass") },
-              { value: "night", label: t("Night mode") },
-            ]}
-            onChange={(v) => update({ audioProfile: v })}
-          />
-          <AudioProfilePreview profile={settings.audioProfile} />
-        </div>
-      </SettingRow>
+      {filters && (
+        <SettingRow
+          wide
+          label={t("Sound profile")}
+          desc={t(
+            "Night mode gently compresses loud moments for late-night watching. Profiles take effect when the next track loads and stack with the normalizer.",
+          )}
+        >
+          <div className="flex w-full flex-col gap-3">
+            <Segmented
+              value={settings.audioProfile}
+              options={[
+                { value: "off", label: t("Flat") },
+                { value: "bass", label: t("Bass boost") },
+                { value: "voice", label: t("Vocal clarity") },
+                { value: "bass-reduce", label: t("Less bass") },
+                { value: "night", label: t("Night mode") },
+              ]}
+              onChange={(v) => update({ audioProfile: v })}
+            />
+            <AudioProfilePreview profile={settings.audioProfile} />
+          </div>
+        </SettingRow>
+      )}
       <SettingRow
         wide
         label={t("Maximum volume boost")}

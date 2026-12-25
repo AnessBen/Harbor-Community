@@ -294,6 +294,11 @@ export function usePlayerBridge(params: {
     if (autoFallbackTried) return;
     if (settings.playerEngine !== "auto") return;
     if (snap.errorCode !== "decode" && snap.errorCode !== "codec" && !snap.noAudio) return;
+    // Android's mpv is part of the app and has no desktop probe to answer.
+    if (usesAndroidMpv()) {
+      setAutoFallbackTried(true);
+      return;
+    }
     (async () => {
       const probe = await probeMpv();
       if (probe.available) setAutoFallbackTried(true);
