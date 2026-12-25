@@ -64,7 +64,7 @@ The report separates animation callbacks from compositor buffer swaps, including
 
 Use **Settings → Updates** in Big Picture or **Settings → Updates & backup** in Standard. Harbor checks GitHub's latest release after startup and every six hours while the app is active. It also checks on resume if due. A new version appears as an in-app notice outside playback. Settings shows the package name and a QR code that opens the release page. Install the IPK from a paired computer using the commands below.
 
-For maintainers, attach `app.harbor.tv_<version>_all.ipk` to the latest published Harbor release. The numeric version must match the release tag, including for tags like `v1.0.4-beta`. Drafts, GitHub prereleases, and releases without a matching package do not trigger notifications.
+A `v*` tag builds `app.harbor.tv_<version>_all.ipk` and attaches it to the release (`webos` job in `tauri-build.yml`). The numeric version must match the release tag, including for tags like `v1.0.4-beta`. Drafts, GitHub prereleases, and releases without a matching package do not trigger notifications.
 
 ## Installation
 

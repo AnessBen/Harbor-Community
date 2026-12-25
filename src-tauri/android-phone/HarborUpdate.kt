@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 object HarborUpdate {
     private val busy = AtomicBoolean()
-    private val release = Regex("""https://github\.com/HarborCommunity/Harbor/releases/download/v?(\d+\.\d+\.\d+)/Harbor-\1-(phone|tv)(-arm64|-x86_64|-universal)?\.apk""")
+    private val release = Regex("""https://github\.com/HarborCommunity/Harbor/releases/download/v?(\d+\.\d+\.\d+)(?:-beta)?/Harbor-\1-(phone|tv)(-arm64|-x86_64|-universal)?\.apk""")
 
     @Suppress("DEPRECATION")
     private fun signers(info: PackageInfo) = if (Build.VERSION.SDK_INT >= 28)

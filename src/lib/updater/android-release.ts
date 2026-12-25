@@ -9,8 +9,9 @@ export function androidRelease(
   abi: string,
 ) {
   const tag = release.tag_name;
-  if (release.draft || release.prerelease || !/^v?[0-9]+[.][0-9]+[.][0-9]+$/.test(tag)) return null;
-  const version = tag.replace(/^v/, "");
+  // Harbor's published latest tag can carry -beta even when GitHub marks it as a release.
+  const version = /^v?([0-9]+[.][0-9]+[.][0-9]+)(?:-beta)?$/.exec(tag)?.[1];
+  if (release.draft || release.prerelease || !version) return null;
   if (compareVersions(version, installed) <= 0) return null;
   const base = "Harbor-" + version + "-" + (tv ? "tv" : "phone");
   for (const suffix of ["-" + abi, "-universal", ""]) {
