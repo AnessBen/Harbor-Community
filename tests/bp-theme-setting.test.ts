@@ -30,3 +30,10 @@ test("a theme only Standard offers stays available while it is in use", () => {
   assert.ok(themes("custom").options.some((option) => option.value === "custom"));
   assert.ok(!themes("nord").options.some((option) => option.value === "custom"));
 });
+
+test("ElegantFin leaves the Big Picture page clear so the title's backdrop shows", () => {
+  const css = String(getThemeById("elegantfin")?.css ?? "");
+  const rules = [...css.matchAll(/([^{}]*main\.absolute\.inset-0)\s*\{[^}]*background-color/g)];
+  assert.ok(rules.length > 0);
+  for (const [, selector] of rules) assert.match(selector, /html:not\(\[data-big-picture\]\) main/);
+});

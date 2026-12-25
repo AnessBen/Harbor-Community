@@ -656,7 +656,7 @@ aside[data-harbor-sidebar] > div:last-child .bg-elevated/50 {
 main {
   background-color: transparent !important;
 }
-main.absolute.inset-0 {
+html:not([data-big-picture]) main.absolute.inset-0 {
   background-color: var(--color-canvas) !important;
 }
 .flex.flex-col.gap-5 > .flex > .flex > h3.truncate.font-medium.tracking-tight,
