@@ -174,6 +174,13 @@ android.sourceSets.getByName("main").java.apply`,
     }
     buildTypes {`,
   );
+  // Pairing and home servers use plain ws:// and http:// on the local network, which Tauri
+  // only allows in debug builds. Android cannot limit the exception to local addresses.
+  patch(
+    "app/build.gradle.kts",
+    'manifestPlaceholders["usesCleartextTraffic"] = "false"',
+    'manifestPlaceholders["usesCleartextTraffic"] = (System.getenv("HARBOR_PHONE") == "1").toString()',
+  );
   // yt-dlp and the Python that runs it. TV builds have no music player.
   patch(
     "app/build.gradle.kts",
