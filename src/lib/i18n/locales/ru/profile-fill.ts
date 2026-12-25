@@ -27,8 +27,8 @@ const profileFill: Record<string, string> = {
     "Подключите Simkl, и всё, что вы смотрите, появится здесь.",
   "Could not reach Simkl.": "Не удалось связаться с Simkl.",
   "Show your Letterboxd card": "Показывать карточку Letterboxd",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "По умолчанию выключено. Показывает ваше имя, списки и количество фильмов Letterboxd в профиле всем посетителям. Само подключение настраивается в Настройках, раздел Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "По умолчанию выключено. Показывает ваше имя, списки и количество фильмов Letterboxd в профиле. Их видите только вы. Само подключение настраивается в Настройках, раздел Letterboxd.",
   "Open Letterboxd profile": "Открыть профиль Letterboxd",
   "No Letterboxd lists shared yet": "В Letterboxd пока нет открытых списков",
   "Your rating": "Ваша оценка",

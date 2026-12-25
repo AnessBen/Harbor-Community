@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Change poster",
+  "poster.confirm": "Confirm change",
+  "poster.restore": "Restore default",
+  "poster.empty": "No alternative posters available",
   "artwork.title": "Loading & launch artwork",
   "artwork.hint": "Use a Lottie animation, GIF or image. Up to 8 MB.",
   "artwork.loading": "Loading animation",

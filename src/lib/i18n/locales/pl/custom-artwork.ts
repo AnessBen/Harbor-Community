@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Zmień plakat",
+  "poster.confirm": "Potwierdź zmianę",
+  "poster.restore": "Przywróć domyślny",
+  "poster.empty": "Brak innych plakatów",
   "artwork.title": "Grafika ładowania i uruchamiania",
   "artwork.hint": "Użyj animacji Lottie, GIF-a lub obrazu. Do 8 MB.",
   "artwork.loading": "Animacja ładowania",

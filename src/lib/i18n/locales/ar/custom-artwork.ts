@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "تغيير البوستر",
+  "poster.confirm": "تأكيد التغيير",
+  "poster.restore": "استعادة الافتراضي",
+  "poster.empty": "لا تتوفر بوسترات بديلة",
   "artwork.title": "صور التحميل وبدء التشغيل",
   "artwork.hint": "استخدم حركة Lottie أو GIF أو صورة. حتى 8 ميغابايت.",
   "artwork.loading": "حركة التحميل",

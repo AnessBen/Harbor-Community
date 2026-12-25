@@ -228,14 +228,13 @@ const PosterCard = memo(function PosterCard({
     ((posterNeedsImdb && resolvedImdb === undefined) ||
       (wantTmdbPoster && resolvedTmdb === undefined));
   const pinnedPoster = useTitlePoster(meta.id);
-  const posterCandidates = useMemo(() => {
-    if (posterPending && !pinnedPoster) return [];
-    if (posterLocalizing) return pinnedPoster ? [pinnedPoster] : [];
+  const { posterCandidates, defaultPoster } = useMemo(() => {
+    if (posterPending && !pinnedPoster) return { posterCandidates: [] };
+    if (posterLocalizing) return { posterCandidates: pinnedPoster ? [pinnedPoster] : [] };
     const base = localizedPoster ?? meta.poster;
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const u of [
-      pinnedPoster,
+    const defaults = [
       animeImdb
         ? rpdbPoster(
             settings.rpdbKey,
@@ -267,12 +266,13 @@ const PosterCard = memo(function PosterCard({
       localizedPoster,
       meta.poster,
       hydratedPoster,
-    ]) {
+    ];
+    for (const u of [pinnedPoster, ...defaults]) {
       if (!u || seen.has(u)) continue;
       seen.add(u);
       out.push(u);
     }
-    return out;
+    return { posterCandidates: out, defaultPoster: defaults.find((u) => !!u) };
   }, [
     settings.rpdbKey,
     settings.posterBaseUrl,
@@ -526,7 +526,14 @@ const PosterCard = memo(function PosterCard({
           ? openMangaTarget(meta)
           : openMeta(meta, isAnimeCardId ? { exact: true } : undefined)
       }
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta, membership })}
+      onContextMenu={(e) =>
+        openContextMenu(e, {
+          kind: "meta",
+          meta,
+          membership,
+          posterForPicker: posterSrc === pinnedPoster ? defaultPoster : posterSrc,
+        })
+      }
       onFocus={(e) => {
         expandingCard.onFocus();
         if (activeCustom || inCardHover !== "none") setHasPeeked(true);

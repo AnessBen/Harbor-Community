@@ -315,8 +315,8 @@ const profileFill: Record<string, string> = {
   "Open Letterboxd profile": "Abrir perfil do Letterboxd",
   "No Letterboxd lists shared yet": "Ainda não há listas do Letterboxd compartilhadas",
   "Show your Letterboxd card": "Mostrar seu cartão do Letterboxd",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Desativado por padrão. Mostra seu nome, listas e contagem de filmes do Letterboxd no perfil para quem o visitar. Gerencie a conexão em Configurações, Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Desativado por padrão. Mostra seu nome, listas e contagem de filmes do Letterboxd no perfil. Só você pode vê-los. Gerencie a conexão em Configurações, Letterboxd.",
 };
 
 export default profileFill;

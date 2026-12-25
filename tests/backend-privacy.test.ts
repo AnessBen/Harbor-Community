@@ -216,6 +216,109 @@ test("native and uploaded diagnostics scrub the same compressed IPv6 forms", asy
   for (const [input, expected] of vectors) assert.equal(scrubText(input), expected);
 });
 
+test("scrubber finds every IPv6 form with three or more colons", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, expected] of [
+    ["http://[::ffff:192.0.2.128]:8080/api", "http://[<ip>]:8080/[REDACTED]"],
+    ["connect to [::ffff:c000:280]:8080 failed", "connect to [<ip>]:8080 failed"],
+    ["peer 2001:db8:: refused", "peer <ip> refused"],
+    ["peer ::1:2:3:4 refused", "peer <ip> refused"],
+    ["peer:2001:db8:85a3::8a2e:370:7334 refused", "peer:<ip> refused"],
+    ["connect 2001:db8::1: refused", "connect <ip>: refused"],
+    ["peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"],
+    ["peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"],
+    ["peer 2001:db8::1:2:3:4:5:6 refused", "peer <ip>:6 refused"],
+  ]) {
+    assert.equal(scrubText(input), expected);
+  }
+  for (const kept of [
+    "[12:34:56] [harbor::cast] renderer ready",
+    "harbor::add:12:5 and std::fmt::Debug",
+    "cast::add::12 done",
+    "abc::def::add done",
+    "mac aa:bb:cc:dd:ee:ff",
+    "took 1:02:03:04",
+    "span ab:cd::12345 done",
+  ]) {
+    assert.equal(scrubText(kept), kept);
+  }
+});
+
+test("scrubber hides a user folder whose name has spaces", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const [input, expected] of [
+    ["open C:\\Users\\John Doe\\AppData\\x.log", "open C:\\Users\\<user>\\AppData\\x.log"],
+    ["open /Users/Mary Ann Smith/Movies/a.mkv", "open /Users/<user>/Movies/a.mkv"],
+    ["copy C:\\Users\\alex to D:\\backup", "copy C:\\Users\\<user> to D:\\backup"],
+    ["from /home/alex and /home/sam", "from /home/<user> and /home/<user>"],
+    ["open c:\\users\\Ana Maria de Souza\\x.log", "open c:\\users\\<user>\\x.log"],
+    ["open C:\\Users\\John  Doe\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ['open "C:\\Users\\John Doe" failed', 'open "C:\\Users\\<user>" failed'],
+    ["open 'C:\\Users\\John Doe' failed", "open 'C:\\Users\\<user>' failed"],
+    ['user=/home/alex status="ok"', 'user=/home/<user> status="ok"'],
+    ['{"msg":"open /home/alex failed"}', '{"msg":"open /home/<user> failed"}'],
+    ["path=/home/alex, other=/home/bob", "path=/home/<user> other=/home/<user>"],
+    ["path=/home/alex; other=/home/bob", "path=/home/<user> other=/home/<user>"],
+    ["read /home/alex: Input/output error", "read /home/<user> Input/output error"],
+    ["read /home/alex, see docs/x", "read /home/<user> see docs/x"],
+    ["[/home/alex] loading a/b", "[/home/<user> loading a/b"],
+    ["open C:\\Users\\Pat O'Brien\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ["open C:\\Users\\O'Brien\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ["open C:\\Users\\One Two Three Four Five\\x.log", "open C:\\Users\\<user>\\x.log"],
+    ['dir=C:\\Users\\alex mode="rw"', 'dir=C:\\Users\\<user> mode="rw"'],
+    ["dir=/Users/alex other=/Users/sam", "dir=/Users/<user> other=/Users/<user>"],
+    ["copy C:\\Users\\alex from docs/x", "copy C:\\Users\\<user> from docs/x"],
+    ["read /home/alex Input/output error", "read /home/<user> Input/output error"],
+    ["read /Users/alex: Input/output error", "read /Users/<user> Input/output error"],
+    ["[/Users/alex] loading a/b", "[/Users/<user> loading a/b"],
+    ["read /Users/alex, see docs/x", "read /Users/<user> see docs/x"],
+    ["read /Users/alex; see docs/x", "read /Users/<user> see docs/x"],
+    ["read /Users/alex| see docs/x", "read /Users/<user> see docs/x"],
+    ["open \"C:\\Users\\Pat O'Brien failed", "open \"C:\\Users\\<user> O'Brien failed"],
+    ['open "C:\\Users\\Pat O\'Brien" failed', 'open "C:\\Users\\<user>" failed'],
+    ['open "/Users/Mary Ann" failed', 'open "/Users/<user>" failed'],
+    ["open '/Users//Mary Ann' failed", "open '/Users//<user>' failed"],
+    ["open /Users//Mary Ann/x.log", "open /Users//<user>/x.log"],
+    ["open /Users//alex failed", "open /Users//<user> failed"],
+    ["open /home//alex failed", "open /home//<user> failed"],
+    ["'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"],
+    ["'/Users/alex' to docs/x", "'/Users/<user>' to docs/x"],
+  ]) {
+    assert.equal(scrubText(input), expected);
+    assert.equal(scrubText(expected), expected);
+  }
+});
+
+test("scrubber cuts proxied addresses under the app origin however the path is spelled", async () => {
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  for (const path of [
+    "/api-proxy/",
+    "//api-proxy/",
+    "/API-Proxy/",
+    "/%61pi-proxy/",
+    "/api-proxy%2F",
+    "/%2e%2fapi-proxy/",
+    "/foo/%2e%2e%2fapi-proxy/",
+    "/%2561pi-proxy/",
+    "/api-proxy%5c",
+    "/api-proxy;x=1/",
+  ]) {
+    assert.equal(
+      scrubText(`http://tauri.localhost${path}addon.example/secret12345/x`),
+      "http://tauri.localhost/[REDACTED]",
+      path,
+    );
+  }
+  // Only http URLs turn a backslash into a slash; tauri: ones keep it.
+  assert.equal(
+    scrubText("tauri://localhost/api-proxy\\addon.example/secret12345/x"),
+    "tauri://localhost/[REDACTED]",
+  );
+  for (const own of ["/assets/api-proxy-Dk2Lm.js:1:2", "/api-proxy-notes/a.js:1:2"]) {
+    assert.equal(scrubText(`http://tauri.localhost${own}`), `http://tauri.localhost${own}`);
+  }
+});
+
 test("scrubber makes a bounded number of passes over large diagnostic inputs", async () => {
   const { scrubText } = await import("../src/lib/diagnostics/scrub");
   const line = JSON.stringify({ infoHash: "a".repeat(20) + "0123456789abcdef0123", note: "x." });
@@ -252,7 +355,7 @@ test("redaction values include every secret-store string, longest first", async 
   store.set("harbor.prefs", JSON.stringify({ mpvToken: "abcd1234" }));
   store.set("harbor.prefs2", JSON.stringify({ mpvToken: "abcd1234efgh" }));
   const values = collectRedactionValues();
-  for (const secret of ["a1b2c3d4", "tvviewer9", "abcd1234efgh"]) {
+  for (const secret of ["a1b2c3d4", "tvviewer9", "abcd1234", "abcd1234efgh"]) {
     assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
   }
   assert.ok(!values.includes("http://iptv.example:8080"), "a server URL stays readable for triage");
@@ -267,6 +370,26 @@ test("redaction values include every secret-store string, longest first", async 
     "harbor.prefs2",
   ]) {
     store.delete(key);
+  }
+});
+
+test("redaction values include short and all-digit secrets", async () => {
+  const { collectRedactionValues } = await import("../src/lib/diagnostics/collect-runtime");
+  const secrets = {
+    "harbor.plugin.secret.v1.demo.key": "abc1234567",
+    "harbor.plugin.secret.v1.demo.pin": "987654321",
+    "harbor.lastfm.v1": "1234567890",
+  };
+  const quoted = "harbor.plugin.secret.v1.demo.quoted";
+  for (const [key, value] of Object.entries(secrets)) store.set(key, value);
+  store.set(quoted, JSON.stringify("pass word 1"));
+  try {
+    const values = collectRedactionValues();
+    for (const secret of [...Object.values(secrets), "pass word 1"]) {
+      assert.ok(values.includes(secret), `${secret} missing from ${values.join(",")}`);
+    }
+  } finally {
+    for (const key of [...Object.keys(secrets), quoted]) store.delete(key);
   }
 });
 
@@ -888,6 +1011,22 @@ test("the Simkl card publishes its last-watched time cut to the hour", async () 
     { ...snap!, stats: kept },
   );
   assert.equal(switched?.stats, null, "another Simkl account's counts are not republished");
+  const exact = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "ann",
+    { ...snap!, stats },
+  );
+  assert.equal(
+    exact?.stats?.lastWatchedAt,
+    "2026-12-08T17:00:00.000Z",
+    "an exact time published before is cut to the hour when kept",
+  );
+  const unnamed = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    null,
+    { ...snap!, username: null, stats: kept },
+  );
+  assert.equal(unnamed?.stats, null, "without a username the counts may be another account's");
 });
 
 test("the owner's Simkl card keeps the published counts when its stats call fails", async () => {

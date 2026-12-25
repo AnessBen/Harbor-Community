@@ -4,7 +4,7 @@ import { isLocalNetworkUrl } from "@/lib/local-network";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { dlog } from "@/lib/debug";
 import type { SubResult, SubSearchQuery } from "../types";
-import { isPlausibleLang, normalizeLang } from "../language";
+import { isPlausibleLang, langScore, normalizeLang } from "../language";
 import { withSubtitleTimeout } from "../autoload";
 import {
   classifyProviderSubtitleMetadata,
@@ -116,14 +116,26 @@ async function fetchAddonSubtitles(
   return subtitles;
 }
 
+function isUsable(row: RawAddonSub, addonBase: string): boolean {
+  if (!row.url || !isPlausibleLang(row.lang)) return false;
+  return isLocalAddonSubtitleUrl(row.url, addonBase) || isSafeProviderSubtitleUrl(row.url);
+}
+
+/** A hash, a name or one of several ids can narrow a reply to other languages, so only rows the user can read count. */
+function isEnough(rows: RawAddonSub[], addonBase: string, langs: string[]): boolean {
+  return rows.some((row) => isUsable(row, addonBase) && langScore(row.lang, langs) >= 0);
+}
+
 /** How long plain rows wait for the file-matched answer once they are in. */
 export const HINTED_GRACE_MS = 3_000;
+const OTHER_IDS_GRACE_MS = 3_000;
 
 async function callOne(
   addon: Addon,
   type: string,
   id: string,
   extra: string,
+  langs: string[],
   timeoutMs: number,
   keepFallback: (rows: RawAddonSub[]) => void,
   plainFallback: boolean,
@@ -136,6 +148,7 @@ async function callOne(
   // DNS-rebinding guard.
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
   const startedAt = Date.now();
+  const enough = (rows: RawAddonSub[]) => isEnough(rows, base, langs);
   try {
     if (!extra) {
       return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
@@ -145,19 +158,27 @@ async function callOne(
     if (!plainFallback) return await hinted;
     const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
-    if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
+    if (enough(early) || Date.now() - startedAt >= timeoutMs) return early;
 
-    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which wins whenever it comes first.
+    // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which replaces them only if it is enough.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
     const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
+    void hinted.then(keepFallback);
     void bare.then(keepFallback);
     return await Promise.race([
-      hinted.then((rows) => (rows.length > 0 ? rows : bare)),
+      hinted.then((rows) => {
+        if (enough(rows)) return rows;
+        const all = bare.then((plain) => [...rows, ...plain]);
+        // Rows the user can load must not wait out a plain request that hangs.
+        return rows.some((row) => isUsable(row, base))
+          ? withSubtitleTimeout(all, HINTED_GRACE_MS, rows)
+          : all;
+      }),
       bare.then((rows) =>
         rows.length > 0
           ? withSubtitleTimeout(
-              hinted.then((matched) => (matched.length > 0 ? matched : rows)),
+              hinted.then((matched) => (enough(matched) ? matched : [...matched, ...rows])),
               HINTED_GRACE_MS,
               rows,
             )
@@ -211,8 +232,7 @@ export async function searchAddons(
   const extra = extraSegment(q);
   const settled = await Promise.all(
     targets.map(async ({ addon, id }) => {
-      // Broad manifests often accept Kitsu even though the server only indexes
-      // IMDb. An empty first response must not hide the mapped episode fallback.
+      // Broad manifests often accept Kitsu ids their server has little or nothing for, so the mapped episode is asked too.
       const alternatives = [...new Set([id, ...(q.candidateIds ?? [])])]
         .filter(
           (candidate) => candidate === id || addonAccepts(addon, "subtitles", type, candidate),
@@ -223,33 +243,34 @@ export async function searchAddons(
             (b === id ? -1 : b.startsWith("tt") ? 0 : 1),
         )
         .slice(0, 3);
-      let fallback: RawAddonSub[] = [];
-      const keepFallback = (rows: RawAddonSub[]) => {
-        if (fallback.length === 0) fallback = rows;
-      };
-      const deadline = Date.now() + timeoutMs;
-      const result =
-        (await withSubtitleTimeout<RawAddonSub[] | null>(
-          (async () => {
-            for (const candidate of alternatives) {
-              const remaining = deadline - Date.now();
-              if (remaining <= 0) break;
-              const subtitles = await callOne(
-                addon,
-                type,
-                candidate,
-                extra,
-                remaining,
-                keepFallback,
-                plainFallback,
-              );
-              if (subtitles.length > 0) return subtitles;
-            }
-            return [];
-          })(),
-          timeoutMs,
+      const langs = q.langs ?? [];
+      const base = transportBase(addon.transportUrl);
+      const result: RawAddonSub[] = [];
+      let deadline = Date.now() + timeoutMs;
+      for (const candidate of alternatives) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const arrived: RawAddonSub[] = [];
+        const reply = await withSubtitleTimeout<RawAddonSub[] | null>(
+          callOne(
+            addon,
+            type,
+            candidate,
+            extra,
+            langs,
+            remaining,
+            (rows) => arrived.push(...rows),
+            plainFallback,
+          ),
+          remaining,
           null,
-        )) ?? fallback;
+        );
+        result.push(...(reply ?? arrived));
+        if (isEnough(result, base, langs)) break;
+        // Rows the user can load are held back only OTHER_IDS_GRACE_MS for ids that may have their language.
+        if (result.some((row) => isUsable(row, base)))
+          deadline = Math.min(deadline, Date.now() + OTHER_IDS_GRACE_MS);
+      }
       dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
       return result;
     }),
@@ -262,9 +283,8 @@ export async function searchAddons(
     const addonBase = transportBase(targets[i].addon.transportUrl);
     for (let idx = 0; idx < subs.length; idx++) {
       const s = subs[idx];
-      if (!s.url || !isPlausibleLang(s.lang)) continue;
+      if (!isUsable(s, addonBase)) continue;
       const localTrusted = isLocalAddonSubtitleUrl(s.url, addonBase);
-      if (!localTrusted && !isSafeProviderSubtitleUrl(s.url)) continue;
       // Include addon name and index to ensure unique IDs across different addons
       const uniqueId = s.id
         ? `${addonName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${s.id}`

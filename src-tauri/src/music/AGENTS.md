@@ -25,8 +25,8 @@ Native music player: engines and DJ decks on libmpv, Spotify (librespot and the 
 - The sidecar must never outlive Harbor, including on force-close. Its pipe is single-threaded: one slow command stalls the rest (`m3u.rs`).
 - Stop only the Soloist process Harbor launched; a restarted daemon has a new control port, so never reuse the old socket. Its endpoint is only ever `ws://127.0.0.1:<port>`, never an address read from `ws.addr` (`spotify/soloist.rs`).
 - Do not hand a URL that failed mid-play back to mpv (`deck_events.rs`). Broadcast and DJ deck B must not double-count listening time (`m3u.rs`).
-- A failed remote pause must not block other playback (`commands/playback.rs`). Spotify playlist writes are never retried automatically (`spotify/api.rs`).
-- YouTube Music: a borrowed browser session is a fallback, never the first choice. A stream must not silently fall back to anonymous extraction (`connectors/youtube_music/`).
+- Starting a track stops only the engine that owns playback (`state.active_engine()` in `commands/playback.rs`): an inactive librespot connector may hold a remote Spotify Connect target, whose failed pause would block the new track. Spotify playlist writes are never retried automatically (`spotify/api.rs`).
+- YouTube Music (`connectors/youtube_music/`): audio extraction tries anonymously first and uses the borrowed browser session only when that fails (`ytdlp.rs`), but not after a rate limit or bot check (`restriction` in `extraction_cooldown.rs`). Await `auth::ensure` before resolving a stream (`mod.rs`), or a cold start has no session to fall back to.
 - Connectors can run in a worker: the binary re-enters itself through `music::try_run_connector_worker` (`../lib.rs` → `worker.rs`); `worker_policy.rs` validates the manifest, URLs and header names it accepts.
 - Traces carry provider identifiers only, never titles, URLs or user input (`trace.rs`).
 - Guards must not span an `.await` in commands; commands need `Send` futures (`spotify/soloist.rs`).
@@ -35,4 +35,4 @@ Native music player: engines and DJ decks on libmpv, Spotify (librespot and the 
 
 - `music-sidecar` is what Windows ships: `scripts/build-shipyard-modules.ps1` builds with `--no-default-features` and it, so `music-legacy-metadata` and `music-legacy-spotify-player` are off there. It swaps `engine.rs` (and its children) for `engine_sidecar.rs` and librespot for `player_sidecar.rs`. PR CI (`ci.yml` Native) builds only the defaults, so mirror engine surface changes in `engine_sidecar.rs` and run `cargo check --manifest-path src-tauri/Cargo.toml --no-default-features --features games,plugins,music,music-sidecar` yourself.
 - Rust tests are inline `#[cfg(test)]` modules plus `engine_tests.rs`; YouTube Music fixtures are JSON files beside the connector. `spotify/soloist/playback_live.rs` runs only with `HARBOR_SOLOIST_LIVE=1` and a paired Soloist session, so CI never runs it.
-- Frontend tests are `tests/music-*.test.ts` (~150 files).
+- Frontend tests are `tests/music-*.test.{ts,tsx,mjs}`.

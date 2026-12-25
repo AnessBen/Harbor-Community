@@ -33,6 +33,7 @@ import {
   type SubtitleSearchCacheEntry,
   type SubtitleSearchCacheScope,
 } from "@/lib/subtitles/search-cache";
+import { mergeSubtitleRows } from "@/lib/subtitles/result-rows";
 import { TargetBar, TitleSuggestDropdown } from "./title-suggest";
 
 type TitleTarget = {
@@ -130,7 +131,11 @@ export function SearchSection(
   const scrollRestored = useRef(false);
   const [results, setResults] = useState<SubResult[] | null>(null);
   const shownRowsRef = useRef(results);
-  shownRowsRef.current = results;
+  // The ref is set at once, since a waiting search may read it before the next render.
+  const showRows = (rows: SubResult[] | null) => {
+    shownRowsRef.current = rows;
+    setResults(rows);
+  };
   const [loading, setLoading] = useState(false);
   const [hideHI, setHideHI] = useState(restorable?.hideHI ?? false);
   const [forcedOnly, setForcedOnly] = useState(restorable?.forcedOnly ?? false);
@@ -141,6 +146,8 @@ export function SearchSection(
   const lastAutoSearchKey = useRef<string | null>(null);
   const lastAutoTitleKey = useRef<string | null>(null);
   const searchSeq = useRef(0);
+  const refineSeq = useRef(0);
+  const activeSearch = useRef<Promise<unknown>>(Promise.resolve());
   const coordsTouchedRef = useRef(false);
   const [pendingSources, setPendingSources] = useState(0);
   const resultStreamHints = useMemo<StreamHints>(
@@ -238,12 +245,34 @@ export function SearchSection(
     };
   }, [authKey]);
 
-  // `keepRows` searches in the background and swaps the list in once, so the rows being read stay put.
-  const run = async (tgt: TitleTarget, keepRows = false) => {
+  useEffect(
+    () => () => {
+      refineSeq.current += 1;
+    },
+    [],
+  );
+
+  const run = (tgt: TitleTarget, keepRows = false) => {
+    const search = runSearch(tgt, keepRows);
+    activeSearch.current = search.catch(() => {});
+    return search;
+  };
+
+  /** Searches again once the running search is done, unless another one or a closed panel made it pointless. */
+  const refine = async (tgt: TitleTarget) => {
+    const seq = searchSeq.current;
+    const turn = ++refineSeq.current;
+    await activeSearch.current;
+    if (seq !== searchSeq.current || turn !== refineSeq.current) return;
+    await run(tgt, (shownRowsRef.current?.length ?? 0) > 0);
+  };
+
+  // `keepRows` searches in the background and merges the list in once, so the rows being read stay put.
+  const runSearch = async (tgt: TitleTarget, keepRows: boolean) => {
     const seq = ++searchSeq.current;
     if (!keepRows) {
       setLoading(true);
-      setResults(null);
+      showRows(null);
     }
     try {
       const enabled = settings.subProvidersEnabled ?? {};
@@ -283,12 +312,13 @@ export function SearchSection(
         if (seq !== searchSeq.current) return;
         setPendingSources(stillFetching);
         if (keepRows) return;
-        setResults(partial);
+        showRows(partial);
         if (partial.length > 0) setLoading(false);
       };
-      const r = await searchSubtitles(searchQuery, searchOpts);
+      const found = await searchSubtitles(searchQuery, searchOpts);
       if (seq !== searchSeq.current) return;
-      setResults(r);
+      const r = keepRows ? mergeSubtitleRows(found, shownRowsRef.current ?? []) : found;
+      showRows(r);
       if (subtitleSearchResultsMayBeCached(scope, r)) {
         searchCache.set(cacheKeyFor(tgt, playing?.filename), {
           results: r,
@@ -327,10 +357,10 @@ export function SearchSection(
     const key = cacheKeyFor(target, playing?.filename);
     if (lastAutoSearchKey.current === key) return;
     lastAutoSearchKey.current = key;
-    // The same title gaining the file's hash refines the rows on screen; anything else replaces them.
+    // The same title gaining the file's hash refines the running or shown search; anything else replaces it.
     const titleKey = cacheKeyFor(target, playing?.filename, false);
     const fileDetailsOnly =
-      lastAutoTitleKey.current === titleKey && (shownRowsRef.current?.length ?? 0) > 0;
+      lastAutoTitleKey.current === titleKey && (loading || (shownRowsRef.current?.length ?? 0) > 0);
     lastAutoTitleKey.current = titleKey;
     const cached = scope.credentialBound
       ? null
@@ -339,10 +369,10 @@ export function SearchSection(
       ++searchSeq.current;
       setLoading(false);
       setPendingSources(0);
-      setResults(cached);
+      showRows(cached);
       return;
     }
-    void run(target, fileDetailsOnly);
+    void (fileDetailsOnly ? refine(target) : run(target));
   }, [addons, addonsLoading, target, playingTarget, playbackContext, settings]);
 
   useEffect(() => {
@@ -389,8 +419,12 @@ export function SearchSection(
       return;
     }
     setLoading(true);
-    setResults(null);
-    const cands = await searchTitleCandidates(query, metaImdbId).catch(() => []);
+    showRows(null);
+    const lookup = searchTitleCandidates(query, metaImdbId).catch(() => []);
+    // The lookup ends in a search of its own, so one waiting to repeat with the file's hash gives up.
+    searchSeq.current += 1;
+    activeSearch.current = lookup;
+    const cands = await lookup;
     const best = bestCandidate(cands, parsed, metaImdbId);
     const next: TitleTarget = best
       ? {

@@ -88,6 +88,8 @@ export type SubFetchParams = {
   /** False when a plain addon or OpenSubtitles request can only repeat an earlier search's rows. */
   plainAddonFallback?: boolean;
   skipUrls?: Set<string>;
+  /** Found by an earlier search but not loaded; they load now only when they match the file's hash. */
+  passedOverUrls?: Set<string>;
   isActive: () => boolean;
 };
 
@@ -243,7 +245,9 @@ export async function fetchSubtitlesIntoPlayer(
   const consumed = new Set<SubResult>();
   const attemptedUrls = new Set(p.skipUrls ?? []);
   let selected: SubResult | null = null;
-  let added = 0;
+  const addedUrls: string[] = [];
+  const open = (results: SubResult[]) =>
+    results.filter((r) => r.hash === "moviehash" || !p.passedOverUrls?.has(r.url));
 
   const meta = (r: SubResult) => {
     const match = streamMatchDetail(r, hints);
@@ -296,7 +300,7 @@ export async function fetchSubtitlesIntoPlayer(
         if (ok !== true) continue;
         markAddedSub(result.url);
         consumed.add(result);
-        added++;
+        addedUrls.push(result.url);
       }
     };
     await Promise.all(
@@ -307,7 +311,8 @@ export async function fetchSubtitlesIntoPlayer(
   };
 
   let progressiveQueue = Promise.resolve();
-  const queuePartial = (partial: SubResult[]) => {
+  const queuePartial = (found: SubResult[]) => {
+    const partial = open(found);
     progressiveQueue = progressiveQueue.then(async () => {
       if (!p.isActive()) return;
       const reservedForSelection = deep
@@ -371,18 +376,19 @@ export async function fetchSubtitlesIntoPlayer(
       onPartial: queuePartial,
     },
   );
-  const results = searchedResults.filter(isAllowedSubtitleUrl);
-  const generated = collectGeneratedSubtitleGroups(results);
+  const found = searchedResults.filter(isAllowedSubtitleUrl);
+  const results = open(found);
+  const generated = collectGeneratedSubtitleGroups(found);
 
   await progressiveQueue;
 
-  const foundUrls = results.map((result) => result.url);
+  const foundUrls = found.map((result) => result.url);
   if (!p.isActive()) {
     return {
       added: 0,
-      found: results.length,
+      found: found.length,
       foundUrls,
-      addedUrls: [],
+      addedUrls,
       hints,
       selected: null,
       generated,
@@ -493,7 +499,7 @@ export async function fetchSubtitlesIntoPlayer(
         keep.add(item);
         markAddedSub(item.candidate.url);
         consumed.add(item.candidate);
-        added++;
+        addedUrls.push(item.candidate.url);
         if (shouldSelect) selected = item.candidate;
       } else {
         takePreparedSubtitleCleanup(item.prepared.playableUrl)?.();
@@ -519,6 +525,13 @@ export async function fetchSubtitlesIntoPlayer(
     ? spreadBySource(eagerPool, consumed, DEEP_EXTRA_TRACKS)
     : spreadBySourcePerLanguage(eagerPool, consumed, EXTRA_TRACKS_PER_LANGUAGE);
   await addCandidates(extras);
-  const addedUrls = Array.from(consumed, (result) => result.url);
-  return { added, found: results.length, foundUrls, addedUrls, hints, selected, generated };
+  return {
+    added: addedUrls.length,
+    found: found.length,
+    foundUrls,
+    addedUrls,
+    hints,
+    selected,
+    generated,
+  };
 }

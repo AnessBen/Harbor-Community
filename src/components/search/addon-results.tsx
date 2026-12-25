@@ -72,7 +72,9 @@ function AddonResultRow({ meta, onClose }: { meta: Meta; onClose: () => void }) 
   );
   return (
     <button
-      onContextMenu={(event) => open(event, { kind: "meta", meta })}
+      onContextMenu={(event) =>
+        open(event, { kind: "meta", meta, posterForPicker: poster.defaultSrc })
+      }
       onClick={() => {
         openMeta(meta);
         onClose();

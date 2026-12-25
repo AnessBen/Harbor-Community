@@ -317,6 +317,12 @@ pub(crate) async fn validate_target(url: &reqwest::Url, allow_local: bool) -> Re
     Ok(())
 }
 
+// The exemption belongs to the host the caller named: a public host that redirects
+// elsewhere can't use it to reach loopback or link-local services.
+fn redirect_keeps_local_access(from: &reqwest::Url, to: &reqwest::Url, allow_local: bool) -> bool {
+    allow_local && (from.host_str() == to.host_str() || host_is_blocked_literal(from))
+}
+
 fn is_https_downgrade(a: &reqwest::Url, b: &reqwest::Url) -> bool {
     a.scheme() == "https" && b.scheme() == "http"
 }
@@ -552,7 +558,7 @@ async fn harbor_fetch_inner(
     let solver_ok = can_open_solver(&args);
     let retry_args = args.clone();
     let public_network_only = args.public_network_only.unwrap_or(false);
-    let allow_local_network = args.allow_local_network.unwrap_or(false);
+    let mut allow_local_network = args.allow_local_network.unwrap_or(false);
     let follow_redirects = args.follow_redirects.unwrap_or(true);
 
     let method = args.method.as_deref().unwrap_or("GET").to_uppercase();
@@ -832,6 +838,8 @@ async fn harbor_fetch_inner(
             return Err("redirect from HTTPS to HTTP is not allowed".to_string());
         }
         if !public_network_only {
+            allow_local_network =
+                redirect_keeps_local_access(&current_url, &next_url, allow_local_network);
             validate_target(&next_url, allow_local_network).await?;
         }
         let cross_origin = !same_origin(&current_url, &next_url);
@@ -2020,6 +2028,17 @@ mod tests {
             let url: reqwest::Url = value.parse().unwrap();
             assert!(!host_is_blocked_literal(&url), "{value}");
         }
+    }
+
+    #[test]
+    fn local_access_does_not_follow_a_redirect_to_another_host() {
+        let keeps = |from: &str, to: &str| {
+            super::redirect_keeps_local_access(&from.parse().unwrap(), &to.parse().unwrap(), true)
+        };
+        assert!(keeps("http://nas.local:11470/settings", "https://nas.local/settings"));
+        assert!(keeps("http://127.0.0.1:4567/api", "http://localhost:4567/api/"));
+        assert!(!keeps("https://public.example/settings", "https://127.0.0.1/admin"));
+        assert!(!keeps("http://192.168.1.10:11470/settings", "http://169.254.169.254/"));
     }
 
     #[tokio::test]

@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Đổi áp phích",
+  "poster.confirm": "Xác nhận",
+  "poster.restore": "Khôi phục mặc định",
+  "poster.empty": "Không có áp phích khác",
   "artwork.title": "Hình ảnh tải và khởi động",
   "artwork.hint": "Dùng hoạt ảnh Lottie, GIF hoặc hình ảnh. Tối đa 8 MB.",
   "artwork.loading": "Hoạt ảnh tải",

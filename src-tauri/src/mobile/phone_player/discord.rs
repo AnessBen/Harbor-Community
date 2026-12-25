@@ -30,7 +30,11 @@ fn activity(data: &Value) -> Activity {
     } else {
         ActivityType::Watching
     };
-    let mut result = Activity::new().set_name("Harbor").set_activity_type(kind);
+    let name = match field("name").trim() {
+        "" => "Harbor",
+        title => title,
+    };
+    let mut result = Activity::new().set_name(name).set_activity_type(kind);
     if !field("details").is_empty() {
         result = result.set_details(field("details"));
     }

@@ -212,32 +212,75 @@ export function subtitleStreamDescriptor(
 const FILE_URL_EXTENSION_RX =
   /\.(?:mkv|mp4|m4v|mov|avi|wmv|webm|ts|m2ts|mts|mpg|mpeg|flv|ogv|3gp|vob|divx|rmvb)$/i;
 
+const PLAYLIST_EXTENSION_RX = /\.(?:m3u8|mpd)$/i;
+
+/** Names a server gives any file or stream segment, so they say nothing about the release. */
+const PLACEHOLDER_STEM_RX =
+  /^(?:(?:video|stream|movie|file|media|play|playback|playlist|index|main|master|source|download|output|hls|init|proxy)(?:[-_]?(?:\d+[pk]?|[fu]?hd|sd))?|\d+[pk]?|(?:seg|segment|chunk|frag|fragment)\d*(?:[-_][a-z]*\d+)*)?$/i;
+
+/** A JWT starts with "eyJ" in exactly this case; "Eyjafjallajokull" is a title. */
+const JWT_PART_RX = /^eyJ/;
+const UUID_RX = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+const LONG_HEX_RX = /^(?:0x)?[0-9a-f]{16,}$/i;
+const COMPACT_RELEASE_RX = /s\d{2}e\d{2}|(?:480|576|720|1080|1440|2160)[pi]|[xh]26[45]/i;
+const WORD_OR_NUMBER_RX = /[A-Z]?[a-z]+|[A-Z]+|\d+/g;
+
+/** A token keeps switching between cases, letters and digits, while "TheLordOfTheRings" is made of words. */
+function isGenerated(part: string): boolean {
+  if (JWT_PART_RX.test(part) || LONG_HEX_RX.test(part)) return true;
+  if (part.length < 20 || COMPACT_RELEASE_RX.test(part)) return false;
+  const switches = part.match(/\d+[a-z]+/gi)?.length ?? 0;
+  const pieces = part.match(WORD_OR_NUMBER_RX)?.length ?? 1;
+  return switches >= 3 || part.length / pieces < 3;
+}
+
+/** Ids and tokens say nothing about the release. A token must also never reach the subtitle addons. */
+function isOpaqueStem(stem: string): boolean {
+  return UUID_RX.test(stem) || stem.split(/[^a-z0-9]+/i).some(isGenerated);
+}
+
+const URL_ORIGIN_RX = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;
+
 function lastPathPart(path: string): string {
   return path.split(/[\\/]/).pop()?.trim() ?? "";
 }
 
+/** Decodes each run of escapes on its own, so a stray percent sign leaves the rest readable. */
+function decoded(part: string): string {
+  return part.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+function releaseName(name: string): string | undefined {
+  // Only real extensions come off: "1917.x265" is a release name, not a numbered file.
+  const stem = name.replace(FILE_URL_EXTENSION_RX, "").replace(PLAYLIST_EXTENSION_RX, "");
+  return PLACEHOLDER_STEM_RX.test(stem) || isOpaqueStem(stem) ? undefined : name;
+}
+
 function videoNameFromUrl(url: string | null | undefined): string | undefined {
-  const last = lastPathPart(url?.split(/[?#]/, 1)[0] ?? "");
-  try {
-    const path = decodeURIComponent(last).split(/[?#]/, 1)[0].trim();
-    if (path.includes(":") || /^[\\/]{2}/.test(path) || /%[0-9a-f]{2}/i.test(path))
-      return undefined;
-    const name = lastPathPart(path);
-    return FILE_URL_EXTENSION_RX.test(name) ? name : undefined;
-  } catch {
-    return undefined;
-  }
+  const path = (url ?? "").replace(URL_ORIGIN_RX, "").split(/[?#]/, 1)[0];
+  // Decoding can reveal a query, and a name that is still encoded can hide a private path.
+  const plain = decoded(path).split(/[?#]/, 1)[0];
+  if (/%[0-9a-f]{2}/i.test(plain)) return undefined;
+  const last = lastPathPart(plain);
+  return FILE_URL_EXTENSION_RX.test(last) ? releaseName(last) : undefined;
 }
 
 /** The playing file's real name for subtitle providers, which treat it as the exact release; never built from labels. */
 export function subtitleStreamFilename(src: {
   url?: string | null;
   historyUrl?: string | null;
-  streamRef?: { resolvedFilename?: string | null } | null;
+  streamRef?: { resolvedFilename?: string | null; filenameBuilt?: boolean } | null;
 }): string | undefined {
-  return (
-    lastPathPart(src.streamRef?.resolvedFilename ?? "") ||
-    videoNameFromUrl(src.historyUrl) ||
-    videoNameFromUrl(src.url)
-  );
+  const built = src.streamRef?.filenameBuilt === true;
+  const resolved = built ? null : src.streamRef?.resolvedFilename;
+  // A download's path ends in the name Harbor built, while a server's URL still carries its own.
+  const fromUrl = (url: string | null | undefined) =>
+    built && !/^https?:/i.test(url ?? "") ? undefined : videoNameFromUrl(url);
+  return releaseName(lastPathPart(resolved ?? "")) ?? fromUrl(src.historyUrl) ?? fromUrl(src.url);
 }

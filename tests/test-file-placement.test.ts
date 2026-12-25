@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { globSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import test from "node:test";
@@ -22,11 +23,24 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
+// Local scratch and build output that git ignores is nobody's lost test. Without git, nothing counts as ignored.
+function gitIgnored(files: string[]): Set<string> {
+  const args = ["check-ignore", "--stdin", "-z"];
+  const { stdout } = spawnSync("git", args, {
+    cwd: ROOT,
+    input: files.join("\0"),
+    encoding: "utf8",
+  });
+  return new Set((stdout ?? "").split("\0"));
+}
+
 test("every test file sits where pnpm test runs it", () => {
   const found = [...walk(ROOT)];
   // Both sides must see this file, so a broken walk or glob cannot pass by finding nothing.
   assert.ok(found.includes(SELF), "the walk did not reach this file");
   assert.ok(RUNS.has(SELF), `the test script globs do not match this file: ${script}`);
-  const stray = found.filter((file) => !RUNS.has(file));
+  const outside = found.filter((file) => !RUNS.has(file));
+  const ignored = gitIgnored(outside);
+  const stray = outside.filter((file) => !ignored.has(file));
   assert.deepEqual(stray, [], "move these into tests/ so pnpm test runs them");
 });

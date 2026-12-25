@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "पोस्टर बदलें",
+  "poster.confirm": "बदलाव की पुष्टि करें",
+  "poster.restore": "डिफ़ॉल्ट बहाल करें",
+  "poster.empty": "अन्य पोस्टर उपलब्ध नहीं हैं",
   "artwork.title": "लोडिंग और लॉन्च की छवियाँ",
   "artwork.hint": "Lottie ऐनिमेशन, GIF या छवि का इस्तेमाल करें। अधिकतम 8 MB।",
   "artwork.loading": "लोडिंग ऐनिमेशन",

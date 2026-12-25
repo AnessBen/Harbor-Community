@@ -15,13 +15,22 @@ struct ScrubRules {
     storage_key: Regex,
     key_value: Regex,
     email: Regex,
+    user_folders: [Regex; 4],
     user_path: Regex,
     encoded_user_path: Regex,
     ip_addr: Regex,
     ipv6_candidate: Regex,
+    ipv6_run: Regex,
     path_seg: Regex,
     base64_token: Regex,
     long_token: Regex,
+}
+
+/// Words after a space join the name only if `end` follows them, so `/Users/alex to docs/x` reads as one name.
+fn user_folder(root: &str, end: &str) -> Regex {
+    let part = r#"[^\\/\s"':;,=<>|()\[\]{}]+"#;
+    let word = format!("{part}(?:'{part})*");
+    Regex::new(&format!("(?i)({root}){word}(?: +{word}){{0,4}}({end})")).unwrap()
 }
 
 fn rules() -> &'static ScrubRules {
@@ -51,7 +60,14 @@ fn rules() -> &'static ScrubRules {
         )
         .unwrap(),
         email: Regex::new(r"(?i)[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}").unwrap(),
-        user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\\/\s"']+)"#)
+        // `/Users/` also covers `C:/Users/`; Linux user names have no spaces, so `/home/` needs only `user_path`.
+        user_folders: [
+            user_folder(r"[A-Za-z]:\\+Users\\+", r"\\"),
+            user_folder("/Users/+", "/"),
+            user_folder(r#""(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)"#, "\""),
+            user_folder(r"'(?:[A-Za-z]:[\\/]+Users[\\/]+|/Users/+)", "'"),
+        ],
+        user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/+|/home/+)([^\\/\s"']+)"#)
             .unwrap(),
         encoded_user_path: Regex::new(
             r#"(?i)([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)([^\\/\s"']+)"#,
@@ -61,10 +77,32 @@ fn rules() -> &'static ScrubRules {
         // Validate candidates with Ipv6Addr so timestamps and module paths survive.
         ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){2,8}(?:\.\d{1,3}){0,3}")
             .unwrap(),
+        // Any run with 3+ colons; hide_ipv6 replaces only the parts that parse as an address.
+        ipv6_run: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,}").unwrap(),
         path_seg: Regex::new(r"(/)([A-Za-z0-9_+=\-]{12,})").unwrap(),
         base64_token: Regex::new(r"[A-Za-z0-9+/]{32,}={0,2}").unwrap(),
         long_token: Regex::new(r"[A-Za-z0-9_\-]{20,}").unwrap(),
     })
+}
+
+/// Replaces each address in a colon run, so a label before it (`peer:2001:db8::1`) or a colon after it stays.
+fn hide_ipv6(run: &str) -> String {
+    let groups: Vec<&str> = run.split(':').collect();
+    let mut out: Vec<&str> = Vec::new();
+    let mut at = 0;
+    while at < groups.len() {
+        // An address splits into at most 9 groups; fewer than 4 could be a time or a module path.
+        let longest = (groups.len() - at).min(9);
+        let size = (4..=longest).rev().find(|size| {
+            groups[at..at + size]
+                .join(":")
+                .parse::<std::net::Ipv6Addr>()
+                .is_ok()
+        });
+        out.push(if size.is_some() { "<ip>" } else { groups[at] });
+        at += size.unwrap_or(1);
+    }
+    out.join(":")
 }
 
 pub fn scrub(text: &str) -> String {
@@ -115,7 +153,14 @@ pub fn scrub(text: &str) -> String {
     let step4 = r.key_value.replace_all(&step3, |c: &regex::Captures| {
         format!("{}{}{}", &c[1], &c[2], REDACTED)
     });
-    let step5 = r.email.replace_all(&step4, "<email>");
+    let mut step5 = r.email.replace_all(&step4, "<email>").into_owned();
+    for folder in &r.user_folders {
+        step5 = folder
+            .replace_all(&step5, |c: &regex::Captures| {
+                format!("{}<user>{}", &c[1], &c[2])
+            })
+            .into_owned();
+    }
     let step6 = r
         .user_path
         .replace_all(&step5, |c: &regex::Captures| format!("{}<user>", &c[1]));
@@ -141,6 +186,9 @@ pub fn scrub(text: &str) -> String {
         }
     });
     let step7 = r.ip_addr.replace_all(&step7, "<ip>");
+    let step7 = r
+        .ipv6_run
+        .replace_all(&step7, |c: &regex::Captures| hide_ipv6(&c[0]));
     let step8 = r.path_seg.replace_all(&step7, |c: &regex::Captures| {
         format!("{}{}", &c[1], REDACTED)
     });
@@ -307,6 +355,170 @@ mod tests {
             "[12:34:56] [harbor::cast] renderer ready",
             "harbor::player::start",
             "dropped frames: 3",
+        ] {
+            assert_eq!(scrub(kept), kept);
+        }
+    }
+
+    #[test]
+    fn finds_every_ipv6_form_and_user_folders_with_spaces_like_the_frontend() {
+        for (input, expected) in [
+            (
+                "http://[::ffff:192.0.2.128]:8080/api",
+                "http://[<ip>]:8080/[REDACTED]",
+            ),
+            (
+                "connect to [::ffff:c000:280]:8080 failed",
+                "connect to [<ip>]:8080 failed",
+            ),
+            ("peer 2001:db8:: refused", "peer <ip> refused"),
+            ("peer ::1:2:3:4 refused", "peer <ip> refused"),
+            (
+                "peer:2001:db8:85a3::8a2e:370:7334 refused",
+                "peer:<ip> refused",
+            ),
+            ("connect 2001:db8::1: refused", "connect <ip>: refused"),
+            ("peer 2001:db8:1:2:3:4:5:6 refused", "peer <ip> refused"),
+            ("peer ::2:3:4:5:6:7:8 refused", "peer <ip> refused"),
+            ("peer 2001:db8::1:2:3:4:5:6 refused", "peer <ip>:6 refused"),
+        ] {
+            assert_eq!(scrub(input), expected, "{input}");
+        }
+        for (input, expected) in [
+            (
+                r"open C:\Users\John Doe\AppData\x.log",
+                r"open C:\Users\<user>\AppData\x.log",
+            ),
+            (
+                "open /Users/Mary Ann Smith/Movies/a.mkv",
+                "open /Users/<user>/Movies/a.mkv",
+            ),
+            (
+                r"copy C:\Users\alex to D:\backup",
+                r"copy C:\Users\<user> to D:\backup",
+            ),
+            (
+                "from /home/alex and /home/sam",
+                "from /home/<user> and /home/<user>",
+            ),
+            (
+                r"open c:\users\Ana Maria de Souza\x.log",
+                r"open c:\users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\John  Doe\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r#"open "C:\Users\John Doe" failed"#,
+                r#"open "C:\Users\<user>" failed"#,
+            ),
+            (
+                r"open 'C:\Users\John Doe' failed",
+                r"open 'C:\Users\<user>' failed",
+            ),
+            (
+                r#"user=/home/alex status="ok""#,
+                r#"user=/home/<user> status="ok""#,
+            ),
+            (
+                r#"{"msg":"open /home/alex failed"}"#,
+                r#"{"msg":"open /home/<user> failed"}"#,
+            ),
+            (
+                "path=/home/alex, other=/home/bob",
+                "path=/home/<user> other=/home/<user>",
+            ),
+            (
+                "path=/home/alex; other=/home/bob",
+                "path=/home/<user> other=/home/<user>",
+            ),
+            (
+                "read /home/alex: Input/output error",
+                "read /home/<user> Input/output error",
+            ),
+            (
+                "read /home/alex, see docs/x",
+                "read /home/<user> see docs/x",
+            ),
+            ("[/home/alex] loading a/b", "[/home/<user> loading a/b"),
+            (
+                r"open C:\Users\Pat O'Brien\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\O'Brien\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r"open C:\Users\One Two Three Four Five\x.log",
+                r"open C:\Users\<user>\x.log",
+            ),
+            (
+                r#"dir=C:\Users\alex mode="rw""#,
+                r#"dir=C:\Users\<user> mode="rw""#,
+            ),
+            (
+                "dir=/Users/alex other=/Users/sam",
+                "dir=/Users/<user> other=/Users/<user>",
+            ),
+            (
+                r"copy C:\Users\alex from docs/x",
+                r"copy C:\Users\<user> from docs/x",
+            ),
+            (
+                "read /home/alex Input/output error",
+                "read /home/<user> Input/output error",
+            ),
+            (
+                "read /Users/alex: Input/output error",
+                "read /Users/<user> Input/output error",
+            ),
+            ("[/Users/alex] loading a/b", "[/Users/<user> loading a/b"),
+            (
+                "read /Users/alex, see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            (
+                "read /Users/alex; see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            (
+                "read /Users/alex| see docs/x",
+                "read /Users/<user> see docs/x",
+            ),
+            (
+                r#"open "C:\Users\Pat O'Brien failed"#,
+                r#"open "C:\Users\<user> O'Brien failed"#,
+            ),
+            (
+                r#"open "C:\Users\Pat O'Brien" failed"#,
+                r#"open "C:\Users\<user>" failed"#,
+            ),
+            (
+                r#"open "/Users/Mary Ann" failed"#,
+                r#"open "/Users/<user>" failed"#,
+            ),
+            (
+                "open '/Users//Mary Ann' failed",
+                "open '/Users//<user>' failed",
+            ),
+            ("open /Users//Mary Ann/x.log", "open /Users//<user>/x.log"),
+            ("open /Users//alex failed", "open /Users//<user> failed"),
+            ("open /home//alex failed", "open /home//<user> failed"),
+            ("'/Users/alex' to 'docs/x'", "'/Users/<user>' to 'docs/x'"),
+            ("'/Users/alex' to docs/x", "'/Users/<user>' to docs/x"),
+        ] {
+            assert_eq!(scrub(input), expected, "{input}");
+            assert_eq!(scrub(expected), expected, "{expected}");
+        }
+        for kept in [
+            "harbor::add:12:5 and std::fmt::Debug",
+            "cast::add::12 done",
+            "abc::def::add done",
+            "mac aa:bb:cc:dd:ee:ff",
+            "took 1:02:03:04",
+            "span ab:cd::12345 done",
         ] {
             assert_eq!(scrub(kept), kept);
         }

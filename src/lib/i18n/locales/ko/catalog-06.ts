@@ -892,8 +892,8 @@ const catalog06: Record<string, string> = {
     "기본적으로 꺼져 있습니다. 방문자가 내가 시청한 콘텐츠를 볼 수 있게 합니다",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "기본적으로 꺼져 있습니다. 지금 시청 중인 콘텐츠나 시청 파티를 프로필에 표시합니다. 즉시 적용됩니다",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "기본적으로 꺼져 있습니다. 프로필을 방문하는 누구에게나 Letterboxd 이름, 목록, 영화 편수를 표시합니다. 연결 자체는 설정 → Letterboxd에서 관리하세요.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "기본적으로 꺼져 있습니다. 프로필에 Letterboxd 이름, 목록, 영화 편수를 표시합니다. 본인만 볼 수 있습니다. 연결 자체는 설정 → Letterboxd에서 관리하세요.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "기본적으로 꺼져 있습니다. 방문자 누구나 볼 수 있도록 프로필에 Simkl 아바타, 이름 및 시청 통계를 표시합니다. 연결 자체는 설정의 Simkl에서 관리하세요.",
   "Off keeps your font, background, and canvas as a private preview.":

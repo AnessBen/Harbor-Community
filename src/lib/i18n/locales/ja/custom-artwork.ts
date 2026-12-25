@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "ポスターを変更",
+  "poster.confirm": "変更を確定",
+  "poster.restore": "初期設定に戻す",
+  "poster.empty": "他のポスターはありません",
   "artwork.title": "読み込み・起動時の画像",
   "artwork.hint": "Lottie アニメーション、GIF、画像を使用できます。最大 8 MB。",
   "artwork.loading": "読み込みアニメーション",

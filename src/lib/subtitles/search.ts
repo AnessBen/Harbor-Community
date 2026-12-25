@@ -10,12 +10,13 @@ import {
   toSubResult,
   type ProviderCtx,
 } from "./autosync/sub-sources";
-import { langScore, normalizeLang } from "./language";
+import { langScore } from "./language";
 import { compareSubtitleMatch } from "./candidate-ranking";
 import type { StreamHints } from "./stream-hints";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 import { bindSubtitleDownloadAuth, browserSubtitleCredentialKey } from "./provider-auth";
 import { isSafeProviderSubtitleUrl } from "./provider-url";
+import { subtitleRowKey } from "./result-rows";
 import { normalizeSubtitleSearchQuery, subtitleProviderQuery } from "./search-query";
 
 export { streamTagsOf } from "./stream-hints";
@@ -288,7 +289,7 @@ export function deduplicateAndRankSubtitleResults(
   const groups = new Map<string, SubResult[]>();
   for (const r of results) {
     if (!r.localTrusted && !isSafeProviderSubtitleUrl(r.url)) continue;
-    const key = `${normalizeLang(r.lang)}|${r.url}|${r.title || ""}|${r.format || ""}`;
+    const key = subtitleRowKey(r);
     const group = groups.get(key) ?? [];
     group.push(r);
     groups.set(key, group);

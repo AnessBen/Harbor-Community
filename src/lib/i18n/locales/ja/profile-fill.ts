@@ -310,8 +310,8 @@ const profileFill: Record<string, string> = {
   "Open Letterboxd profile": "Letterboxdプロフィールを開く",
   "No Letterboxd lists shared yet": "共有されているLetterboxdのリストはまだありません",
   "Show your Letterboxd card": "Letterboxdカードを表示",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "初期設定ではオフです。プロフィールを訪れた人に、Letterboxdの名前、リスト、映画の本数を表示します。接続自体は「設定」の「Letterboxd」で管理できます。",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "初期設定ではオフです。プロフィールにLetterboxdの名前、リスト、映画の本数を表示します。自分だけが見られます。接続自体は「設定」の「Letterboxd」で管理できます。",
   Letterboxd: "Letterboxd",
 };
 

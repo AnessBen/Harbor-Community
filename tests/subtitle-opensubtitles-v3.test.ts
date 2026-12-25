@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { searchOpenSubtitlesV3 } from "../src/lib/subtitles/providers/opensubtitles-v3.ts";
 import { searchAddons } from "../src/lib/subtitles/providers/addons.ts";
+import { mergeSubtitleRows } from "../src/lib/subtitles/result-rows.ts";
 import { searchSubtitles } from "../src/lib/subtitles/search.ts";
 import type { Addon } from "../src/lib/addons.ts";
 
@@ -90,6 +91,21 @@ test("rows of the hash reply come first and a short hash reply loses no plain ro
   );
 });
 
+test("a subtitle that the hash moved to another place is not listed twice", async (t) => {
+  const row = (id: string) => ({ ...liveRow, id, url: `https://subs.test/${id}.srt` });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    Promise.resolve(
+      Response.json({ subtitles: url === hashedUrl ? [row("b")] : [row("a"), row("b")] }),
+    ),
+  );
+  const shown = await searchOpenSubtitlesV3({ ...hashed, videoHash: undefined });
+  const found = await searchOpenSubtitlesV3(hashed);
+  assert.deepEqual(
+    mergeSubtitleRows(found, shown).map((r) => r.id),
+    ["os3:b", "os3:a"],
+  );
+});
+
 test("a stalled hash request keeps the plain rows after a short grace", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   t.mock.method(globalThis, "fetch", (url: string) =>
@@ -142,6 +158,43 @@ test("a late plain reply is kept when the grace would run past the search deadli
     [`os3:${liveRow.id}`],
   );
 });
+
+for (const [name, hashReply, expected] of [
+  ["a 404", () => new Response("", { status: 404 }), ["os3:plain"]],
+  ["an empty list", () => Response.json({ subtitles: [] }), ["os3:plain"]],
+  [
+    "one row",
+    () => Response.json({ subtitles: [{ ...liveRow, id: "h", url: "https://subs.test/h.srt" }] }),
+    ["os3:h", "os3:plain"],
+  ],
+] as const) {
+  test(`a quick hash reply with ${name} waits for slow plain rows`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    const plainRow = { ...liveRow, id: "plain" };
+    t.mock.method(
+      globalThis,
+      "fetch",
+      (url: string) =>
+        new Promise<Response>((resolve) =>
+          url === hashedUrl
+            ? setTimeout(() => resolve(hashReply()), 200)
+            : setTimeout(() => resolve(Response.json({ subtitles: [plainRow] })), 3_500),
+        ),
+    );
+    let rows: Awaited<ReturnType<typeof searchOpenSubtitlesV3>> | null = null;
+    void searchOpenSubtitlesV3(hashed).then((r) => {
+      rows = r;
+    });
+    for (let ms = 0; ms < 4_000 && rows == null; ms += 100) {
+      t.mock.timers.tick(100);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    }
+    assert.deepEqual(
+      rows?.map((r) => r.id),
+      expected,
+    );
+  });
+}
 
 test("without the plain fallback OpenSubtitles gets only the request with the hash", async (t) => {
   const urls: string[] = [];

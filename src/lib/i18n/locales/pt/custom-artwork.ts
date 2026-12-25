@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Alterar pôster",
+  "poster.confirm": "Confirmar alteração",
+  "poster.restore": "Restaurar padrão",
+  "poster.empty": "Nenhum outro pôster disponível",
   "artwork.title": "Imagens de carregamento e inicialização",
   "artwork.hint": "Use uma animação Lottie, GIF ou imagem. Até 8 MB.",
   "artwork.loading": "Animação de carregamento",

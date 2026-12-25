@@ -46,16 +46,13 @@ export function collectRedactionValues(): string[] {
       if (!k) continue;
       const raw = localStorage.getItem(k) || "";
       if (!raw) continue;
-      if (isSecretKey(k)) {
+      if (isSecretKey(k) || redactKeyRe.test(k)) {
         addSecretEntry(raw, out);
         continue;
       }
       try {
-        const parsed = JSON.parse(raw) as unknown;
-        walkForRedaction(parsed, redactKeyRe, out);
-      } catch {
-        if (redactKeyRe.test(k) && raw.length >= 12) out.add(raw);
-      }
+        walkForRedaction(JSON.parse(raw) as unknown, redactKeyRe, out);
+      } catch {}
     }
   } catch {}
   return sortSecrets(out);
@@ -66,11 +63,14 @@ const SECRET_ENTRY_KEEP =
   /^(?:server|url|baseUrl|host|name|label|kind|type|provider|expiresAt|expires|createdAt|updatedAt|scope)$/i;
 
 function addSecretEntry(raw: string, out: Set<string>): void {
+  let parsed: unknown = null;
   try {
-    walkSecretEntry(JSON.parse(raw) as unknown, out);
-  } catch {
-    out.add(raw);
-  }
+    parsed = JSON.parse(raw);
+  } catch {}
+  // An all-digit key or PIN parses as a number, so anything but an object or a JSON string counts as written.
+  if (typeof parsed === "string" || (parsed && typeof parsed === "object")) {
+    walkSecretEntry(parsed, out);
+  } else out.add(raw);
 }
 
 function walkSecretEntry(node: unknown, out: Set<string>): void {

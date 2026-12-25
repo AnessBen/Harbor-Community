@@ -355,6 +355,26 @@ export type Settings = {
   discordShowPartyJoin: boolean;
   discordMusicPresence: boolean;
   discordHideMusicWhenPaused: boolean;
+  /** Add the Harbor website button to the Discord card. */
+  discordShowWebsiteButton: boolean;
+  /** Site the Discord card's buttons open. */
+  discordLinkSite: "imdb" | "simkl" | "tmdb";
+  /** Add the "View on IMDb" / "View on SIMKL" button. */
+  discordShowLinkButton: boolean;
+  /** Add the "View Episode on IMDb" / "View Episode on SIMKL" button. */
+  discordShowEpisodeLinkButton: boolean;
+  /** Show the episode description on the Discord card. */
+  discordShowDescription: boolean;
+  /** Give single titles their own card settings. Off keeps the global choices. */
+  discordTitleProfilesEnabled: boolean;
+  /** One full card setup per title, keyed by meta id. */
+  discordTitleProfiles: import("@/lib/discord/title-profiles").DiscordTitleProfile[];
+  /** Fit the whole poster in a square frame so Discord does not crop it. */
+  discordSquarePosters: boolean;
+  /** Add a wishlist line to the card for a browsed title on the watchlist. */
+  discordShowWishlist: boolean;
+  /** Language of the text Harbor writes on the card. "app" follows the interface language. */
+  discordLanguage: "app" | UiLanguage;
   playerEngine: "auto" | "html5" | "mpv";
   /** Play in the user's own external mpv, with IPC to keep progress synced. */
   playerExternalMpv: boolean;

@@ -201,6 +201,7 @@ async function fixture({
     "@/lib/media-favorites": { useIsFavorite: () => false },
     "@/lib/title-backdrop": {},
     "./context-menu/my-list-submenu": { MyListSubmenu: childrenOnly },
+    "./context-menu/poster-picker": { PosterPicker: () => null },
     "./context-menu/use-manual-download": {
       useManualDownload: () => ({
         beginManualDownload: (...args: unknown[]) => prepared.push(args),

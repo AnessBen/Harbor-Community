@@ -29,11 +29,16 @@ type Fixture = {
   dispose: () => Promise<void>;
 };
 
+type MovieHash = { hash: string; size: number } | null;
+
 async function fixture(options: {
-  movieHash?: { hash: string; size: number } | null;
+  movieHash?: MovieHash | Promise<MovieHash>;
+  /** Keeps the first search running until it resolves. */
+  firstSearch?: Promise<void>;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
   addedUrls?: string[];
   foundUrls?: string[];
+  addedUrls?: string[];
   subProvidersEnabled?: Record<string, boolean>;
 }): Promise<Fixture> {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
@@ -64,7 +69,7 @@ async function fixture(options: {
         if (command !== "compute_moviehash")
           throw new Error(`Unexpected native request ${command}`);
         hashes.push(args);
-        return options.movieHash ?? null;
+        return (await options.movieHash) ?? null;
       },
     },
     "@/lib/subtitles/language": language,
@@ -72,11 +77,13 @@ async function fixture(options: {
       fetchSubtitlesIntoPlayer: async (params: SubFetchParams) => {
         fetches.push(params);
         const foundUrls = options.foundUrls ?? [];
+        const addedUrls = options.addedUrls ?? [];
+        if (fetches.length === 1) await options.firstSearch;
         return {
-          added: options.addedUrls?.length ?? 0,
-          addedUrls: options.addedUrls ?? [],
+          added: addedUrls.length,
           found: foundUrls.length,
           foundUrls,
+          addedUrls,
           hints: {},
           selected: null,
           generated: [],
@@ -261,35 +268,35 @@ test("a hash Harbor computes later also goes to subtitle addons", async () => {
   }
 });
 
-test("the hash stage retries skipped or failed subtitles and skips added tracks", async () => {
+test("the hash stage skips loaded subtitles and marks the ones passed over", async () => {
   const f = await fixture({
     movieHash: { hash: "0123456789abcdef", size: 700_000_000 },
-    foundUrls: ["https://subs.test/first.srt", "https://subs.test/retry.srt"],
-    addedUrls: ["https://subs.test/first.srt"],
+    foundUrls: ["https://subs.test/loaded.srt", "https://subs.test/passed-over.srt"],
+    addedUrls: ["https://subs.test/loaded.srt"],
   });
   try {
     await f.render(movie(labels, "https://cdn.test/movie"), true);
     assert.equal(f.fetches.length, 2);
-    assert.equal(f.fetches[1].skipUrls?.has("https://subs.test/retry.srt"), false);
-    assert.ok(f.fetches[1].skipUrls?.has("https://subs.test/first.srt"));
+    assert.deepEqual([...(f.fetches[1].skipUrls ?? [])], ["https://subs.test/loaded.srt"]);
+    assert.ok(f.fetches[1].passedOverUrls?.has("https://subs.test/passed-over.srt"));
   } finally {
     await f.dispose();
   }
 });
 
-test("the hash stage skips subtitle addons that already got the same hash from the source", async () => {
-  const f = await fixture({ movieHash: { hash: addonHash.toUpperCase(), size: 652_174_912 } });
+test("a file whose source declares its hash is never hashed again", async () => {
+  const f = await fixture({ movieHash: { hash: "0123456789abcdef", size: 652_174_912 } });
   try {
     await f.render(
       movie({ ...labels, videoHash: addonHash, videoSize: 652_174_912 }, "https://cdn.test/movie"),
       true,
     );
+    assert.equal(f.fetches.length, 1, "every provider got the hash in the first search");
+    await f.refresh();
     assert.equal(f.fetches.length, 2);
-    assert.equal(f.fetches[1].providers?.addons, false);
-    assert.equal(f.fetches[1].providers?.opensubtitles, false, "it got the same hash too");
-    assert.deepEqual(f.hashes, [
-      { url: "https://cdn.test/movie", headers: undefined, size: 652_174_912 },
-    ]);
+    assert.equal(f.fetches[1].videoHash, addonHash);
+    assert.equal(f.fetches[1].videoSize, 652_174_912);
+    assert.deepEqual(f.hashes, [], "no range requests against the media server");
   } finally {
     await f.dispose();
   }
@@ -312,6 +319,64 @@ test("the hash stage leaves OpenSubtitles off when the user turned it off", asyn
 function latest(f: Fixture) {
   return f.contexts.at(-1) ?? null;
 }
+
+test("the computed hash reaches manual searches while the first search still runs", async () => {
+  let finish = () => {};
+  const f = await fixture({
+    movieHash: { hash: "0123456789abcdef", size: 700_000_000 },
+    firstSearch: new Promise((resolve) => (finish = resolve)),
+  });
+  try {
+    const src = movie(labels, "https://cdn.test/movie");
+    await f.render(src, true);
+    assert.equal(f.fetches.length, 1);
+    assert.equal(latest(f)?.videoHash, "0123456789abcdef");
+    assert.equal(latest(f)?.videoSize, 700_000_000);
+    finish();
+    await f.render(src, true);
+    assert.equal(f.fetches.length, 2, "the extra search still waits for the first");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a hash that takes seconds is still used", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = await fixture({
+    movieHash: new Promise((resolve) =>
+      setTimeout(() => resolve({ hash: "0123456789abcdef", size: 700_000_000 }), 6_000),
+    ),
+  });
+  try {
+    const src = movie(labels, "https://cdn.test/movie");
+    await f.render(src, true);
+    t.mock.timers.tick(5_900);
+    await f.render(src, true);
+    assert.equal(f.fetches.length, 1);
+    t.mock.timers.tick(100);
+    await f.render(src, true);
+    assert.equal(f.fetches.length, 2);
+    assert.equal(f.fetches[1].videoHash, "0123456789abcdef");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a manual refresh does not wait for a stalled hash", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = await fixture({ movieHash: new Promise(() => {}) });
+  try {
+    const src = movie(labels, "https://cdn.test/movie");
+    await f.render(src, true);
+    await f.refresh();
+    t.mock.timers.tick(1_800);
+    await f.render(src, true);
+    assert.equal(f.fetches.length, 2);
+    assert.equal(f.hashes.length, 1, "nor starts a second one beside it");
+  } finally {
+    await f.dispose();
+  }
+});
 
 test("a new src object for the same file keeps the computed hash and the search coordinates", async () => {
   const f = await fixture({ movieHash: { hash: "0123456789abcdef", size: 700_000_000 } });

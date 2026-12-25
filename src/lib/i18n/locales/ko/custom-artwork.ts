@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "포스터 변경",
+  "poster.confirm": "변경 확인",
+  "poster.restore": "기본값 복원",
+  "poster.empty": "다른 포스터가 없습니다",
   "artwork.title": "로딩 및 시작 화면 이미지",
   "artwork.hint": "Lottie 애니메이션, GIF 또는 이미지를 사용하세요. 최대 8 MB.",
   "artwork.loading": "로딩 애니메이션",

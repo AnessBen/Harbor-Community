@@ -7,7 +7,7 @@ import {
   type ProviderSubtitleFlags,
 } from "../provider-classification";
 import { subtitleFpsFromMetadata, subtitleRowFps, subtitleRowRelease } from "../provider-label";
-import { withSubtitleTimeout } from "../autoload";
+import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "../autoload";
 import { extraSegment, HINTED_GRACE_MS } from "./addons";
 
 const ENDPOINTS = ["https://opensubtitles-v3.strem.io"];
@@ -71,18 +71,18 @@ async function callTarget(
   if (!plainFallback) return hashed;
   // A hash can narrow the reply to another, shorter list, so the plain rows always follow the hash's own.
   const plain = callEndpoint(base, type, id, "");
-  const first = await Promise.race([hashed, plain]);
-  const both = Promise.all([hashed, plain]).then(([matched, rest]) => [...matched, ...rest]);
-  const remaining = Math.max(0, deadline - Date.now());
-  // Only shorten the wait once we have rows to return.
-  const wait = first.some((row) => row.url) ? Math.min(HINTED_GRACE_MS, remaining) : remaining;
-  return Number.isFinite(wait) ? withSubtitleTimeout(both, wait, first) : both;
+  const left = () => Math.max(0, deadline - Date.now());
+  const rest = await withSubtitleTimeout(plain, left(), []);
+  // Only the hash's reply is on a short grace, which ends before the search's deadline drops the rows already in.
+  const grace = rest.length > 0 ? Math.min(HINTED_GRACE_MS, left()) : left();
+  const matched = await withSubtitleTimeout(hashed, grace, []);
+  return [...matched, ...rest];
 }
 
 export async function searchOpenSubtitlesV3(
   q: SubSearchQuery,
   plainFallback = true,
-  timeoutMs = Number.POSITIVE_INFINITY,
+  timeoutMs = SUBTITLE_PROVIDER_TIMEOUT_MS,
 ): Promise<SubResult[]> {
   const deadline = Date.now() + timeoutMs - 250;
   if (!q.imdbId) {

@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Afişi değiştir",
+  "poster.confirm": "Değişikliği onayla",
+  "poster.restore": "Varsayılana dön",
+  "poster.empty": "Başka afiş yok",
   "artwork.title": "Yükleme ve açılış görselleri",
   "artwork.hint": "Lottie animasyonu, GIF veya resim kullanın. En fazla 8 MB.",
   "artwork.loading": "Yükleme animasyonu",
