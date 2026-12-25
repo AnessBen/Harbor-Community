@@ -1,25 +1,11 @@
 import { getSecret, secretsSettled, setSecret } from "@/lib/secret-store";
+import { CURVE, agreeOn, isPublicKey, toHex } from "./key-agreement";
 
 /** Secret store entry of this device's private key. It never leaves the device. */
 export const DEVICE_KEY = "harbor.device.pairing-key.v1";
-const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
 
 type KeyPair = { privateKey: JsonWebKey; publicKey: string };
 let pending: Promise<KeyPair | null> | null = null;
-
-function toHex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function fromHex(hex: string): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i += 1) out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
-export function isPublicKey(value: unknown): value is string {
-  return typeof value === "string" && /^04[0-9a-f]{128}$/.test(value);
-}
 
 async function loadKeyPair(): Promise<KeyPair | null> {
   // Without the secret store settled a stored key would look missing and be replaced.
@@ -60,19 +46,11 @@ export async function derivePairToken(
   peerPublicKey: string,
 ): Promise<string | null> {
   const own = await keyPair();
-  if (!own || !isPublicKey(peerPublicKey)) return null;
-  try {
-    const [mine, theirs] = await Promise.all([
-      crypto.subtle.importKey("jwk", own.privateKey, CURVE, false, ["deriveBits"]),
-      crypto.subtle.importKey("raw", fromHex(peerPublicKey), CURVE, false, []),
-    ]);
-    const secret = await crypto.subtle.deriveBits({ name: "ECDH", public: theirs }, mine, 256);
-    const context = new TextEncoder().encode(`harbor-pair-v1|${[selfId, peerId].sort().join("|")}`);
-    const input = new Uint8Array(secret.byteLength + context.length);
-    input.set(new Uint8Array(secret));
-    input.set(context, secret.byteLength);
-    return toHex(await crypto.subtle.digest("SHA-256", input)).slice(0, 48);
-  } catch {
-    return null;
-  }
+  if (!own) return null;
+  const mine = await crypto.subtle
+    .importKey("jwk", own.privateKey, CURVE, false, ["deriveBits"])
+    .catch(() => null);
+  if (!mine) return null;
+  const context = `harbor-pair-v1|${[selfId, peerId].sort().join("|")}`;
+  return (await agreeOn(mine, peerPublicKey, context))?.slice(0, 48) ?? null;
 }

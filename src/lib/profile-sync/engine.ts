@@ -66,6 +66,8 @@ export type PushOutcome =
 let rateLimitedUntil = 0;
 /** Sections too long to send, with the value that was, so they are not retried until it changes. */
 const oversized = new Map<string, string>();
+/** Sections the server refused, with the value it refused. Sent again once that changes. */
+const refused = new Map<string, string>();
 /** Record sections sent without their oldest entries, which stay here only. */
 const shortened = new Set<string>();
 
@@ -376,6 +378,11 @@ function prepareWrites(): Prepared[] {
       continue;
     }
     oversized.delete(key);
+    if (refused.get(key) === serialized) {
+      dropFromQueue(key);
+      continue;
+    }
+    refused.delete(key);
     if ((value as { partial?: unknown } | null)?.partial === true) shortened.add(key);
     else shortened.delete(key);
     out.push({
@@ -478,6 +485,7 @@ export async function runPush(): Promise<PushOutcome> {
           (entry.bytes ?? 0) > (worst.bytes ?? 0) ? entry : worst,
         );
       if (victim) {
+        if (victim.serialized) refused.set(victim.write.key, victim.serialized);
         const mine = "value" in victim.write ? victim.write.value : undefined;
         if (mine !== undefined) park(victim.write.key, mine, revOf(victim.write.key));
         dropFromQueue(victim.write.key);
@@ -530,7 +538,8 @@ export function queueChangedSections(): boolean {
     const value = safeRead(adapter.read, profileId);
     if (isStructurallyEmpty(value)) return;
     const serialized = serialize(value);
-    if (matchesSent(key, serialized) || oversized.get(key) === serialized) return;
+    if (matchesSent(key, serialized)) return;
+    if (oversized.get(key) === serialized || refused.get(key) === serialized) return;
     enqueueDirty(key);
     changed = true;
   };

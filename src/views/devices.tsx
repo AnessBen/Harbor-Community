@@ -36,6 +36,7 @@ export default function DevicesView({ active }: { active: boolean }) {
 
 function DeviceGrid({ active }: { active: boolean }) {
   const t = useT();
+  const pairedOn = (at: number) => new Date(at).toLocaleDateString();
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory("devices", scrollRef, active);
   const { openSettings } = useView();
@@ -44,6 +45,7 @@ function DeviceGrid({ active }: { active: boolean }) {
   const cards = useDeviceCards();
   const [externalForm, setExternalForm] = useState<"harbor" | "stremio">();
   const { settings, update } = useSettings();
+  const connectionsOff = isTauri() && !settings.remoteControlEnabled;
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<string>();
   return (
@@ -189,8 +191,21 @@ function DeviceGrid({ active }: { active: boolean }) {
                               className={`size-2 rounded-full ${connected ? "bg-emerald-400" : "bg-ink-subtle"}`}
                             />
                           )}
-                          {local ? t("devices.local") : connected ? t("Connected") : t("Offline")}
+                          {local
+                            ? t("devices.local")
+                            : connected
+                              ? t("Connected")
+                              : connectionsOff && !external
+                                ? t("devices.connectionsOff")
+                                : t("Offline")}
                         </p>
+                        {card.syncedAt !== undefined && (
+                          <p className="mt-1 text-sm text-ink-subtle">
+                            {confirm === id
+                              ? t("devices.forgetEverywhereHint")
+                              : t("devices.accountPairedOn", { date: pairedOn(card.syncedAt) })}
+                          </p>
+                        )}
                         {(card.showProcessing || card.showP2p) && (
                           <div className="mt-3 border-t border-edge-soft">
                             {card.showProcessing && (
@@ -228,8 +243,25 @@ function DeviceGrid({ active }: { active: boolean }) {
                                   setConfirm(undefined);
                                 }}
                               >
-                                {t("Forget")} <span className="max-w-32 truncate">{name}</span>
+                                {card.syncedAt !== undefined ? (
+                                  t("devices.forgetHere")
+                                ) : (
+                                  <>
+                                    {t("Forget")} <span className="max-w-32 truncate">{name}</span>
+                                  </>
+                                )}
                               </button>
+                              {card.syncedAt !== undefined && (
+                                <button
+                                  className={action + " text-danger"}
+                                  onClick={() => {
+                                    forgetDevice(id, devices, true);
+                                    setConfirm(undefined);
+                                  }}
+                                >
+                                  {t("devices.forgetEverywhere")}
+                                </button>
+                              )}
                             </>
                           ) : (
                             <>

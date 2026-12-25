@@ -1,4 +1,5 @@
 // Host side of Harbor-to-Harbor trust: which computers may drive this Harbor with Play on.
+import { sign } from "@/lib/devices/key-agreement";
 import { notePaired } from "@/lib/devices/unpaired";
 
 export const HOST_TRUST_KEY = "harbor.lan.hosttrust.v1";
@@ -25,7 +26,13 @@ export type PlayOnCommand = { action: PlayOnHostAction; fromInstance?: string } 
   unknown
 >;
 
-export type PlayOnFrame = { t: "cmd"; id?: string; token?: string; command: PlayOnCommand };
+export type PlayOnFrame = {
+  t: "cmd";
+  id?: string;
+  token?: string;
+  proof?: string;
+  command: PlayOnCommand;
+};
 
 export type PlayOnVerdict =
   | { ok: true; command: PlayOnCommand }
@@ -58,6 +65,19 @@ function cleanPeer(row: unknown): TrustedPeer | null {
 export async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Shows that the sender holds the pairing token without sending it: the host is found by a name on
+ * the network that anyone can announce. Each challenge is good for one command.
+ */
+export function playOnProof(
+  tokenHash: string,
+  challenge: string,
+  id: string,
+  command: unknown,
+): Promise<string> {
+  return sign(tokenHash, `harbor-play-on-v1|${challenge}|${id}|${JSON.stringify(command)}`);
 }
 
 export function sameSecret(a: string, b: string): boolean {
@@ -132,8 +152,16 @@ export class HostTrustStore {
 
   async verify(peerId: string, token: string): Promise<boolean> {
     const row = this.peer(peerId);
-    if (!row || row.streamingOnly || !token) return false;
+    // Only releases without proofs send a token, and those never pair through the account.
+    if (!row || row.streamingOnly || row.synced || !token) return false;
     return sameSecret(await hashToken(token), row.tokenHash);
+  }
+
+  async verifyProof(frame: PlayOnFrame, challenge: string): Promise<boolean> {
+    const row = this.peer(str(frame.command.fromInstance));
+    if (!row || row.streamingOnly || !challenge) return false;
+    const expected = await playOnProof(row.tokenHash, challenge, str(frame.id), frame.command);
+    return sameSecret(str(frame.proof), expected);
   }
 
   private load(): void {
@@ -183,12 +211,13 @@ export function readPlayOnFrame(msg: unknown): PlayOnFrame | null {
   return m as unknown as PlayOnFrame;
 }
 
-/** Whether a Play-on command may act: the socket presented the phone remote key, or the token belongs to the sending peer. */
+/** Whether a Play-on command may act: the socket presented the phone remote key, or the proof or token belongs to the sending peer. */
 export async function verifyPlayOnFrame(
   msg: unknown,
   authed: boolean,
   store: HostTrustStore,
   controlAllowed: () => boolean,
+  challenge = "",
 ): Promise<PlayOnVerdict> {
   const m = (msg ?? {}) as Record<string, unknown>;
   const command = m.command as PlayOnCommand | undefined;
@@ -197,8 +226,11 @@ export async function verifyPlayOnFrame(
   }
   if (authed) return { ok: true, command };
   const token = str(m.token);
-  if (!token) return { ok: false, code: "not-paired" };
-  const ok = await store.verify(str(command.fromInstance), token);
+  const proven = !!str(m.proof);
+  if (!token && !proven) return { ok: false, code: "not-paired" };
+  const ok = proven
+    ? await store.verifyProof(m as unknown as PlayOnFrame, challenge)
+    : await store.verify(str(command.fromInstance), token);
   if (!ok) return { ok: false, code: "untrusted" };
   return controlAllowed() ? { ok: true, command } : { ok: false, code: "refused" };
 }

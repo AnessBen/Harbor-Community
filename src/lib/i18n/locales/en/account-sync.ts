@@ -46,6 +46,13 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Some lists are too long to sync. They stay on this device.",
   "Pair my devices automatically": "Pair my devices automatically",
+  "devices.connectionsOff": "Connections are off",
+  "devices.accountPaired": "Paired through your Harbor account",
+  "devices.accountPairedOn": "Paired through your Harbor account on {date}",
+  "devices.forgetHere": "Forget on this device",
+  "devices.forgetEverywhere": "Forget on all my devices",
+  "devices.forgetEverywhereHint":
+    "For a device you lost or sold: none of your devices connect to it until you pair it again.",
 };
 
 export default accountSync;

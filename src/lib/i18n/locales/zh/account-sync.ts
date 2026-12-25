@@ -42,6 +42,13 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "部分列表过长，无法同步，将保留在此设备上。",
   "Pair my devices automatically": "自动配对我的设备",
+  "devices.connectionsOff": "连接已关闭",
+  "devices.accountPaired": "已通过您的 Harbor 账户配对",
+  "devices.accountPairedOn": "已于 {date} 通过您的 Harbor 账户配对",
+  "devices.forgetHere": "在此设备上忘记",
+  "devices.forgetEverywhere": "在我的所有设备上忘记",
+  "devices.forgetEverywhereHint":
+    "适用于丢失或出售的设备：在您重新配对之前，您的任何设备都不会连接它。",
 };
 
 export default accountSync;

@@ -16,12 +16,18 @@ after(() => {
   server.close();
 });
 
-async function device(platform: string, id: string, name = "Sam", storage = ""): Promise<Device> {
+async function device(
+  platform: string,
+  id: string,
+  name = "Sam",
+  storage = "",
+  speed = 1,
+): Promise<Device> {
   const child = fork(
     fileURLToPath(new URL("./account-sync-device.ts", import.meta.url)),
     [server.url, platform, id.padEnd(32, "0"), name],
     {
-      env: { ...process.env, HARBOR_TEST_STORAGE: storage },
+      env: { ...process.env, HARBOR_TEST_STORAGE: storage, HARBOR_TEST_SPEED: String(speed) },
       execArgv: [
         "--import",
         "./scripts/node-test-environment.mjs",
@@ -502,4 +508,146 @@ test("another account never receives the last account's devices", async () => {
     .flatMap((r: any) => JSON.parse(r.body).writes.filter((w: any) => w.key === "account:devices"));
   assert.ok(sent.length > 0);
   for (const write of sent) assert.equal(Object.keys(write.value.items).length, 1);
+});
+
+const REAL_SERVER = !!process.env.HARBOR_SYNC_ROUTER;
+
+async function editDevices(account: string, edit: (items: Record<string, any>) => void) {
+  const headers = { authorization: `Bearer token-${account}`, "content-type": "application/json" };
+  const api = `${server.url}/themes/api/sync/v1`;
+  const { docs } = await (await fetch(`${api}/state`, { headers })).json();
+  const doc = docs.find((d: any) => d.key === "account:devices");
+  const value = structuredClone(doc.value);
+  edit(value.items);
+  const body = JSON.stringify({ writes: [{ key: doc.key, baseRev: doc.rev, value }] });
+  return (await fetch(`${api}/push`, { method: "POST", headers, body })).status;
+}
+
+test("broken entries in the device list neither pair nor stop the others", async () => {
+  const [tvA, tvB] = await household("s", "tv", "tv");
+  for (const d of [tvA, tvB]) await d.sync();
+  const status = await editDevices("s", (items) => {
+    items["broken-null"] = null;
+    items["broken-key"] = { name: "Fake", platform: "windows", pub: "04ff", at: Date.now() };
+    items["broken-time"] = { ...Object.values(items)[0], at: "soon" };
+  });
+  if (REAL_SERVER) {
+    assert.equal(status, 422, "the server refuses the list as a whole");
+    return;
+  }
+  const [tvC] = await household("s-new", "tv");
+  await tvC.run(`signIn("s")`);
+  for (const d of [tvC, tvA, tvB]) await d.sync();
+  const names = "host.hostTrustStore().peers().map((p) => p.peerId).sort()";
+  assert.deepEqual(
+    (await tvA.run(names)).map((id: string) => id.replace(/0+$/, "")),
+    ["s-new", "s1"],
+  );
+  assert.equal((await tvC.run(names)).length, 2);
+});
+
+test("a device cannot hide what it is called", async () => {
+  const [tvA, tvB] = await household("t", "tv", "tv");
+  for (const d of [tvA, tvB]) await d.sync();
+  const evil = "\u202eCP gnimaG\u202c" + "x".repeat(60);
+  await editDevices("t", (items) => {
+    items["t1".padEnd(32, "0")].name = evil;
+  });
+  await tvA.sync();
+  const [peer] = await tvA.run("host.hostTrustStore().peers()");
+  assert.equal(/\p{Cf}/u.test(peer.name), false);
+  assert.ok(peer.name.length <= 80);
+});
+
+test("a device is told when the account pairs another one, and only then", async () => {
+  const [tvA, tvB] = await household("u", "tv", "tv");
+  const listen =
+    "globalThis.seen = []; window.addEventListener('harbor:account-paired', (e) => seen.push(e.detail.names))";
+  await tvA.run(listen);
+  await tvA.sync();
+  assert.deepEqual(await tvA.run("seen"), []);
+  for (const d of [tvB, tvA, tvB, tvA, tvA]) await d.sync();
+  assert.deepEqual(await tvA.run("seen"), [["Harbor TV"]]);
+  // The same device with another key was not here before, as far as this one can tell.
+  const other =
+    "04" +
+    Buffer.from(await newPublicKey())
+      .toString("hex")
+      .slice(2);
+  await editDevices("u", (items) => {
+    items["u1".padEnd(32, "0")].pub = other;
+  });
+  await tvA.sync();
+  assert.equal((await tvA.run("seen")).length, 2);
+});
+
+async function newPublicKey(): Promise<ArrayBuffer> {
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+    "deriveBits",
+  ]);
+  return crypto.subtle.exportKey("raw", pair.publicKey);
+}
+
+test("a lost device is forgotten by every device until it is paired by hand again", async () => {
+  const devices = await household("v", "tv", "tv", "tv");
+  const [tvA, tvB, lost] = devices;
+  const lostId = "v2".padEnd(32, "0");
+  for (const d of [...devices, ...devices]) await d.sync();
+  const count = "host.hostTrustStore().peers().length";
+  assert.equal(await tvB.run(count), 2);
+  // B and the lost one had also been paired by hand, which the account normally leaves alone.
+  const byHand = `host.hostTrustStore().remember({ id: "${lostId}", name: "Lost", platform: "webos", version: "" }, "f".repeat(48), 5)`;
+  await tvB.run(byHand);
+  await tvA.run(
+    `cards.forgetDevice("${lostId}", { links: [], options: network.deviceOptions() }, true)`,
+  );
+  for (const d of [tvA, tvB, lost, tvA, tvB, lost]) await d.sync();
+  assert.deepEqual([await tvA.run(count), await tvB.run(count), await lost.run(count)], [1, 1, 0]);
+
+  // Pairing A with it again lifts it for the whole account.
+  await tvA.run(byHand.replace(", 5)", ", Date.now())"));
+  for (const d of [tvA, lost, tvB, lost, tvB]) await d.sync();
+  assert.equal(await tvB.run(count), 2);
+  assert.equal(await lost.run(count), 2);
+});
+
+/** Two devices of one account that sync on their own timers, a hundred times faster than real. */
+async function running(account: string): Promise<[Device, Device]> {
+  const pair = await Promise.all(
+    [0, 1].map((i) => device("desktop", `${account}${i}`, "Sam", "", 100)),
+  );
+  for (const d of pair) {
+    await d.run(`signIn(${JSON.stringify(account)}); scheduler.startProfileSync(); 1`);
+    await until(d, "status.getSyncStatus().everPulled");
+  }
+  return pair as [Device, Device];
+}
+
+async function until(d: Device, code: string, ms = 15_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!(await d.run(code))) {
+    assert.ok(Date.now() < end, `never happened: ${code}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+for (const trouble of ["offline", "hang", 500, 429]) {
+  test(`sync carries on by itself after ${trouble}`, async () => {
+    const [pc, laptop] = await running(`net-${trouble}`);
+    await pc.run(`net.state = ${JSON.stringify(trouble)}; net.requests = 0`);
+    await pc.run(`set({ hideSpoilers: true, uiScale: 1.4 })`);
+    await until(pc, "net.requests >= 2");
+    await pc.run(`net.state = "ok"; window.dispatchEvent(new Event("online"))`);
+    await until(laptop, "settings.hideSpoilers && settings.uiScale === 1.4");
+  });
+}
+
+test("what the server refused is sent again only once it has changed", async () => {
+  const [pc] = await household("w", "desktop");
+  for (let i = 0; i < 2; i += 1) await pc.sync();
+  await pc.run(`set({ uiScale: 1.3 }); net.state = 422; engine.queueChangedSections()`);
+  assert.equal((await pc.run("engine.runPush()")).ok, false);
+  assert.equal(await pc.run("engine.queueChangedSections()"), false);
+  await pc.run(`set({ uiScale: 1.5 }); net.state = "ok"`);
+  assert.equal(await pc.run("engine.queueChangedSections()"), true);
 });

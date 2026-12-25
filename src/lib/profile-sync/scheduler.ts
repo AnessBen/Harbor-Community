@@ -18,12 +18,15 @@ import { ACCOUNT_SCOPE, type SectionKey } from "./types";
  */
 const DEBOUNCE_MS = 2500;
 const PUSH_FLOOR_MS = 5000;
+const PUSH_RETRY_MS = 30_000;
 const PULL_INTERVAL_MS = 15 * 60000;
 /** How often a device on screen asks whether another one changed something. */
 const CHECK_INTERVAL_MS = 2 * 60000;
 const FOREGROUND_STALE_MS = 60000;
 /** Most stores do not report their changes, so they are compared with what was last sent. */
 const SCAN_INTERVAL_MS = 45_000;
+/** The system reports a connection a moment before names resolve on it. */
+const ONLINE_SETTLE_MS = 2000;
 const PULL_BACKOFF_MS = [8000, 30000, 120000, 600000];
 
 let started = false;
@@ -58,8 +61,18 @@ async function flush(): Promise<void> {
   busy = true;
   try {
     const outcome = await runPush();
-    if (outcome.ok) lastPushAt = Date.now();
-    else if (outcome.reason === "network") scheduleFlush(30000);
+    if (!outcome.ok) {
+      if (outcome.reason === "network") scheduleFlush(PUSH_RETRY_MS);
+      // Waits out the pause the server asked for, then sends what it did not refuse.
+      else if (outcome.reason !== "auth" && queueSize() > 0) scheduleFlush();
+    } else {
+      lastPushAt = Date.now();
+      // One request holds only so much, and a merge after a conflict still has to go up.
+      if (outcome.accepted + outcome.rejected > 0 && queueSize() > 0) scheduleFlush();
+    }
+  } catch (error) {
+    console.warn("[sync] push failed", error);
+    scheduleFlush(PUSH_RETRY_MS);
   } finally {
     busy = false;
     refreshQueueStatus();
@@ -102,6 +115,9 @@ async function pull(quick: boolean): Promise<void> {
     const outcome = await runPull(undefined, !full);
     ok = outcome.ok;
     if (!outcome.ok) reason = outcome.reason ?? "network";
+  } catch (error) {
+    // Without this one unexpected error would leave no next pull scheduled.
+    console.warn("[sync] pull failed", error);
   } finally {
     busy = false;
   }
@@ -199,15 +215,21 @@ export function startProfileSync(): () => void {
     if (Date.now() - lastPullAt() > FOREGROUND_STALE_MS) schedulePull(0, true);
   };
   const onHide = () => flushSyncNow();
+  const onOnline = () => {
+    pullFailures = 0;
+    schedulePull(ONLINE_SETTLE_MS);
+  };
   const onProfileChanged = () => schedulePull(0);
   const offAuthor = subscribeAuthor(() => schedulePull(0));
 
   window.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", onHide);
+  window.addEventListener("online", onOnline);
   window.addEventListener("harbor:active-profile-changed", onProfileChanged);
   cleanups.push(
     () => window.removeEventListener("visibilitychange", onVisibility),
     () => window.removeEventListener("pagehide", onHide),
+    () => window.removeEventListener("online", onOnline),
     () => window.removeEventListener("harbor:active-profile-changed", onProfileChanged),
     offAuthor,
   );

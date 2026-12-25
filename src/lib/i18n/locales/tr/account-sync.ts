@@ -45,6 +45,13 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Bazı listeler eşitlenemeyecek kadar uzun. Bu cihazda kalırlar.",
   "Pair my devices automatically": "Cihazlarımı otomatik eşleştir",
+  "devices.connectionsOff": "Bağlantılar kapalı",
+  "devices.accountPaired": "Harbor hesabınız üzerinden eşleştirildi",
+  "devices.accountPairedOn": "{date} tarihinde Harbor hesabınız üzerinden eşleştirildi",
+  "devices.forgetHere": "Bu cihazda unut",
+  "devices.forgetEverywhere": "Tüm cihazlarımda unut",
+  "devices.forgetEverywhereHint":
+    "Kaybettiğiniz veya sattığınız bir cihaz için: yeniden eşleştirene kadar hiçbir cihazınız ona bağlanmaz.",
 };
 
 export default accountSync;

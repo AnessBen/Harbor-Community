@@ -23,6 +23,12 @@ class MemoryStorage {
   }
 }
 
+const speed = Number(process.env.HARBOR_TEST_SPEED || 1);
+if (speed > 1) {
+  const now = Date.now.bind(Date);
+  const start = now();
+  Date.now = () => start + (now() - start) * speed;
+}
 const events = new EventTarget();
 const g = globalThis as Record<string, any>;
 g.localStorage = new MemoryStorage();
@@ -34,9 +40,10 @@ g.window = Object.assign(events, {
   localStorage: g.localStorage,
   sessionStorage: g.sessionStorage,
   location: { href: "http://localhost/", origin: "http://localhost", search: "", hostname: "x" },
-  setTimeout,
+  // Sync waits on window timers. Tests of those waits run them faster.
+  setTimeout: (fn: () => void, ms = 0) => setTimeout(fn, ms / speed),
   clearTimeout,
-  setInterval,
+  setInterval: (fn: () => void, ms = 0) => setInterval(fn, ms / speed),
   clearInterval,
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 });
@@ -53,8 +60,16 @@ if (platform === "phone") {
   Object.defineProperty(g, "navigator", { value: { userAgent: "iPhone" }, configurable: true });
 }
 const realFetch = globalThis.fetch;
-g.fetch = (input: string, init?: RequestInit) =>
-  realFetch(String(input).replace("https://harborcommunity.site", serverUrl), init);
+/** What the network does to the next requests: "ok", "offline", "hang" or an HTTP status. */
+const net = { state: "ok" as string | number, requests: 0 };
+g.fetch = (input: string, init?: RequestInit) => {
+  net.requests += 1;
+  if (net.state === "hang") return new Promise(() => {});
+  if (net.state === "offline") return Promise.reject(new TypeError("Failed to fetch"));
+  if (typeof net.state === "number")
+    return Promise.resolve(new Response("{}", { status: net.state }));
+  return realFetch(String(input).replace("https://harborcommunity.site", serverUrl), init);
+};
 
 const profileId = `p_${deviceId}_main`;
 localStorage.setItem("harbor.device.id", deviceId);
@@ -84,6 +99,7 @@ const { DEFAULT } = await import("@/lib/settings/defaults");
 const { configureLayoutStore } = await import("@/lib/layout-sync/store");
 const { configureRosterStore } = await import("@/lib/profile-sync/roster-store");
 const engine = await import("@/lib/profile-sync/engine");
+const scheduler = await import("@/lib/profile-sync/scheduler");
 await import("@/lib/layout-sync/register");
 const secrets = await import("@/lib/secret-store");
 const pairing = await import("@/lib/devices/account-pairing");
@@ -170,6 +186,8 @@ const ctx = {
   signIn,
   sync,
   engine,
+  net,
+  scheduler,
   pairing,
   trust,
   host,

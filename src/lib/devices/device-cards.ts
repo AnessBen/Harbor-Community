@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { forgetPairing, usePairedHarbors, type LanSelf } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isMobileDevice, isTvDevice, osClass } from "@/lib/platform";
-import { noteUnpaired } from "./unpaired";
+import { noteRemoved, noteUnpaired } from "./unpaired";
 import { configureDevices, deviceIdentity, useDevices, type Options } from "./network";
 
 export type DeviceCard = {
@@ -18,6 +18,8 @@ export type DeviceCard = {
   showP2p: boolean;
   canConnect: boolean;
   remote: boolean;
+  /** When the Harbor account paired it, unless it was paired by hand. */
+  syncedAt?: number;
   /** Address of a peer that lets this device edit its settings. */
   manageHost?: string;
 };
@@ -73,6 +75,7 @@ export function useDeviceCards(): DeviceCard[] {
       showProcessing: roles && (!!caps?.processor || processing),
       showP2p: roles && (!!caps?.ticket || p2p),
       canConnect,
+      syncedAt: [...paired, ...trusted].find((p) => p.peerId === id && p.synced)?.pairedAt,
       remote: links.some(([l, c]) => l.id === id && c.remote),
       manageHost: links.find(([l, c]) => l.id === id && c.manage)?.[0].host,
     };
@@ -87,11 +90,16 @@ export function connectDevice(id: string, options: Options) {
 export function unpairDevice(id: string) {
   noteUnpaired(id);
   forgetPairing(id);
+  hostTrustStore().forget(id);
 }
 
-export function forgetDevice(id: string, { links, options }: ReturnType<typeof useDevices>) {
+export function forgetDevice(
+  id: string,
+  { links, options }: ReturnType<typeof useDevices>,
+  everywhere = false,
+) {
+  if (everywhere) noteRemoved(id);
   unpairDevice(id);
-  hostTrustStore().forget(id);
   configureDevices({
     ...(options.engine === id ? { engine: "" } : {}),
     peers: options.peers.filter((peer) => peer !== id),

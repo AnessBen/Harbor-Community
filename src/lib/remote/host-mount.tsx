@@ -56,6 +56,7 @@ import {
   hostPairing,
   isTrustFrame,
   playOnRouter,
+  releaseChallenge,
   sendToRemoteClient,
 } from "./play-on-route";
 import {
@@ -541,7 +542,7 @@ export function RemoteHostMount() {
       if (!remoteFrameAllowed(msg, authed)) return;
       if (msg.t === "hello") {
         if (authed && msg.mangaScope === 1) scopedClients.add(clientId);
-        sendToRemoteClient(clientId, hostHello());
+        sendToRemoteClient(clientId, hostHello(clientId));
         pushSnapshot(true);
         return;
       }
@@ -606,13 +607,14 @@ export function RemoteHostMount() {
     void listen<{ action: string; clientId?: number }>("remote://client", (e) => {
       if (e.payload?.action === "join") {
         if (typeof e.payload.clientId === "number")
-          sendToRemoteClient(e.payload.clientId, hostHello());
+          sendToRemoteClient(e.payload.clientId, hostHello(e.payload.clientId));
         pushSnapshot(true);
       }
       if (e.payload?.action === "leave" && typeof e.payload.clientId === "number") {
         scopedClients.delete(e.payload.clientId);
         releaseDevice(e.payload.clientId);
         hostPairing().release(e.payload.clientId);
+        releaseChallenge(e.payload.clientId);
         releaseMangaDevice(e.payload.clientId);
       }
     }).then((u) => {

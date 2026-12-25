@@ -1,3 +1,4 @@
+import { codeProof, codeToken, pairExchange } from "./devices/key-agreement";
 import { PAIR_CODE_LEN, normalizePairCode, validToken } from "./lan-trust";
 import { randomHex, sameSecret, type PeerIdentity } from "./lan-trust-host";
 
@@ -18,6 +19,8 @@ export type PendingPairing = {
   code: string;
   expiresAt: number;
   misses: number;
+  /** Agreed with the other device for this pairing. Older versions of Harbor have none. */
+  secret?: string;
 };
 
 export type PairBeginReply =
@@ -138,12 +141,32 @@ export class HostPairing {
     return { ...scope, ok: true, expiresAt, len: PAIR_CODE_LEN };
   }
 
-  async submit(clientId: number, rawCode: unknown, proposed: unknown): Promise<PairCodeReply> {
+  /** Agrees on a secret with the device that asked and returns this side's public key. */
+  async exchange(clientId: number, peerPublicKey: unknown): Promise<string | null> {
+    const open = this.current();
+    if (!open || open.clientId !== clientId || typeof peerPublicKey !== "string") return null;
+    const own = await pairExchange();
+    const secret = await own?.agree(peerPublicKey);
+    if (!own || !secret) return null;
+    open.secret = secret;
+    return own.publicKey;
+  }
+
+  async submit(
+    clientId: number,
+    rawCode: unknown,
+    proposed: unknown,
+    proof?: unknown,
+  ): Promise<PairCodeReply> {
     const open = this.current();
     if (!open) return { ok: false, code: "expired" };
     if (open.clientId !== clientId) return { ok: false, code: "busy" };
-    const typed = typeof rawCode === "string" ? normalizePairCode(rawCode) : "";
-    if (!sameSecret(typed, open.code)) {
+    const { secret } = open;
+    // Once a secret is agreed, a code in the clear is no longer an answer.
+    const typed = secret ? proof : typeof rawCode === "string" ? normalizePairCode(rawCode) : "";
+    const wanted = secret ? await codeProof(secret, open.code) : open.code;
+    if (this.pending !== open) return { ok: false, code: "expired" };
+    if (typeof typed !== "string" || !sameSecret(typed, wanted)) {
       this.failures.record(this.now());
       open.misses += 1;
       // The miss that exhausts the host-wide budget closes the dialog; begin then answers busy until the window slides.
@@ -156,9 +179,10 @@ export class HostPairing {
       return { ok: false, code: "expired" };
     }
     this.set(null);
+    const offered = secret ? await codeToken(secret, open.code) : proposed;
     const adopted =
-      typeof proposed === "string" && proposed.length >= MIN_PROPOSED_TOKEN && validToken(proposed);
-    const token = adopted ? proposed : randomHex(24);
+      typeof offered === "string" && offered.length >= MIN_PROPOSED_TOKEN && validToken(offered);
+    const token = adopted ? offered : randomHex(24);
     await this.deps.store.remember(open.peer, token, this.now(), open.streamingOnly, open.clientId);
     const self = await this.deps.identity();
     return {

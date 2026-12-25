@@ -174,6 +174,7 @@ function DevicesPage() {
   const devices = useDevices();
   const { options } = devices;
   const { settings, update } = useSettings();
+  const connectionsOff = !isWebOsTv() && !settings.remoteControlEnabled;
   const cards = useDeviceCards();
   const kid = useActiveKid();
   const page = useRef<HTMLDivElement>(null);
@@ -224,19 +225,35 @@ function DevicesPage() {
     focusAction("keep");
   };
 
-  const forgetButtons = (id: string, name: string, forget: () => void) =>
+  const forgetButtons = (
+    id: string,
+    name: string,
+    forget: () => void,
+    forgetEverywhere?: () => void,
+  ) =>
     confirm === id ? (
       <>
         <Action name="keep" label={t("Cancel")} onPress={closeConfirm} />
         <Action
           danger
-          label={`${t("Forget")} ${name}`}
+          label={forgetEverywhere ? t("devices.forgetHere") : `${t("Forget")} ${name}`}
           onPress={() => {
             forget();
             setConfirm(undefined);
             focusAction("pair");
           }}
         />
+        {forgetEverywhere && (
+          <Action
+            danger
+            label={t("devices.forgetEverywhere")}
+            onPress={() => {
+              forgetEverywhere();
+              setConfirm(undefined);
+              focusAction("pair");
+            }}
+          />
+        )}
       </>
     ) : (
       <Action name={`forget:${id}`} label={t("Forget")} onPress={() => askForget(id)} />
@@ -249,9 +266,26 @@ function DevicesPage() {
         key={id}
         icon={card.external ? Server : deviceIcon(card.platform)}
         name={name}
-        status={!id ? t("devices.local") : card.connected ? t("Connected") : t("Offline")}
+        status={
+          !id
+            ? t("devices.local")
+            : card.connected
+              ? t("Connected")
+              : connectionsOff && !card.external
+                ? t("devices.connectionsOff")
+                : t("Offline")
+        }
         on={!id || card.connected}
       >
+        {card.syncedAt !== undefined && (
+          <p className="mt-1 text-[0.85em] text-ink-muted">
+            {confirm === id
+              ? t("devices.forgetEverywhereHint")
+              : t("devices.accountPairedOn", {
+                  date: new Date(card.syncedAt).toLocaleDateString(),
+                })}
+          </p>
+        )}
         {(card.showProcessing || card.showP2p) && (
           <div className="mt-3">
             {card.showProcessing && (
@@ -272,7 +306,10 @@ function DevicesPage() {
           </div>
         )}
         {id && (
-          <div className="mt-auto flex flex-wrap gap-3 pt-5">
+          <div
+            // Equal widths, so Left and Right leave the choices for the next card.
+            className={`mt-auto flex gap-3 pt-5 ${confirm === id ? "flex-col" : "flex-wrap"}`}
+          >
             {!kid && !card.external && card.remote && confirm !== id && (
               <Action
                 label={t("Remote")}
@@ -290,7 +327,12 @@ function DevicesPage() {
                 }}
               />
             )}
-            {forgetButtons(id, name, () => forgetDevice(id, devices))}
+            {forgetButtons(
+              id,
+              name,
+              () => forgetDevice(id, devices),
+              card.syncedAt === undefined ? undefined : () => forgetDevice(id, devices, true),
+            )}
           </div>
         )}
       </Card>

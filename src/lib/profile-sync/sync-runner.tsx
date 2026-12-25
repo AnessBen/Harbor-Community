@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AccountPairedToast } from "@/components/account-paired-toast";
 import "@/lib/layout-sync/register";
 import {
   prepareAccountPairing,
@@ -54,7 +55,7 @@ function runAccountPairing(): () => void {
   };
 }
 
-/** Mount once, high in the tree, inside ProfilesProvider. Renders nothing. */
+/** Mount once, high in the tree, inside ProfilesProvider. */
 export function ProfileSyncRunner() {
   useEffect(() => {
     let stop: (() => void) | null = null;
@@ -74,5 +75,5 @@ export function ProfileSyncRunner() {
       stop?.();
     };
   }, []);
-  return null;
+  return <AccountPairedToast />;
 }

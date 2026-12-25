@@ -46,6 +46,13 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Некоторые списки слишком длинные для синхронизации. Они остаются на этом устройстве.",
   "Pair my devices automatically": "Связывать мои устройства автоматически",
+  "devices.connectionsOff": "Подключения выключены",
+  "devices.accountPaired": "Связано через ваш аккаунт Harbor",
+  "devices.accountPairedOn": "Связано через ваш аккаунт Harbor {date}",
+  "devices.forgetHere": "Забыть на этом устройстве",
+  "devices.forgetEverywhere": "Забыть на всех моих устройствах",
+  "devices.forgetEverywhereHint":
+    "Для потерянного или проданного устройства: ни одно из ваших устройств не подключится к нему, пока вы не свяжете его снова.",
 };
 
 export default accountSync;

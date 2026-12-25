@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { REMOTE_PROTO, REMOTE_WS_PATH } from "@/lib/remote/protocol";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { codeProof, codeToken, pairExchange } from "@/lib/devices/key-agreement";
 import { notePaired } from "@/lib/devices/unpaired";
 import { hostTrustStore } from "./lan-trust-host";
 
@@ -30,9 +31,17 @@ export type PairedHarbor = {
   pairedAt: number;
   /** Came from the Harbor account instead of a code. */
   synced?: boolean;
+  /** Takes a proof instead of the token (`playOnProof`), so the token is never sent to it again. */
+  proofs?: boolean;
 };
 
-export type LanTrustHello = { t: "hello"; proto: number; server: string; trust?: string };
+export type LanTrustHello = {
+  t: "hello";
+  proto: number;
+  server: string;
+  trust?: string;
+  challenge?: string;
+};
 
 export type LanTrustAck = {
   streamingOnly?: boolean;
@@ -44,6 +53,7 @@ export type LanTrustAck = {
   adopted?: boolean;
   expiresAt?: number;
   len?: number;
+  pub?: string;
   peer?: Partial<LanSelf>;
 };
 
@@ -73,6 +83,7 @@ function sane(row: unknown): PairedHarbor | null {
     host: typeof r.host === "string" ? r.host : "",
     pairedAt: typeof r.pairedAt === "number" ? r.pairedAt : 0,
     ...(r.synced === true ? { synced: true } : {}),
+    ...(r.proofs === true ? { proofs: true } : {}),
   };
 }
 
@@ -184,6 +195,10 @@ export function readTrustFrame(raw: string): LanTrustServerFrame | null {
   }
 }
 
+export function validChallenge(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
+}
+
 // The sender proposes its token inside the inbound pair frame, which only the host reads, so it never rides a broadcast ack.
 function proposeToken(): string {
   const buf = new Uint8Array(24);
@@ -241,6 +256,7 @@ export class LanPairSession {
   private readonly self: LanSelf | null;
 
   private readonly streamingOnly: boolean;
+  private secret: string | null = null;
   constructor(target: TrustPeerRef, self: LanSelf | null, streamingOnly = false) {
     this.streamingOnly = streamingOnly;
     this.target = target;
@@ -256,6 +272,7 @@ export class LanPairSession {
     const connected = await this.connect();
     if (connected) return { ok: false, code: connected };
     try {
+      const own = await pairExchange();
       const ack = await this.ask(
         {
           t: "pair",
@@ -263,6 +280,7 @@ export class LanPairSession {
           step: "begin",
           ...(this.streamingOnly ? { streamingOnly: true } : {}),
           peer: this.identity(),
+          ...(own ? { pub: own.publicKey } : {}),
         },
         BEGIN_MS,
       );
@@ -271,6 +289,7 @@ export class LanPairSession {
         this.close();
         return { ok: false, code: "refused" };
       }
+      this.secret = (await own?.agree(ack.pub)) ?? null;
       const expiresAt = typeof ack.expiresAt === "number" ? ack.expiresAt : 0;
       const asked = typeof ack.len === "number" ? Math.round(ack.len) : PAIR_CODE_LEN;
       const len = asked >= 4 && asked <= 16 ? asked : PAIR_CODE_LEN;
@@ -284,16 +303,19 @@ export class LanPairSession {
     const clean = normalizePairCode(code);
     if (!clean) return { ok: false, code: "badCode" };
     if (this.dead || !this.socket) return { ok: false, code: "gone" };
-    const proposed = proposeToken();
+    const { secret } = this;
     try {
+      const proposed = secret ? await codeToken(secret, clean) : proposeToken();
+      const answer = secret
+        ? { proof: await codeProof(secret, clean) }
+        : { code: clean, token: proposed };
       const ack = await this.ask(
         {
           t: "pair",
           proto: LAN_TRUST_PROTO,
           step: "code",
-          code: clean,
+          ...answer,
           peer: this.identity(),
-          token: proposed,
         },
         SUBMIT_MS,
       );
@@ -318,6 +340,7 @@ export class LanPairSession {
         version: typeof ack.peer?.version === "string" ? ack.peer.version : "",
         host: this.target.host,
         pairedAt: Date.now(),
+        ...(validChallenge(this.hello?.challenge) ? { proofs: true } : {}),
       };
       // An LG TV cannot be dialled, so it connects here and this side only has to trust it.
       if (record.platform === "webos")
