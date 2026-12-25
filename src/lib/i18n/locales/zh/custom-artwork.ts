@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "更换海报",
+  "poster.confirm": "确认更改",
+  "poster.restore": "恢复默认",
+  "poster.empty": "没有其他海报",
   "artwork.title": "加载与启动画面",
   "artwork.hint": "使用 Lottie 动画、GIF 或图片。最大 8 MB。",
   "artwork.loading": "加载动画",
