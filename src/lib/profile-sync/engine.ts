@@ -64,6 +64,10 @@ export type PushOutcome =
   | { ok: false; reason: SyncErrorKind };
 
 let rateLimitedUntil = 0;
+/** Sections too long to send, with the value that was, so they are not retried until it changes. */
+const oversized = new Map<string, string>();
+/** Record sections sent without their oldest entries, which stay here only. */
+const shortened = new Set<string>();
 
 export function rateLimitRemaining(now: number): number {
   return Math.max(0, rateLimitedUntil - now);
@@ -351,10 +355,14 @@ function prepareWrites(): Prepared[] {
     }
     const bytes = byteLength(serialized);
     if (bytes > sectionLimit(parsed.section)) {
-      park(key, value, revOf(key));
+      if (!oversized.has(key) && !adapter.parkOnAdopt) park(key, value, revOf(key));
+      oversized.set(key, serialized);
       dropFromQueue(key);
       continue;
     }
+    oversized.delete(key);
+    if ((value as { partial?: unknown } | null)?.partial === true) shortened.add(key);
+    else shortened.delete(key);
     out.push({
       write: { key, baseRev, value },
       serialized,
@@ -363,6 +371,7 @@ function prepareWrites(): Prepared[] {
       bytes,
     });
   }
+  patchSyncStatus({ tooLarge: oversized.size + shortened.size > 0 });
   return capPush(out);
 }
 
@@ -480,7 +489,8 @@ export async function runPush(): Promise<PushOutcome> {
       if ("value" in entry.write && sectionAdapter(entry.section)?.merge) {
         saveBase(key, entry.write.value);
       }
-      clearParked(key);
+      // The settings a device had before joining stay restorable until they are used or replaced.
+      if (!sectionAdapter(entry.section)?.parkOnAdopt) clearParked(key);
       dropFromQueue(key);
       accepted += 1;
       continue;
@@ -503,7 +513,9 @@ export function queueChangedSections(): boolean {
     const profileId = resolveProfileId(scope, section);
     if (!adapter || profileId == null) return;
     const value = safeRead(adapter.read, profileId);
-    if (isStructurallyEmpty(value) || matchesSent(key, serialize(value))) return;
+    if (isStructurallyEmpty(value)) return;
+    const serialized = serialize(value);
+    if (matchesSent(key, serialized) || oversized.get(key) === serialized) return;
     enqueueDirty(key);
     changed = true;
   };

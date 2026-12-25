@@ -297,6 +297,13 @@ export function BpSettingsPane({
           {updates.update && <DeviceReleaseQr update={updates.update} />}
         </div>
       )}
+      {cat === "sync" && (
+        <p className="max-w-[56ch] text-[clamp(14px,1.9vh,21px)] text-ink-muted">
+          {t(
+            "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.",
+          )}
+        </p>
+      )}
       {cat === "subtitles" && <SubtitlePreview s={s} t={t} />}
       {cat === "home" && <HomePreview mode={s.homeMode} />}
       {cat === "theme" && <ThemePreview />}

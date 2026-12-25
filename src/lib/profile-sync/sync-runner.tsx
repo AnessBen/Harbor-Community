@@ -5,6 +5,7 @@ import {
   refreshAccountPairings,
   registerDevicesSection,
 } from "@/lib/devices/account-pairing";
+import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { deviceOptions, subscribeDevices } from "@/lib/devices/network";
 import { subscribeUnpaired } from "@/lib/devices/unpaired";
 import { subscribeSecretsSettled } from "@/lib/secret-store";
@@ -56,11 +57,21 @@ function runAccountPairing(): () => void {
 /** Mount once, high in the tree, inside ProfilesProvider. Renders nothing. */
 export function ProfileSyncRunner() {
   useEffect(() => {
-    const stopSync = runProfileSync();
-    const stopPairing = runAccountPairing();
+    let stop: (() => void) | null = null;
+    let left = false;
+    // The theme in use is read by its id, so the saved themes have to be there first.
+    void hydrateCustomThemes().finally(() => {
+      if (left) return;
+      const stopSync = runProfileSync();
+      const stopPairing = runAccountPairing();
+      stop = () => {
+        stopPairing();
+        stopSync();
+      };
+    });
     return () => {
-      stopPairing();
-      stopSync();
+      left = true;
+      stop?.();
     };
   }, []);
   return null;

@@ -1,4 +1,5 @@
 import type { Settings } from "@/lib/settings/types";
+import { withLocalImages, withoutLocalImages } from "./local-images";
 import { SETTING_SCOPES } from "./scopes";
 
 export type PrefsDoc = { v: 1; fields: Record<string, unknown> };
@@ -15,8 +16,12 @@ export function fieldsOf(scope: SyncedScope): Array<keyof Settings> {
   return scope === "shared" ? SHARED_FIELDS : PLATFORM_FIELDS;
 }
 
+/** Settings with pictures the user chose, which may be files or carry a key. */
+const PICTURED = new Set<keyof Settings>(["homeRows", "libraryGroups"]);
+
 /** The background image and custom font are files on this device, so only the rest of a theme travels. */
 function outgoing(key: keyof Settings, value: unknown): unknown {
+  if (PICTURED.has(key)) return withoutLocalImages(value);
   if (key !== "theme" || !value || typeof value !== "object") return value;
   const { backgroundImage: _image, customFontId: _font, ...theme } = value as Settings["theme"];
   return theme;
@@ -71,8 +76,11 @@ export function patchFromPrefs(
             backgroundImage: current.theme.backgroundImage,
             customFontId: current.theme.customFontId,
           }
-        : next;
-    if (JSON.stringify(value) !== JSON.stringify(now)) patch[key] = value;
+        : PICTURED.has(key)
+          ? withLocalImages(next, now)
+          : next;
+    const changed = JSON.stringify(outgoing(key, value)) !== JSON.stringify(outgoing(key, now));
+    if (changed) patch[key] = value;
   }
   return patch as Partial<Settings>;
 }

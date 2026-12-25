@@ -116,6 +116,7 @@ test("Big Picture remote focuses Select without sending, activates on click and 
       "@/components/device-center": {},
       "@/components/device-icon": {},
       "@/lib/big-picture": {},
+      "@/lib/devices/account-pairing": {},
       "@/lib/devices/device-cards": {},
       "@/lib/devices/network": {},
       "@/lib/parental": {},

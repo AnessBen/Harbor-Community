@@ -1,3 +1,4 @@
+import accountSync from "./zh/account-sync";
 import letterboxd from "./zh/letterboxd";
 import profilePrivacy from "./zh/profile-privacy";
 import readerTools from "./zh/reader-tools";
@@ -444,6 +445,7 @@ const zh: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default zh;

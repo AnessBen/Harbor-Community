@@ -1,3 +1,4 @@
+import accountSync from "./es/account-sync";
 import letterboxd from "./es/letterboxd";
 import profilePrivacy from "./es/profile-privacy";
 import readerTools from "./es/reader-tools";
@@ -491,6 +492,7 @@ const es: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default es;

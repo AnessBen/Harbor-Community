@@ -233,6 +233,9 @@ import { QueueBasket } from "@/components/queue-basket/queue-basket";
 
 // Keep the Music UI outside the core startup graph. These chunks are not loaded
 // at all when the installer reports Music as unavailable.
+const SyncCopyOffer = lazy(() =>
+  import("@/components/sync-copy-offer").then((m) => ({ default: m.SyncCopyOffer })),
+);
 const MusicDock = lazy(() =>
   import("@/components/music/music-dock").then((m) => ({ default: m.MusicDock })),
 );
@@ -744,7 +747,14 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       <StatsSyncRunner />
                                                       <FeaturedListsSyncRunner />
                                                       <RatingsSyncRunner />
-                                                      {!isRemoteRoute() && <ProfileSyncRunner />}
+                                                      {!isRemoteRoute() && (
+                                                        <>
+                                                          <ProfileSyncRunner />
+                                                          <Suspense fallback={null}>
+                                                            <SyncCopyOffer />
+                                                          </Suspense>
+                                                        </>
+                                                      )}
                                                       <ActivitySyncRunner />
                                                     </AfterFirstPaint>
                                                     <AfterFirstPaint>

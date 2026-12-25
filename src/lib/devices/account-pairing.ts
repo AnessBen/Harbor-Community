@@ -127,6 +127,11 @@ async function applyDevices(): Promise<void> {
   }
 }
 
+/** Exactly what is uploaded about this device, or null while pairing sync is off. */
+export function accountDeviceRecord(): AccountDevice | null {
+  return record(Date.now());
+}
+
 /** Re-applies after sign-in, sign-out or a change of the switches. Runs one at a time. */
 export function refreshAccountPairings(): Promise<void> {
   applying = applying.then(applyDevices).catch((error) => {
@@ -136,9 +141,13 @@ export function refreshAccountPairings(): Promise<void> {
 }
 
 /** Only installed apps and the LG app join: a browser tab has no lasting identity to pair with. */
+export function supportsAccountPairing(): boolean {
+  return isTauri() || isWebOsTv();
+}
+
 export async function prepareAccountPairing(): Promise<boolean> {
   if (self) return true;
-  if (!isTauri() && !isWebOsTv()) return false;
+  if (!supportsAccountPairing()) return false;
   const [identity, pub] = await Promise.all([deviceIdentity(), devicePublicKey()]);
   if (!pub || !identity.id) return false;
   self = { id: identity.id, name: identity.name, platform: identity.platform, pub };

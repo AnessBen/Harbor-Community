@@ -105,6 +105,8 @@ export type SyncStatus = {
   lastPullAt: number;
   lastPushAt: number;
   lastError: SyncErrorKind;
+  /** Something is over the size the account accepts, so all or part of it stays here. */
+  tooLarge: boolean;
 };
 
 /**

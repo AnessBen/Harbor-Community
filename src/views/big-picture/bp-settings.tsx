@@ -26,6 +26,7 @@ import {
   type BpPane,
 } from "./bp-settings-catalog";
 import { useBpSettingsWriter } from "./bp-settings-commit";
+import { BpSyncRows } from "./bp-sync-rows";
 import { BpNativePicture } from "./bp-native-picture";
 import { BpSettingsPane } from "./bp-settings-pane";
 import {
@@ -163,6 +164,8 @@ export function BpSettings() {
           ))
         ) : cat === "devices" ? (
           <DevicePanel bigPicture />
+        ) : cat === "sync" ? (
+          <BpSyncRows />
         ) : cat === "updates" ? (
           <BpActionRow
             index={0}

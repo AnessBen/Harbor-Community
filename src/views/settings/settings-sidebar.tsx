@@ -443,10 +443,9 @@ export function SettingsSidebar({
                             if (isMobilePhoneLayout() && !phoneSectionAvailable(id, tab.id))
                               return false;
                             if (id === "account") {
-                              return (
-                                tab.id !==
-                                (settings.accountProvider === "nuvio" ? "stremio" : "nuvio")
-                              );
+                              return settings.accountProvider === "nuvio"
+                                ? tab.id !== "stremio" && tab.id !== "sync"
+                                : tab.id !== "nuvio";
                             }
                             return native || id !== "theme" || tab.id !== "window";
                           });

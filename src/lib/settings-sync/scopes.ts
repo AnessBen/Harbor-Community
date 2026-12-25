@@ -577,7 +577,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   seekDotHover: "platform",
   seekDotSize: "platform",
   seekDotImage: "device",
-  customCss: "platform",
+  customCss: "device",
   customJs: "device",
   customHtml: "device",
   webhooks: "device",

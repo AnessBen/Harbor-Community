@@ -101,6 +101,7 @@ test("joining an account keeps this device's old settings to restore", async () 
   await laptop.run("set({ uiScale: 0.8 })");
   await pc.sync();
   await laptop.sync();
+  await laptop.sync();
   assert.equal(await laptop.run("settings.uiScale"), 1.5);
   const kept = await laptop.run("parked.allParked().filter((p) => p.section === 'prefs.desktop')");
   assert.equal(kept[0].value.fields.uiScale, 0.8);
@@ -249,4 +250,198 @@ test("nothing keeps being sent once devices agree", async () => {
     (r: any) => r.path.endsWith("/push") && r.user === "k",
   ).length;
   assert.equal(later, before);
+});
+
+const THEME = `{ id: "user:mine-1", name: "Mine", blurb: "", swatch: ["#111111", "#222222", "#333333"], tokens: Object.fromEntries(["canvas","surface","elevated","raised","ink","ink-muted","ink-subtle","edge","edge-soft","accent","accent-soft","danger"].map((k) => ["--color-" + k, "#123456"])), js: "stealEverything()", css: "body{}", html: "<b></b>", background: { image: "https://example.com/a.jpg?key=PRIVATEKEY" } }`;
+
+test("a custom theme and player bar follow to the same kind of device, without the theme's code", async () => {
+  const [pc, laptop, phone] = await household("l", "desktop", "desktop", "phone");
+  for (const d of [pc, laptop, phone]) await d.sync();
+  await pc.run(
+    `themes.saveCustomTheme(${THEME}); set({ theme: { ...settings.theme, preset: "user:mine-1" } })`,
+  );
+  await pc.run(
+    `const c = chrome.readPlayerChromeConfig("default"); chrome.writePlayerChromeConfig("default", { ...c, options: { ...c.options, volumeStyle: "stepper" }, customIcons: { "play-pause:play": "data:image/png;base64,SECRETICON" } })`,
+  );
+  for (const d of [pc, laptop, phone, pc, laptop]) await d.sync();
+  const theme = await laptop.run(`themes.getCustomThemes()[0]`);
+  assert.equal(await laptop.run("settings.theme.preset"), "user:mine-1");
+  assert.equal(theme.tokens["--color-accent"], "#123456");
+  for (const code of ["js", "css", "html", "background"]) assert.equal(theme[code], undefined);
+  assert.equal(await pc.run("themes.getCustomThemes()[0].js"), "stealEverything()");
+  const volume = `chrome.readPlayerChromeConfig("default").options.volumeStyle`;
+  assert.equal(await laptop.run(volume), "stepper");
+  assert.notEqual(await phone.run(volume), "stepper");
+  assert.equal(await phone.run("themes.getCustomThemes().length"), 0);
+  for (const secret of ["stealEverything", "PRIVATEKEY", "SECRETICON"]) {
+    assert.ok(!server.requests.some((r: any) => r.body.includes(secret)), secret);
+  }
+  const sent = () =>
+    server.requests.filter((r: any) => r.path.endsWith("/push") && r.user === "l").length;
+  const before = sent();
+  for (const d of [pc, laptop, phone, pc, laptop]) await d.sync();
+  assert.equal(sent(), before);
+});
+
+test("applying everything keeps each platform's own player bar", async () => {
+  const [pc, phone] = await household("m", "desktop", "phone");
+  const style = (value: string) =>
+    `const c = chrome.readPlayerChromeConfig("default"); chrome.writePlayerChromeConfig("default", { ...c, options: { ...c.options, volumeStyle: "${value}" } })`;
+  await phone.run(style("icon-only"));
+  await phone.sync();
+  await pc.run(style("vertical"));
+  await pc.run(
+    `themes.saveCustomTheme(${THEME}); set({ uiScale: 1.3, theme: { ...settings.theme, preset: "user:mine-1" } })`,
+  );
+  await pc.sync();
+  await pc.run("globalThis.undo = apply.applyToAll()");
+  for (const d of [pc, phone]) await d.sync();
+  assert.deepEqual(
+    await phone.run(
+      `[settings.uiScale, settings.theme.preset, chrome.readPlayerChromeConfig("default").options.volumeStyle]`,
+    ),
+    [1.3, "user:mine-1", "icon-only"],
+  );
+  await pc.run("apply.undoApplyToAll(globalThis.undo)");
+  for (const d of [pc, phone]) await d.sync();
+  assert.equal(await phone.run("settings.uiScale"), 1);
+  assert.notEqual(await phone.run("settings.theme.preset"), "user:mine-1");
+});
+
+test("the first phone is offered the computer's settings, once, and can go back", async () => {
+  const [pc, phone] = await household("n", "desktop", "phone");
+  await pc.run("set({ uiScale: 1.6 })");
+  await pc.sync();
+  assert.equal(await pc.run("copy.shouldOfferCopy()"), false);
+  await phone.run("set({ uiScale: 0.9 })");
+  await phone.sync();
+  assert.equal(await phone.run("copy.shouldOfferCopy()"), true);
+  assert.equal(
+    await phone.run(`copy.copyFromPlatform("desktop"); copy.dismissCopyOffer(); settings.uiScale`),
+    1.6,
+  );
+  assert.equal(await phone.run("copy.shouldOfferCopy()"), false);
+  await phone.sync();
+  assert.equal(await phone.run("copy.restoreReplacedSettings(); settings.uiScale"), 0.9);
+  await pc.sync();
+  assert.equal(await pc.run("settings.uiScale"), 1.6);
+});
+
+test("the account cannot change settings that belong to the device, or bring keys", async () => {
+  const [pc, laptop] = await household("o", "desktop", "desktop");
+  await pc.sync();
+  await laptop.sync();
+  const state = await pc.run("engine.runPull()");
+  assert.equal(state.ok, true);
+  await pc.run(`localStorage.setItem("x", "1")`);
+  const auth = { authorization: "Bearer token-o", "content-type": "application/json" };
+  const docs = (
+    await (await fetch(`${server.url}/themes/api/sync/v1/state`, { headers: auth })).json()
+  ).docs;
+  const doc = docs.find((d: any) => d.key.endsWith(":prefs.desktop"));
+  const value = {
+    v: 1,
+    fields: {
+      ...doc.value.fields,
+      tmdbKey: "EVIL",
+      mpvPath: "evil.exe",
+      uiScale: "wide",
+      posterRadius: 7,
+    },
+  };
+  await fetch(`${server.url}/themes/api/sync/v1/push`, {
+    method: "POST",
+    headers: auth,
+    body: JSON.stringify({ writes: [{ key: doc.key, baseRev: doc.rev, value }] }),
+  });
+  await laptop.sync();
+  assert.deepEqual(
+    await laptop.run("[settings.tmdbKey, settings.uiScale, settings.posterRadius]"),
+    ["", 1, 7],
+  );
+  assert.notEqual(await laptop.run("settings.mpvPath ?? ''"), "evil.exe");
+});
+
+test("a list too long for the account stays here, is reported, and does not block the rest", async () => {
+  const [pc, phone] = await household("q", "desktop", "phone");
+  await pc.run(
+    `const l = lists.createList("Huge"); localStorage.setItem("harbor.collections.v1", JSON.stringify([{ id: "c1", name: "x", description: "y".repeat(200000), createdAt: 1, updatedAt: 1, items: [] }])); set({ hideSpoilers: true })`,
+  );
+  await pc.sync();
+  await phone.sync();
+  assert.equal(await pc.run("status.getSyncStatus().tooLarge"), true);
+  assert.equal(await pc.run(`JSON.parse(localStorage.getItem("harbor.collections.v1")).length`), 1);
+  assert.equal(await phone.run("settings.hideSpoilers"), true);
+  assert.deepEqual(await phone.run("lists.readLists().map((l) => l.name)"), ["Huge"]);
+});
+
+test("uploads hold only the documented fields", async () => {
+  const [tv] = await household("r", "tv");
+  await tv.sync();
+  assert.deepEqual(Object.keys(await tv.run("pairing.accountDeviceRecord()")).sort(), [
+    "at",
+    "name",
+    "platform",
+    "pub",
+  ]);
+  const writes = server.requests
+    .filter((r: any) => r.user === "r" && r.path.endsWith("/push"))
+    .flatMap((r: any) => JSON.parse(r.body).writes);
+  const sections = new Set(writes.map((w: any) => w.key.split(":").pop()));
+  for (const section of sections) {
+    assert.match(
+      section as string,
+      /^(profiles|devices|watchedby|prefs\.(shared|tv)|lists|collections|collrows|pinned|manga|mangalists|mangafav)$/,
+    );
+  }
+  const { SETTING_SCOPES } = await import("../src/lib/settings-sync/scopes");
+  for (const write of writes) {
+    const [, , scope] = /:prefs\.(shared)?(.*)$/.exec(write.key)
+      ? ["", "", write.key.endsWith("shared") ? "shared" : "platform"]
+      : [];
+    if (!scope) continue;
+    for (const field of Object.keys(write.value.fields)) {
+      if (field.startsWith("layout.") || field === "customTheme") continue;
+      assert.equal((SETTING_SCOPES as Record<string, string>)[field], scope, field);
+    }
+  }
+  const keyish = Object.entries(SETTING_SCOPES).filter(
+    ([k]) => /key$|token|secret|password|cookie/i.test(k) && !/^hotkey|tabHotkey/i.test(k),
+  );
+  for (const [name, scope] of keyish)
+    assert.ok(scope === "secret" || scope === "device", `${name} is ${scope}`);
+});
+
+test("pictures that are files or carry a key stay on the device that has them", async () => {
+  const { readFields, patchFromPrefs } = await import("../src/lib/settings-sync/fields");
+  const { DEFAULT } = await import("../src/lib/settings/defaults");
+  const folder = (id: string, cover: string | null) => ({
+    id,
+    title: id,
+    coverImageUrl: cover,
+    focusGifUrl: null,
+    tileShape: "POSTER" as const,
+  });
+  const rows = (title: string, covers: Array<string | null>) => ({
+    ...DEFAULT,
+    homeRows: {
+      ...DEFAULT.homeRows,
+      customSources: [{ id: "row", title, folders: covers.map((c, i) => folder(`f${i}`, c)) }],
+    },
+  });
+  const open = "https://images.example.com/a.jpg";
+  const keyed = "https://images.example.com/a.jpg?api_key=q7x9";
+  const mine = rows("Mine", [open, keyed, "data:image/png;base64,AAAA"]);
+  const sent = readFields(mine, "platform");
+  const text = JSON.stringify(sent);
+  assert.ok(text.includes(open));
+  assert.ok(!text.includes("q7x9") && !text.includes("base64"));
+  assert.deepEqual(patchFromPrefs(mine, sent, "platform"), {});
+  const renamed = readFields(rows("Renamed", [null, keyed, keyed]), "platform");
+  const row = patchFromPrefs(mine, renamed, "platform").homeRows!.customSources[0];
+  assert.equal(row.title, "Renamed");
+  assert.deepEqual(
+    row.folders.map((f) => f.coverImageUrl),
+    [null, keyed, "data:image/png;base64,AAAA"],
+  );
 });

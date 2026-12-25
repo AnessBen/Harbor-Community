@@ -5,9 +5,10 @@ import { syncIdFor } from "@/lib/profile-sync/id-map";
 import { isHydrated } from "@/lib/profile-sync/revs";
 import { markSectionDirty } from "@/lib/profile-sync/scheduler";
 import type { Settings } from "@/lib/settings/types";
+import { crossPlatformFields } from "./copy-platform";
 import { parsePrefs } from "./fields";
 import { SYNC_PLATFORMS, prefsSection, syncPlatform, type SyncPlatform } from "./platform";
-import { readRemotePrefs, writeRemotePrefs } from "./prefs-sections";
+import { THEME_FIELD, readRemotePrefs, writeRemotePrefs } from "./prefs-sections";
 import { SETTING_SCOPES } from "./scopes";
 
 /** What one "Apply to all devices" replaced, per platform, so it can be put back. */
@@ -41,21 +42,29 @@ export function applyToAll(keys?: ReadonlyArray<keyof Settings>): AppliedToAll |
   if (!canApplyToAll(profileId)) return null;
   const mine = parsePrefs(sectionAdapter(prefsSection(syncPlatform()))?.read(profileId));
   if (!mine) return null;
-  const applied = keys
+  const applied: Record<string, unknown> = keys
     ? Object.fromEntries(
         keys
           .filter((key) => SETTING_SCOPES[key] === "platform" && key in mine.fields)
           .map((key) => [key, mine.fields[key]]),
       )
-    : mine.fields;
+    : crossPlatformFields(mine.fields);
+  // A custom theme is only a name elsewhere without its definition.
+  if ("theme" in applied && THEME_FIELD in mine.fields) {
+    applied[THEME_FIELD] = mine.fields[THEME_FIELD];
+  }
   const before: AppliedToAll["before"] = {};
   for (const platform of otherPlatforms()) {
-    const fields = readRemotePrefs(profileId, platform)?.fields ?? {};
-    const changed = Object.keys(applied).filter((key) => !same(fields[key], applied[key]));
+    // A kind of device the account has never seen starts with its own settings and may copy later.
+    const fields = readRemotePrefs(profileId, platform)?.fields;
+    if (!fields || Object.keys(fields).length === 0) continue;
+    const changed = Object.keys(applied).filter(
+      (key) => (key in fields || key === THEME_FIELD) && !same(fields[key], applied[key]),
+    );
     if (changed.length === 0) continue;
-    if (!writeRemotePrefs(profileId, platform, { v: 1, fields: { ...fields, ...applied } })) {
-      continue;
-    }
+    const next = { ...fields };
+    for (const key of changed) next[key] = applied[key];
+    if (!writeRemotePrefs(profileId, platform, { v: 1, fields: next })) continue;
     before[platform] = Object.fromEntries(
       changed.filter((key) => key in fields).map((key) => [key, fields[key]]),
     );
@@ -72,6 +81,13 @@ export function undoApplyToAll({ profileId, before, applied }: AppliedToAll): vo
     const fields = { ...readRemotePrefs(profileId, platform)?.fields };
     for (const [key, value] of Object.entries(previous)) {
       if (same(fields[key], applied[key])) fields[key] = value;
+    }
+    if (
+      !(THEME_FIELD in previous) &&
+      THEME_FIELD in applied &&
+      !same(fields.theme, applied.theme)
+    ) {
+      delete fields[THEME_FIELD];
     }
     if (writeRemotePrefs(profileId, platform, { v: 1, fields })) {
       markSectionDirty(prefsSection(platform), profileId);

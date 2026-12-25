@@ -1,3 +1,4 @@
+import accountSync from "./hi/account-sync";
 import letterboxd from "./hi/letterboxd";
 import profilePrivacy from "./hi/profile-privacy";
 import readerTools from "./hi/reader-tools";
@@ -439,6 +440,7 @@ const hi: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default hi;

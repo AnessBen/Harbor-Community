@@ -13,6 +13,11 @@ import { CUSTOM_THEMES_KEY as IDB_KEY, themeKvGet, themeKvPut } from "./theme-st
 
 const STORAGE_KEY = "harbor.custom-themes.v1";
 const PREFIX = "user:";
+
+export function isCustomThemeId(id: string): boolean {
+  return id.startsWith(PREFIX);
+}
+
 const HEX_RE = /^#[0-9a-f]{6,8}$/i;
 const COLOR_FN_RE = /^(rgba?|hsla?|oklch|oklab|color)\(/i;
 const isColor = (s: string) => HEX_RE.test(s) || COLOR_FN_RE.test(s);

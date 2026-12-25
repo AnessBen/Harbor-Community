@@ -1,3 +1,4 @@
+import accountSync from "./ar/account-sync";
 import letterboxd from "./ar/letterboxd";
 import profilePrivacy from "./ar/profile-privacy";
 import readerTools from "./ar/reader-tools";
@@ -510,6 +511,7 @@ const ar: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default ar;

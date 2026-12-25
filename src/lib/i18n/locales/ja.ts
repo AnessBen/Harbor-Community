@@ -1,3 +1,4 @@
+import accountSync from "./ja/account-sync";
 import letterboxd from "./ja/letterboxd";
 import profilePrivacy from "./ja/profile-privacy";
 import readerTools from "./ja/reader-tools";
@@ -496,6 +497,7 @@ const ja: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default ja;

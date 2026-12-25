@@ -1,3 +1,4 @@
+import accountSync from "./vi/account-sync";
 import letterboxd from "./vi/letterboxd";
 import profilePrivacy from "./vi/profile-privacy";
 import readerTools from "./vi/reader-tools";
@@ -496,6 +497,7 @@ const vi: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default vi;

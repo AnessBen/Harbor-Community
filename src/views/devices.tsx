@@ -10,6 +10,7 @@ import {
 } from "./settings/player-panel/remote-server-section";
 import { Dropdown } from "@/components/dropdown";
 import { DeviceToggle, PairDevice } from "@/components/device-center";
+import { supportsAccountPairing } from "@/lib/devices/account-pairing";
 import { connectDevice, forgetDevice, useDeviceCards } from "@/lib/devices/device-cards";
 import { setDeviceRole, configureDevices, useDevices } from "@/lib/devices/network";
 import { useT } from "@/lib/i18n";
@@ -75,6 +76,16 @@ function DeviceGrid({ active }: { active: boolean }) {
             className="w-full sm:w-72"
           />
         </div>
+        {supportsAccountPairing() && (
+          <div className="mb-6 rounded-2xl border border-edge-soft bg-surface px-1 py-1">
+            <DeviceToggle
+              label={t("devices.syncPairings")}
+              value={options.syncPairings}
+              change={(syncPairings) => configureDevices({ syncPairings })}
+            />
+            <p className="px-4 pb-3 text-sm text-ink-muted">{t("devices.syncPairingsHint")}</p>
+          </div>
+        )}
         {adding && active && (
           <div className="mb-6 rounded-2xl border border-edge-soft bg-surface p-2">
             <PairDevice onAdded={() => setAdding(false)} />

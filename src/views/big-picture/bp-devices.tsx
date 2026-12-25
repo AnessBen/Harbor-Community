@@ -5,6 +5,7 @@ import { Server } from "lucide-react";
 import { DeviceToggle, PairDevice } from "@/components/device-center";
 import { deviceIcon } from "@/components/device-icon";
 import { popBigPicture } from "@/lib/big-picture";
+import { supportsAccountPairing } from "@/lib/devices/account-pairing";
 import {
   connectDevice,
   forgetDevice,
@@ -343,6 +344,17 @@ function DevicesPage() {
             pressed={autoEngine}
             onPress={() => configureDevices({ engine: "auto" })}
           />
+        </div>
+      )}
+
+      {supportsAccountPairing() && (
+        <div data-bp-row className="!mt-8">
+          <DeviceToggle
+            label={t("devices.syncPairings")}
+            value={options.syncPairings}
+            change={(syncPairings) => configureDevices({ syncPairings })}
+          />
+          <p className="px-4 text-ink-muted">{t("devices.syncPairingsHint")}</p>
         </div>
       )}
 

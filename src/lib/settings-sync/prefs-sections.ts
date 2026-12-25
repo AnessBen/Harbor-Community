@@ -1,4 +1,5 @@
 import { applyPlatformLayout, readPlatformLayout } from "@/lib/layout-sync/platform-layout";
+import { applyPortableTheme, readPortableTheme } from "@/lib/layout-sync/portable-theme";
 import { ownsDeviceStores, ownsSettings } from "@/lib/layout-sync/owner";
 import { layoutWired, readSettingsFor, writeSettingsFor } from "@/lib/layout-sync/store";
 import { REMOTE_PREFIX, readJson } from "@/lib/profile-sync/keys";
@@ -7,8 +8,10 @@ import { syncIdFor } from "@/lib/profile-sync/id-map";
 import { mergeRecords } from "@/lib/profile-sync/merge3";
 import { docKey, registerSection } from "@/lib/profile-sync/sections";
 import type { SectionAdapter } from "@/lib/profile-sync/types";
+import type { Settings } from "@/lib/settings/types";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { parsePrefs, patchFromPrefs, readFields, type PrefsDoc } from "./fields";
+import { getThemeById } from "@/lib/theme";
+import { MAX_FIELD_CHARS, parsePrefs, patchFromPrefs, readFields, type PrefsDoc } from "./fields";
 import {
   SYNC_PLATFORMS,
   prefsSection,
@@ -18,7 +21,22 @@ import {
 } from "./platform";
 
 /** Layout stores outside the settings blob travel in the same document under this prefix. */
-const LAYOUT = "layout.";
+export const LAYOUT = "layout.";
+/** The definition of the custom theme in use, without which its id means nothing elsewhere. */
+export const THEME_FIELD = "customTheme";
+
+function themeAvailable(theme: unknown): boolean {
+  const preset = (theme as Settings["theme"] | undefined)?.preset;
+  return typeof preset === "string" && (preset === "custom" || getThemeById(preset) !== null);
+}
+
+function layoutOf(fields: Record<string, unknown>): Record<string, unknown> {
+  const layout: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (key.startsWith(LAYOUT)) layout[key.slice(LAYOUT.length)] = value;
+  }
+  return layout;
+}
 
 function baseFields(profileId: string, section: PrefsSection): Record<string, unknown> {
   const syncId = syncIdFor(profileId);
@@ -45,19 +63,26 @@ function ownSection(scope: "shared" | "platform", section: PrefsSection): Sectio
       if (!layoutWired() || !ownsSettings(profileId)) return null;
       const settings = readSettingsFor(profileId);
       if (!settings) return null;
-      const layout: Record<string, unknown> = {};
-      if (scope === "platform" && ownsDeviceStores(profileId)) {
-        for (const [key, value] of Object.entries(readPlatformLayout())) {
-          layout[LAYOUT + key] = value;
+      const received = baseFields(profileId, section);
+      const extra: Record<string, unknown> = {};
+      if (scope === "platform") {
+        const theme = readPortableTheme(settings.theme.preset);
+        if (theme && JSON.stringify(theme).length <= MAX_FIELD_CHARS) extra[THEME_FIELD] = theme;
+        // A theme that could not be applied here must not be undone for the devices that have it.
+        if (received.theme && !themeAvailable(received.theme)) extra.theme = received.theme;
+        if (ownsDeviceStores(profileId)) {
+          for (const [key, value] of Object.entries(readPlatformLayout(layoutOf(received)))) {
+            extra[LAYOUT + key] = value;
+          }
         }
       }
       // Fields this version does not know, or could not send, keep the account's value.
       return {
         v: 1,
         fields: {
-          ...baseFields(profileId, section),
+          ...received,
           ...readFields(settings, scope).fields,
-          ...layout,
+          ...extra,
         },
       } satisfies PrefsDoc;
     },
@@ -67,14 +92,12 @@ function ownSection(scope: "shared" | "platform", section: PrefsSection): Sectio
       const doc = parsePrefs(value);
       const settings = readSettingsFor(profileId);
       if (!doc || !settings) return false;
+      if (scope === "platform") applyPortableTheme(doc.fields[THEME_FIELD]);
       const patch = patchFromPrefs(settings, doc, scope);
+      if (patch.theme && !themeAvailable(patch.theme)) delete patch.theme;
       if (Object.keys(patch).length > 0 && !writeSettingsFor(profileId, patch)) return false;
       if (scope === "platform" && ownsDeviceStores(profileId)) {
-        const layout: Record<string, unknown> = {};
-        for (const [key, next] of Object.entries(doc.fields)) {
-          if (key.startsWith(LAYOUT)) layout[key.slice(LAYOUT.length)] = next;
-        }
-        applyPlatformLayout(layout);
+        applyPlatformLayout(layoutOf(doc.fields));
       }
       return true;
     },

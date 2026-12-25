@@ -1,3 +1,4 @@
+import accountSync from "./ru/account-sync";
 import letterboxd from "./ru/letterboxd";
 import profilePrivacy from "./ru/profile-privacy";
 import readerTools from "./ru/reader-tools";
@@ -508,6 +509,7 @@ const ru: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default ru;

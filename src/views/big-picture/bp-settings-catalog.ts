@@ -4,6 +4,7 @@ import { isChristmasSeason } from "@/lib/christmas-season";
 import { LANGUAGES } from "@/lib/i18n";
 import { SERVICES } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
+import { syncEnabled } from "@/lib/profile-sync/preference";
 import type { Settings } from "@/lib/settings/types";
 import { ALL_LANGUAGE_NAMES } from "@/lib/subtitles/language";
 import { mediaServerConnections } from "@/lib/media-server/connections";
@@ -20,6 +21,7 @@ export type BpCatId =
   | "theme"
   | "services"
   | "setup"
+  | "sync"
   | "interface"
   | "devices"
   | "updates";
@@ -59,6 +61,7 @@ export const BP_CAT_IDS: readonly BpCatId[] = [
   "theme",
   "services",
   "setup",
+  "sync",
   "interface",
 ];
 
@@ -170,7 +173,7 @@ export function bpSettingsControls(
   overscan: number,
   sportsShown: boolean,
 ): BpControl[] {
-  if (id === "updates" || id === "devices") return [];
+  if (id === "updates" || id === "devices" || id === "sync") return [];
   if (id === "picture") {
     return [
       {
@@ -461,6 +464,7 @@ export function bpSettingsCategories(
     theme: t("Theme"),
     services: t("Your services"),
     setup: t("Setup"),
+    sync: t("Sync"),
     interface: t("Interface"),
     devices: t("Devices and video processing"),
     updates: t("Updates"),
@@ -476,6 +480,7 @@ export function bpSettingsCategories(
     theme: bpThemeName(t, s.theme.preset),
     services: t("{n} on", { n: services }),
     setup: connected.length > 0 ? connected.join(", ") : t("None"),
+    sync: t(syncEnabled() ? "On" : "Off"),
     interface: bpSoundLabel(t, s.bigPictureSound),
     devices: "",
     updates: updateSummary ?? "",

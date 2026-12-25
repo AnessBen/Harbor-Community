@@ -92,6 +92,10 @@ const manga = await import("@/lib/manga-progress");
 const watched = await import("@/lib/watched-by");
 const apply = await import("@/lib/settings-sync/apply-to-all");
 const parked = await import("@/lib/profile-sync/parked");
+const copy = await import("@/lib/settings-sync/copy-platform");
+const themes = await import("@/lib/custom-themes");
+const chrome = await import("@/lib/player-chrome");
+const status = await import("@/lib/profile-sync/status");
 const auth = await import("@/lib/theme-auth");
 
 let settings: Record<string, any> = structuredClone(DEFAULT);
@@ -163,6 +167,10 @@ const ctx = {
   watched,
   apply,
   parked,
+  copy,
+  themes,
+  chrome,
+  status,
   profileId,
   get settings() {
     return settings;

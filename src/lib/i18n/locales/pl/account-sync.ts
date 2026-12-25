@@ -1,0 +1,51 @@
+const accountSync: Record<string, string> = {
+  "Harbor sync": "Synchronizacja Harbor",
+  "The same Harbor on every device you sign in on.":
+    "Ten sam Harbor na każdym urządzeniu, na którym się zalogujesz.",
+  "Sync this device": "Synchronizuj to urządzenie",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
+    "Utrzymuje te same profile, listy, postęp czytania i ustawienia na wszystkich urządzeniach. Hasła, klucze API, logowania do usług i kody PIN profili nigdy nie opuszczają tego urządzenia.",
+  "devices.syncPairings": "Paruj moje urządzenia automatycznie",
+  "devices.syncPairingsHint":
+    "Urządzenia zalogowane na Twoje konto Harbor parują się ze sobą. Łączą się, gdy są w tej samej sieci.",
+  "Settings on other devices": "Ustawienia na innych urządzeniach",
+  "Computers, phones and TVs each keep their own theme, layout and player settings.":
+    "Komputery, telefony i telewizory mają osobne ustawienia motywu, układu i odtwarzacza.",
+  "Apply to all devices": "Zastosuj na wszystkich urządzeniach",
+  "Gives your other computers, phones and TVs all settings of this device.":
+    "Przenosi wszystkie ustawienia tego urządzenia na pozostałe komputery, telefony i telewizory.",
+  "Apply to all devices?": "Zastosować na wszystkich urządzeniach?",
+  "Your other computers, phones and TVs take over these settings from this device. You can undo this under Account, Sync.":
+    "Pozostałe komputery, telefony i telewizory przejmą te ustawienia z tego urządzenia. Możesz to cofnąć w sekcji Konto, Synchronizacja.",
+  "Applied to all devices": "Zastosowano na wszystkich urządzeniach",
+  "Undo apply to all devices": "Cofnij zastosowanie na wszystkich urządzeniach",
+  "Press again to replace the settings of your other devices":
+    "Naciśnij ponownie, aby zastąpić ustawienia pozostałych urządzeń",
+  "Use this page on all your devices": "Użyj tej strony na wszystkich urządzeniach",
+  "Covers everything under {page}. Computers, phones and TVs keep these settings separately.":
+    "Obejmuje wszystko w sekcji „{page}”. Komputery, telefony i telewizory przechowują te ustawienia osobno.",
+  "Copy settings to this device": "Skopiuj ustawienia na to urządzenie",
+  "Copy settings to this device?": "Skopiować ustawienia na to urządzenie?",
+  "Uses the settings of your other kind of device here.":
+    "Używa tutaj ustawień z innego rodzaju urządzenia.",
+  "Your Harbor account has settings from another kind of device. Copy its theme, layout and player settings, or keep what this device has.":
+    "Twoje konto Harbor zawiera ustawienia z innego rodzaju urządzenia. Skopiuj jego motyw, układ i ustawienia odtwarzacza albo zachowaj ustawienia tego urządzenia.",
+  "Copy settings from: {device}": "Skopiuj ustawienia z: {device}",
+  "Settings copied": "Skopiowano ustawienia",
+  "Settings restored": "Przywrócono ustawienia",
+  "Earlier settings of this device": "Wcześniejsze ustawienia tego urządzenia",
+  "Replaced on {date}.": "Zastąpiono {date}.",
+  "Restore earlier settings": "Przywróć wcześniejsze ustawienia",
+  Computers: "Komputery",
+  Phones: "Telefony",
+  TVs: "Telewizory",
+  "Sync is off on this device.": "Synchronizacja jest wyłączona na tym urządzeniu.",
+  "Sign in to your Harbor account to sync.": "Zaloguj się na konto Harbor, aby synchronizować.",
+  "Could not reach Harbor. Your changes are kept and sync later.":
+    "Nie można połączyć się z Harbor. Zmiany są zachowane i zsynchronizują się później.",
+  "Some lists are too long to sync. They stay on this device.":
+    "Niektóre listy są zbyt długie do synchronizacji. Pozostają na tym urządzeniu.",
+  "Pair my devices automatically": "Paruj moje urządzenia automatycznie",
+};
+
+export default accountSync;

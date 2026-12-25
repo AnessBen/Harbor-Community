@@ -1,3 +1,4 @@
+import accountSync from "./ko/account-sync";
 import letterboxd from "./ko/letterboxd";
 import profilePrivacy from "./ko/profile-privacy";
 import readerTools from "./ko/reader-tools";
@@ -455,6 +456,7 @@ const ko: Record<string, string> = {
   ...readerTools,
   ...profilePrivacy,
   ...letterboxd,
+  ...accountSync,
 };
 
 export default ko;

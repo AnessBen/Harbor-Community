@@ -77,7 +77,7 @@ function newId(): string {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function sanitizeConfig(input: unknown, theme: ThemeId): PlayerChromeConfig {
+export function sanitizeConfig(input: unknown, theme: ThemeId): PlayerChromeConfig {
   const baseline = baselineFor(theme);
   if (!input || typeof input !== "object") return baseline;
   const partial = input as Partial<PlayerChromeConfig>;

@@ -1,3 +1,4 @@
+import accountSync from "./en/account-sync";
 import letterboxd from "./en/letterboxd";
 import profilePrivacy from "./en/profile-privacy";
 import androidConnect from "./en/android-connect";
@@ -520,6 +521,7 @@ const en: Record<string, string> = {
   ...letterboxd,
   ...hdrAuto,
   ...androidConnect,
+  ...accountSync,
 };
 
 export default en;
