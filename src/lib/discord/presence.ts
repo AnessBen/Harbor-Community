@@ -273,14 +273,16 @@ function readingPageLabel(r: NonNullable<MangaReadingState>): string {
   const hasRange = r.pageEnd != null && r.pageEnd > r.page;
   const page = hasRange ? `${r.page}-${r.pageEnd}` : r.page;
   const template = rpcText(config.language).page;
-  return fill(hasRange && template === "Page {p}/{total}" ? "Pages {p}/{total}" : template, { p: page, total: r.totalPages });
+  return fill(hasRange && template === "Page {p}/{total}" ? "Pages {p}/{total}" : template, {
+    p: page,
+    total: r.totalPages,
+  });
 }
 
-
-function readingProgress(r: NonNullable<MangaReadingState>, separator = " | "): string {
-  // Discord turns "word N, word N" in large_text into an "SNE M" badge on
-  // Watching activities, so keep the chapter and page apart with a vertical bar.
-  return `${r.chapterLabel}${separator}${readingPageLabel(r)}`;
+function readingProgress(r: NonNullable<MangaReadingState>): string {
+  // Comma reads naturally; Discord only rewrites "word N, word N" in large_text on
+  // Watching activities, so reading-only puts it in state and reading+music is Listening.
+  return `${r.chapterLabel}, ${readingPageLabel(r)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {
@@ -433,9 +435,8 @@ function computeBase(): Base {
       key: `play:${playback.title}|${details}|${state ?? ""}|${playback.paused}|${playback.posterUrl ?? ""}|${playback.smallImageUrl ?? ""}|${playback.season ?? ""}|${playback.episode ?? ""}|${epTitle ?? ""}|${titleHref ?? ""}|${episodeHref ?? ""}|${rating ?? ""}|${titleSite}|${cardLanguage}|${live ? "ts" : "nots"}`,
     };
   }
- // Use the activity name for manga and song, freeing details and state for chapter information.
+  // Keep the manga title first in Discord's collapsed Details display.
   if (reading && music && config.showMusic && !party && !pausedMusicHidden()) {
-    const progress = readingProgress(reading);
     if (config.hideTitle) {
       return {
         payload: {
@@ -464,12 +465,9 @@ function computeBase(): Base {
             ...websiteButtons(),
           ]
         : websiteButtons();
-    const name = combinedDetails(title, music.title);
-    const chapterName = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
-    const visibleProgress = clipPresence(readingProgress(reading, ", "), 128);
-    const details = chapterName ?? visibleProgress;
-    const state = chapterName ? visibleProgress : undefined;
-    const largeText = clipPresence(progress, 128);
+    const details = combinedDetails(title, music.title);
+    const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
+    const largeText = clipPresence(readingProgress(reading), 128);
     const live =
       !music.paused &&
       musicStartTs != null &&
@@ -478,7 +476,6 @@ function computeBase(): Base {
     return {
       payload: {
         details,
-        name,
         state,
         posterUrl: poster,
         largeText,
@@ -494,7 +491,6 @@ function computeBase(): Base {
       },
       key: JSON.stringify([
         "read-music",
-        name,
         details,
         state,
         largeText,
@@ -573,8 +569,11 @@ function computeBase(): Base {
         key: `read:hide:${readingPageLabel(reading)}`,
       };
     }
-    const progress = readingProgress(reading, ", ");
-    const state = clipPresence(reading.chapterName ? `${progress} | ${reading.chapterName}` : progress, 128);
+    const progress = readingProgress(reading);
+    const state = clipPresence(
+      reading.chapterName ? `${progress} | ${reading.chapterName}` : progress,
+      128,
+    );
     const title = stripColorTag(reading.title);
     const poster = config.showPoster
       ? cardImage(mangaDiscordCover(reading.cover, title, reading.mangaId), config.squarePosters)
