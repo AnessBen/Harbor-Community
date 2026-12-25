@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ResolvingSelection } from "@/views/play-picker/use-pick-handler";
 import type { Meta } from "@/lib/cinemeta";
 import { useActiveKid } from "@/lib/profiles";
+import { absoluteNumberInVideos } from "@/lib/episode-absolute";
 import { useSettings } from "@/lib/settings";
 import type { ScoredStream } from "@/lib/streams/types";
 import { useTogether } from "@/lib/together/provider";
@@ -103,6 +104,11 @@ export function useBpStreamPlay(params: {
   const season = isAnimeMetaId ? null : (episode?.season ?? null);
   const episodeNo = isAnimeMetaId ? null : (episode?.episode ?? null);
 
+  const derivedAbsolute = useMemo(
+    () => absoluteNumberInVideos(meta.videos, season, episodeNo),
+    [meta.videos, season, episodeNo],
+  );
+
   const isLiveLike = isLivePlaybackSrc({ meta });
   // onPick means the caller owns playback (switch source), so auto-fire must not
   // reach past it into openPlayer and start a second session.
@@ -146,6 +152,7 @@ export function useBpStreamPlay(params: {
     sourceEntryFirst: seasonLock,
     season,
     episode: episodeNo,
+    absoluteEpisode: episode?.absoluteNumber ?? derivedAbsolute,
     expectedTitle: meta.name,
     expectedTitles: s.animeTitles,
     isAnime: s.isAnimeRequest,

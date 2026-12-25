@@ -17,6 +17,7 @@ import { torrentEngineStatus } from "@/lib/torrent/local-engine";
 import { directTorrentEnabled, torrentsDisabled } from "@/lib/torrent/stremio-stream";
 import { useAuth } from "@/lib/auth";
 import type { Meta } from "@/lib/cinemeta";
+import { absoluteNumberInVideos } from "@/lib/episode-absolute";
 import { useDebridClients } from "@/lib/debrid/registry";
 import {
   cachedDebridPreparationSignature,
@@ -580,6 +581,11 @@ export function PlayPicker({
 
   const kidProfile = useActiveKid();
   const p2pAutoConsent = settings.p2pAutoConsent || !!kidProfile;
+  const derivedAbsolute = useMemo(
+    () =>
+      isAnimeMetaId ? null : absoluteNumberInVideos(meta.videos, episode?.season, episode?.episode),
+    [isAnimeMetaId, meta.videos, episode?.season, episode?.episode],
+  );
   const autoCandidates = useAutoCandidates({
     filteredPicker,
     previousPlayback,
@@ -597,6 +603,7 @@ export function PlayPicker({
     sourceEntryFirst: !lastSeriesSourceIsLineage,
     season: !isAnimeMetaId ? (episode?.season ?? null) : null,
     episode: !isAnimeMetaId ? (episode?.episode ?? null) : null,
+    absoluteEpisode: episode?.absoluteNumber ?? derivedAbsolute,
     expectedTitle: meta.name,
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,

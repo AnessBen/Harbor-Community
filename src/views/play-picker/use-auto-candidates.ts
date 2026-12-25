@@ -43,6 +43,7 @@ export function useAutoCandidates(args: {
   sourceEntryFirst?: boolean;
   season?: number | null;
   episode?: number | null;
+  absoluteEpisode?: number | null;
   expectedTitle?: string | null;
   expectedTitles?: string[] | null;
   isAnime?: boolean;
@@ -65,6 +66,7 @@ export function useAutoCandidates(args: {
     sourceEntryFirst,
     season,
     episode,
+    absoluteEpisode,
     expectedTitle,
     expectedTitles,
     isAnime,
@@ -78,16 +80,20 @@ export function useAutoCandidates(args: {
     };
     if (!filteredPicker) return hostFallback();
     const key = (s: ScoredStream) => s.url ?? s.infoHash ?? `${s.addonId}:${s.title ?? ""}`;
+    // A file without a season is often numbered across the whole show, like "Show - 133" for S2E75.
+    const unscopedEpisodeMatches = (s: ScoredStream) =>
+      s.episode === episode ||
+      (s.season == null && absoluteEpisode != null && s.episode === absoluteEpisode);
     const episodeConflict = (s: ScoredStream) => {
       if (episode == null || s.episode == null) return false;
       if (season != null && s.season != null) return !episodeSpanContains(s, season, episode);
-      return s.episode !== episode;
+      return !unscopedEpisodeMatches(s);
     };
     const episodeExact = (s: ScoredStream) =>
       episode != null &&
       (season != null && s.season != null
         ? episodeSpanContains(s, season, episode)
-        : s.episode === episode) &&
+        : unscopedEpisodeMatches(s)) &&
       (season == null || s.season == null || s.season === season);
     const instantTier = (s: ScoredStream) => {
       if (!isCached(s)) return 2;
@@ -253,6 +259,7 @@ export function useAutoCandidates(args: {
     sourceEntryFirst,
     season,
     episode,
+    absoluteEpisode,
     expectedTitle,
     expectedTitles,
     isAnime,

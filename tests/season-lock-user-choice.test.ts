@@ -878,6 +878,7 @@ function bigPictureKeepCheck(hostSourceForMedia: unknown = null) {
     "@/lib/together/provider": {
       useTogether: () => ({ snapshot: { state: "idle" }, wasInvitedTo: () => false }),
     },
+    "@/lib/episode-absolute": { absoluteNumberInVideos: () => null },
     "@/lib/view": { useView: () => ({ openPlayer() {} }) },
     "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
     "@/lib/season-lock": seasonLock,
