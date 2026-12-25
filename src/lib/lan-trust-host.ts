@@ -26,7 +26,7 @@ export type PlayOnFrame = { t: "cmd"; id?: string; token?: string; command: Play
 
 export type PlayOnVerdict =
   | { ok: true; command: PlayOnCommand }
-  | { ok: false; code: "not-paired" | "untrusted" };
+  | { ok: false; code: "not-paired" | "untrusted" | "refused" };
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 
@@ -180,6 +180,7 @@ export async function verifyPlayOnFrame(
   msg: unknown,
   authed: boolean,
   store: HostTrustStore,
+  controlAllowed: () => boolean,
 ): Promise<PlayOnVerdict> {
   const m = (msg ?? {}) as Record<string, unknown>;
   const command = m.command as PlayOnCommand | undefined;
@@ -190,7 +191,8 @@ export async function verifyPlayOnFrame(
   const token = str(m.token);
   if (!token) return { ok: false, code: "not-paired" };
   const ok = await store.verify(str(command.fromInstance), token);
-  return ok ? { ok: true, command } : { ok: false, code: "untrusted" };
+  if (!ok) return { ok: false, code: "untrusted" };
+  return controlAllowed() ? { ok: true, command } : { ok: false, code: "refused" };
 }
 
 let shared: HostTrustStore | null = null;

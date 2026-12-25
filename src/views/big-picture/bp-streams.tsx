@@ -152,7 +152,7 @@ export function BpStreams({
     s,
     autoPlay: autoPlay && !pick.blocked,
     resume,
-    startFromZero: remote?.resume === false,
+    remote,
     intent,
     onPick,
   });

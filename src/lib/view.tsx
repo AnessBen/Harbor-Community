@@ -1465,6 +1465,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           ep,
           opts?.continuation?.restart ? false : opts?.resume,
           opts?.continuation?.source,
+          opts?.continuation?.positionMs,
         )
       )
         return;
@@ -1511,6 +1512,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           src.episode,
           src.startFromZero ? false : src.resume,
           src.streamRef,
+          src.startPositionMs,
         )
       )
         return;

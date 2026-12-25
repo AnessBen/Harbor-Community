@@ -268,6 +268,8 @@ export function PairDevice({
           configureDevices({ peers: [...new Set([...options.peers, res.peer.peerId])] });
         reset();
         onAdded?.();
+        if (res.peer.platform === "webos" && !settings.remoteControlEnabled)
+          setError(t("devices.needConnect"));
       }
     } catch {
       reset();

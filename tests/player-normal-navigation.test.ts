@@ -895,7 +895,7 @@ test("paired playback preserves the browsing stack and never redirects downloads
     assert.deepEqual(sent, [
       [meta, episode, false],
       [meta, episode, true],
-      [meta, episode, false, { infoHash: streamRef.infoHash, fileIdx: 0 }],
+      [meta, episode, false, { infoHash: streamRef.infoHash, fileIdx: 0 }, undefined],
     ]);
     await React.act(() => view.openPicker(meta, episode, { intent: "download" }));
     assert.equal(view.topKind, "picker");

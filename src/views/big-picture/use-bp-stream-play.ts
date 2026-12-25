@@ -14,6 +14,8 @@ import {
   streamMatchesSource,
   streamOfferedByAddon,
 } from "@/lib/playback-history";
+import { startAsRequested } from "@/lib/remote/phone-playback";
+import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useAutoCandidates } from "@/views/play-picker/use-auto-candidates";
 import { useAutoFire } from "@/views/play-picker/use-auto-fire";
 import { usePickHandler } from "@/views/play-picker/use-pick-handler";
@@ -53,11 +55,11 @@ export function useBpStreamPlay(params: {
   s: BpStreams;
   autoPlay?: boolean;
   resume?: boolean;
-  startFromZero?: boolean;
+  remote?: RemotePlayback;
   intent?: "play" | "download";
   onPick?: (s: ScoredStream) => void | Promise<void>;
 }): BpStreamPlay {
-  const { meta, episode, s, autoPlay, resume, intent, onPick } = params;
+  const { meta, episode, s, autoPlay, resume, remote, intent, onPick } = params;
   const { settings, update } = useSettings();
   const { openPlayer } = useView();
   const kid = useActiveKid();
@@ -152,7 +154,7 @@ export function useBpStreamPlay(params: {
 
   const openPlayerGated = useCallback(
     (src: PlayerSrc) => {
-      if (params.startFromZero) src = { ...src, resume: false, startFromZero: true };
+      src = startAsRequested(src, remote);
       const applicable =
         settings.subtitlePreselect &&
         !inSession &&
@@ -167,7 +169,7 @@ export function useBpStreamPlay(params: {
       setResolving(null);
       setPreselect(src);
     },
-    [settings.subtitlePreselect, inSession, openPlayer, params.startFromZero],
+    [settings.subtitlePreselect, inSession, openPlayer, remote],
   );
 
   const keepSeasonLock = useCallback(

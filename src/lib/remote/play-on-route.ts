@@ -7,6 +7,7 @@ import {
   type HostTrustStore,
   type PlayOnCommand,
 } from "@/lib/lan-trust-host";
+import { deviceOptions } from "@/lib/devices/network";
 import { REMOTE_PROTO } from "./protocol";
 
 // Any non-empty value tells a sender (speaksTrust in lan-trust.ts) to pair and send its token.
@@ -46,6 +47,8 @@ export function createPlayOnRouter(deps: {
   store: HostTrustStore;
   pairing: HostPairing;
   reply: RemoteReply;
+  /** "Allow paired devices to control Harbor". */
+  controlAllowed: () => boolean;
 }) {
   async function pair(m: Record<string, unknown>, clientId: number): Promise<TrustRoute> {
     const id = frameId(m);
@@ -75,7 +78,7 @@ export function createPlayOnRouter(deps: {
     const frame = readPlayOnFrame(m);
     if (!frame) return null;
     const id = frameId(m);
-    const verdict = await verifyPlayOnFrame(frame, authed, deps.store);
+    const verdict = await verifyPlayOnFrame(frame, authed, deps.store, deps.controlAllowed);
     if (!verdict.ok)
       return { ack: { t: "ack", id, ok: false, code: verdict.code }, dispatch: null };
     const action = verdict.command.action;
@@ -118,6 +121,7 @@ export function playOnRouter(): ReturnType<typeof createPlayOnRouter> {
     store: hostTrustStore(),
     pairing: hostPairing(),
     reply: sendToRemoteClient,
+    controlAllowed: () => deviceOptions().remote,
   });
   return router;
 }

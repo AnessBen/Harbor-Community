@@ -870,6 +870,7 @@ test("a room guest's start on the host's release counts no loss on the source pa
 function bigPictureKeepCheck(hostSourceForMedia: unknown = null) {
   let handed: { keepSeasonLock?: (stream: unknown) => boolean } = {};
   const h = hookHarness("src/views/big-picture/use-bp-stream-play.ts", "useBpStreamPlay", {
+    "@/lib/remote/phone-playback": { startAsRequested: (src: unknown) => src },
     "@/lib/profiles": { useActiveKid: () => null },
     "@/lib/settings": {
       useSettings: () => ({ settings: { seasonSourceLock: true }, update() {} }),

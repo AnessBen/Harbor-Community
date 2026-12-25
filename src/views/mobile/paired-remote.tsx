@@ -79,7 +79,7 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
   );
   useEffect(
     () =>
-      bindPhonePlayback((meta, ep, resume, stream) => {
+      bindPhonePlayback((meta, ep, resume, stream, positionMs) => {
         if (
           !sendCommand({
             action: "playMeta",
@@ -91,6 +91,7 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
             episode: ep?.episode,
             resume,
             stream,
+            positionMs,
           })
         )
           setFailed(true);

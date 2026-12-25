@@ -78,6 +78,8 @@ async function routeTrustFrame(msg: unknown, clientId: number, authed: boolean):
   try {
     const dispatch = await playOnRouter().route(msg, clientId, authed);
     if (dispatch?.action !== "playMeta") return;
+    // Close a remote opened here first, or it would send this title on to its own device.
+    window.dispatchEvent(new CustomEvent("harbor:paired-remote", { detail: "" }));
     await dispatchRemoteCommand(dispatch as unknown as RemoteCommand);
     pushSnapshot();
   } catch (err) {

@@ -1,13 +1,14 @@
 import type { Meta } from "../cinemeta";
 import { playbackTransportFingerprint } from "../player/playback-history-source";
 import type { RemotePlayback, RemoteStream } from "./protocol";
-import type { PlayEpisode, PlayerStreamRef } from "../view";
+import type { PlayEpisode, PlayerSrc, PlayerStreamRef } from "../view";
 
 type Send = (
   meta: Meta,
   episode: PlayEpisode | undefined,
   resume: boolean,
   stream?: RemoteStream,
+  positionMs?: number,
 ) => void;
 
 const hash = /^[a-f0-9]{40}$/i;
@@ -35,11 +36,13 @@ export function remoteStream(ref: PlayerStreamRef): RemoteStream | undefined {
 export function validRemotePlayback({
   resume,
   stream,
+  positionMs,
   season,
   episode,
 }: RemotePlayback & { season?: number; episode?: number }): boolean {
   if ((season !== undefined || episode !== undefined) && (!index(season) || !index(episode)))
     return false;
+  if (positionMs !== undefined && !index(positionMs)) return false;
   if (resume !== undefined && typeof resume !== "boolean") return false;
   if (stream === undefined) return true;
   if (!stream || typeof stream !== "object" || Object.getPrototypeOf(stream) !== Object.prototype)
@@ -53,6 +56,12 @@ export function validRemotePlayback({
     } else return false;
   }
   return !!stream.infoHash || !!(stream.addon && stream.release);
+}
+
+/** Start where the sending device asked, over the point saved on this one. */
+export function startAsRequested(src: PlayerSrc, remote?: RemotePlayback): PlayerSrc {
+  if (remote?.resume === false) return { ...src, resume: false, startFromZero: true };
+  return remote?.positionMs ? { ...src, resume: true, startPositionMs: remote.positionMs } : src;
 }
 
 let destination: Send | null = null;
@@ -70,6 +79,7 @@ export function sendPhonePlayback(
   episode?: PlayEpisode,
   resume = true,
   ref?: PlayerStreamRef,
+  startMs?: number,
 ) {
   if (
     !destination ||
@@ -79,7 +89,8 @@ export function sendPhonePlayback(
   )
     return false;
   const stream = ref && remoteStream(ref);
-  if (stream) destination(meta, episode, resume, stream);
+  const positionMs = resume && startMs && startMs > 0 ? Math.round(startMs) : undefined;
+  if (stream || positionMs) destination(meta, episode, resume, stream, positionMs);
   else destination(meta, episode, resume);
   return true;
 }

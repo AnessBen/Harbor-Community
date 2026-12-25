@@ -7,7 +7,7 @@ import {
 } from "@/lib/big-picture";
 import { pressBigPictureKey } from "./inject-host-nav";
 import type { RemoteCommand } from "./protocol";
-import { validRemotePlayback } from "./phone-playback";
+import { startAsRequested, validRemotePlayback } from "./phone-playback";
 import type { Meta } from "@/lib/cinemeta";
 import { useProfiles } from "@/lib/profiles";
 import { useView, type PlayEpisode } from "@/lib/view";
@@ -88,7 +88,10 @@ export function RemoteOpenBridge() {
         return;
       }
       if (d.action === "playMeta" && !validRemotePlayback(d)) return;
-      const remote = d.action === "playMeta" ? { stream: d.stream, resume: d.resume } : undefined;
+      const remote =
+        d.action === "playMeta"
+          ? { stream: d.stream, resume: d.resume, positionMs: d.positionMs }
+          : undefined;
       const meta = toMeta(d);
       if (isBigPictureActive()) {
         const metaId = `${meta.type}:${meta.id}`;
@@ -115,8 +118,7 @@ export function RemoteOpenBridge() {
           resume: d.resume ?? true,
           remote: { ...remote, onMiss },
         });
-      const play = (src: Parameters<typeof openPlayer>[0]) =>
-        openPlayer(d.resume === false ? { ...src, resume: false, startFromZero: true } : src);
+      const play = (src: Parameters<typeof openPlayer>[0]) => openPlayer(startAsRequested(src, d));
       void (async () => {
         const tmdb = meta.id.match(/^tmdb:(?:movie|tv|series):(\d+)$/);
         const identity = {

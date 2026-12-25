@@ -12,7 +12,12 @@ export type RemoteStream = {
   size?: number;
 };
 
-export type RemotePlayback = { resume?: boolean; stream?: RemoteStream };
+export type RemotePlayback = {
+  resume?: boolean;
+  stream?: RemoteStream;
+  /** Where the sender chose to start, when it named a point itself. */
+  positionMs?: number;
+};
 
 export type RemoteEpisodeRef = {
   season: number;
@@ -308,6 +313,7 @@ export type RemoteCommand =
       episode?: number;
       resume?: boolean;
       stream?: RemoteStream;
+      positionMs?: number;
     }
   | {
       action: "libraryAction";

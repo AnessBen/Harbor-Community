@@ -47,7 +47,12 @@ export function createTvPairing(reply: (clientId: number, frame: object) => void
       },
     },
   });
-  const router = createPlayOnRouter({ store: hostTrustStore(), pairing, reply });
+  const router = createPlayOnRouter({
+    store: hostTrustStore(),
+    pairing,
+    reply,
+    controlAllowed: () => deviceOptions().remote,
+  });
 
   return {
     pairing,

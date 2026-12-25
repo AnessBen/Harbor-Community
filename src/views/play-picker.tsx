@@ -47,6 +47,7 @@ import {
   streamOfferedByAddon,
 } from "@/lib/playback-history";
 import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
+import { startAsRequested } from "@/lib/remote/phone-playback";
 import { usePlayRemoteMatch, useRemotePick } from "./play-picker/use-remote-pick";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
@@ -764,7 +765,7 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
-      if (remote?.resume === false) s = { ...s, resume: false, startFromZero: true };
+      s = startAsRequested(s, remote);
       const source = queueItemId
         ? { ...s, meta: metaForDisplay, episode, queueItemId }
         : { ...s, queueItemId: undefined };

@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hookHarness } from "./helpers/hook-harness";
 import { matchRemoteStream } from "../src/lib/player/continue-playback";
-import { remoteStream, validRemotePlayback } from "../src/lib/remote/phone-playback";
+import {
+  bindPhonePlayback,
+  remoteStream,
+  sendPhonePlayback,
+  startAsRequested,
+  validRemotePlayback,
+} from "../src/lib/remote/phone-playback";
 import { requestBpPlay, takeBpPlayIntent } from "../src/views/big-picture/bp-play-request";
 
 const infoHash = "a".repeat(40);
@@ -144,4 +150,27 @@ test("Big Picture remote focuses Select without sending, activates on click and 
   assert.equal(back(), true);
   assert.equal(visible, false);
   h.unmount();
+});
+
+test("a chosen starting point travels with the title and beats the receiver's own", () => {
+  const sent: unknown[] = [];
+  const off = bindPhonePlayback(
+    (_meta, _ep, resume, _stream, positionMs) => void sent.push([resume, positionMs]),
+  );
+  const meta = { id: "tt1", type: "movie", name: "Film" } as never;
+  sendPhonePlayback(meta, undefined, true, undefined, 90_000.4);
+  sendPhonePlayback(meta, undefined, false, undefined, 90_000);
+  sendPhonePlayback(meta, undefined, true);
+  off();
+  assert.deepEqual(sent, [
+    [true, 90_000],
+    [false, undefined],
+    [true, undefined],
+  ]);
+  assert.equal(validRemotePlayback({ positionMs: 90_000 }), true);
+  assert.equal(validRemotePlayback({ positionMs: -1 }), false);
+  const src = { url: "x", startPositionMs: 5 } as never;
+  assert.equal(startAsRequested(src, { positionMs: 90_000 }).startPositionMs, 90_000);
+  assert.equal(startAsRequested(src, { resume: false }).startFromZero, true);
+  assert.equal(startAsRequested(src, undefined), src);
 });
