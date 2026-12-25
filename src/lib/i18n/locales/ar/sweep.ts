@@ -115,8 +115,6 @@ const sweep: Record<string, string> = {
   "All categories": "كل الفئات",
   "All details": "كل التفاصيل",
   "All movies": "كل الأفلام",
-  "All of them start on. Take off the ones you do not pay for.":
-    "تبدأ جميعها مفعّلة. ألغِ تحديد ما لا تدفع مقابله.",
   "All selected": "الكل محدد",
   "All set. Everything below came over from your phone.": "تم كل شيء. كل ما في الأسفل جاء من هاتفك.",
   "All shows": "كل المسلسلات",

@@ -657,8 +657,6 @@ const coverage: Record<string, string> = {
   "All genres": "Semua genre",
   "All languages": "Semua bahasa",
   "All movies": "Semua film",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Semuanya aktif secara default. Nonaktifkan yang tidak Anda bayar.",
   "All releases on GitHub": "Semua rilis di GitHub",
   "All reviews": "Semua ulasan",
   "All selected": "Semua dipilih",

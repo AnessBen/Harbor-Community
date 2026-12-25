@@ -128,8 +128,6 @@ const sweep: Record<string, string> = {
   "All categories": "Todas as categorias",
   "All details": "Todos os detalhes",
   "All movies": "Todos os filmes",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Todos começam ativados. Desmarque os que você não paga.",
   "All selected": "Todos selecionados",
   "All set. Everything below came over from your phone.":
     "Tudo pronto. Tudo abaixo veio do seu celular.",

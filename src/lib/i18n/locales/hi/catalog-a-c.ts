@@ -535,8 +535,6 @@ const catalogAC: Record<string, string> = {
   "All genres": "सभी शैलियाँ",
   "All languages": "सभी भाषाएँ",
   "All movies": "सभी फ़िल्में",
-  "All of them start on. Take off the ones you do not pay for.":
-    "ये सभी शुरू में चालू रहते हैं। जिनके लिए आप भुगतान नहीं करते, उन्हें बंद कर दें।",
   "All packs": "सभी पैक",
   "All playlists": "सभी प्लेलिस्ट",
   "All releases on GitHub": "GitHub पर सभी रिलीज़",

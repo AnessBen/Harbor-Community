@@ -868,8 +868,6 @@ const sweepA: Record<string, string> = {
   "All genres": "所有类型",
   "All languages": "所有语言",
   "All movies": "所有电影",
-  "All of them start on. Take off the ones you do not pay for.":
-    "这些服务默认全部启用。请取消勾选你未付费订阅的服务。",
   "All packs": "所有图标包",
   "All playlists": "所有播放列表",
   "All releases on GitHub": "GitHub 上的所有版本",

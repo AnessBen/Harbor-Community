@@ -645,8 +645,6 @@ const catalog01: Record<string, string> = {
   "All genres": "Wszystkie gatunki",
   "All languages": "Wszystkie języki",
   "All movies": "Wszystkie filmy",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Wszystkie są domyślnie włączone. Wyłącz te, za które nie płacisz.",
   "All packs": "Wszystkie pakiety",
   "All playlists": "Wszystkie playlisty",
   "All releases on GitHub": "Wszystkie wydania w serwisie GitHub",

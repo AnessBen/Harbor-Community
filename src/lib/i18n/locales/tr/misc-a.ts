@@ -314,8 +314,6 @@ const miscA: Record<string, string> = {
   "All details": "Tüm ayrıntılar",
   "All genres": "Tüm türler",
   "All movies": "Tüm filmler",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Başlangıçta hepsi etkindir. Abone olmadıklarınızı kapatın.",
   "All packs": "Tüm paketler",
   "All releases on GitHub": "GitHub'daki tüm sürümler",
   "All reviews": "Tüm incelemeler",

@@ -491,8 +491,6 @@ const catalog01: Record<string, string> = {
   "All genres": "모든 장르",
   "All languages": "모든 언어",
   "All movies": "모든 영화",
-  "All of them start on. Take off the ones you do not pay for.":
-    "처음에는 모두 켜져 있습니다. 구독하지 않는 서비스는 해제하세요.",
   "All packs": "모든 팩",
   "All playlists": "모든 재생목록",
   "All releases on GitHub": "GitHub의 모든 릴리스",

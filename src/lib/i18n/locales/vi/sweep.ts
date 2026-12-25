@@ -118,8 +118,6 @@ const sweep: Record<string, string> = {
   "All categories": "Tất cả danh mục",
   "All details": "Tất cả chi tiết",
   "All movies": "Tất cả phim điện ảnh",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Ban đầu tất cả đều được bật. Hãy bỏ chọn những dịch vụ bạn không trả phí.",
   "All selected": "Đã chọn tất cả",
   "All set. Everything below came over from your phone.":
     "Đã xong. Mọi thứ bên dưới đã được chuyển từ điện thoại của bạn.",
