@@ -104,6 +104,7 @@ import { useSpreadAspects } from "./manga-reader/hooks/use-spread-aspects";
 import { addMangaBookmark, type MangaBookmark } from "@/lib/manga-bookmarks";
 import { chapterSourceOf } from "./manga-reader/reader-source-menu";
 import { chapterGroupKey, resolveReaderChapters } from "@/lib/manga/chapter-identity";
+import { meaningfulChapterTitle } from "@/lib/manga/chapter-name";
 import { finishedTitleStatus, type MangaCompletionContext } from "@/lib/manga/title-completion";
 import { useMangaRemoteBinding } from "@/lib/remote/use-manga-remote-binding";
 import { useBookTurnQueue } from "./manga-reader/hooks/use-book-turn-queue";
@@ -588,6 +589,9 @@ export function MangaReader({
   );
 
   const label = chapterLabel(chapter);
+  const chapterName = chapter.chapter
+    ? meaningfulChapterTitle(chapter.title, manga.title)
+    : undefined;
   useLayoutEffect(() => {
     if (!privateReading) return;
     setPrivateReaderPresence(true);
@@ -640,11 +644,44 @@ export function MangaReader({
       updatedAt: Date.now(),
     });
   };
+  const rawPage = Math.min(currentPage, Math.max(0, total - 1));
+  const displayPage = double ? spreadAt(spreads, rawPage)[0] : rawPage;
+  const spreadPages = book
+    ? (() => {
+        const nums = bookSpread
+          .split("-")
+          .map(Number)
+          .filter((n) => Number.isFinite(n) && n > 0);
+        const indices = nums.length
+          ? nums.map((n) => n - 1)
+          : smartBook && bookLayoutReady
+            ? spreadAt(spreads, displayPage)
+            : [displayPage];
+        return visibleSpreadNumbers(indices, rtl, total);
+      })()
+    : double && !complete && total > 0
+      ? visibleSpreadNumbers(spreadAt(spreads, displayPage), rtl, total)
+      : double
+        ? []
+        : [displayPage + 1];
+  // The UI hides spreadPages on the completion screen; RPC still reports the
+  // spread that was last visible.
+  const rpcSpreadPages = book
+    ? spreadPages
+    : double && total > 0
+      ? visibleSpreadNumbers(spreadAt(spreads, displayPage), rtl, total)
+      : [displayPage + 1];
+  const visiblePageStart = rpcSpreadPages.length ? Math.min(...rpcSpreadPages) : displayPage + 1;
+  const visiblePageEnd = rpcSpreadPages.length > 1 ? Math.max(...rpcSpreadPages) : undefined;
+
   const recordBookPage = useReaderProgress({
     pid,
     manga,
     chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     total,
     currentPage,
     index,
@@ -864,8 +901,6 @@ export function MangaReader({
     maxWidth: "none",
   } as const;
   const dStyle = doublePageStyle(prefs.fit, prefs.zoom, prefs.doubleGap);
-  const rawPage = Math.min(currentPage, Math.max(0, total - 1));
-  const displayPage = double ? spreadAt(spreads, rawPage)[0] : rawPage;
   const pageCacheKey = (index: number) => `${manga.id}:${chapter.id}:${index}`;
   const upcomingChapter = nextIndex == null ? undefined : chapters[nextIndex]?.id;
   // Start near the end of a chapter, not during startup. One background image
@@ -1242,23 +1277,6 @@ export function MangaReader({
       });
     onChangeIndex(targetIdx, targetPage);
   };
-
-  const spreadPages = book
-    ? (() => {
-        const nums = bookSpread
-          .split("-")
-          .map(Number)
-          .filter((n) => Number.isFinite(n) && n > 0);
-        const indices = nums.length
-          ? nums.map((n) => n - 1)
-          : smartBook && bookLayoutReady
-            ? spreadAt(spreads, displayPage)
-            : [displayPage];
-        return visibleSpreadNumbers(indices, rtl, total);
-      })()
-    : double
-      ? visibleSpreadNumbers(spread, rtl, total)
-      : [displayPage + 1];
 
   const bookUpscaledPages = useBookUpscale({
     enabled: book && !complete && settings.mangaUpscaleEnabled,
