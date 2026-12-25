@@ -1,5 +1,11 @@
 import { useEffect } from "react";
-import { isBigPictureActive, pushBigPicture } from "@/lib/big-picture";
+import {
+  getBigPictureState,
+  isBigPictureActive,
+  pushBigPicture,
+  resetBigPictureToHome,
+} from "@/lib/big-picture";
+import { pressBigPictureKey } from "./inject-host-nav";
 import type { RemoteCommand } from "./protocol";
 import { validRemotePlayback } from "./phone-playback";
 import type { Meta } from "@/lib/cinemeta";
@@ -14,6 +20,7 @@ import { mediaServerConnections } from "@/lib/media-server/connections";
 import { mediaServerItems } from "@/lib/media-server/index-store";
 import { matchingServerItems, serverPlayableCopies } from "@/lib/media-server/selectors";
 import { createMediaServerPlayerSrc, decidePlaybackSource } from "@/lib/media-server/playback";
+import { BP_NAV_JUMP } from "@/views/big-picture/bp-logic";
 import { requestBpPlay } from "@/views/big-picture/bp-play-request";
 
 type RemoteOpen =
@@ -43,7 +50,7 @@ function toMeta(d: MetaOpen): Meta {
  * ViewProvider so the desktop opens the detail page or starts playback.
  */
 export function RemoteOpenBridge() {
-  const { openMeta, openPerson, openPicker, openPlayer, openService, setView } = useView();
+  const { openMeta, openPerson, openPicker, openPlayer, openService, setView, player } = useView();
   const { settings } = useSettings();
   const { selectProfile } = useProfiles();
   useEffect(() => {
@@ -59,7 +66,13 @@ export function RemoteOpenBridge() {
       const d = (e as CustomEvent<RemoteOpen>).detail;
       if (!d) return;
       if (d.action === "goView") {
+        const wasHome = !player && getBigPictureState().stack.length === 1;
+        // This also closes the player, which Big Picture shares with Standard.
         setView(d.view as Parameters<typeof setView>[0]);
+        if (isBigPictureActive() && d.view === "home") {
+          if (wasHome) pressBigPictureKey(BP_NAV_JUMP.key);
+          else resetBigPictureToHome();
+        }
         return;
       }
       if (d.action === "openService") {
@@ -68,7 +81,10 @@ export function RemoteOpenBridge() {
       }
       if (d.action === "openMeta" && d.metaId.startsWith("person:")) {
         const pid = Number(d.metaId.slice(7));
-        if (Number.isFinite(pid)) openPerson(pid);
+        if (!Number.isFinite(pid)) return;
+        if (isBigPictureActive())
+          pushBigPicture({ kind: "person", personId: pid, name: d.name ?? "" });
+        else openPerson(pid);
         return;
       }
       if (d.action === "playMeta" && !validRemotePlayback(d)) return;
@@ -165,6 +181,6 @@ export function RemoteOpenBridge() {
     };
     window.addEventListener("harbor:remote-open", onOpen);
     return () => window.removeEventListener("harbor:remote-open", onOpen);
-  }, [openMeta, openPerson, openPicker, openPlayer, openService, setView, settings]);
+  }, [openMeta, openPerson, openPicker, openPlayer, openService, player, setView, settings]);
   return null;
 }

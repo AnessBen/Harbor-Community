@@ -1,6 +1,15 @@
 import { dispatchTvNav } from "@/lib/keyboard-navigation";
 import type { RemoteNavKey } from "./protocol";
 
+export function pressBigPictureKey(code: string): void {
+  const target = document.activeElement ?? window;
+  for (const type of ["keydown", "keyup"]) {
+    target.dispatchEvent(
+      new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true }),
+    );
+  }
+}
+
 /** Phone touchpad → host library focus (select/back are imperative; arrows reuse key nav). */
 export function injectHostNav(key: RemoteNavKey): void {
   if (typeof window === "undefined") return;
@@ -14,12 +23,7 @@ export function injectHostNav(key: RemoteNavKey): void {
       select: "Enter",
       back: "Escape",
     }[key];
-    const target = document.activeElement ?? window;
-    for (const type of ["keydown", "keyup"]) {
-      target.dispatchEvent(
-        new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true }),
-      );
-    }
+    pressBigPictureKey(code);
     return;
   }
   dispatchTvNav(key);
