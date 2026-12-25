@@ -278,7 +278,9 @@ function readingPageLabel(r: NonNullable<MangaReadingState>): string {
 
 
 function readingProgress(r: NonNullable<MangaReadingState>): string {
-  return `${r.chapterLabel}, ${readingPageLabel(r)}`;
+  // Discord turns "word N, word N" in large_text into an "SNE M" badge on
+  // Watching activities, so keep the chapter and page apart with a dot.
+  return `${r.chapterLabel} · ${readingPageLabel(r)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {

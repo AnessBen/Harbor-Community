@@ -146,7 +146,7 @@ test("page and chapter changes preserve music timestamps, even after 60 seconds"
   await h.advance(60000);
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 13/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24 | The Weeknd");
   assert.equal(h.last().startTs, startTs);
   assert.equal(h.last().endTs, endTs);
   h.api.setReadingPresence({ ...h.manga, chapterLabel: "Chapter 43", page: 1 });
@@ -528,15 +528,15 @@ test("chapter name fills the second line while progress and artist move to large
   await h.advance();
   assert.equal(h.last().details, "Berserk");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42, Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
   h.api.setMusicPresence(h.song);
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42, Page 12/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24 | The Weeknd");
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 13/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24 | The Weeknd");
 });
 
 test("a two-page spread reports a page range in Discord", async () => {
@@ -545,16 +545,16 @@ test("a two-page spread reports a page range in Discord", async () => {
   h.api.setReadingPresence({ ...h.manga, page: 12, pageEnd: 13, chapterName: "The Promise" });
   await h.advance();
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42, Pages 12-13/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Pages 12-13/24");
   h.api.setMusicPresence(h.song);
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Pages 12-13/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Pages 12-13/24 | The Weeknd");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 14 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 14/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 14/24 | The Weeknd");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 15 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Pages 14-15/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 · Pages 14-15/24 | The Weeknd");
   h.api.configureDiscord({ ...h.config, hideTitle: true });
   await h.advance();
   assert.equal(h.last().state, "Pages 14-15/24");
