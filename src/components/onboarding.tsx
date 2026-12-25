@@ -1,5 +1,6 @@
 import { ArrowRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { WindowControls } from "@/chrome/window-controls";
 import { DoneStep } from "@/components/onboarding/done-step";
 import { Dots } from "@/components/onboarding/dots";
 import { LanguageStep } from "@/components/onboarding/language-step";
@@ -89,12 +90,19 @@ export function OnboardingModal() {
       data-onboarding={step}
       role="dialog"
       aria-modal="true"
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 backdrop-blur-md ${
+      className={`fixed inset-0 z-[61] flex items-center justify-center bg-canvas/85 backdrop-blur-md ${
         closing ? "opacity-0 transition-opacity duration-300" : "animate-fade-in"
       }`}
     >
+      {/* Setup covers the top bar, so it brings its own window buttons and drag area. */}
+      <header
+        data-tauri-drag-region
+        className="absolute inset-x-0 top-0 flex h-14 items-center justify-end px-4"
+      >
+        <WindowControls />
+      </header>
       <div
-        className={`relative flex flex-col overflow-hidden rounded-2xl border border-edge-soft bg-elevated/95 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] ${
+        className={`relative flex max-h-[calc(100dvh-32px)] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-elevated/95 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] ${
           isTaste ? "w-[min(93vw,640px)]" : "w-[min(92vw,580px)]"
         } transition-[width] duration-300 ${closing ? "scale-[0.97] opacity-0 !transition-all !duration-300" : "animate-modal-in"}`}
       >
@@ -115,9 +123,9 @@ export function OnboardingModal() {
             <div
               key={step}
               data-onboarding-content
-              className={`flex min-h-[440px] flex-col ${isTaste ? "px-8 pt-9 pb-3" : "justify-center px-12 py-10"}`}
+              className={`flex min-h-[min(440px,100dvh-128px)] flex-col overflow-y-auto ${isTaste ? "px-8 pt-9 pb-3" : "px-12 py-10"}`}
             >
-              <div className="animate-step-in">
+              <div className={`animate-step-in ${isTaste ? "" : "my-auto"}`}>
                 {step === "language" && <LanguageStep />}
                 {step === "welcome" && <WelcomeStep />}
                 {step === "layout" && <LayoutStep />}
@@ -132,7 +140,7 @@ export function OnboardingModal() {
 
             <div
               data-onboarding-footer
-              className="flex items-center justify-between border-t border-edge-soft bg-canvas/40 px-8 py-5"
+              className="flex shrink-0 items-center justify-between border-t border-edge-soft bg-canvas/40 px-8 py-5"
             >
               <Dots
                 count={STEPS.length - 1}

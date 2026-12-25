@@ -1562,6 +1562,7 @@ html[data-harbor-phone-layout] [data-onboarding] {
 html[data-harbor-phone-layout] [data-onboarding] > div {
   width: min(100%, 680px);
   height: 100%;
+  max-height: none;
   border: none;
   border-radius: 0;
   background: var(--color-canvas);
