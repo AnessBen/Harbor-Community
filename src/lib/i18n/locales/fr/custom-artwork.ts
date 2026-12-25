@@ -1,4 +1,8 @@
 export default {
+  "poster.change": "Changer l’affiche",
+  "poster.confirm": "Confirmer",
+  "poster.restore": "Rétablir par défaut",
+  "poster.empty": "Aucune autre affiche disponible",
   "artwork.title": "Visuels de chargement et de lancement",
   "artwork.hint": "Utilisez une animation Lottie, un GIF ou une image. Jusqu’à 8 Mo.",
   "artwork.loading": "Animation de chargement",

@@ -72,7 +72,9 @@ export const TopRankCard = memo(function TopRankCard({ meta, rank }: { meta: Met
   return (
     <button
       onClick={() => openMeta(meta)}
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
+      onContextMenu={(e) =>
+        openContextMenu(e, { kind: "meta", meta, posterForPicker: poster.defaultSrc })
+      }
       onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
       className="group relative w-full min-w-0"
@@ -160,7 +162,9 @@ export const AnimeRankCard = memo(function AnimeRankCard({
   return (
     <button
       onClick={() => openMeta(meta)}
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
+      onContextMenu={(e) =>
+        openContextMenu(e, { kind: "meta", meta, posterForPicker: poster.defaultSrc })
+      }
       onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
       className="group relative w-full min-w-0"
