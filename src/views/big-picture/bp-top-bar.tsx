@@ -388,7 +388,10 @@ export function BpTopBar({ active, onMore }: { active: BigPictureTabKind; onMore
             className="h-[clamp(28px,3.4vh,44px)] w-auto shrink-0 object-contain"
           />
         ) : (
-          <HarborMark className="h-[clamp(28px,3.4vh,44px)] w-[clamp(28px,3.4vh,44px)] shrink-0 text-[color:var(--theme-primary,currentColor)]" />
+          <HarborMark
+            bootDock
+            className="h-[clamp(28px,3.4vh,44px)] w-[clamp(28px,3.4vh,44px)] shrink-0 text-[color:var(--theme-primary,currentColor)]"
+          />
         )}
         {customWordmark ? (
           <img
@@ -399,6 +402,7 @@ export function BpTopBar({ active, onMore }: { active: BigPictureTabKind; onMore
           />
         ) : (
           <span
+            data-boot-dock="word"
             className="hidden whitespace-nowrap text-[clamp(24px,3vh,40px)] font-medium leading-none tracking-tight text-ink [&_*]:text-inherit min-[1500px]:inline"
             style={{ fontFamily: '"Fraunces", "Iowan Old Style", "Georgia", serif' }}
           >

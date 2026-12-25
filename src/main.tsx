@@ -9,6 +9,7 @@ import { markBootFallback, withBootWatchdog } from "@/lib/boot-dependencies";
 import { getBootSplash, setBootSplash } from "@/lib/boot-splash/handle";
 import { handOffSplash } from "@/lib/boot-splash/handoff";
 import { rememberHomeColors } from "@/lib/boot-splash/hints";
+import { leaveWebOsSplash } from "@/lib/boot-splash/tv-dock";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
@@ -270,7 +271,7 @@ function MainRoot() {
     const timer = window.setTimeout(() => {
       if (isWebOsTv()) {
         revealRoot();
-        stopWaiting = waitForWebOsHome(dismissBootSplash);
+        stopWaiting = waitForWebOsHome(() => leaveWebOsSplash(dismissBootSplash));
         return;
       }
       // A running launch animation docks first and reveals Home itself; otherwise today's fade.

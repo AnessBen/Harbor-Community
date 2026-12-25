@@ -6,6 +6,7 @@ import {
   ARRIVAL_END_MS,
   BACKDROP_FADE_MS,
   BOAT_TINTS,
+  FLIGHT_EASING,
   FLIGHT_MS,
   FOLD_MS,
   LAND_MS,
@@ -47,7 +48,6 @@ const LATE_MS = 250;
 // The resting rock stops by itself after a minute, so a splash dismissed by another path (boot
 // recovery) never keeps a frame loop running for the rest of the session.
 const ROCK_FOR_MS = 60 * ROCK_CYCLE_MS;
-const FLIGHT_EASING = "cubic-bezier(0.65, 0, 0.35, 1)";
 const BOX = "position:absolute;inset:0;";
 const REST = "translate(0px, 0px) scale(1)";
 

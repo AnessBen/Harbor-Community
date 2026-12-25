@@ -118,8 +118,9 @@ test("main.tsx hands the splash over when Home is ready, instead of ending it it
   assert.equal(callsTo(root, "revealRoot").length, 1);
   assert.equal(callsTo(webOs.thenStatement, "revealRoot").length, 1);
   const [wait] = callsTo(webOs.thenStatement, "waitForWebOsHome");
-  assert.equal(wait.arguments[0].getText(), "dismissBootSplash");
-  assert.equal(wait.parent.getText(), "stopWaiting = waitForWebOsHome(dismissBootSplash)");
+  // The logo flies into Big Picture's own, or today's fade runs when it cannot.
+  assert.equal(wait.arguments[0].getText(), "() => leaveWebOsSplash(dismissBootSplash)");
+  assert.ok(wait.parent.getText().startsWith("stopWaiting = "));
   assert.ok(descendants(webOs.thenStatement).some(ts.isReturnStatement));
   const [stop] = callsTo(root, "stopWaiting");
   assert.ok(ancestors(stop).some(ts.isReturnStatement));

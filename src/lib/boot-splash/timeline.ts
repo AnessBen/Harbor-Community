@@ -12,6 +12,7 @@ export const FOLD_MS = 150;
 /** Home is ready during the sail-in: what is left of it plays in this long, gentler than a skip. */
 export const READY_FOLD_MS = 300;
 export const FLIGHT_MS = 520;
+export const FLIGHT_EASING = "cubic-bezier(0.65, 0, 0.35, 1)";
 export const SETTLE_MS = 180;
 export const LAND_MS = 90;
 export const BACKDROP_FADE_MS = 280;

@@ -61,6 +61,11 @@
       launch-settled 1ms 3.9s forwards,
       launch-bob 2.8s 3.9s ease-in-out infinite;
   }
+  /* The flying copies have taken over (src/lib/boot-splash/tv-dock.ts). */
+  html[data-harbor-webos] #harbor-boot[data-docking]::before,
+  html[data-harbor-webos] #harbor-boot[data-docking]::after {
+    visibility: hidden;
+  }
   @keyframes launch-arrived {
     to {
       opacity: 0;

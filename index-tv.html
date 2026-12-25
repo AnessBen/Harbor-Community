@@ -110,6 +110,10 @@
       #boot[data-leaving="true"] {
         opacity: 0;
       }
+      /* The bar's own logo, while the launch one flies to it (src/lib/boot-splash/tv-dock.ts). */
+      [data-boot-hidden] {
+        visibility: hidden !important;
+      }
       #boot svg {
         display: block;
       }
