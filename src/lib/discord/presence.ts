@@ -281,10 +281,10 @@ function readingPageLabel(r: NonNullable<MangaReadingState>): string {
   });
 }
 
-function readingProgress(r: NonNullable<MangaReadingState>): string {
-  // Comma reads naturally; Discord only rewrites "word N, word N" in large_text on
-  // Watching activities, so reading-only puts it in state and reading+music is Listening.
-  return `${r.chapterLabel}, ${readingPageLabel(r)}`;
+function readingProgress(r: NonNullable<MangaReadingState>, separator = ", "): string {
+  // Discord rewrites "word N, word N" in large_text into an "SNE M" badge on the
+  // compact card too, so combined presence keeps the comma out of its cover text.
+  return `${r.chapterLabel}${separator}${readingPageLabel(r)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {
@@ -469,7 +469,7 @@ function computeBase(): Base {
         : websiteButtons();
     const details = combinedDetails(title, music.title);
     const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
-    const largeText = clipPresence(readingProgress(reading), 128);
+    const largeText = clipPresence(readingProgress(reading, " · "), 128);
     const live =
       !music.paused &&
       musicStartTs != null &&

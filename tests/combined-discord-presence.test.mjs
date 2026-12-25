@@ -145,11 +145,11 @@ test("page and chapter changes preserve music timestamps, even after 60 seconds"
   assert.equal(h.last().name, undefined);
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, undefined);
-  assert.equal(h.last().largeText, "Chapter 42, Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
   await h.advance(60000);
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 13/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24");
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().startTs, startTs);
   assert.equal(h.last().endTs, endTs);
@@ -171,7 +171,7 @@ test("paused music disappears after grace period; resume restores actual progres
   h.api.setMusicPresence({ ...h.song, paused: true, positionSec: 40 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.equal(h.last().largeText, "Chapter 42, Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
   assert.equal(h.last().startTs, undefined);
   h.api.setReadingPresence({ ...h.manga, page: 14 });
   await h.advance();
@@ -195,7 +195,7 @@ test("hide paused off retains combined presence without running timestamps", asy
   h.api.setReadingPresence({ ...h.manga, page: 15 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.equal(h.last().largeText, "Chapter 42, Page 15/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 15/24");
   assert.equal(h.last().startTs, undefined);
   assert.equal(h.last().endTs, undefined);
   h.api.configureDiscord({ ...h.config, hideMusicWhenPaused: false, showWhenPaused: false });
@@ -565,11 +565,11 @@ test("reading-only shows progress and chapter name; music keeps progress in cove
   assert.equal(h.last().name, undefined);
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42, Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
   assert.equal(h.last().smallText, "Blinding Lights | The Weeknd");
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 13/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24");
 });
 
 test("a two-page spread reports a page range in Discord", async () => {
@@ -583,13 +583,13 @@ test("a two-page spread reports a page range in Discord", async () => {
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42, Pages 12-13/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Pages 12-13/24");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 14 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Page 14/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Page 14/24");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 15 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42, Pages 14-15/24");
+  assert.equal(h.last().largeText, "Chapter 42 · Pages 14-15/24");
   h.api.configureDiscord({ ...h.config, hideTitle: true });
   await h.advance();
   assert.equal(h.last().state, "Pages 14-15/24");
