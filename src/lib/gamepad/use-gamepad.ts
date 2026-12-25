@@ -1,3 +1,4 @@
+import { injectHostNav } from "@/lib/remote/inject-host-nav";
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -148,7 +149,13 @@ export function useGamepad(): void {
     };
     const stopAll = () => {
       for (const id of [...repeats.keys()]) stopRepeat(id);
+      axisDir.clear();
     };
+    // A release is never reported once Harbor loses focus or the controller is gone.
+    const onBlur = () => {
+      if (!backgroundInputRef.current) stopAll();
+    };
+    window.addEventListener("blur", onBlur);
 
     const contentOverlayOpen = () =>
       !!document.querySelector("[data-harbor-context-layer],[data-harbor-image-viewer]");
@@ -164,7 +171,9 @@ export function useGamepad(): void {
       }
       const nav = NAV_BUTTON[button];
       if (nav && !keyboardNav(nav)) {
-        dispatchTvNav(nav, repeat);
+        // Big Picture closes its own layers, so Back goes to it as the phone remote's does.
+        if (nav === "back" && !contentOverlayOpen()) injectHostNav("back");
+        else dispatchTvNav(nav, repeat);
         document.activeElement?.dispatchEvent(
           new CustomEvent("harbor-controller-focus", { bubbles: true }),
         );
@@ -232,6 +241,7 @@ export function useGamepad(): void {
           seedList();
           break;
         case "disconnected":
+          stopAll();
           resetLiveGamepad();
           seedList();
           break;
@@ -260,6 +270,7 @@ export function useGamepad(): void {
         onAxis(axis, value);
       },
       onPads: (pads) => {
+        if (pads.length < webPads.length) stopAll();
         webPads = pads;
         publishMerged();
       },
@@ -269,8 +280,8 @@ export function useGamepad(): void {
     return () => {
       cancelled = true;
       stopAll();
+      window.removeEventListener("blur", onBlur);
       stopWebSource();
-      axisDir.clear();
       webPads = [];
       resetLiveGamepad();
       unlisten?.();

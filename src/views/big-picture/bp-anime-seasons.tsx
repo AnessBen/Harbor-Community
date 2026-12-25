@@ -1,3 +1,4 @@
+import { bpTrackParkLeft, bpTrackRemaining } from "./bp-track-scroll";
 import { episodeTile } from "./detail/bp-episode-card";
 import type { SceneItem } from "../home/scene-model";
 import { sceneHomeEnabled } from "../home/scene-home";
@@ -255,7 +256,7 @@ export function BpAnimeEpisodeStrip({
     if (t0.width < 2 || c.width < 2) return;
     parkedRef.current = stamp;
     track.scrollTo({
-      left: Math.max(0, track.scrollLeft + (c.left - t0.left) - 24),
+      left: bpTrackParkLeft(track.scrollLeft, t0, c, getComputedStyle(track).direction === "rtl"),
       behavior: "auto",
     });
   }, [nextUpId, seasonKey, list]);
@@ -275,7 +276,7 @@ export function BpAnimeEpisodeStrip({
           className={BP_EPISODE_STRIP}
           onScroll={(e) => {
             const el = e.currentTarget;
-            if (el.scrollWidth - el.scrollLeft - el.clientWidth >= 1200) return;
+            if (bpTrackRemaining(el) >= 1200) return;
             if (!bpTrackHoldsRing(el)) anchor(end - 1);
             grow();
           }}

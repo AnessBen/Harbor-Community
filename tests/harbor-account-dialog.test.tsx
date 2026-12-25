@@ -137,6 +137,7 @@ async function fixture(
   add("@/lib/keyboard-navigation", "lib/keyboard-navigation.ts");
   const shared = add("@/views/settings/shared", "views/settings/shared.tsx");
   dependencies["./shared"] = dependencies["../../../shared"] = shared;
+  add("@/lib/back-intercept", "lib/back-intercept.ts");
   add("@/components/modal-shell", "components/modal-shell.tsx");
   dependencies["../../../kit"] = add("@/views/settings/kit", "views/settings/kit.tsx");
   const auth = add("@/lib/theme-auth", "lib/theme-auth.ts");

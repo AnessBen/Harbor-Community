@@ -432,8 +432,11 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
     rootRef,
     onBack,
     onOptions,
-    // PageUp and PageDown would otherwise change the route behind the chooser.
-    onTab: who.open || quickOpen || sources || onboarding.open ? undefined : onTab,
+    // PageUp and PageDown would otherwise change the route behind the open layer.
+    onTab:
+      who.open || quickOpen || sources || onboarding.open || confirmExit || phoneOpen
+        ? undefined
+        : onTab,
     enabled: chrome.navigationEnabled && !introUp,
     routeKey: `${routeKey(route)}${layer}`,
   });
