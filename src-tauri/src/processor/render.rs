@@ -323,6 +323,11 @@ impl Render {
             args.extend(
                 ["-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-shortest"].map(String::from),
             );
+            if !direct {
+                // By default `-shortest` holds ten seconds of raw frames before encoding. The
+                // renderer stalls long before that, so no segment would ever be written.
+                args.extend(["-shortest_buf_duration", "1"].map(String::from));
+            }
         } else {
             args.extend(["-map", "0:v:0", "-an"].map(String::from));
             plan.hls_codecs

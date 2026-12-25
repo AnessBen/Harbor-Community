@@ -367,3 +367,50 @@ async fn switch_audio() {
         );
     }
 }
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "requires Windows libmpv and FFmpeg with lavfi and libx264"]
+async fn sdr_starts() {
+    let ffmpeg = crate::transcode::locate_ffmpeg().unwrap();
+    let mut generate = cast_transcode::quiet_command(&ffmpeg);
+    generate.args(
+        "-v error -f lavfi -i testsrc2=s=1920x1080:r=24000/1001 -f lavfi -i sine=r=48000 -t 20 \
+         -c:v libx264 -preset ultrafast -pix_fmt yuv420p10le -c:a flac -f matroska pipe:1"
+            .split_whitespace(),
+    );
+    let data = crate::process_output::output(generate, Duration::from_secs(30))
+        .await
+        .unwrap();
+    assert!(data.status.success());
+    let (url, listener) = sample_server(data.stdout).await;
+    let probe = cast_transcode::probe_input(&url, &HashMap::new(), INPUT_LIMITS)
+        .await
+        .unwrap();
+    let caps = cast_transcode::caps().await;
+    let picture = Picture::default();
+    for cpu in [false, true] {
+        let mut plan =
+            picture::plan(probe.video.as_ref().unwrap(), &picture, &caps, true, cpu).unwrap();
+        let renderer =
+            render::Render::prepare(&mut plan, &probe, &picture, None, 0, false).unwrap();
+        let job = CastJob {
+            url: url.clone(),
+            seek_sec: 4.,
+            fast_seek: false,
+            plan,
+            headers: Default::default(),
+            stats: Default::default(),
+            duration_sec: Some(probe.duration),
+        };
+        let server = sessions();
+        let id = server
+            .register_pipeline(job, None, None, None, Some(renderer))
+            .await
+            .unwrap();
+        let ready = server.ready(&id).await;
+        server.stop_session(&id).await;
+        assert!(ready, "no segments, cpu={cpu}");
+    }
+    listener.abort();
+}
