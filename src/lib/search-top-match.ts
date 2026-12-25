@@ -98,6 +98,51 @@ export function animeTopMatch(anime: AnimeHit[], query: string): SearchResults["
   };
 }
 
+function yearOf(value: string | number | null | undefined): number | null {
+  const year = Number(/\d{4}/.exec(String(value ?? ""))?.[0]);
+  return year > 0 ? year : null;
+}
+
+/** Finds the movies and series that are already listed as anime. Sharing a title is not enough:
+ * "Dune" is also a music video, and "One Piece" also a live-action series. */
+export function animeDuplicateFinder(
+  anime: AnimeHit[],
+  looksAnime: (meta: Meta) => boolean,
+): (meta: Meta) => boolean {
+  const years = new Map<string, (number | null)[]>();
+  for (const hit of anime) {
+    const key = titleKey(hit.name);
+    if (key) years.set(key, [...(years.get(key) ?? []), yearOf(hit.year)]);
+  }
+  return (meta) => {
+    const listed = years.get(titleKey(meta.name ?? ""));
+    if (!listed) return false;
+    if (looksAnime(meta)) return true;
+    const year = yearOf(meta.releaseInfo);
+    return year != null && listed.some((other) => other != null && Math.abs(other - year) <= 1);
+  };
+}
+
+/** TMDB models a later anime cour as a season of the franchise, so its top match can be the older
+ * series ("Bleach" for "bleach thousand"). The anime wins then, but not over a title that already
+ * answers the search. */
+export function topMatchWithAnime(
+  configured: SearchResults["topMatch"],
+  anime: SearchResults["topMatch"],
+  query: string,
+  titles: Meta[],
+  looksAnime: (meta: Meta) => boolean,
+): SearchResults["topMatch"] {
+  if (!anime || !configured) return configured ?? anime;
+  if (sameSearchTitle(configured.meta.name, query)) return configured;
+  const answers = ` ${titleKey(configured.meta.name)}`.includes(` ${titleKey(query)}`);
+  if (!answers) return anime;
+  if (!sameSearchTitle(anime.meta.name, query)) return configured;
+  return titles.some((meta) => sameSearchTitle(meta.name, query) && !looksAnime(meta))
+    ? configured
+    : anime;
+}
+
 export function addonsBeforeTmdb(addons: Addon[], chain: string[]): Addon[] {
   const tmdbAt = chain.indexOf("tmdb");
   if (tmdbAt <= 0) return [];
