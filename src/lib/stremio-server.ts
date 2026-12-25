@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { safeFetchBytes } from "@/lib/safe-fetch";
 
 export const DEFAULT_BUNDLED_PORT = 11470;
 const PROBE_TIMEOUT_MS = 1500;
@@ -55,6 +56,31 @@ export function isBundledEngineUrl(url: string | undefined | null): boolean {
 export function isLocalEngineUrl(url: string | undefined | null): boolean {
   if (!url) return false;
   return /^https?:\/\/(127\.0\.0\.1|localhost):\d+\/stream\//i.test(url);
+}
+
+// Harbor's own server sends no CORS headers, so the webview can't read its replies from another machine.
+export function fetchFromServer(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  if (isTauri) return safeFetchBytes(url, init, timeoutMs, undefined, true);
+  // The deadline also covers reading the body, so it is left running after the headers arrive.
+  const ctrl = new AbortController();
+  const stop = () => ctrl.abort();
+  if (init.signal?.aborted) stop();
+  init.signal?.addEventListener("abort", stop, { once: true });
+  setTimeout(stop, timeoutMs);
+  return fetch(url, { ...init, signal: ctrl.signal });
+}
+
+// Any web service can answer 200 with JSON; a streaming server's settings carry its version.
+export async function isStreamServerReply(res: Response): Promise<boolean> {
+  if (!res.ok) return false;
+  const body = (await res.json().catch(() => null)) as {
+    values?: { serverVersion?: unknown } | null;
+  } | null;
+  return typeof body?.values?.serverVersion === "string";
 }
 
 let probeCache: { ok: boolean; at: number; base: string } | null = null;
@@ -140,12 +166,13 @@ async function httpProbe(force: boolean, base: string): Promise<boolean> {
   try {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
-    const res = await fetch(`${base}/settings`, {
-      method: "GET",
-      signal: ctrl.signal,
-    });
+    const res = await fetchFromServer(
+      `${base}/settings`,
+      { method: "GET", signal: ctrl.signal },
+      PROBE_TIMEOUT_MS,
+    );
+    const ok = await isStreamServerReply(res);
     window.clearTimeout(timer);
-    const ok = res.ok;
     if (ok) probeCache = { ok, at: Date.now(), base };
     else probeCache = null;
     return ok;
