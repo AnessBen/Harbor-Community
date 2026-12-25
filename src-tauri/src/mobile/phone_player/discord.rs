@@ -1,6 +1,6 @@
 use discord_social_rpc::{
     Activity, ActivityStatus, ActivityType, Assets, Button, DiscordRpcClient, DiscordSocialRpc,
-    Timestamps,
+    Error, Timestamps,
 };
 use jni::{
     objects::{JObject, JString},
@@ -102,9 +102,13 @@ pub extern "system" fn Java_app_harbor_PhoneDiscord_gateway(
                 else {
                     return 0;
                 };
-                if client.start_activity().is_err() {
+                if let Err(error) = client.start_activity() {
                     let _ = client.stop_activity();
-                    return 0;
+                    return match error {
+                        Error::InvalidToken(_) => -1,
+                        Error::Network(_) => -2,
+                        _ => 0,
+                    };
                 }
                 *slot = Some(client);
             }

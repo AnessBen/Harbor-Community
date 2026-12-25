@@ -129,16 +129,25 @@ function DiscordPresenceRow() {
   );
 }
 
+type DiscordReply = { status: string; saved?: boolean; reason?: string };
+
 function DiscordLink({ enabled }: { enabled: boolean }) {
   const t = useT();
   const [state, setState] = useState("idle");
+  const [saved, setSaved] = useState(false);
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const show = (result: DiscordReply) => {
+    setState(result.status);
+    setSaved(result.saved === true);
+    setReason(result.reason ?? "");
+  };
   useEffect(() => {
     let active = true;
     const poll = () =>
-      void invoke<{ status: string }>("android_discord", { request: { cmd: "status" } })
-        .then(({ status }) => {
-          if (active) setState(status);
+      void invoke<DiscordReply>("android_discord", { request: { cmd: "status" } })
+        .then((result) => {
+          if (active) show(result);
         })
         .catch(() => {
           if (active) setState("unavailable");
@@ -153,10 +162,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
   async function change(cmd: "unlink" | "link") {
     setBusy(true);
     try {
-      const result = await invoke<{ status: string }>("android_discord", {
-        request: { cmd },
-      });
-      setState(result.status);
+      show(await invoke<DiscordReply>("android_discord", { request: { cmd } }));
     } catch {
       setState("unavailable");
     } finally {
@@ -175,7 +181,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
             ? t("Connecting...")
             : state === "idle"
               ? "Discord"
-              : t("Connection failed")}
+              : `${t("Connection failed")}${state === "error" && reason ? ` (${reason})` : ""}`}
       </span>
       {enabled && !pending && !connected && (
         <button
@@ -187,7 +193,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
           {t("Link Discord")}
         </button>
       )}
-      {state !== "idle" && (
+      {(pending || connected || saved) && (
         <button
           type="button"
           className="min-h-11 rounded-full bg-elevated px-4 text-sm text-ink"

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
+import android.util.Log
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,12 +33,16 @@ internal class PhoneDiscord(private val host: Activity) {
     companion object {
         private const val CLIENT = "1560796168663859263"
         private const val REDIRECT = "discord-$CLIENT:/authorize/callback"
-        private const val SCOPES = "gateway.connect activities.write"
+        private const val SCOPES = "openid sdk.social_layer_presence"
         private const val STOP = 0
         private const val START = 1
         private const val UPDATE = 2
         private const val STATUS = 3
         private var pending = WeakReference<PhoneDiscord>(null)
+
+        // Only short codes reach the screen and the log, never a response body.
+        private fun detail(value: String?) =
+            value?.takeIf { it.matches(Regex("[a-z_]{1,40}")) } ?: "refused"
 
         fun accept(uri: Uri?) {
             if (uri == null || uri.toString().substringBefore('?') != REDIRECT) return
@@ -48,7 +53,7 @@ internal class PhoneDiscord(private val host: Activity) {
             pending.clear()
             val code = uri.getQueryParameter("code")
             if (code.isNullOrBlank()) {
-                owner.status = "error"
+                owner.fail("approval ${detail(uri.getQueryParameter("error"))}")
                 return
             }
             val id = owner.generation
@@ -62,9 +67,16 @@ internal class PhoneDiscord(private val host: Activity) {
     private var challenge: Pair<String, String>? = null
     private var enabled = false
     @Volatile private var status = if (file.baseFile.exists()) "saved" else "idle"
+    @Volatile private var reason = ""
     @Volatile private var generation = 0
     private var refresh: ScheduledFuture<*>? = null
     private var activity = ""
+
+    private fun fail(why: String) {
+        Log.w("HarborDiscord", "link failed: $why")
+        reason = why
+        status = "error"
+    }
 
     private fun key(): SecretKey {
         val alias = "harbor.discord"
@@ -125,6 +137,7 @@ internal class PhoneDiscord(private val host: Activity) {
 
     private fun exchange(id: Int, code: String? = null, verifier: String? = null) {
         if (id != generation) return
+        var step = "sign-in"
         try {
             val form = Uri.Builder().appendQueryParameter("client_id", CLIENT)
             if (code != null) {
@@ -145,20 +158,34 @@ internal class PhoneDiscord(private val host: Activity) {
                 conn.readTimeout = 15000
                 conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                 conn.outputStream.use { it.write(form.build().encodedQuery!!.toByteArray()) }
+                if (conn.responseCode != 200) {
+                    val body = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val error = runCatching { JSONObject(body).getString("error") }.getOrNull()
+                    step = "sign-in ${conn.responseCode} ${detail(error)}"
+                    error("token")
+                }
                 JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             } finally {
                 conn.disconnect()
             }
             if (id != generation) return
+            step = "storage"
             save(data.getString("refresh_token"))
-            check(gateway(START, data.getString("access_token")) == 1)
+            step = "gateway"
+            val connected = gateway(START, data.getString("access_token"))
+            if (connected != 1) {
+                step = "gateway $connected"
+                // A new link that never worked leaves nothing behind to unlink.
+                if (code != null && id == generation) file.delete()
+                error("gateway")
+            }
             if (id != generation) return
             if (activity.isNotEmpty()) gateway(UPDATE, activity)
             status = "ready"
             val delay = (data.getLong("expires_in") - 120).coerceAtLeast(60)
             refresh = worker.schedule({ exchange(id) }, delay, TimeUnit.SECONDS)
         } catch (_: Exception) {
-            if (id == generation) status = "error"
+            if (id == generation) fail(step)
         }
     }
 
@@ -197,22 +224,24 @@ internal class PhoneDiscord(private val host: Activity) {
                     worker.execute {
                         if (id != generation) return@execute
                         activity = next
-                        if (status == "ready" && gateway(UPDATE, next) == 0 && id == generation) status = "error"
+                        if (status == "ready" && gateway(UPDATE, next) == 0 && id == generation) fail("update")
                     }
                 }
                 "status" -> if (status == "ready") {
                     val id = generation
                     worker.execute {
-                        if (gateway(STATUS, "") == 0 && id == generation) status = "error"
+                        if (gateway(STATUS, "") == 0 && id == generation) fail("disconnected")
                     }
                 }
             }
             val response = JSObject()
             response.put("status", status)
+            response.put("saved", file.baseFile.exists())
+            if (status == "error") response.put("reason", reason)
             invoke.resolve(response)
         } catch (_: Exception) {
             challenge = null
-            status = "error"
+            fail("request")
             invoke.reject("Discord unavailable")
         }
     }
