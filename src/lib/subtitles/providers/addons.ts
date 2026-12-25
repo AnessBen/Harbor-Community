@@ -167,7 +167,14 @@ async function callOne(
     void hinted.then(keepFallback);
     void bare.then(keepFallback);
     return await Promise.race([
-      hinted.then(async (rows) => (enough(rows) ? rows : [...rows, ...(await bare)])),
+      hinted.then((rows) => {
+        if (enough(rows)) return rows;
+        const all = bare.then((plain) => [...rows, ...plain]);
+        // Rows the user can load must not wait out a plain request that hangs.
+        return rows.some((row) => isUsable(row, base))
+          ? withSubtitleTimeout(all, HINTED_GRACE_MS, rows)
+          : all;
+      }),
       bare.then((rows) =>
         rows.length > 0
           ? withSubtitleTimeout(

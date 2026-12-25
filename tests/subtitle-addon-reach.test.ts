@@ -644,3 +644,23 @@ test("every anchored player popup shares one anchor", () => {
   walk(root);
   assert.deepEqual(drifted, []);
 });
+
+test("a plain request that hangs holds usable file-matched rows back only for a short grace", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    url.includes("filename=")
+      ? Promise.resolve(rowsIn({ matched: "spa" }))
+      : new Promise<Response>(() => {}),
+  );
+  let rows: string[] | null = null;
+  const search = searchSubtitles(query, options).then((found) => {
+    rows = found.map((row) => row.label);
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(2_999);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(rows, null);
+  t.mock.timers.tick(1);
+  await search;
+  assert.deepEqual(rows, ["matched"]);
+});

@@ -191,3 +191,18 @@ test("manual searches send what the player published about the playing file", ()
   });
   assert.deepEqual(playingSubtitleQuery(null), {});
 });
+
+test("equal sizes cannot preserve the hash of a different torrent file", () => {
+  const stream = {
+    fileIdx: 0,
+    behaviorHints: { filename: "Season/One.mkv", videoHash: hash, videoSize: 1234 },
+  };
+  for (const fileIdentity of [{ fileIdx: 1 }, { torrentPath: "Season/Two.mkv" }]) {
+    assert.deepEqual(playbackFileHints(stream, { filesize: 1234, fileIdentity }), {
+      videoHash: null,
+      videoSize: 1234,
+    });
+  }
+  assert.equal(playbackFileHints(stream, { fileIdx: 1, filesize: 1234 }).videoHash, null);
+  assert.equal(playbackFileHints(stream, { fileIdx: 0, filesize: 1234 }).videoHash, hash);
+});

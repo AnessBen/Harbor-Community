@@ -264,7 +264,10 @@ function releaseName(name: string): string | undefined {
 
 function videoNameFromUrl(url: string | null | undefined): string | undefined {
   const path = (url ?? "").replace(URL_ORIGIN_RX, "").split(/[?#]/, 1)[0];
-  const last = lastPathPart(decoded(path));
+  // Decoding can reveal a query, and a name that is still encoded can hide a private path.
+  const plain = decoded(path).split(/[?#]/, 1)[0];
+  if (/%[0-9a-f]{2}/i.test(plain)) return undefined;
+  const last = lastPathPart(plain);
   return FILE_URL_EXTENSION_RX.test(last) ? releaseName(last) : undefined;
 }
 
