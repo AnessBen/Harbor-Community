@@ -466,10 +466,7 @@ function computeBase(): Base {
         : websiteButtons();
     const details = combinedDetails(title, music.title);
     const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
-    const largeText = clipPresence(
-      `${progress} | ${music.paused ? `${L.paused} | ` : ""}${music.artist}`,
-            128,
-    );
+    const largeText = clipPresence(progress, 128);
     const live =
       !music.paused &&
       musicStartTs != null &&
