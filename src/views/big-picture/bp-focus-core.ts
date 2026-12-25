@@ -675,7 +675,12 @@ export function candidatesFor(from: HTMLElement, pool: Measured[], dir: BpDir): 
   // Horizontal stays inside the track it started in. Without this, Left/Right
   // in a chip strip leaks into whatever happens to sit below it.
   const track = bpTrackScope(from, dir);
-  if (!track) return rankMeasured(from, pool, dir);
+  if (!track) {
+    // A page without rows has no track to stay in, but its sideways presses must not climb into the
+    // nav above it. The way there is Left at the start of a row, which use-bp-focus handles itself.
+    const sideways = (dir === "left" || dir === "right") && !bpInChrome(from);
+    return rankMeasured(from, sideways ? splitBpChrome(pool).page : pool, dir);
+  }
   return rankMeasured(
     from,
     pool.filter((m) => track.contains(m.el)),
