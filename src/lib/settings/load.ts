@@ -5,6 +5,7 @@ import {
   type CustomColors,
   type ThemeSettings,
 } from "@/lib/theme";
+import { LANGUAGES, type UiLanguage } from "@/lib/i18n/languages";
 import { languageName } from "@/lib/subtitles/language";
 import { ORIGINAL_AUDIO_LANG } from "@/lib/player/audio-language";
 import {
@@ -49,6 +50,7 @@ import type { Settings } from "./types";
 import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store";
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
+import { sanitizeTitleProfiles } from "@/lib/discord/title-profiles";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -75,6 +77,12 @@ function sanitizeCardAwardDisplay(
   if (value === "tabs" || value === "badge" || value === "none") return value;
   if (legacyAwardTabs === true) return "tabs";
   return legacyCardBadges === false ? "none" : "badge";
+}
+
+/** "app" follows the interface language; any other code must be a language Harbor ships. */
+function sanitizeDiscordLanguage(value: unknown): "app" | UiLanguage {
+  if (value === "app") return "app";
+  return LANGUAGES.find((language) => language.code === value)?.code ?? DEFAULT.discordLanguage;
 }
 
 const MAX_END_SCREEN_LEAD_SEC = 30 * 60;
@@ -563,6 +571,19 @@ export function parseStoredSettings(raw: string | null): {
         ...parsed.cwSources,
       },
       cwClearProviderProgress: parsed.cwClearProviderProgress === true,
+      discordShowWebsiteButton: parsed.discordShowWebsiteButton !== false,
+      discordLinkSite:
+        parsed.discordLinkSite === "simkl" || parsed.discordLinkSite === "tmdb"
+          ? parsed.discordLinkSite
+          : "imdb",
+      discordShowLinkButton: parsed.discordShowLinkButton !== false,
+      discordShowEpisodeLinkButton: parsed.discordShowEpisodeLinkButton !== false,
+      discordShowDescription: parsed.discordShowDescription === true,
+      discordTitleProfilesEnabled: parsed.discordTitleProfilesEnabled === true,
+      discordTitleProfiles: sanitizeTitleProfiles(parsed.discordTitleProfiles),
+      discordSquarePosters: parsed.discordSquarePosters === true,
+      discordShowWishlist: parsed.discordShowWishlist === true,
+      discordLanguage: sanitizeDiscordLanguage(parsed.discordLanguage),
       subProvidersEnabled: {
         ...DEFAULT.subProvidersEnabled,
         ...parsed.subProvidersEnabled,

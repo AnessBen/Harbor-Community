@@ -23,6 +23,11 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
   const pending: Array<() => void> = [];
   const published: Array<Record<string, unknown>> = [];
   const lookups: string[] = [];
+  const cardLookups: string[] = [];
+  const cardLookup = (name: string, value: unknown) => () => {
+    cardLookups.push(name);
+    return Promise.resolve(value);
+  };
   let release: (value: string | null) => void = () => {};
   const titlePromise = new Promise<string | null>((resolve) => {
     release = resolve;
@@ -76,7 +81,29 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
       setPlaybackPresence: (payload: Record<string, unknown>) => {
         published.push(payload);
       },
+      simklUrl: () => undefined,
+      tmdbEpisodeUrl: () => undefined,
+      tmdbTitleUrl: () => undefined,
     },
+    "@/lib/cinemeta": { meta: cardLookup("overview", null) },
+    "@/lib/episode-reviews": { imdbEpisodeId: cardLookup("episode id", null) },
+    "@/lib/providers/harbor-imdb": {
+      harborImdbEpisodes: cardLookup("rating", new Map()),
+      harborImdbEpisodesCached: () => undefined,
+    },
+    "@/lib/providers/tmdb/tmdb-imdb-resolve": {
+      tmdbFromImdbCached: () => undefined,
+      tmdbIdFromImdb: cardLookup("tmdb id", "tmdb:tv:7"),
+    },
+    "@/lib/providers/tmdb/tmdb-client": {
+      effectiveTmdbLanguage: () => "de",
+      get: cardLookup("seasons", null),
+    },
+    "@/lib/providers/tmdb/tmdb-lite": {
+      tmdbLiteMeta: cardLookup("title", null),
+      tmdbMetadataOverview: cardLookup("show overview", null),
+    },
+    "@/lib/providers/tmdb/tmdb-image-rungs": { tmdbPosterUrl: () => undefined },
     "@/lib/anime-title": {
       resolvePreferredAnimeTitle: (id: string) => {
         lookups.push(id);
@@ -108,6 +135,7 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
   return {
     published,
     lookups,
+    cardLookups,
     resolve: (value: string | null) => release(value),
     setClock(pos: number) {
       clockPos = pos;
@@ -167,6 +195,26 @@ test("presence being off never pays for a lookup", () => {
   h.render(params("kitsu:49002", ROMAJI));
   assert.equal(h.published.at(-1)?.title, ROMAJI);
   assert.deepEqual(h.lookups, []);
+});
+
+test("the card's own lookups run only while the card can show a title", async () => {
+  const card = { tmdbKey: "key", discordShowDescription: true, discordTitleProfiles: [] };
+  const show = params("tt1234567", "Some Show");
+  for (const off of [{ discordRichPresence: false }, { discordHideTitle: true }]) {
+    const h = createHarness({ ...card, shareWatchPresence: true, ...off });
+    h.render(show);
+    await settle();
+    h.render(show);
+    assert.deepEqual(h.cardLookups, []);
+  }
+  const h = createHarness(card);
+  h.render(show);
+  await settle();
+  h.render(show);
+  assert.deepEqual(
+    new Set(h.cardLookups),
+    new Set(["overview", "rating", "episode id", "tmdb id", "title", "show overview", "seasons"]),
+  );
 });
 
 test("the social watch-share also earns the resolved title", () => {
