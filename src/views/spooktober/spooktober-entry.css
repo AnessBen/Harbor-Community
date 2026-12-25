@@ -212,6 +212,16 @@
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* Without hover the reveal zone would swallow taps on the banner's corner. */
+@media (hover: none) {
+  .spooktober-invitation-dismiss-zone {
+    pointer-events: none;
+  }
+  .spooktober-invitation-dismiss {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 @media (max-width: 700px) {
   .spooktober-invitation {

@@ -175,6 +175,16 @@
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* Without hover the reveal zone would swallow taps on the banner's corner. */
+@media (hover: none) {
+  .christmas-invitation-dismiss-zone {
+    pointer-events: none;
+  }
+  .christmas-invitation-dismiss {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 @media (max-width: 700px) {
   .christmas-invitation {
