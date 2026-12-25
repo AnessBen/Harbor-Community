@@ -66,6 +66,8 @@ export function episodeVariantMatch(text: string, season: number | null, episode
 export function matchEpisodeFileIndex(names: string[], hint: EpisodeHint | undefined): number {
   if (!hint || hint.season == null || hint.episode == null) return -1;
   const re = episodeFileRegex(hint.season, hint.episode);
+  // A bare "2024" is a year as often as S20E24, so a file that names the episode wins.
+  let compact = -1;
   for (let i = 0; i < names.length; i++) {
     const name = names[i] ?? "";
     if (!VIDEO_EXT_RE.test(name)) continue;
@@ -74,10 +76,10 @@ export function matchEpisodeFileIndex(names: string[], hint: EpisodeHint | undef
       if (episodeSpanContains(span, hint.season, hint.episode)) return i;
       continue;
     }
-    if (isRejectedEpisodeNotation(name)) continue;
-    if (re.test(baseName(name))) return i;
+    if (compact >= 0 || isRejectedEpisodeNotation(name)) continue;
+    if (re.test(baseName(name))) compact = i;
   }
-  return -1;
+  return compact;
 }
 
 export type EpisodeFilePick<T> =

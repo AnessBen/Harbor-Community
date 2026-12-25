@@ -591,7 +591,7 @@ test("a completed download's embedded range label cannot widen coverage", async 
   );
 });
 
-test("an engine index absent from the listing leaves coverage unverified", async () => {
+test("an engine index absent from the listing plays and names a file that is there", async () => {
   for (const remote of [false, true]) {
     const { play } = engineResolver({ files: packWithoutEpisode, remote });
     const result = await play(
@@ -600,11 +600,30 @@ test("an engine index absent from the listing leaves coverage unverified", async
       { mediaKind: "movie", scope: "title", provenance: "fallback" },
     );
     assert.equal(result.ok, true, remote ? "remote" : "local");
-    assert.equal(result.data.filename, undefined, remote ? "remote" : "local");
-    assert.equal(
-      result.data.fileIdentity,
-      undefined,
-      remote ? "remote identity unset" : "local identity unset",
-    );
+    const played = packWithoutEpisode.find((file) => file.idx === result.data.fileIdx);
+    assert.ok(played, remote ? "remote" : "local");
+    assert.equal(result.data.filename, played.name);
+    assert.equal(result.data.fileIdentity?.fileIdx, played.idx);
   }
+});
+
+test("a movie's index the torrent does not have falls back to its video", async () => {
+  const { play, calls } = engineResolver({
+    files: [{ idx: 0, name: "Movie.mkv", length: 2 * GB }],
+  });
+  const result = await play({ fileIdx: 7 }, undefined, { mediaKind: "movie", scope: "title" });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(calls.select).includes("7"), false);
+});
+
+test("a release year never beats the file that names the episode", async () => {
+  const { play } = engineResolver({
+    files: [
+      { idx: 0, name: "Show.2024.Bonus.mkv", length: GB },
+      { idx: 1, name: "Show.S20E24.mkv", length: GB },
+    ],
+  });
+  const result = await play({}, { season: 20, episode: 24 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.fileIdx, 1);
 });

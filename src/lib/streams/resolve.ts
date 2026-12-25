@@ -31,6 +31,7 @@ import {
   isHostedTorrentServerUrl,
   isVideoFileName,
   localTorrentAllowed,
+  torrentsDisabled,
   trackersFromSources,
   type TorrentFile,
 } from "@/lib/torrent/stremio-stream";
@@ -901,6 +902,7 @@ async function tryTorrentEngine(
   hint?: EpisodeHint,
   selection?: SelectionContext,
 ): Promise<EngineOutcome> {
+  if (torrentsDisabled()) return { ok: false, failure: null };
   let fallback: EngineFailure = null;
   const remoteBase = remoteStreamServerUrl();
   if (remoteBase) {
@@ -939,7 +941,7 @@ function engineFailureCode(failure: EngineFailure): string {
   if (failure === "no-files") return "engine-no-peers";
   if (failure === "episode-unconfirmed") return "episode-unconfirmed";
   if (failure === "exact-file-unavailable") return "exact-file-unavailable";
-  if (!localTorrentAllowed()) return "direct-torrent-disabled";
+  if (torrentsDisabled() || !localTorrentAllowed()) return "direct-torrent-disabled";
   const err = lastEngineAddError();
   if (err && /metadata timed out|no peers/i.test(err)) return "engine-no-peers";
   return "engine-not-ready";
@@ -1012,8 +1014,8 @@ function selectEngineFileIdx(
     return pick.ok ? pick.file.idx : null;
   }
   if (addonIdx != null && addonIdx >= 0) {
-    const at = files.findIndex((f) => f.idx === addonIdx);
-    return at < 0 ? addonIdx : files[at].idx;
+    // An index the torrent does not have would only reach the player as a missing file.
+    if (files.some((f) => f.idx === addonIdx)) return addonIdx;
   }
   const pick = pickEpisodeFile(files, undefined, effectiveHint, {
     name: (f) => f.path,
