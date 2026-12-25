@@ -173,7 +173,10 @@ export function AnimeHero({
           />
           {!findTopAward(current.name, parseAwardYear(current.releaseInfo), current.id) &&
             trending && <TrendingBadge source={trending} />}
-          <HeroLogo title={current.name} logo={logo} />
+          {/* As tall as the logo may get, so the lines above it stay put when it arrives. */}
+          <div className="flex min-h-[120px] items-end">
+            <HeroLogo title={current.name} logo={logo} />
+          </div>
           <HeroTags meta={current} />
           {current.description && (
             <p className="line-clamp-3 text-[14.5px] leading-relaxed text-ink-muted">

@@ -133,11 +133,14 @@ export function HeroCarousel({
   }, [safeActive]);
 
   if (slides.length === 0) {
+    // Leaves the room the slide dots take, so the page below stays put once the slides arrive.
     return (
-      <div
-        data-compact-hero={compact || undefined}
-        className={`harbor-hero-stage animate-pulse border border-edge-soft bg-elevated/30 ${full ? "min-h-[max(78vh,640px)] rounded-none" : "min-h-[560px] rounded-2xl"}`}
-      />
+      <div className={full ? undefined : compact ? "pb-7" : "pb-[30px]"}>
+        <div
+          data-compact-hero={compact || undefined}
+          className={`harbor-hero-stage animate-pulse border border-edge-soft bg-elevated/30 ${full ? "min-h-[max(78vh,640px)] rounded-none" : "min-h-[560px] rounded-2xl"}`}
+        />
+      </div>
     );
   }
 

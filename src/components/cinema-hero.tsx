@@ -412,7 +412,7 @@ function CinemaTitlePlate({
   onError: () => void;
 }) {
   return (
-    <div data-harbor-hero-title className="relative flex min-h-[120px] items-end">
+    <div data-harbor-hero-title className="relative flex min-h-[140px] items-end">
       {logo ? (
         <img
           src={logo}

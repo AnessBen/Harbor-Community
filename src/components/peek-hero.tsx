@@ -259,7 +259,7 @@ function PeekSlide({
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
       <div data-peek-copy className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
-        <div data-harbor-hero-title className="flex min-h-[68px] items-end">
+        <div data-harbor-hero-title className="flex min-h-[80px] items-end">
           {logo ? (
             <img
               src={logo}

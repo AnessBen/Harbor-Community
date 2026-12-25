@@ -427,6 +427,7 @@ function batchWrite(fn: () => void): void {
 
 // Eager cards render before the first ResizeObserver delivery. On a return
 // visit, keep the inherited CSS dimensions stable through that first layout.
+// Off TV every row with the same card size shares one, since rows are nearly always as wide.
 // Scroll restoration and visibility still wait for the real measurement.
 const openingWidths = new Map<string, number>();
 
@@ -560,7 +561,9 @@ export function Row({
   const widthKey =
     fixedPosters && webOsEagerColumns && scrollKey
       ? JSON.stringify([scrollKey, effMin, window.innerWidth])
-      : undefined;
+      : isTvBuild()
+        ? undefined
+        : `${effMin} ${window.innerWidth}`;
   const cssWidth = cellWidth ?? (widthKey ? openingWidths.get(widthKey) : undefined) ?? effMin;
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);

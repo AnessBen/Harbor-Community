@@ -98,12 +98,12 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
 
 function BannerSkeleton() {
   return (
-    <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
-      <div
-        data-featured-art-placeholder
-        className="aspect-[16/9] animate-pulse rounded-2xl bg-elevated/30"
-      />
-      <div className="animate-pulse rounded-2xl bg-elevated/25" />
+    <div className="flex flex-col gap-5">
+      <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+        <div className="min-h-[420px] animate-pulse rounded-2xl bg-elevated/30" />
+        <div className="animate-pulse rounded-2xl bg-elevated/25" />
+      </div>
+      <div className="h-1.5" />
     </div>
   );
 }

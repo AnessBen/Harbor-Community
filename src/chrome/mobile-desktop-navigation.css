@@ -568,6 +568,11 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     color: white;
   }
 
+  /* As tall as the logo may get, so the lines above it stay put when it arrives. */
+  [data-home-page] [data-compact-hero] [data-harbor-hero-title] {
+    min-height: 60px;
+  }
+
   [data-home-page] [data-compact-hero] [data-harbor-hero-title] img {
     max-width: 82%;
     max-height: 60px;
@@ -916,11 +921,6 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
 
   [data-mobile-chrome] [data-featured-layout] {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-mobile-chrome] [data-featured-art-placeholder] {
-    min-height: 420px;
-    aspect-ratio: auto;
   }
 
   [data-mobile-chrome] [data-library-heading] {

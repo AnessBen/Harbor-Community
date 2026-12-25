@@ -533,7 +533,7 @@ function HeroTitlePlate({
   onError: () => void;
 }) {
   return (
-    <div data-harbor-hero-title className="relative flex min-h-[112px] items-end">
+    <div data-harbor-hero-title className="relative flex min-h-[120px] items-end">
       {logo ? (
         <img
           ref={(el) => {

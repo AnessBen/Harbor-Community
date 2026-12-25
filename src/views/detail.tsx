@@ -194,7 +194,7 @@ import { PlayModeHint } from "./detail/play-mode-hint";
 import { usePlayOnTrigger } from "@/components/play-on-trigger";
 import { UpcomingCta } from "./detail/upcoming-cta";
 import { MovieReleaseCountdowns } from "./detail/movie-release-countdowns";
-import { Synopsis } from "./detail/synopsis";
+import { Synopsis, SynopsisSkeleton } from "./detail/synopsis";
 import {
   DetailCastRail,
   DetailCharacterRail,
@@ -3020,7 +3020,8 @@ function DetailContent({
   const hasHeroProviders = isAnime ? streamers.length > 0 : watchProviders.length > 0;
   const hasHeroAside = !!(heroAwardsInline || hasHeroProviders);
   const stableSeasonSynopsis = !liveContext && !addonEpisodeList && isAnime && franchise.length > 1;
-  const hasSynopsis = !!overview || stableSeasonSynopsis;
+  const synopsisPending = !overview && !stableSeasonSynopsis && loading && !liveContext;
+  const hasSynopsis = !!overview || stableSeasonSynopsis || synopsisPending;
   const heroGridColumns =
     hasSynopsis && hasHeroAside ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "";
 
@@ -3436,7 +3437,11 @@ function DetailContent({
             data-scroll-anchor="detail-overview"
             className={`grid min-w-0 grid-cols-1 items-start gap-8 xl:gap-10 ${heroGridColumns}`}
           >
-            {hasSynopsis && <Synopsis text={overview} stableHeight={stableSeasonSynopsis} />}
+            {synopsisPending ? (
+              <SynopsisSkeleton />
+            ) : (
+              hasSynopsis && <Synopsis text={overview ?? ""} stableHeight={stableSeasonSynopsis} />
+            )}
             {hasHeroAside && (
               <div className="flex min-w-0 flex-col gap-6">
                 {isAnime && streamers.length > 0 && <StreamingLinks streamers={streamers} />}
