@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "../icons";
 import { useT } from "@/lib/i18n";
-import { forgetPairing } from "@/lib/lan-trust";
+import { unpairDevice } from "@/lib/devices/device-cards";
 import { useSettings } from "@/lib/settings";
 import { openPairFlow } from "@/components/play-on-pair";
 import {
@@ -159,7 +159,7 @@ export function TvDevicesSection() {
                     label={paired ? t("Forget") : t("Pair")}
                     hint={`${paired ? t("Forget") : t("Pair")}: ${label}`}
                     loud={!paired}
-                    onClick={() => (paired ? forgetPairing(peer.id) : openPairFlow(peer))}
+                    onClick={() => (paired ? unpairDevice(peer.id) : openPairFlow(peer))}
                   />
                 ) : null
               }

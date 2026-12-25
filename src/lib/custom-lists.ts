@@ -93,6 +93,8 @@ export type ListStore = {
   ) => MembershipResult;
   removeListMembership: (request: RemoveMembershipRequest) => MembershipResult;
   readLists: () => CustomList[];
+  /** Replaces the lists stored under a key with ones from the account. */
+  replaceStored: (key: string, lists: unknown[]) => boolean;
   reorderLists: (orderedIds: string[]) => void;
   reorderListItems: (listId: string, orderedIds: string[]) => void;
   subscribeLists: (fn: () => void) => () => void;
@@ -229,6 +231,12 @@ export function createListStore(storageKey: string): ListStore {
       console.warn("[custom-lists] localStorage exhausted, holding lists in memory only");
     }
     for (const s of subs) s();
+  }
+
+  function replaceStored(key: string, lists: unknown[]): boolean {
+    if (memoryFallback || !setItemWithRecovery(key, JSON.stringify(lists))) return false;
+    for (const s of subs) s();
+    return true;
   }
 
   function readLists(): CustomList[] {
@@ -547,6 +555,7 @@ export function createListStore(storageKey: string): ListStore {
     moveBetweenLists,
     setListMembership,
     removeListMembership,
+    replaceStored,
     readLists,
     reorderLists,
     reorderListItems,

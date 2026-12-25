@@ -1,4 +1,4 @@
-import { currentAuthor } from "@/lib/theme-auth";
+import { captureSessionScope, currentAuthor, primaryAccountId } from "@/lib/theme-auth";
 import {
   fetchSyncState,
   isAuthFailure,
@@ -9,7 +9,8 @@ import {
   resultKey,
   syncArm,
 } from "./client";
-import { ACCOUNT_KEY, removeKey } from "./keys";
+import { readBase, saveBase } from "./base-store";
+import { ACCOUNT_KEY, BASE_PREFIX, REMOTE_PREFIX, removeKey, removeKeysWithPrefix } from "./keys";
 import { knownSyncIds, localIdFor } from "./id-map";
 import { clearAllParked, clearParked, park } from "./parked";
 import { MAX_PUSH_BYTES, MAX_WRITES_PER_PUSH, byteLength, sectionLimit } from "./limits";
@@ -69,7 +70,11 @@ export function rateLimitRemaining(now: number): number {
 }
 
 export function syncAccountId(): string {
-  return currentAuthor()?.id ?? "";
+  // Requests carry the active profile's sign-in, so sync waits while another account is active.
+  // Reading the sign-in afresh first keeps this answer true for the request that follows it.
+  captureSessionScope();
+  const active = currentAuthor()?.id ?? "";
+  return active === primaryAccountId() ? active : "";
 }
 
 export function resetSyncState(): void {
@@ -77,6 +82,8 @@ export function resetSyncState(): void {
   clearQueue();
   clearAllParked();
   clearRosterSectionState();
+  removeKeysWithPrefix(BASE_PREFIX);
+  removeKeysWithPrefix(REMOTE_PREFIX);
   removeKey(ACCOUNT_KEY);
   patchSyncStatus({
     everPulled: false,
@@ -154,10 +161,15 @@ function applyDocs(docs: SyncDoc[], adopting: boolean): Set<string> {
       markHydrated(doc.key);
       continue;
     }
-    const before = adopting && !adapter.merge ? safeRead(adapter.read, profileId) : undefined;
-    const next = adapter.merge ? adapter.merge(adapter.read(profileId), doc.value) : doc.value;
+    const before =
+      adopting && (!adapter.merge || adapter.parkOnAdopt)
+        ? safeRead(adapter.read, profileId)
+        : undefined;
     let outcome: void | boolean;
     try {
+      const next = adapter.merge
+        ? adapter.merge(adapter.read(profileId), doc.value, readBase(doc.key))
+        : doc.value;
       outcome = adapter.write(profileId, next);
     } catch {
       continue;
@@ -175,6 +187,7 @@ function applyDocs(docs: SyncDoc[], adopting: boolean): Set<string> {
     // and will not be re-pushed; a merge section deliberately does not match, so the
     // merged result goes back up on the next flush.
     markSent(doc.key, serialize(doc.value));
+    if (adapter.merge) saveBase(doc.key, doc.value);
     applied.add(doc.key);
   }
   return applied;
@@ -220,12 +233,12 @@ function settleRoster(docs: SyncDoc[]): void {
 }
 
 export async function runPull(signal?: AbortSignal): Promise<PullOutcome> {
+  const account = syncAccountId();
   const arm = syncArm();
   if (arm !== "ok") {
     patchSyncStatus({ armed: false, phase: arm === "signed-out" ? "signed-out" : "no-refresh" });
     return { ok: false, reason: "auth" };
   }
-  const account = syncAccountId();
   if (!account) {
     patchSyncStatus({ armed: false, phase: "signed-out" });
     return { ok: false, reason: "auth" };
@@ -379,11 +392,11 @@ function onRejected(prepared: Prepared, current: SyncDoc): void {
   if (!adapter) return;
   const key = prepared.write.key;
   const mine = "value" in prepared.write ? prepared.write.value : undefined;
-  const next = adapter.merge
-    ? adapter.merge(adapter.read(prepared.profileId), current.value)
-    : current.value;
   let outcome: void | boolean;
   try {
+    const next = adapter.merge
+      ? adapter.merge(adapter.read(prepared.profileId), current.value, readBase(key))
+      : current.value;
     outcome = adapter.write(prepared.profileId, next);
   } catch {
     dropFromQueue(key);
@@ -397,6 +410,7 @@ function onRejected(prepared: Prepared, current: SyncDoc): void {
   }
   setRev(key, current.rev);
   markSent(key, serialize(current.value));
+  if (adapter.merge) saveBase(key, current.value);
   dropFromQueue(key);
   if (prepared.section === "profiles" || adapter.merge) {
     enqueueDirty(key);
@@ -409,11 +423,13 @@ function onRejected(prepared: Prepared, current: SyncDoc): void {
 }
 
 export async function runPush(): Promise<PushOutcome> {
+  const account = syncAccountId();
   const arm = syncArm();
   if (arm !== "ok") {
     patchSyncStatus({ armed: false, phase: arm === "signed-out" ? "signed-out" : "no-refresh" });
     return { ok: false, reason: "auth" };
   }
+  if (!account || account !== boundAccount()) return { ok: false, reason: "auth" };
   if (Date.now() < rateLimitedUntil) return { ok: false, reason: "rate-limited" };
 
   const prepared = prepareWrites();
@@ -461,6 +477,9 @@ export async function runPush(): Promise<PushOutcome> {
     if (result.ok) {
       setRev(key, result.rev);
       if (entry.serialized) markSent(key, entry.serialized);
+      if ("value" in entry.write && sectionAdapter(entry.section)?.merge) {
+        saveBase(key, entry.write.value);
+      }
       clearParked(key);
       dropFromQueue(key);
       accepted += 1;
@@ -472,4 +491,25 @@ export async function runPush(): Promise<PushOutcome> {
   patchSyncStatus({ phase: "idle", lastPushAt: Date.now(), lastError: null });
   refreshQueueStatus();
   return { ok: true, accepted, rejected };
+}
+
+/** Queues every hydrated section whose local value is no longer the one last sent or received. */
+export function queueChangedSections(): boolean {
+  let changed = false;
+  const check = (section: SectionKey, scope: string) => {
+    const key = docKey(section, scope);
+    if (!isHydrated(key)) return;
+    const adapter = sectionAdapter(section);
+    const profileId = resolveProfileId(scope, section);
+    if (!adapter || profileId == null) return;
+    const value = safeRead(adapter.read, profileId);
+    if (isStructurallyEmpty(value) || matchesSent(key, serialize(value))) return;
+    enqueueDirty(key);
+    changed = true;
+  };
+  for (const section of registeredAccountSections()) check(section, ACCOUNT_SCOPE);
+  for (const scope of knownSyncIds()) {
+    for (const section of registeredProfileSections()) check(section, scope);
+  }
+  return changed;
 }

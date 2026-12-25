@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { REMOTE_PROTO, REMOTE_WS_PATH } from "@/lib/remote/protocol";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { notePaired } from "@/lib/devices/unpaired";
 import { hostTrustStore } from "./lan-trust-host";
 
 export const LAN_TRUST_PROTO = REMOTE_PROTO;
@@ -27,6 +28,8 @@ export type PairedHarbor = {
   version: string;
   host: string;
   pairedAt: number;
+  /** Came from the Harbor account instead of a code. */
+  synced?: boolean;
 };
 
 export type LanTrustHello = { t: "hello"; proto: number; server: string; trust?: string };
@@ -69,6 +72,7 @@ function sane(row: unknown): PairedHarbor | null {
     version: typeof r.version === "string" ? r.version : "",
     host: typeof r.host === "string" ? r.host : "",
     pairedAt: typeof r.pairedAt === "number" ? r.pairedAt : 0,
+    ...(r.synced === true ? { synced: true } : {}),
   };
 }
 
@@ -129,6 +133,7 @@ export function rememberPairing(record: PairedHarbor): void {
   load();
   const clean = sane(record);
   if (!clean) return;
+  if (!clean.synced) notePaired(clean.peerId);
   paired.set(clean.peerId, clean);
   persist();
 }

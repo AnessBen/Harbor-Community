@@ -1,10 +1,11 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { subscribeAuthor } from "@/lib/theme-auth";
-import { rateLimitRemaining, runPull, runPush } from "./engine";
+import { queueChangedSections, rateLimitRemaining, runPull, runPush } from "./engine";
 import { syncIdFor } from "./id-map";
 import { clearParked, readParked } from "./parked";
 import { enqueueClear, enqueueDirty, queueSize, queuedSince } from "./queue";
 import { lastPullAt } from "./revs";
+import { subscribeSyncEnabled, syncEnabled } from "./preference";
 import { registerRosterSection } from "./roster-section";
 import { docKey, isAccountSection, sectionAdapter } from "./sections";
 import { patchSyncStatus } from "./status";
@@ -19,12 +20,15 @@ const DEBOUNCE_MS = 2500;
 const PUSH_FLOOR_MS = 5000;
 const PULL_INTERVAL_MS = 15 * 60000;
 const FOREGROUND_STALE_MS = 5 * 60000;
+/** Most stores do not report their changes, so they are compared with what was last sent. */
+const SCAN_INTERVAL_MS = 45_000;
 const PULL_BACKOFF_MS = [8000, 30000, 120000, 600000];
 
 let started = false;
 let busy = false;
 let flushTimer = 0;
 let pullTimer = 0;
+let scanTimer = 0;
 let lastPushAt = 0;
 let pullFailures = 0;
 const cleanups: Array<() => void> = [];
@@ -43,6 +47,7 @@ export function scheduleFlush(delay = DEBOUNCE_MS): void {
 }
 
 async function flush(): Promise<void> {
+  if (!started) return;
   if (busy) {
     scheduleFlush(1000);
     return;
@@ -64,6 +69,8 @@ async function flush(): Promise<void> {
  */
 export function flushSyncNow(): void {
   window.clearTimeout(flushTimer);
+  if (!started) return;
+  queueChangedSections();
   if (rateLimitRemaining(Date.now()) > 0) return;
   void flush();
 }
@@ -75,6 +82,7 @@ function schedulePull(delay: number): void {
 }
 
 async function pull(): Promise<void> {
+  if (!started) return;
   if (busy) {
     schedulePull(2000);
     return;
@@ -92,6 +100,7 @@ async function pull(): Promise<void> {
   if (ok) {
     pullFailures = 0;
     // A6 reconnect order: pull first, then push only what still differs.
+    queueChangedSections();
     if (queueSize() > 0) scheduleFlush(0);
     schedulePull(PULL_INTERVAL_MS);
     return;
@@ -103,6 +112,13 @@ async function pull(): Promise<void> {
   const step = Math.min(pullFailures, PULL_BACKOFF_MS.length - 1);
   pullFailures += 1;
   schedulePull(PULL_BACKOFF_MS[step]);
+}
+
+function scan(): void {
+  if (queueChangedSections()) {
+    refreshQueueStatus();
+    scheduleFlush();
+  }
 }
 
 export function requestSyncPull(): void {
@@ -187,6 +203,7 @@ export function startProfileSync(): () => void {
     offAuthor,
   );
 
+  scanTimer = window.setInterval(scan, SCAN_INTERVAL_MS);
   schedulePull(0);
   return stopProfileSync;
 }
@@ -196,5 +213,24 @@ export function stopProfileSync(): void {
   started = false;
   window.clearTimeout(flushTimer);
   window.clearTimeout(pullTimer);
+  window.clearInterval(scanTimer);
   for (const fn of cleanups.splice(0)) fn();
+}
+
+/** Runs sync while it is switched on for this device, and reports it off otherwise. */
+export function runProfileSync(): () => void {
+  const apply = () => {
+    if (syncEnabled()) {
+      startProfileSync();
+      return;
+    }
+    stopProfileSync();
+    patchSyncStatus({ phase: "off", armed: false });
+  };
+  apply();
+  const off = subscribeSyncEnabled(apply);
+  return () => {
+    off();
+    stopProfileSync();
+  };
 }

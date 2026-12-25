@@ -33,6 +33,8 @@ const defaults = {
   hostCpu: false,
   burn: false,
   sync: false,
+  /** Pair with the other devices on the Harbor account. */
+  syncPairings: true,
   peers: [] as string[],
   processingPeers: [] as string[],
   p2pPeers: [] as string[],

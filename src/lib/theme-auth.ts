@@ -72,6 +72,23 @@ function sessionKey(): string {
   const id = activeProfileId();
   return id ? SESSION_PREFIX + id : LEGACY_SESSION_KEY;
 }
+/**
+ * The Harbor account a device syncs with: the primary profile's. Every profile can sign in to an
+ * account of its own, and syncing with whichever is active would mix two households. Empty when the
+ * primary is signed out, and with Nuvio, which syncs its own profiles.
+ */
+export function primaryAccountId(): string {
+  if (isNuvioMode()) return "";
+  try {
+    const id = primaryProfileId();
+    const raw =
+      (id && localStorage.getItem(SESSION_PREFIX + id)) || localStorage.getItem(LEGACY_SESSION_KEY);
+    return parseSession(raw || null)?.user.id ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function migrateLegacyGlobal(): void {
   try {
     const legacy = localStorage.getItem(LEGACY_SESSION_KEY);

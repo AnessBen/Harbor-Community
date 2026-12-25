@@ -65,6 +65,26 @@ function readMap(key: string): Map<string, MangaFavEntry> {
   return map;
 }
 
+const replaced = new Set<(pid: string) => void>();
+
+/** A profile's stored favorites, or null when none were ever saved. */
+export function readMangaFavorites(pid: string): MangaFavEntry[] | null {
+  try {
+    if (localStorage.getItem(keyFor(pid)) == null) return null;
+  } catch {
+    return null;
+  }
+  return [...readMap(keyFor(pid)).values()];
+}
+
+/** Replaces a profile's favorites with the account's. */
+export function replaceMangaFavorites(pid: string, entries: MangaFavEntry[]): boolean {
+  if (JSON.stringify(entries) === JSON.stringify(readMangaFavorites(pid) ?? [])) return true;
+  if (!writeMap(keyFor(pid), new Map(entries.map((e) => [e.id, e]))).ok) return false;
+  for (const fn of replaced) fn(pid);
+  return true;
+}
+
 function writeMap(key: string, map: Map<string, MangaFavEntry>): StorageWriteResult {
   return setItemWithRecoveryDetailed(key, JSON.stringify([...map.values()]));
 }
@@ -157,6 +177,16 @@ export function MangaFavoritesProvider({ children }: { children: ReactNode }) {
     const { items, cleaned } = loadItems(pid);
     if (cleaned) writeMap(keyFor(pid), items);
     setStored({ pid, items });
+  }, [pid]);
+
+  useEffect(() => {
+    const onReplaced = (changed: string) => {
+      if (changed === pid) setStored({ pid, items: loadItems(pid).items });
+    };
+    replaced.add(onReplaced);
+    return () => {
+      replaced.delete(onReplaced);
+    };
   }, [pid]);
 
   const value = useMemo<MangaFavoritesStore>(

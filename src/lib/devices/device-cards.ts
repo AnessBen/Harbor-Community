@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { forgetPairing, usePairedHarbors, type LanSelf } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isMobileDevice, isTvDevice, osClass } from "@/lib/platform";
+import { noteUnpaired } from "./unpaired";
 import { configureDevices, deviceIdentity, useDevices, type Options } from "./network";
 
 export type DeviceCard = {
@@ -82,8 +83,14 @@ export function connectDevice(id: string, options: Options) {
   configureDevices({ peers: [...options.peers, id] });
 }
 
-export function forgetDevice(id: string, { links, options }: ReturnType<typeof useDevices>) {
+/** Ends the pairing for both devices, also when the account made it. */
+export function unpairDevice(id: string) {
+  noteUnpaired(id);
   forgetPairing(id);
+}
+
+export function forgetDevice(id: string, { links, options }: ReturnType<typeof useDevices>) {
+  unpairDevice(id);
   hostTrustStore().forget(id);
   configureDevices({
     ...(options.engine === id ? { engine: "" } : {}),

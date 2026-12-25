@@ -1,5 +1,6 @@
 import { useKeepAlive } from "@/lib/use-keep-alive";
 import { DeviceRoot, PairedDestination } from "@/components/device-center";
+import { ProfileSyncRunner } from "@/lib/profile-sync/sync-runner";
 import { startNuvioMutationRetry } from "@/lib/nuvio/nuvio-sync";
 import { useNuvioSyncLoop } from "@/lib/nuvio/nuvio-sync-runtime";
 import { GAMES_IN_NAV } from "@/chrome/nav-items";
@@ -743,6 +744,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       <StatsSyncRunner />
                                                       <FeaturedListsSyncRunner />
                                                       <RatingsSyncRunner />
+                                                      {!isRemoteRoute() && <ProfileSyncRunner />}
                                                       <ActivitySyncRunner />
                                                     </AfterFirstPaint>
                                                     <AfterFirstPaint>

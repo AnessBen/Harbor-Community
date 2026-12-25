@@ -282,6 +282,17 @@ function write(collections: Collection[]): void {
   for (const s of subs) s();
 }
 
+/** Replaces the collections stored under a key with ones from the account. */
+export function replaceCollections(key: string, next: unknown[]): boolean {
+  if (memoryFallback) return false;
+  const savedAt = Date.now();
+  if (!setItemWithRecovery(key, JSON.stringify(next))) return false;
+  mirrorMembershipSnapshot(key, next, savedAt);
+  lastPersistedAt.set(key, savedAt);
+  for (const s of subs) s();
+  return true;
+}
+
 /** Adopt a newer IndexedDB snapshot after a restart or profile switch. */
 export async function hydrateCollectionsFromDurable(): Promise<void> {
   if (hydrating) {

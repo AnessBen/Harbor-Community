@@ -286,6 +286,44 @@ export function listReadMangaChapters(pid: string, mangaId: string): string[] {
   }
 }
 
+/** Every chapter marked read, by title. */
+export function readAllMangaChapters(pid: string): Record<string, string[]> {
+  try {
+    const base = readKeyFor(pid);
+    if (!isSharded(base)) return parseRead(base);
+    return Object.assign(
+      {},
+      ...Array.from({ length: SHARDS }, (_, i) => parseRead(`${base}.bucket.${i}`)),
+    ) as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+}
+
+/** Replaces a profile's progress and read chapters with the account's. */
+export function replaceMangaProgress(
+  pid: string,
+  progress: MangaProgressEntry[],
+  chapters: Record<string, string[]>,
+): boolean {
+  try {
+    replaceSharded(keyFor(pid), () => writeProgress(keyFor(pid), progress));
+    replaceSharded(readKeyFor(pid), () => writeRead(readKeyFor(pid), chapters));
+  } catch {
+    return false;
+  }
+  notify();
+  return true;
+}
+
+/** Writes a whole store. A store that no longer needs its shards goes back to one key. */
+function replaceSharded(base: string, write: () => void): void {
+  const wasSharded = isSharded(base);
+  write();
+  if (!wasSharded || isSharded(base)) return;
+  for (let i = 0; i < SHARDS; i++) durableRemoveItem(`${base}.bucket.${i}`);
+}
+
 export function recordMangaChapterRead(
   pid: string,
   mangaId: string,

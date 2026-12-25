@@ -1,4 +1,5 @@
 // Host side of Harbor-to-Harbor trust: which computers may drive this Harbor with Play on.
+import { notePaired } from "@/lib/devices/unpaired";
 
 export const HOST_TRUST_KEY = "harbor.lan.hosttrust.v1";
 
@@ -13,6 +14,8 @@ export type TrustedPeer = {
   version: string;
   tokenHash: string;
   pairedAt: number;
+  /** Came from the Harbor account instead of a code. */
+  synced?: boolean;
 };
 
 export type PeerIdentity = { id: string; name: string; platform: string; version: string };
@@ -48,6 +51,7 @@ function cleanPeer(row: unknown): TrustedPeer | null {
     platform: str(r.platform),
     version: str(r.version),
     pairedAt: typeof r.pairedAt === "number" ? r.pairedAt : 0,
+    ...(r.synced === true ? { synced: true } : {}),
   };
 }
 
@@ -95,8 +99,11 @@ export class HostTrustStore {
     token: string,
     pairedAt: number,
     streamingOnly = false,
+    _clientId?: number,
+    synced = false,
   ): Promise<void> {
     this.load();
+    if (!synced) notePaired(peer.id);
     this.rows.set(peer.id, {
       ...(streamingOnly ? { streamingOnly: true } : {}),
       peerId: peer.id,
@@ -105,6 +112,7 @@ export class HostTrustStore {
       version: peer.version,
       tokenHash: await hashToken(token),
       pairedAt,
+      ...(synced ? { synced: true } : {}),
     });
     this.persist();
   }

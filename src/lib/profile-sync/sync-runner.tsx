@@ -1,21 +1,67 @@
 import { useEffect } from "react";
 import "@/lib/layout-sync/register";
-import { startProfileSync, stopProfileSync } from "./scheduler";
+import {
+  prepareAccountPairing,
+  refreshAccountPairings,
+  registerDevicesSection,
+} from "@/lib/devices/account-pairing";
+import { deviceOptions, subscribeDevices } from "@/lib/devices/network";
+import { subscribeUnpaired } from "@/lib/devices/unpaired";
+import { subscribeSecretsSettled } from "@/lib/secret-store";
+import { primaryAccountId, subscribeAuthor } from "@/lib/theme-auth";
+import { markSectionDirty, requestSyncPull, runProfileSync } from "./scheduler";
+import { subscribeSyncEnabled } from "./preference";
 
-/**
- * Mount once, high in the tree, inside ProfilesProvider. Everything below is event
- * driven, so this renders nothing and never re-renders.
- *
- * Section adapters register themselves. For layout to reach the wire, the module that
- * calls registerSection has to be imported somewhere, and this is the natural place:
- * add `import "@/lib/layout-sync/register";` above once that module lands.
- */
+/** Pairing joins sync once the device has its key, then follows the account and both switches. */
+function runAccountPairing(): () => void {
+  let stopped = false;
+  let sharing = deviceOptions().syncPairings;
+  let account = primaryAccountId();
+  const cleanups: Array<() => void> = [];
+  const changed = () => {
+    void refreshAccountPairings();
+    markSectionDirty("devices");
+  };
+  cleanups.push(
+    subscribeSecretsSettled(() => {
+      void prepareAccountPairing()
+        .then((ready) => {
+          if (!ready || stopped) return;
+          registerDevicesSection();
+          requestSyncPull();
+          cleanups.push(
+            subscribeUnpaired(changed),
+            subscribeSyncEnabled(changed),
+            subscribeAuthor(() => {
+              if (primaryAccountId() === account) return;
+              account = primaryAccountId();
+              void refreshAccountPairings();
+            }),
+            subscribeDevices(() => {
+              if (deviceOptions().syncPairings === sharing) return;
+              sharing = deviceOptions().syncPairings;
+              changed();
+            }),
+          );
+        })
+        .catch((error) => console.warn("[devices] account pairing unavailable", error));
+    }),
+  );
+  return () => {
+    stopped = true;
+    for (const fn of cleanups.splice(0)) fn();
+  };
+}
+
+/** Mount once, high in the tree, inside ProfilesProvider. Renders nothing. */
 export function ProfileSyncRunner() {
   useEffect(() => {
-    const stop = startProfileSync();
-    return () => stop();
+    const stopSync = runProfileSync();
+    const stopPairing = runAccountPairing();
+    return () => {
+      stopPairing();
+      stopSync();
+    };
   }, []);
   return null;
 }
-
-export { startProfileSync, stopProfileSync };

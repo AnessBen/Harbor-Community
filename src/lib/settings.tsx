@@ -53,7 +53,8 @@ import type { Settings, StreamingService } from "./settings/types";
 import { mergeRecoveredSettings, recoveryMatchesSource } from "./settings/recovery";
 import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
-import { SYNCED_SETTINGS_FIELDS } from "./layout-sync/sections";
+import { settingsOwner } from "./layout-sync/owner";
+import { sectionsForPatch } from "./settings-sync/dirty";
 import { startTrayMenuBridge, type TrayMenuBridge } from "./tray-menu-bridge";
 import { setCurrentWatchedThresholds } from "./watched-threshold";
 import { setDownloadUpscalePolicy } from "./manga/upscale/download-policy";
@@ -667,12 +668,10 @@ export function SettingsProvider({
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }));
-    // The write-side trigger for account sync. Without it a layout change is persisted
-    // locally and never queued, so the section only ever travels device-to-server by
-    // accident. Marking on the patch rather than diffing the whole blob keeps this off
-    // the hot path: update is called for every settings toggle in the app.
-    for (const [section, field] of SYNCED_SETTINGS_FIELDS) {
-      if (field in patch) markSectionDirty(section);
+    // Queues the change for account sync at once. The scheduler also compares every section now
+    // and then, which catches the settings written without going through here.
+    for (const section of sectionsForPatch(patch)) {
+      markSectionDirty(section, settingsOwner(sourceRef.current.profileId));
     }
   }, []);
 
@@ -687,7 +686,11 @@ export function SettingsProvider({
           ? sourceRef.current.linked
           : profileLinked(profileId),
       readActive: () => settingsRef.current,
-      writeActive: (patch) => setSettings((s) => ({ ...s, ...patch })),
+      // The ref too: sync applies several documents before React renders the first.
+      writeActive: (patch) => {
+        settingsRef.current = { ...settingsRef.current, ...patch };
+        setSettings((s) => ({ ...s, ...patch }));
+      },
     });
     return () => configureLayoutStore(null);
   }, []);
@@ -709,7 +712,7 @@ export function SettingsProvider({
       ...s,
       streaming: { ...s.streaming, [svc]: !s.streaming[svc] },
     }));
-    markSectionDirty("services");
+    markSectionDirty("prefs.shared", settingsOwner(sourceRef.current.profileId));
   }, []);
 
   const switchProfile = useCallback((profileId: string, linked: boolean) => {
