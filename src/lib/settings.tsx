@@ -101,6 +101,16 @@ export function SettingsEditorProvider({
   );
 }
 
+/** Which settings an inactive profile uses; the provider only tracks the active one. */
+function profileLinked(profileId: string): boolean {
+  const roster = JSON.parse(localStorage.getItem("harbor.profiles.v1") ?? "{}") as {
+    profiles?: Array<{ id: string; settingsLinked?: boolean }>;
+  };
+  const profile = roster.profiles?.find((p) => p.id === profileId);
+  if (!profile) throw new Error("unknown profile");
+  return profile.settingsLinked !== false;
+}
+
 export function SettingsProvider({
   children,
   syncTorrentEnginePolicy = false,
@@ -673,7 +683,9 @@ export function SettingsProvider({
     configureLayoutStore({
       activeProfileId: () => sourceRef.current.profileId,
       isLinked: (profileId) =>
-        profileId === sourceRef.current.profileId ? sourceRef.current.linked : true,
+        profileId === sourceRef.current.profileId
+          ? sourceRef.current.linked
+          : profileLinked(profileId),
       readActive: () => settingsRef.current,
       writeActive: (patch) => setSettings((s) => ({ ...s, ...patch })),
     });
@@ -697,6 +709,7 @@ export function SettingsProvider({
       ...s,
       streaming: { ...s.streaming, [svc]: !s.streaming[svc] },
     }));
+    markSectionDirty("services");
   }, []);
 
   const switchProfile = useCallback((profileId: string, linked: boolean) => {

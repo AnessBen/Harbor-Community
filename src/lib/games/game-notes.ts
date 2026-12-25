@@ -1,4 +1,9 @@
-import { durableRemoveItem, durableSetItem, owedDurableKeys } from "@/lib/durable-store";
+import {
+  durableRemoveItem,
+  durableSetItem,
+  owedDurableKeys,
+  readDurableItem,
+} from "@/lib/durable-store";
 
 export type GameNote = {
   id: string;
@@ -139,7 +144,7 @@ export async function saveNotebook(
   const draft = parseNotebook(JSON.stringify({ version: 1, revision: 0, notes })).notes;
   const commit = () => {
     if (generation !== (generations.get(profile) ?? 0)) throw Error("games.notes.conflict");
-    const raw = localStorage.getItem(key);
+    const raw = readDurableItem(key);
     if (raw !== expected) throw Error("games.notes.conflict");
     const current = parseNotebook(raw);
     const next = parseNotebook(
