@@ -47,8 +47,11 @@ export function useEngineStats(args: {
       // The native fetch can't be cancelled, so a slow server must not collect a queue of requests.
       if (asking) return;
       asking = true;
-      const res = await fetchEngineStats(infoHash, idx, prevRef.current, ac.signal, url);
-      asking = false;
+      const res = await fetchEngineStats(infoHash, idx, prevRef.current, ac.signal, url).finally(
+        () => {
+          asking = false;
+        },
+      );
       if (cancelled) return;
       const now = Date.now();
 

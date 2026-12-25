@@ -22,7 +22,8 @@ type NativeArgs = {
 type Reply = { status: number; body: unknown };
 
 const calls: NativeArgs[] = [];
-let reply: (args: NativeArgs) => Reply | Promise<Reply> = () => ({ status: 200, body: {} });
+const SETTINGS = { values: { serverVersion: "harbor-engine" } };
+let reply: (args: NativeArgs) => Reply | Promise<Reply> = () => ({ status: 200, body: SETTINGS });
 
 const dom = new JSDOM("<main id='root'></main>", { url: "http://localhost:1420/" });
 Object.assign(dom.window, {
@@ -61,7 +62,7 @@ const { fetchEngineStats } = engineStats;
 
 test.beforeEach(() => {
   calls.length = 0;
-  reply = () => ({ status: 200, body: {} });
+  reply = () => ({ status: 200, body: SETTINGS });
 });
 
 test("a server on another machine is probed outside the webview", async () => {
@@ -93,12 +94,13 @@ test("a private server name stays out of the diagnostics", async () => {
 });
 
 test("a server that answers with an error is not ready", async () => {
-  reply = () => ({ status: 500, body: {} });
+  reply = () => ({ status: 500, body: SETTINGS });
   assert.equal(await server.probeStremioServer(true, SERVER), false);
 });
 
-test("a web page or a JSON list at the address is not a streaming server", async () => {
-  for (const body of ["<!doctype html><title>Router</title>", [], null]) {
+test("another web service at the address is not a streaming server", async () => {
+  const others = ["<!doctype html><title>Router</title>", [], null, {}, { error: "no" }];
+  for (const body of [...others, { values: null }, { values: {} }]) {
     reply = () => ({ status: 200, body });
     assert.equal(await server.probeStremioServer(true, SERVER), false, JSON.stringify(body));
   }
@@ -180,12 +182,22 @@ test("a browser asks the server itself", async (t) => {
   const asked: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string) => {
     asked.push(url);
-    return new Response("{}");
+    return new Response(JSON.stringify(SETTINGS));
   });
   const web = await import("../src/lib/stremio-server.ts?web");
   assert.equal(await web.probeStremioServer(true, SERVER), true);
   assert.deepEqual(asked, [`${SERVER}/settings`]);
   assert.equal(calls.length, 0);
+
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (_url: string, init: RequestInit) =>
+      new Promise((_, reject) =>
+        init.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+      ),
+  );
+  await assert.rejects(web.fetchFromServer(`${SERVER}/settings`, {}, 20), /aborted/);
 });
 
 async function settingsPageText(): Promise<string> {
